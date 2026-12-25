@@ -1,3 +1,5 @@
+import CommonCrypto
+import CryptoKit
 import Foundation
 import GRDB
 
@@ -22,15 +24,33 @@ public struct AppInfo: Codable, FetchableRecord, PersistableRecord, Sendable, Id
 
     public static func classify(_ id: String, _ name: String, declared: String? = nil) -> String {
         let groups = [
-            ("Development", ["com.apple.dt.xcode", "com.apple.terminal", "com.microsoft.vscode", "com.googlecode.iterm2", "com.todesktop.230313mzl4w4u92"]),
-            ("Browsing", ["com.apple.safari", "com.google.chrome", "org.mozilla.firefox", "com.brave.browser", "company.thebrowser.browser", "com.microsoft.edgemac"]),
-            ("Communication", ["com.tinyspeck.slackmacgap", "com.apple.mail", "com.apple.ichat", "com.hnc.discord", "net.whatsapp.whatsapp"]),
+            (
+                "Development",
+                [
+                    "com.apple.dt.xcode", "com.apple.terminal", "com.microsoft.vscode", "com.googlecode.iterm2",
+                    "com.todesktop.230313mzl4w4u92",
+                ]
+            ),
+            (
+                "Browsing",
+                [
+                    "com.apple.safari", "com.google.chrome", "org.mozilla.firefox", "com.brave.browser",
+                    "company.thebrowser.browser", "com.microsoft.edgemac",
+                ]
+            ),
+            (
+                "Communication",
+                [
+                    "com.tinyspeck.slackmacgap", "com.apple.mail", "com.apple.ichat", "com.hnc.discord",
+                    "net.whatsapp.whatsapp",
+                ]
+            ),
             ("AI", ["com.openai.chat", "com.openai.codex", "com.anthropic.claudefordesktop"]),
             ("Design", ["com.figma.desktop", "com.bohemiancoding.sketch3"]),
             ("Meetings", ["us.zoom.xos", "com.microsoft.teams2", "com.apple.facetime"]),
             ("System", ["com.apple.finder", "com.apple.systempreferences", "com.apple.activitymonitor"]),
             ("Infrastructure", ["com.docker.docker", "dev.kdrag0n.macos.orbstack"]),
-            ("Databases", ["com.tinyapp.tableplus", "org.jkiss.dbeaver.core.product"])
+            ("Databases", ["com.tinyapp.tableplus", "org.jkiss.dbeaver.core.product"]),
         ]
         if let known = groups.first(where: { $0.1.contains(id.lowercased()) }) { return known.0 }
         if id.hasPrefix("com.jetbrains.") { return "Development" }
@@ -54,7 +74,10 @@ public struct Session: Codable, FetchableRecord, PersistableRecord, Identifiable
     public var domain: String
     public var reason: String
     public var seconds: Double { max(0, end.timeIntervalSince(start)) }
-    public init(_ app: String, _ start: Date, _ end: Date, project: String = "", domain: String = "", reason: String = "switch") {
+    public init(
+        _ app: String, _ start: Date, _ end: Date, project: String = "", domain: String = "",
+        reason: String = "switch"
+    ) {
         self.app = app
         self.start = start
         self.end = end
@@ -79,8 +102,10 @@ public struct Tracker: Sendable {
     public init() {}
 
     // Feed both activation events and idle samples through a single transition.
-    @discardableResult public mutating func update(at now: Date, app: String?, idle: Double, threshold: Double,
-        project: String = "", domain: String = "", reason: String = "switch") -> Session? {
+    @discardableResult public mutating func update(
+        at now: Date, app: String?, idle: Double, threshold: Double,
+        project: String = "", domain: String = "", reason: String = "switch"
+    ) -> Session? {
         let input = now.addingTimeInterval(-max(0, idle))
         var closed: Session?
         if var old = current {
@@ -119,7 +144,10 @@ public struct Goal: Codable, Sendable, Identifiable {
     public var period: String
     public var isLimit: Bool
     public init(_ target: String, minutes: Int, period: String, isLimit: Bool) {
-        self.target = target; self.minutes = minutes; self.period = period; self.isLimit = isLimit
+        self.target = target
+        self.minutes = minutes
+        self.period = period
+        self.isLimit = isLimit
     }
 }
 
@@ -128,7 +156,9 @@ public struct Project: Codable, Sendable, Identifiable, Hashable {
     public var client: String
     public var rate: Double
     public init(_ name: String, client: String, rate: Double) {
-        id = name; self.client = client; self.rate = rate
+        id = name
+        self.client = client
+        self.rate = rate
     }
 }
 
@@ -138,7 +168,10 @@ public struct Archive: Codable, Sendable {
     public var projects: [Project]
     public var goals: [Goal]
     public init(apps: [AppInfo], sessions: [Session], projects: [Project] = [], goals: [Goal] = []) {
-        self.apps = apps; self.sessions = sessions; self.projects = projects; self.goals = goals
+        self.apps = apps
+        self.sessions = sessions
+        self.projects = projects
+        self.goals = goals
     }
 }
 
@@ -149,5 +182,40 @@ public enum HistoryError: LocalizedError {
         case .invalid: "Invalid or overlapping session data."
         case .disabled: "Local MCP access is disabled in Chrona."
         }
+    }
+}
+
+public enum Backup {
+    private static let magic = Data("ChronaBackup1".utf8)
+    private static func key(_ password: String, _ salt: Data) throws -> SymmetricKey {
+        let bytes = Array(password.utf8CString)
+        var key = [UInt8](repeating: 0, count: 32)
+        let status = CCKeyDerivationPBKDF(
+            CCPBKDFAlgorithm(kCCPBKDF2), bytes, bytes.count - 1,
+            Array(salt), salt.count, CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), 600_000, &key, 32)
+        guard status == kCCSuccess else { throw HistoryError.invalid }
+        return SymmetricKey(data: key)
+    }
+    public static func encode(_ archive: Archive, password: String) throws -> Data {
+        let json = try JSONEncoder().encode(archive)
+        guard !password.isEmpty else { return json }
+        let salt = SymmetricKey(size: .bits128).withUnsafeBytes { Data($0) }
+        guard let box = try AES.GCM.seal(json, using: key(password, salt)).combined else {
+            throw HistoryError.invalid
+        }
+        return magic + salt + box
+    }
+    public static func decode(_ data: Data, password: String) throws -> Archive {
+        let json: Data
+        if data.starts(with: magic) {
+            let bytes = data.dropFirst(magic.count)
+            guard bytes.count >= 44 else { throw HistoryError.invalid }
+            let salt = Data(bytes.prefix(16))
+            let box = try AES.GCM.SealedBox(combined: bytes.dropFirst(16))
+            json = try AES.GCM.open(box, using: key(password, salt))
+        } else {
+            json = data
+        }
+        return try JSONDecoder().decode(Archive.self, from: json)
     }
 }

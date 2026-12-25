@@ -1,5 +1,59 @@
 # Chrona
 
-Free, open-source, native macOS menu bar time tracker. Local history, no ads, no accounts, no paid tier.
+[![Test and release](https://github.com/thiagomiranda3/Chrona/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/thiagomiranda3/Chrona/actions/workflows/release.yml)
+[![License MIT](https://img.shields.io/badge/license-MIT-16887e)](LICENSE)
 
-[Product plan](docs/PLAN.md) · [Implementation status](docs/STATUS.md) · [MIT license](LICENSE)
+**Where did your time go?** Chrona lives in the macOS menu bar and counts the app in front. See what you used today, when you returned to a tool after weeks away, or how weekends compare with workdays. Free and open source, with no accounts, ads, subscriptions or paid features.
+
+[Download for macOS](https://github.com/thiagomiranda3/Chrona/releases/latest) · [MCP guide](docs/MCP.md) · [Roadmap](docs/PLAN.md) · [Status](docs/STATUS.md)
+
+![Chrona dashboard with fictional activity](docs/dashboard.png)
+
+## Install
+
+macOS 14 or later, Apple Silicon or Intel. Download the DMG from a release, open it and drag Chrona into Applications. A ZIP and SHA-256 manifest are provided too. The first builds are ad hoc signed and have no Apple notarization. Gatekeeper may block the downloaded app. You can also build locally from the reviewed sources with Xcode.
+
+After launch, look for the clock in the menu bar. Open Dashboard for full reports. Closing the dashboard keeps tracking active. Quit from the menu to stop entirely. Configure launch at login in Settings.
+
+To try a synthetic preview without recording real app usage, run `open -a Chrona --args --preview` while Chrona is closed. The preview uses a temporary database. Quit and launch normally to start tracking.
+
+## What you can do
+
+- Compare days, weeks, months, years, custom date ranges and all recorded history. Explore activity by hour, annual calendar, category, tag, app, project and focus group.
+- Follow an **Application Journey** from first to last recorded use. Inspect active days, typical visits, gaps and return dates. It measures activity since logging began, not installation dates.
+- Open **Weekend Analysis** to see totals, shares, app mix and averages per active day. Change workdays in Settings. Days with no recorded activity are excluded from averages.
+- Use the timeline to edit an original session, assign a project or erase a time range. An edit from a clipped date view opens the full original session. Deleting an interval removes every overlapping portion.
+- Set daily, weekly or monthly goals and limits. Enable reminders or weekly recaps if wanted. Focus blocks group uninterrupted sessions in the same app or a shared focus group. These are estimates.
+- Export filtered sessions as CSV or JSON, or a summary as PDF. Back up the full history, app rules, projects and goals separately in Settings. A password encrypts the backup. Without one, the file is plain JSON. Restore replaces these records and switches off MCP.
+- Use Shortcuts, the launch widget or an [opt-in local MCP client](docs/MCP.md).
+
+## Privacy and measurement
+
+Chrona uses workspace events and time since the last input. It never saves typed content, screenshots, audio, window titles or full URLs. It registers running apps locally, tracks one foreground app and excludes its own process. Pausing or excluding an app prevents new tracked intervals. Existing records stay until deleted. A lock, display sleep, Mac sleep or user switch stops collection. After three minutes without input the session is trimmed to the last interaction. Extend that timeout for reading, video or calls. Passive attention cannot be identified reliably.
+
+The SQLite database lives under `~/Library/Application Support/Chrona/`. It is not encrypted by Chrona. The optional Touch ID/password prompt protects the dashboard interface. Keep exports private. The program works offline. Update checks are optional and contact GitHub. No telemetry is sent.
+
+Optional integrations are disabled until requested. Active-domain tracking uses Automation for normal windows of Chrome, Edge and Brave. It samples about every five seconds while the browser is active, reads the tab URL in memory and stores only the host. IDE matching compares a focused window title to project names using Accessibility. Calendar events are shown on demand in the daily timeline. MCP clients can share results with their providers.
+
+## Build and test
+
+Use Xcode 26.3 or a compatible newer toolchain. Open `Chrona.xcodeproj` or run from the repository root.
+
+```sh
+swift test
+scripts/smoke.sh
+UNIVERSAL=1 scripts/package.sh 0.1.0
+open dist/Chrona.app --args --preview
+```
+
+The Xcode project is checked in. When targets or source paths change, regenerate it from `project.yml` using XcodeGen 2.49.1. The Swift package provides the core tests and standalone MCP executable. The complete distribution includes widget, intents and helper via the Xcode build script.
+
+## Release process
+
+Push changes to main, then push a version tag such as `v0.1.0` pointing to that commit. Pull requests and pushes to main run tests and build a downloadable Actions artifact. A tag push also checks that the tagged commit is reachable from main, rebuilds the universal binaries and publishes the DMG, ZIP and checksums to GitHub Releases. Other branches cannot publish through the normal release path.
+
+Local maintainers with Developer ID can set `SIGN_IDENTITY` and an existing Keychain `NOTARY_PROFILE` for DMG notarization. Public CI uses ad hoc signing. Never commit certificates, personal databases or credentials.
+
+## Contributing
+
+Issues and patches are welcome. Test with fictional histories, explain any new permissions and preserve offline defaults. See the [MIT license](LICENSE).

@@ -11,31 +11,33 @@ public final class Store: Sendable {
         configuration.readonly = readOnly
         configuration.busyMode = .timeout(3)
         if !readOnly {
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
         }
         db = try DatabaseQueue(path: url.path, configuration: configuration)
         guard !readOnly else { return }
         var migrator = DatabaseMigrator()
         migrator.registerMigration("history-v1") { db in
-            try db.execute(sql: """
-            CREATE TABLE apps(id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL,
-            tags TEXT NOT NULL, groupName TEXT NOT NULL, color TEXT NOT NULL, rating TEXT NOT NULL,
-            ignored BOOLEAN NOT NULL, idleMinutes INTEGER NOT NULL, project TEXT NOT NULL);
-            CREATE TABLE sessions(id TEXT PRIMARY KEY, app TEXT NOT NULL REFERENCES apps(id),
-            start DATETIME NOT NULL, end DATETIME NOT NULL, project TEXT NOT NULL,
-            domain TEXT NOT NULL, reason TEXT NOT NULL, CHECK(end >= start));
-            CREATE INDEX sessionsEnd ON sessions(end);
-            CREATE INDEX byApp ON sessions(app,start);
-            CREATE TABLE settings(key TEXT PRIMARY KEY, value BLOB NOT NULL);
-            """)
+            try db.execute(
+                sql: """
+                    CREATE TABLE apps(id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL,
+                    tags TEXT NOT NULL, groupName TEXT NOT NULL, color TEXT NOT NULL, rating TEXT NOT NULL,
+                    ignored BOOLEAN NOT NULL, idleMinutes INTEGER NOT NULL, project TEXT NOT NULL);
+                    CREATE TABLE sessions(id TEXT PRIMARY KEY, app TEXT NOT NULL REFERENCES apps(id),
+                    start DATETIME NOT NULL, end DATETIME NOT NULL, project TEXT NOT NULL,
+                    domain TEXT NOT NULL, reason TEXT NOT NULL, CHECK(end >= start));
+                    CREATE INDEX sessionsEnd ON sessions(end);
+                    CREATE INDEX byApp ON sessions(app,start);
+                    CREATE TABLE settings(key TEXT PRIMARY KEY, value BLOB NOT NULL);
+                    """)
         }
         try migrator.migrate(db)
     }
     public func save(_ app: AppInfo) throws { try db.write { try app.save($0) } }
     public func save(_ session: Session) throws {
         try db.write { db in
-            if session.seconds < 0.001 { _ = try session.delete(db) }
-            else { try session.save(db) }
+            if session.seconds < 0.001 { _ = try session.delete(db) } else { try session.save(db) }
         }
     }
     public func apps() throws -> [AppInfo] {
@@ -49,7 +51,8 @@ public final class Store: Sendable {
         try db.execute(sql: "INSERT OR REPLACE INTO settings VALUES (?,?)", arguments: [key, data])
     }
     private static func value<T: Decodable>(_ db: Database, _ key: String, _ fallback: T) throws -> T {
-        guard let data = try Data.fetchOne(db, sql: "SELECT value FROM settings WHERE key=?", arguments: [key]) else { return fallback }
+        guard let data = try Data.fetchOne(db, sql: "SELECT value FROM settings WHERE key=?", arguments: [key])
+        else { return fallback }
         return try JSONDecoder().decode(T.self, from: data)
     }
     public func get<T: Decodable & Sendable>(_ key: String, _ fallback: T) throws -> T {
@@ -63,7 +66,8 @@ public final class Store: Sendable {
     public func history(_ interval: DateInterval? = nil, mcp: Bool = false) throws -> Archive {
         try db.read { db in
             if mcp, try !Self.value(db, "mcp", false) { throw HistoryError.disabled }
-            return Archive(apps: try AppInfo.fetchAll(db), sessions: try Self.rows(db, interval),
+            return Archive(
+                apps: try AppInfo.fetchAll(db), sessions: try Self.rows(db, interval),
                 projects: try Self.value(db, "projects", []), goals: try Self.value(db, "goals", []))
         }
     }
@@ -72,7 +76,8 @@ public final class Store: Sendable {
         guard sorted.allSatisfy({ $0.seconds > 0 && $0.end <= Date.now.addingTimeInterval(1) }),
             zip(sorted, sorted.dropFirst()).allSatisfy({ $0.end <= $1.start }),
             Set(archive.projects.map(\.id)).count == archive.projects.count,
-            Set(archive.goals.map(\.id)).count == archive.goals.count else { throw HistoryError.invalid }
+            Set(archive.goals.map(\.id)).count == archive.goals.count
+        else { throw HistoryError.invalid }
         try db.write { db in
             try db.execute(sql: "DELETE FROM sessions; DELETE FROM apps; DELETE FROM settings")
             for app in archive.apps { try app.insert(db) }
@@ -84,8 +89,10 @@ public final class Store: Sendable {
     public func edit(_ row: Session) throws {
         try db.write { db in
             guard row.seconds > 0, row.end <= Date.now,
-                try Session.filter(Column("id") != row.id && Column("end") > row.start && Column("start") < row.end).fetchCount(db) == 0
-                else { throw HistoryError.invalid }
+                try Session.filter(
+                    Column("id") != row.id && Column("end") > row.start && Column("start") < row.end
+                ).fetchCount(db) == 0
+            else { throw HistoryError.invalid }
             try row.update(db)
         }
     }

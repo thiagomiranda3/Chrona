@@ -1,5 +1,5 @@
-import Foundation
 import ChronaCore
+import Foundation
 
 typealias Object = [String: Any]
 let versions = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
@@ -7,13 +7,12 @@ let descriptions = [
     "usage_summary": "Active seconds grouped by app, category and local date.",
     "application_journey": "First and last use, active days, return dates and gaps by bundle identifier.",
     "weekend_analysis": "Workdays versus days off, totals, per-active-day averages and app mix.",
-    "focus_summary": "Focus seconds, longest uninterrupted block, switches and returns."
+    "focus_summary": "Focus seconds, longest uninterrupted block, switches and returns.",
 ]
 
 func respond(_ id: Any, result: Object? = nil, error: Int = -32600, message: String = "Invalid request") {
     var response: Object = ["jsonrpc": "2.0", "id": id]
-    if let result { response["result"] = result }
-    else { response["error"] = ["code": error, "message": message] }
+    if let result { response["result"] = result } else { response["error"] = ["code": error, "message": message] }
     if var data = try? JSONSerialization.data(withJSONObject: response) {
         data.append(10)
         FileHandle.standardOutput.write(data)
@@ -33,37 +32,57 @@ func group(_ data: DayGroup) throws -> Object {
 }
 
 func call(_ name: String, _ args: Object) throws -> Object {
-    let store = try Store(readOnly: true)
+    #if DEBUG
+        let file =
+            ProcessInfo.processInfo.environment["CHRONA_TEST_DATABASE"].map { URL(fileURLWithPath: $0) }
+            ?? Store.location
+    #else
+        let file = Store.location
+    #endif
+    let store = try Store(url: file, readOnly: true)
     let cal = Calendar.current
     let now = Date()
     let days = args["days"] as? Int ?? 30
-    let start = cal.date(byAdding: .day, value: 1-days, to: cal.startOfDay(for: now))!
+    let start = cal.date(byAdding: .day, value: 1 - days, to: cal.startOfDay(for: now))!
     let range = DateInterval(start: start, end: now)
     var data = try store.history(range, mcp: true)
     if let app = args["bundleID"] as? String {
         data = Archive(apps: data.apps, sessions: data.sessions.filter { $0.app == app })
     }
-    let report = Report(data, in: range, workdays: try store.get("workdays", Set([2,3,4,5,6])), focusMinutes: try store.get("focus", 25))
+    let report = Report(
+        data, in: range, workdays: try store.get("workdays", Set([2, 3, 4, 5, 6])),
+        focusMinutes: try store.get("focus", 25))
     switch name {
     case "application_journey": return ["journeys": try object(report.journeys)]
-    case "weekend_analysis": return ["workdays": try group(report.weekdays), "daysOff": try group(report.weekends)]
-    case "focus_summary": return ["focusSeconds": report.focusSeconds, "longestBlock": report.focus.map(\.duration).max() ?? 0, "switches": report.switches, "returns": report.returns]
+    case "weekend_analysis":
+        return ["workdays": try group(report.weekdays), "daysOff": try group(report.weekends)]
+    case "focus_summary":
+        return [
+            "focusSeconds": report.focusSeconds, "longestBlock": report.focus.map(\.duration).max() ?? 0,
+            "switches": report.switches, "returns": report.returns,
+        ]
     default:
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
-        return ["seconds": report.total, "apps": report.apps, "categories": report.categories,
-                "daily": Dictionary(uniqueKeysWithValues: report.daily.map { (formatter.string(from: $0.key), $0.value) })]
+        return [
+            "seconds": report.total, "apps": report.apps, "categories": report.categories,
+            "daily": Dictionary(
+                uniqueKeysWithValues: report.daily.map { (formatter.string(from: $0.key), $0.value) }),
+        ]
     }
 }
 
 var initialized = false
 while let line = readLine() {
     guard let json = try? JSONSerialization.jsonObject(with: Data(line.utf8)) else {
-        respond(NSNull(), error: -32700, message: "Parse error"); continue
+        respond(NSNull(), error: -32700, message: "Parse error")
+        continue
     }
-    guard let req = json as? Object, req["jsonrpc"] as? String == "2.0", let method = req["method"] as? String else {
-        respond(NSNull()); continue
+    guard let req = json as? Object, req["jsonrpc"] as? String == "2.0", let method = req["method"] as? String
+    else {
+        respond(NSNull())
+        continue
     }
     guard let id = req["id"] else { continue }
     let params = req["params"] as? Object ?? [:]
@@ -71,34 +90,57 @@ while let line = readLine() {
     case "initialize":
         let requested = params["protocolVersion"] as? String ?? ""
         initialized = true
-        respond(id, result: ["protocolVersion": versions.contains(requested) ? requested : versions[0],
-            "serverInfo": ["name": "chrona", "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0"],
-            "capabilities": ["tools": Object()]])
+        respond(
+            id,
+            result: [
+                "protocolVersion": versions.contains(requested) ? requested : versions[0],
+                "serverInfo": [
+                    "name": "chrona",
+                    "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0",
+                ],
+                "capabilities": ["tools": Object()],
+            ])
     case "ping": respond(id, result: [:])
     case _ where !initialized: respond(id, error: -32002, message: "Initialize first")
     case "tools/list":
-        let schema: Object = ["type": "object", "additionalProperties": false, "properties": [
-            "days": ["type": "integer","minimum": 1,"maximum": 3650,"default": 30, "description": "Local calendar days including today"],
-            "bundleID": ["type": "string", "description": "Optional exact bundle identifier"]]]
+        let schema: Object = [
+            "type": "object", "additionalProperties": false,
+            "properties": [
+                "days": [
+                    "type": "integer", "minimum": 1, "maximum": 3650, "default": 30,
+                    "description": "Local calendar days including today",
+                ],
+                "bundleID": ["type": "string", "description": "Optional exact bundle identifier"],
+            ],
+        ]
         let tools: [Object] = descriptions.sorted(by: { $0.key < $1.key }).map { name, description in
-            ["name": name, "description": description, "inputSchema": schema,
-             "annotations": ["readOnlyHint": true, "openWorldHint": false, "destructiveHint": false]]
+            [
+                "name": name, "description": description, "inputSchema": schema,
+                "annotations": ["readOnlyHint": true, "openWorldHint": false, "destructiveHint": false],
+            ]
         }
         respond(id, result: ["tools": tools])
     case "tools/call":
         let args = params["arguments"] as? Object ?? [:]
         guard let name = params["name"] as? String, descriptions[name] != nil,
-              params["arguments"] == nil || params["arguments"] is Object,
-              args.keys.allSatisfy({ ["days", "bundleID"].contains($0) }),
-              args["bundleID"] == nil || args["bundleID"] is String,
-              args["days"] == nil || (1...3650).contains(args["days"] as? Int ?? 0) else {
-            respond(id, error: -32602, message: "Invalid tool or arguments"); continue
+            params["arguments"] == nil || params["arguments"] is Object,
+            args.keys.allSatisfy({ ["days", "bundleID"].contains($0) }),
+            args["bundleID"] == nil || args["bundleID"] is String,
+            args["days"] == nil || (1...3650).contains(args["days"] as? Int ?? 0)
+        else {
+            respond(id, error: -32602, message: "Invalid tool or arguments")
+            continue
         }
         do {
-            let data = try JSONSerialization.data(withJSONObject: call(name,args), options: .sortedKeys)
+            let data = try JSONSerialization.data(withJSONObject: call(name, args), options: .sortedKeys)
             respond(id, result: ["content": [["type": "text", "text": String(decoding: data, as: UTF8.self)]]])
         } catch {
-            respond(id, result: ["isError": true, "content": [["type": "text", "text": "Open Chrona and enable local MCP access in Settings."]]])
+            respond(
+                id,
+                result: [
+                    "isError": true,
+                    "content": [["type": "text", "text": "Open Chrona and enable local MCP access in Settings."]],
+                ])
         }
     default: respond(id, error: -32601, message: "Method not found")
     }

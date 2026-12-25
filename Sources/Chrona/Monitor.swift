@@ -1,10 +1,10 @@
 import AppKit
 import ChronaCore
 import CoreGraphics
-import SwiftUI
 import LocalAuthentication
-import UserNotifications
 import ServiceManagement
+import SwiftUI
+import UserNotifications
 
 func l(_ en: String, _ pt: String) -> String {
     (Locale.preferredLanguages.first?.hasPrefix("pt") == true) ? pt : en
@@ -14,6 +14,7 @@ let ownID = "io.github.thiagomiranda3.Chrona"
 @MainActor
 final class Monitor: NSObject, ObservableObject {
     static let shared = Monitor()
+    let shortcut = PauseShortcut()
     let store: Store
     private var tracker = Tracker()
     private var timer: Timer?
@@ -24,11 +25,11 @@ final class Monitor: NSObject, ObservableObject {
     private var lastCheckpoint = Date.distantPast
     private var lastPrune = Date.distantPast
     private var lastNotice = Date.distantPast
-    @Published var apps: [String:AppInfo] = [:]
+    @Published var apps: [String: AppInfo] = [:]
     @Published var projects: [Project] = []
     @Published var goals: [Goal] = []
     @Published var mcp = false
-    @Published var workdays: Set<Int> = [2,3,4,5,6]
+    @Published var workdays: Set<Int> = [2, 3, 4, 5, 6]
     @Published var focus = 25
     @Published var active: Session?
     @Published var pausedUntil: Date?
@@ -39,7 +40,7 @@ final class Monitor: NSObject, ObservableObject {
     @Published var revision = 0
     @Published var today = Report(Archive(apps: [], sessions: []))
     @Published var selectedProject = ""
-    @Published var icons: [String:NSImage] = [:]
+    @Published var icons: [String: NSImage] = [:]
     @Published var unlocked = false
     @Published var refreshing = false
     var menuOpen = false
@@ -56,12 +57,13 @@ final class Monitor: NSObject, ObservableObject {
     override init() {
         do {
             if preview {
-                let temp = URL.temporaryDirectory.appending(path:UUID().uuidString)
-                store = try Store(url:temp.appending(path:"sample.sqlite"))
+                let temp = URL.temporaryDirectory.appending(path: UUID().uuidString)
+                store = try Store(url: temp.appending(path: "sample.sqlite"))
                 try Demo.seed(store)
-            } else { store = try Store() }
-        }
-        catch {
+            } else {
+                store = try Store()
+            }
+        } catch {
             NSAlert(error: error).runModal()
             exit(1)
         }
@@ -76,6 +78,7 @@ final class Monitor: NSObject, ObservableObject {
         }
         pausedUntil = defaults.object(forKey: "pause") as? Date
         observe()
+        attempt { try shortcut.enable(defaults.bool(forKey: "hotkey")) }
         for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
             _ = info(app)
         }
@@ -84,7 +87,7 @@ final class Monitor: NSObject, ObservableObject {
     }
     func reload() {
         attempt {
-            apps = Dictionary(uniqueKeysWithValues: try store.apps().map { ($0.id,$0) })
+            apps = Dictionary(uniqueKeysWithValues: try store.apps().map { ($0.id, $0) })
             goals = try store.get("goals", [])
             projects = try store.get("projects", [])
             workdays = try store.get("workdays", workdays)
@@ -97,16 +100,23 @@ final class Monitor: NSObject, ObservableObject {
     }
     func observe() {
         let ws = NSWorkspace.shared.notificationCenter
-        func listen(_ center: NotificationCenter, _ name: Notification.Name, _ action: @MainActor @escaping () -> Void) {
-            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { action() }
-            })
+        func listen(
+            _ center: NotificationCenter, _ name: Notification.Name, _ action: @MainActor @escaping () -> Void
+        ) {
+            observers.append(
+                center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                    MainActor.assumeIsolated { action() }
+                })
         }
         listen(ws, NSWorkspace.didActivateApplicationNotification) { [weak self] in self?.sample() }
-        observers.append(ws.addObserver(forName:NSWorkspace.didLaunchApplicationNotification,object:nil,queue:.main) { [weak self] event in
-            guard let app = event.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, app.activationPolicy == .regular else { return }
-            MainActor.assumeIsolated { _ = self?.info(app) }
-        })
+        observers.append(
+            ws.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) {
+                [weak self] event in
+                guard let app = event.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                    app.activationPolicy == .regular
+                else { return }
+                MainActor.assumeIsolated { _ = self?.info(app) }
+            })
         listen(ws, NSWorkspace.didTerminateApplicationNotification) { [weak self] in self?.sample() }
         let distributed = DistributedNotificationCenter.default()
         func pair(_ center: NotificationCenter, _ off: Notification.Name, _ on: Notification.Name, _ key: String) {
@@ -126,22 +136,34 @@ final class Monitor: NSObject, ObservableObject {
         }
         pair(ws, NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification, "sleep")
         pair(ws, NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification, "screen")
-        pair(ws, NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification, "user")
-        pair(distributed, Notification.Name("com.apple.screenIsLocked"), Notification.Name("com.apple.screenIsUnlocked"), "lock")
-        listen(NotificationCenter.default, NSApplication.willTerminateNotification) { [weak self] in self?.stop("quit") }
+        pair(
+            ws, NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification,
+            "user")
+        pair(
+            distributed, Notification.Name("com.apple.screenIsLocked"),
+            Notification.Name("com.apple.screenIsUnlocked"), "lock")
+        listen(NotificationCenter.default, NSApplication.willTerminateNotification) { [weak self] in
+            self?.stop("quit")
+        }
         listen(NotificationCenter.default, .NSCalendarDayChanged) { [weak self] in self?.refreshToday() }
     }
     func info(_ running: NSRunningApplication) -> AppInfo? {
         guard let name = running.localizedName, !running.isTerminated else { return nil }
         let id = running.bundleIdentifier ?? running.bundleURL?.lastPathComponent ?? name
         guard id != ownID, running.processIdentifier != ProcessInfo.processInfo.processIdentifier,
-            !["com.apple.loginwindow","com.apple.ScreenSaver.Engine","com.apple.dock","com.apple.controlcenter"].contains(id) else { return nil }
+            ![
+                "com.apple.loginwindow", "com.apple.ScreenSaver.Engine", "com.apple.dock",
+                "com.apple.controlcenter",
+            ].contains(id)
+        else { return nil }
         if icons[id] == nil, running.isActive, let icon = running.icon {
-            icon.size = NSSize(width: 24,height: 24)
+            icon.size = NSSize(width: 24, height: 24)
             icons[id] = icon
         }
         if let app = apps[id] { return app }
-        let declared = running.bundleURL.flatMap { Bundle(url: $0)?.object(forInfoDictionaryKey: "LSApplicationCategoryType") as? String }
+        let declared = running.bundleURL.flatMap {
+            Bundle(url: $0)?.object(forInfoDictionaryKey: "LSApplicationCategoryType") as? String
+        }
         let app = AppInfo(id, name, category: AppInfo.classify(id, name, declared: declared))
         update(app, resample: false)
         return app
@@ -150,10 +172,17 @@ final class Monitor: NSObject, ObservableObject {
         attempt {
             try store.save(app)
             apps[app.id] = app
-            if resample { sample(); revision += 1; refreshToday() }
+            if resample {
+                sample()
+                revision += 1
+                refreshToday()
+            }
         }
     }
-    var idle: Double { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!) }
+    var idle: Double {
+        CGEventSource.secondsSinceLastEventType(
+            .combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!)
+    }
     func stop(_ reason: String) {
         timer?.invalidate()
         if let s = tracker.update(at: Date(), app: nil, idle: idle, threshold: 180, reason: reason) {
@@ -180,18 +209,25 @@ final class Monitor: NSObject, ObservableObject {
     func sample() {
         guard !preview else { return }
         let now = Date()
-        if !blocked.isEmpty { stop("locked"); status = l("Locked","Bloqueado"); return }
+        if !blocked.isEmpty {
+            stop("locked")
+            status = l("Locked", "Bloqueado")
+            return
+        }
         if let until = pausedUntil {
             if until > now {
-                stop("pause"); status = l("Paused","Pausado")
+                stop("pause")
+                status = l("Paused", "Pausado")
                 if until != .distantFuture { schedule(until.timeIntervalSince(now)) }
                 return
             }
-            pausedUntil = nil; defaults.removeObject(forKey: "pause")
+            pausedUntil = nil
+            defaults.removeObject(forKey: "pause")
         }
         let elapsed = idle
         if let waitForInput, now.timeIntervalSince(waitForInput) < elapsed {
-            schedule(3); return
+            schedule(3)
+            return
         }
         waitForInput = nil
         let app = NSWorkspace.shared.frontmostApplication.flatMap(info)
@@ -200,16 +236,22 @@ final class Monitor: NSObject, ObservableObject {
         let contextual = updateContext(elapsed >= threshold ? nil : eligible, at: now)
         let autoProject = detectedProject.isEmpty ? (eligible?.project ?? "") : detectedProject
         let project = selectedProject.isEmpty ? autoProject : selectedProject
-        let closed = tracker.update(at: now, app: eligible?.id, idle: elapsed, threshold: threshold,
+        let closed = tracker.update(
+            at: now, app: eligible?.id, idle: elapsed, threshold: threshold,
             project: project, domain: currentDomain, reason: app?.ignored == true ? "ignored" : "switch")
         if let closed { attempt { try store.save(closed) } }
         active = tracker.current
         let oldStatus = status
-        status = tracker.isIdle ? l("Away","Ausente") : (eligible?.name ?? l("Waiting","Aguardando"))
+        status = tracker.isIdle ? l("Away", "Ausente") : (eligible?.name ?? l("Waiting", "Aguardando"))
         if let active, now.timeIntervalSince(lastCheckpoint) >= 60 || closed != nil {
-            if active.seconds > 0 { attempt { try store.save(active) }; lastCheckpoint = now }
+            if active.seconds > 0 {
+                attempt { try store.save(active) }
+                lastCheckpoint = now
+            }
         }
-        if menuOpen || window?.isVisible == true || defaults.integer(forKey: "label") > 0 || defaults.bool(forKey:"notifications") {
+        if menuOpen || window?.isVisible == true || defaults.integer(forKey: "label") > 0
+            || defaults.bool(forKey: "notifications")
+        {
             if closed != nil || oldStatus != status || now.timeIntervalSince(lastNotice) >= 60 { refreshToday() }
         }
         if now.timeIntervalSince(lastPrune) >= 86400 {
@@ -220,14 +262,17 @@ final class Monitor: NSObject, ObservableObject {
                 attempt { try store.remove(DateInterval(start: Date(timeIntervalSince1970: 0), end: cutoff)) }
             }
         }
-        schedule(tracker.isIdle ? 4 : max(1, min(contextual ? 5 : 60,threshold-elapsed)))
+        schedule(tracker.isIdle ? 4 : max(1, min(contextual ? 5 : 60, threshold - elapsed)))
     }
     func refreshToday() {
         guard !refreshing else { return }
         refreshing = true
         lastNotice = Date()
-        let db = store, work = workdays, minutes = focus
-        let now = Date(), current = active
+        let db = store
+        let work = workdays
+        let minutes = focus
+        let now = Date()
+        let current = active
         let interval = DateInterval(start: Calendar.current.startOfDay(for: now), end: now)
         Task {
             defer { refreshing = false }
@@ -240,7 +285,9 @@ final class Monitor: NSObject, ObservableObject {
                         s.end = now
                         rows.append(s)
                     }
-                    return Report(Archive(apps: data.apps, sessions: rows), in: interval, workdays: work, focusMinutes: minutes)
+                    return Report(
+                        Archive(apps: data.apps, sessions: rows), in: interval, workdays: work,
+                        focusMinutes: minutes)
                 }.value
                 if !preview && defaults.bool(forKey: "notifications") { checkGoals() }
             } catch { errorMessage = error.localizedDescription }
@@ -250,35 +297,48 @@ final class Monitor: NSObject, ObservableObject {
         Task { [self] in
             if !preview && needsAuth && !unlocked {
                 do {
-                    guard try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: l("Open Chrona history","Abrir o histórico do Chrona")) else { return }
-                } catch { errorMessage = error.localizedDescription; return }
+                    guard
+                        try await LAContext().evaluatePolicy(
+                            .deviceOwnerAuthentication,
+                            localizedReason: l("Open Chrona history", "Abrir o histórico do Chrona"))
+                    else { return }
+                } catch {
+                    errorMessage = error.localizedDescription
+                    return
+                }
             }
             unlocked = true
             if window == nil {
                 let panel = NSWindow(contentViewController: NSHostingController(rootView: Dashboard(model: self)))
-                panel.styleMask = [.titled,.closable,.resizable,.miniaturizable,.fullSizeContentView]
+                panel.styleMask = [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView]
                 panel.title = "Chrona"
                 panel.setContentSize(NSSize(width: 1100, height: 740))
                 panel.center()
                 panel.isReleasedWhenClosed = false
                 panel.setFrameAutosaveName("ChronaDashboard")
                 window = panel
-                observers.append(NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: panel, queue: .main) { [weak self] _ in
-                    MainActor.assumeIsolated { self?.unlocked = false }
-                })
+                observers.append(
+                    NotificationCenter.default.addObserver(
+                        forName: NSWindow.willCloseNotification, object: panel, queue: .main
+                    ) { [weak self] _ in
+                        MainActor.assumeIsolated { self?.unlocked = false }
+                    })
             }
             revision += 1
             NSApp.activate(ignoringOtherApps: true)
             window?.makeKeyAndOrderFront(nil)
             #if DEBUG
-            if preview, let window, let path = ProcessInfo.processInfo.environment["CHRONA_SNAPSHOT"] {
-                try? await Task.sleep(for:.seconds(2))
-                if let view = window.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in:view.bounds) {
-                    view.cacheDisplay(in:view.bounds,to:bitmap)
-                    try? bitmap.representation(using:.png,properties:[:])?.write(to:URL(fileURLWithPath:path))
+                if preview, let window, let path = ProcessInfo.processInfo.environment["CHRONA_SNAPSHOT"] {
+                    try? await Task.sleep(for: .seconds(2))
+                    if let view = window.contentView,
+                        let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)
+                    {
+                        view.cacheDisplay(in: view.bounds, to: bitmap)
+                        try? bitmap.representation(using: .png, properties: [:])?.write(
+                            to: URL(fileURLWithPath: path))
+                    }
+                    NSApp.terminate(nil)
                 }
-                NSApp.terminate(nil)
-            }
             #endif
         }
     }

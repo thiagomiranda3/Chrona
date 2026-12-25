@@ -35,19 +35,26 @@ public struct Report: Sendable {
     public var journeys: [String: Journey] = [:]
     public var weekends = DayGroup()
     public var weekdays = DayGroup()
+    public var edges: [String: [String: Int]] = [:]
+    public var categoryHours: [Int: [String: Double]] = [:]
     public var transitions: [String: Int] = [:]
     public var switches = 0
     public var returns = 0
     public var interruptions = 0
     public var focus: [DateInterval] = []
-    public var histogram = [0,0,0,0,0]
+    public var histogram = [0, 0, 0, 0, 0]
     public var focusSeconds: Double { focus.reduce(0) { $0 + $1.duration } }
     public var longest: Double { journeys.values.map(\.longest).max() ?? 0 }
-    public var span: Double { guard let first = sessions.first, let last = sessions.last else { return 0 }; return last.end.timeIntervalSince(first.start) }
+    public var span: Double {
+        guard let first = sessions.first, let last = sessions.last else { return 0 }
+        return last.end.timeIntervalSince(first.start)
+    }
     public var peak: Int? { hourly.max { $0.value < $1.value }?.key }
 
-    public init(_ archive: Archive, in interval: DateInterval? = nil, calendar cal: Calendar = .current,
-                workdays: Set<Int> = [2,3,4,5,6], focusMinutes: Int = 25, asOf: Date = .now) {
+    public init(
+        _ archive: Archive, in interval: DateInterval? = nil, calendar cal: Calendar = .current,
+        workdays: Set<Int> = [2, 3, 4, 5, 6], focusMinutes: Int = 25, asOf: Date = .now
+    ) {
         let info = Dictionary(uniqueKeysWithValues: archive.apps.map { ($0.id, $0) })
         var context = ""
         var block: DateInterval?
@@ -68,17 +75,22 @@ public struct Report: Sendable {
             ratings[app.rating, default: 0] += seconds
             projects[s.project, default: 0] += seconds
             if !s.domain.isEmpty { domains[s.domain, default: 0] += seconds }
-            for t in Set(app.tags.split(separator: ",").map({ $0.trimmingCharacters(in: .whitespaces) })) where !t.isEmpty {
+            for t in Set(app.tags.split(separator: ",").map({ $0.trimmingCharacters(in: .whitespaces) }))
+            where !t.isEmpty {
                 tags[t, default: 0] += seconds
             }
-            histogram[[10.0,60,300,1500].firstIndex(where: { seconds < $0 }) ?? 4] += 1
+            histogram[[10.0, 60, 300, 1500].firstIndex(where: { seconds < $0 }) ?? 4] += 1
             let group = app.groupName.isEmpty ? app.id : app.groupName
             if let previous = sessions.last, s.start.timeIntervalSince(previous.end) < 1 {
                 if previous.app != s.app {
                     switches += 1
+                    edges[previous.app, default: [:]][s.app, default: 0] += 1
                     transitions[(info[previous.app]?.name ?? previous.app) + " → " + app.name, default: 0] += 1
-                    if sessions.count >= 2 && sessions[sessions.count-2].app == s.app &&
-                       previous.start.timeIntervalSince(sessions[sessions.count-2].end) < 1 { returns += 1 }
+                    if sessions.count >= 2 && sessions[sessions.count - 2].app == s.app
+                        && previous.start.timeIntervalSince(sessions[sessions.count - 2].end) < 1
+                    {
+                        returns += 1
+                    }
                 }
                 if group != context { interruptions += 1 }
             }
@@ -104,6 +116,7 @@ public struct Report: Sendable {
                 let isNewDay = daily[day] == nil
                 daily[day, default: 0] += length
                 hourly[hour, default: 0] += length
+                categoryHours[hour, default: [:]][app.category, default: 0] += length
                 heat[day, default: [:]][hour, default: 0] += length
                 if workdays.contains(cal.component(.weekday, from: cursor)) {
                     weekdays.seconds += length
@@ -114,7 +127,8 @@ public struct Report: Sendable {
                     weekends.apps[s.app, default: 0] += length
                     if isNewDay { weekends.days += 1 }
                 }
-                let distance = cal.dateComponents([.day], from: cal.startOfDay(for: journey.last), to: day).day ?? 0
+                let distance =
+                    cal.dateComponents([.day], from: cal.startOfDay(for: journey.last), to: day).day ?? 0
                 if distance > 0 { journey.days += 1 }
                 if distance > 1 {
                     journey.gaps.append(cursor)
@@ -123,20 +137,26 @@ public struct Report: Sendable {
                 journey.last = max(cursor, next.addingTimeInterval(-0.0001))
                 cursor = next
             }
-            journey.daysSinceUse = max(0, cal.dateComponents([.day], from: cal.startOfDay(for: journey.last), to: cal.startOfDay(for: asOf)).day ?? 0)
+            journey.daysSinceUse = max(
+                0,
+                cal.dateComponents([.day], from: cal.startOfDay(for: journey.last), to: cal.startOfDay(for: asOf))
+                    .day ?? 0)
             journeys[s.app] = journey
         }
         saveBlock(block, &focus)
-        if total > 0 { weekdays.share = weekdays.seconds / total; weekends.share = weekends.seconds / total }
+        if total > 0 {
+            weekdays.share = weekdays.seconds / total
+            weekends.share = weekends.seconds / total
+        }
         for id in journeys.keys { journeys[id]?.last.addTimeInterval(0.0001) }
     }
 }
 
-public extension Double {
-    var elapsed: String {
+extension Double {
+    public var elapsed: String {
         let n = Int(max(0, self))
         if n < 60 { return "\(n)s" }
         if n < 3600 { return "\(n / 60)m \(n % 60)s" }
-        return String(format: "%dh %02dm", n/3600, (n/60)%60)
+        return String(format: "%dh %02dm", n / 3600, (n / 60) % 60)
     }
 }
