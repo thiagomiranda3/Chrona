@@ -2,23 +2,6 @@ import Charts
 import ChronaCore
 import SwiftUI
 
-let palette: [Color] = [.teal, .indigo, .orange, .blue, .pink, .green, .purple, .cyan, .yellow, .mint]
-func panel<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-    VStack(alignment: .leading, spacing: 14) {
-        Text(title).font(.headline)
-        content()
-    }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background, in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(.quaternary))
-}
-func stat(_ name: String, _ value: String, _ icon: String) -> some View {
-    VStack(alignment: .leading, spacing: 10) {
-        Label(name, systemImage: icon).foregroundStyle(.secondary).lineLimit(1)
-        Text(value).font(.system(size: 26, weight: .semibold, design: .rounded)).monospacedDigit()
-            .minimumScaleFactor(0.6).lineLimit(1)
-    }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(
-        .background, in: RoundedRectangle(cornerRadius: 14))
-}
 func ranking(_ map: [String: Double]) -> [(key: String, value: Double)] {
     map.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }
 }
@@ -35,55 +18,16 @@ extension Dashboard {
                         if model.apps[item.key] != nil {
                             AppBadge(id: item.key, model: model)
                         } else {
-                            Text(item.key.isEmpty ? "—" : item.key).lineLimit(1)
+                            Text(item.key.isEmpty ? "—" : categoryName(item.key)).lineLimit(1)
                         }
                         Spacer()
-                        ProgressView(value: item.value, total: max(1, top.first?.value ?? 1)).tint(.teal).frame(
-                            maxWidth: 120)
+                        Track(
+                            ratio: item.value / max(0.001, top.first?.value ?? 1),
+                            color: shade(model.apps[item.key]?.category ?? item.key)
+                        ).frame(maxWidth: 120)
                         Text(item.value.elapsed).monospacedDigit().frame(width: 85, alignment: .trailing)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain)
-            }
-        }
-    }
-    var overview: some View {
-        Group {
-            HStack {
-                stat(l("Active time", "Tempo ativo"), data.total.elapsed, "clock")
-                stat(l("Focus", "Concentração"), data.focusSeconds.elapsed, "scope")
-                stat(l("Switches", "Trocas"), "\(data.switches)", "arrow.left.arrow.right")
-                stat(l("Apps", "Apps"), "\(data.apps.count)", "square.stack")
-            }
-            if data.sessions.isEmpty && !loading {
-                ContentUnavailableView(
-                    l("No activity in this period", "Sem atividade neste período"), systemImage: "clock",
-                    description: Text(
-                        l(
-                            "Use another app and return here. Chrona excludes itself.",
-                            "Use outro aplicativo e volte. O Chrona se exclui da contagem.")))
-            } else {
-                panel(l("Activity · minutes", "Atividade · minutos")) {
-                    if period == .day {
-                        Chart(Array(0..<24), id: \.self) { hour in
-                            BarMark(x: .value("Hour", hour), y: .value("Minutes", (data.hourly[hour] ?? 0) / 60))
-                                .foregroundStyle(.teal.gradient).cornerRadius(4)
-                        }.frame(height: 165)
-                    } else {
-                        trends
-                    }
-                }
-                HStack(alignment: .top, spacing: 16) {
-                    panel(l("Top applications", "Aplicativos principais")) { bars(data.apps, limit: 7) }
-                    panel(Page.categories.title) { donut }
-                }
-                HStack {
-                    stat(l("Longest visit", "Maior sessão"), data.longest.elapsed, "timer")
-                    stat(
-                        l("Average visit", "Sessão média"),
-                        (data.total / Double(max(1, data.sessions.count))).elapsed, "hourglass")
-                    stat(l("Active days", "Dias ativos"), "\(data.daily.count)", "calendar")
-                }
-                comparison
             }
         }
     }
@@ -92,87 +36,154 @@ extension Dashboard {
             let y = (data.daily[day] ?? 0) / 60
             AreaMark(x: .value("Day", day), y: .value("Minutes", y)).foregroundStyle(
                 .linearGradient(
-                    colors: [.teal.opacity(0.4), .teal.opacity(0.03)], startPoint: .top, endPoint: .bottom))
-            LineMark(x: .value("Day", day), y: .value("Minutes", y)).foregroundStyle(.teal).symbol(.circle)
+                    colors: [Color.wave.opacity(0.4), Color.wave.opacity(0.03)], startPoint: .top,
+                    endPoint: .bottom))
+            LineMark(x: .value("Day", day), y: .value("Minutes", y)).foregroundStyle(Color.wave).symbol(.circle)
         }.frame(height: 165)
     }
     var donut: some View {
-        VStack {
-            Chart(ranking(data.categories), id: \.key) { item in
-                SectorMark(angle: .value("Duration", item.value), innerRadius: .ratio(0.68), angularInset: 1.4)
-                    .cornerRadius(3).foregroundStyle(by: .value("Category", item.key))
-            }.chartLegend(position: .trailing).frame(height: 160)
-            bars(data.categories, limit: 4)
+        HStack(spacing: 32) {
+            CategoryRing(report: data, filter: $filter).frame(maxWidth: 380)
+            bars(data.categories)
+        }
+    }
+    var matchingApps: [AppInfo] {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        return model.apps.values.filter { app in
+            if !query.isEmpty {
+                return [app.name, app.id, categoryName(app.category), app.tags].contains {
+                    $0.localizedCaseInsensitiveContains(query)
+                }
+            }
+            return showUnused || data.apps[app.id] != nil
+        }.sorted {
+            let a = data.apps[$0.id, default: 0]
+            let b = data.apps[$1.id, default: 0]
+            return a == b ? $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending : a > b
         }
     }
     var applications: some View {
-        panel(l("Select an app to edit its rules", "Selecione um app para editar as regras")) {
-            ForEach(
-                model.apps.values.sorted { data.apps[$0.id, default: 0] > data.apps[$1.id, default: 0] }, id: \.id
-            ) { app in
+        VStack(alignment: .leading, spacing: 13) {
+            HStack(spacing: 12) {
                 HStack {
-                    Button {
-                        editing = app
-                    } label: {
-                        AppBadge(id: app.id, model: model)
-                    }.buttonStyle(.plain)
-                    if app.ignored { Image(systemName: "eye.slash") }
-                    Text(app.category).foregroundStyle(.secondary)
-                    Spacer()
-                    Text(data.apps[app.id, default: 0].elapsed).monospacedDigit()
-                    Button {
-                        filter = app.id
-                        page = .overview
-                    } label: {
-                        Image(systemName: "chart.bar")
+                    Image(systemName: "magnifyingglass").foregroundStyle(Color.quiet)
+                    TextField(l("Find an app, category or tag", "Buscar app, categoria ou tag"), text: $search)
+                        .textFieldStyle(.plain)
+                    if !search.isEmpty {
+                        Button {
+                            search = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(Color.faint)
+                        }.buttonStyle(.plain)
                     }
-                    Button {
-                        editing = app
-                    } label: {
-                        Image(systemName: "slider.horizontal.3")
-                    }
-                }.help(app.id)
-                Divider()
+                }.padding(.horizontal, 12).frame(height: 34).background(
+                    Color.page, in: RoundedRectangle(cornerRadius: 9))
+                Toggle(l("Include unused", "Incluir sem uso"), isOn: $showUnused).toggleStyle(.switch).controlSize(
+                    .small)
             }
-        }
+            HStack {
+                Text(l("Application", "Aplicativo")).frame(maxWidth: .infinity, alignment: .leading)
+                Text(l("Category", "Categoria")).frame(width: 142, alignment: .leading)
+                Text(l("Usage share", "Participação")).frame(width: 118, alignment: .leading)
+                Text(l("Time", "Tempo")).frame(width: 72, alignment: .trailing)
+                Spacer().frame(width: 68)
+            }.padding(.horizontal, 10).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.faint)
+            let matches = matchingApps
+            if matches.isEmpty {
+                ContentUnavailableView(
+                    l("No matching apps", "Nenhum app encontrado"), systemImage: "magnifyingglass")
+            }
+            ForEach(matches) { app in
+                appRow(app)
+            }
+        }.padding(18).surface()
+    }
+    func appRow(_ app: AppInfo) -> some View {
+        let seconds = data.apps[app.id, default: 0]
+        let hue = shade(app.category)
+        return HStack {
+            Button {
+                editing = app
+            } label: {
+                HStack(spacing: 9) {
+                    AppGlyph(id: app.id, model: model, size: 31)
+                    Text(app.name).fontWeight(.medium).lineLimit(1)
+                    if app.ignored { Image(systemName: "eye.slash").foregroundStyle(Color.faint) }
+                    Spacer(minLength: 0)
+                }.frame(maxWidth: .infinity)
+            }.buttonStyle(.plain)
+            HStack(spacing: 6) {
+                Circle().fill(hue).frame(width: 7, height: 7)
+                Text(categoryName(app.category)).lineLimit(1).font(.system(size: 12))
+            }.frame(width: 142, alignment: .leading)
+            Track(ratio: seconds / max(data.total, 0.001), color: hue).frame(width: 118)
+            Text(seconds.elapsed).monospacedDigit().frame(width: 72, alignment: .trailing)
+            HStack(spacing: 6) {
+                Button {
+                    filter = app.id
+                    page = .overview
+                } label: {
+                    Image(systemName: "chart.bar").frame(width: 29, height: 29)
+                }
+                .help(l("Explore usage", "Explorar uso"))
+                Button {
+                    editing = app
+                } label: {
+                    Image(systemName: "slider.horizontal.3").frame(width: 29, height: 29)
+                }
+                .help(l("Edit rules", "Editar regras"))
+            }.frame(width: 68).buttonStyle(HoverButton()).foregroundStyle(Color.quiet)
+        }.padding(.horizontal, 10).help(app.id)
     }
     var journey: some View {
         Group {
             Text(
                 l(
-                    "First and last recorded use within the selected dates. A return follows at least one full day away.",
-                    "Primeiro e último uso no período. Um retorno ocorre após pelo menos um dia inteiro sem uso.")
-            ).foregroundStyle(.secondary)
+                    "Return dates follow at least one whole day away from the app.",
+                    "Um retorno indica pelo menos um dia inteiro sem usar o app.")
+            ).foregroundStyle(Color.quiet)
             ForEach(ranking(data.apps), id: \.key) { item in
                 if let j = data.journeys[item.key] {
-                    panel(model.apps[item.key]?.name ?? item.key) {
+                    VStack(alignment: .leading, spacing: 15) {
                         HStack {
-                            Text(j.first.formatted())
-                            Image(systemName: "arrow.right")
-                            Text(j.last.formatted())
+                            AppGlyph(id: item.key, model: model, size: 30)
+                            Text(model.apps[item.key]?.name ?? item.key).sectionTitle()
+                            Text(j.seconds.elapsed).foregroundStyle(Color.quiet).monospacedDigit()
                             Spacer()
-                            Text(j.seconds.elapsed).bold()
                             Button(l("Explore", "Explorar")) {
                                 filter = item.key
                                 page = .overview
-                            }
+                            }.buttonStyle(.plain).foregroundStyle(Color.sea)
                         }
-                        HStack(spacing: 18) {
-                            Text("\(j.days) " + l("active days", "dias ativos"))
-                            Text("\(j.visits) " + l("visits", "sessões"))
-                            Text("\(j.gaps.count) " + l("returns", "retornos"))
-                            Text(l("Longest gap", "Maior pausa") + " · \(j.longestAbsence)d")
-                            Text(l("Last used", "Último uso") + " · \(j.daysSinceUse)d")
-                        }.foregroundStyle(.secondary)
+                        HStack(spacing: 10) {
+                            Text(displayDate(j.first))
+                            Circle().fill(Color.sea).frame(width: 7, height: 7)
+                            Rectangle().fill(Color.sea.opacity(0.38)).frame(height: 2)
+                            Circle().fill(Color.sea).frame(width: 7, height: 7)
+                            Text(displayDate(j.last))
+                        }.font(.system(size: 12, weight: .medium)).foregroundStyle(Color.quiet)
+                        HStack {
+                            fact(l("Active days", "Dias ativos"), String(j.days))
+                            fact(l("Sessions", "Sessões"), String(j.visits))
+                            fact(l("Returns", "Retornos"), String(j.gaps.count))
+                            fact(l("Longest gap", "Maior pausa"), "\(j.longestAbsence)d")
+                            fact(l("Days since use", "Dias sem uso"), String(j.daysSinceUse))
+                        }
                         if !j.gaps.isEmpty {
                             DisclosureGroup(l("Return dates", "Datas de retorno")) {
                                 ForEach(j.gaps, id: \.self) { Text($0.formatted()) }
                             }
                         }
-                    }
+                    }.padding(20).surface()
                 }
             }
         }
+    }
+    func fact(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).foregroundStyle(Color.faint).font(.system(size: 11))
+            Text(value).font(.system(size: 17, weight: .semibold, design: .rounded))
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
     func dayGroup(_ title: String, _ group: DayGroup) -> some View {
         let dayCount: String = String(group.days) + l(" days", " dias")
@@ -215,7 +226,7 @@ extension Dashboard {
                 }
             }
             panel(l("Categories by hour · minutes", "Categorias por hora · minutos")) { CategoryHours(data: data) }
-            panel("Tags") { bars(data.tags) }
+            if !data.tags.isEmpty { panel("Tags") { bars(data.tags) } }
             panel(l("Productivity", "Produtividade")) { bars(data.ratings, selectable: false) }
             if !data.domains.isEmpty { panel(l("Domains", "Domínios")) { bars(data.domains, selectable: false) } }
         }
@@ -224,7 +235,13 @@ extension Dashboard {
         Group {
             panel(l("Activity calendar", "Calendário de atividade")) {
                 HStack {
-                    Text(String(Calendar.current.component(.year, from: anchor)))
+                    Text(String(Calendar.current.component(.year, from: anchor))).font(.title3.bold())
+                    Text(l("Less", "Menos")).font(.caption).foregroundStyle(Color.quiet)
+                    ForEach(1...5, id: \.self) { n in
+                        RoundedRectangle(cornerRadius: 2).fill(Color.wave.opacity(Double(n) / 5)).frame(
+                            width: 11, height: 11)
+                    }
+                    Text(l("More", "Mais")).font(.caption).foregroundStyle(Color.quiet)
                     Spacer()
                     if period != .year { Button(l("Show full year", "Mostrar ano inteiro")) { period = .year } }
                 }
@@ -244,13 +261,15 @@ extension Dashboard {
                 let peak = data.heat.values.flatMap { $0.values }.max() ?? 1
                 ForEach(data.daily.keys.sorted(by: >), id: \.self) { day in
                     HStack(spacing: 3) {
-                        Text(day.formatted(date: .abbreviated, time: .omitted)).frame(
+                        Text(day.formatted(.dateTime.locale(uiLocale).day().month(.abbreviated).year())).frame(
                             width: 108, alignment: .leading)
                         ForEach(0..<24, id: \.self) { hour in
                             let seconds = data.heat[day]?[hour] ?? 0
-                            RoundedRectangle(cornerRadius: 3).fill(.teal.opacity(0.07 + 0.93 * seconds / peak))
-                                .frame(height: 18)
-                                .help("\(hour)h · " + seconds.elapsed)
+                            RoundedRectangle(cornerRadius: 3).fill(
+                                Color.wave.opacity(0.07 + 0.93 * seconds / peak)
+                            )
+                            .frame(height: 18)
+                            .help("\(hour)h · " + seconds.elapsed)
                         }
                     }.onTapGesture {
                         anchor = day
@@ -274,11 +293,22 @@ extension Dashboard {
                         "Consecutive sessions in one app or focus group, at least ",
                         "Sessões consecutivas no mesmo app ou grupo, mínimo de ") + "\(model.focus) min"
                 ).foregroundStyle(.secondary)
-                ForEach(data.focus, id: \.start) { item in
+                if data.focus.isEmpty {
+                    Text(l("No blocks yet in this period.", "Ainda não há blocos neste período.")).foregroundStyle(
+                        Color.faint)
+                }
+                if data.focus.count > 30 {
+                    Text(l("Showing the 30 most recent blocks", "Exibindo os 30 blocos mais recentes")).font(
+                        .caption
+                    ).foregroundStyle(Color.faint)
+                }
+                let longestFocus = max(1, data.focus.map(\.duration).max() ?? 0)
+                ForEach(data.focus.suffix(30), id: \.start) { item in
                     HStack {
-                        Text(item.start.formatted())
+                        Text(displayDate(item.start))
                         Spacer()
-                        Text(item.duration.elapsed)
+                        Track(ratio: item.duration / longestFocus, color: .lilac).frame(maxWidth: 260)
+                        Text(item.duration.elapsed).monospacedDigit().frame(width: 88, alignment: .trailing)
                     }
                 }
             }
@@ -287,16 +317,18 @@ extension Dashboard {
                     TransitionFlow(data: data, model: model)
                 }
             }
-            panel(l("Most frequent switches", "Trocas frequentes")) {
-                Chart(data.transitions.sorted { $0.value > $1.value }.prefix(8), id: \.key) { entry in
-                    BarMark(x: .value("Count", entry.value), y: .value("Transition", entry.key)).foregroundStyle(
-                        .teal.gradient)
-                }.frame(height: 160)
-                ForEach(data.transitions.sorted { $0.value > $1.value }.prefix(15), id: \.key) { item in
-                    HStack {
-                        Text(item.key)
-                        Spacer()
-                        Text("\(item.value)")
+            if !data.transitions.isEmpty {
+                panel(l("Most frequent switches", "Trocas frequentes")) {
+                    Chart(data.transitions.sorted { $0.value > $1.value }.prefix(8), id: \.key) { entry in
+                        BarMark(x: .value("Count", entry.value), y: .value("Transition", entry.key))
+                            .foregroundStyle(Color.wave.gradient)
+                    }.frame(height: 160)
+                    ForEach(data.transitions.sorted { $0.value > $1.value }.prefix(15), id: \.key) { item in
+                        HStack {
+                            Text(categoryName(item.key))
+                            Spacer()
+                            Text("\(item.value)")
+                        }
                     }
                 }
             }
@@ -305,7 +337,7 @@ extension Dashboard {
                     BarMark(
                         x: .value("Range", ["<10s", "10–59s", "1–5m", "5–25m", "25m+"][n]),
                         y: .value("Count", data.histogram[n])
-                    ).foregroundStyle(.teal)
+                    ).foregroundStyle(Color.wave)
                 }.frame(height: 140)
             }
         }
@@ -324,7 +356,7 @@ extension Dashboard {
                 ForEach(ranking(data.categories), id: \.key) { item in
                     let old = prior.categories[item.key, default: 0]
                     HStack {
-                        Text(item.key)
+                        Text(categoryName(item.key))
                         Spacer()
                         Text(old.elapsed + " → " + item.value.elapsed)
                         if old > 0 {
@@ -381,8 +413,11 @@ struct Tiles: View {
         func split(_ rows: ArraySlice<(key: String, value: Double)>, _ rect: CGRect) {
             guard let first = rows.first else { return }
             if rows.count == 1 {
-                let index = Int(model.apps[first.key]?.color ?? "") ?? result.count
-                result.append(Tile(id: first.key, rect: rect, color: palette[max(0, index) % palette.count]))
+                let index = Int(model.apps[first.key]?.color ?? "")
+                let hue =
+                    index.map { palette[max(0, $0) % palette.count] }
+                    ?? shade(model.apps[first.key]?.category ?? "")
+                result.append(Tile(id: first.key, rect: rect, color: hue))
                 return
             }
             let sum = rows.reduce(0) { $0 + $1.value }
@@ -413,7 +448,8 @@ struct Tiles: View {
                     RoundedRectangle(cornerRadius: 8).fill(tile.color.opacity(0.35))
                         .overlay {
                             if tile.rect.width > 65 && tile.rect.height > 42 {
-                                VStack {
+                                VStack(spacing: 6) {
+                                    if tile.rect.height > 95 { AppGlyph(id: tile.id, model: model, size: 32) }
                                     Text(name).bold().lineLimit(1)
                                     Text(duration).font(.caption)
                                 }.padding(4)
@@ -438,21 +474,32 @@ struct YearGrid: View {
         let start = cal.dateInterval(of: .weekOfYear, for: bounds.start)!.start
         let peak = daily.values.max() ?? 1
         let count = (cal.dateComponents([.day], from: start, to: bounds.end).day! + 6) / 7
-        HStack(spacing: 2) {
-            ForEach(0..<count, id: \.self) { column in
-                VStack(spacing: 2) {
-                    ForEach(0..<7, id: \.self) { row in
-                        let day = cal.date(byAdding: .day, value: column * 7 + row, to: start)!
-                        let seconds = daily[day, default: 0]
-                        let valid = day >= bounds.start && day < bounds.end
-                        Button {
-                            choose(day)
-                        } label: {
-                            RoundedRectangle(cornerRadius: 2).fill(
-                                .teal.opacity(valid ? 0.09 + 0.9 * seconds / peak : 0)
-                            ).aspectRatio(1, contentMode: .fit)
-                        }.buttonStyle(.plain).disabled(!valid)
-                            .help(day.formatted(date: .abbreviated, time: .omitted) + " · " + seconds.elapsed)
+        VStack(spacing: 6) {
+            HStack(spacing: 0) {
+                ForEach(0..<12, id: \.self) { i in
+                    let month = cal.date(byAdding: .month, value: i, to: bounds.start)!
+                    Text(month.formatted(.dateTime.locale(uiLocale).month(.abbreviated))).font(.caption)
+                        .foregroundStyle(Color.quiet).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            HStack(spacing: 2) {
+                ForEach(0..<count, id: \.self) { column in
+                    VStack(spacing: 2) {
+                        ForEach(0..<7, id: \.self) { row in
+                            let day = cal.date(byAdding: .day, value: column * 7 + row, to: start)!
+                            let seconds = daily[day, default: 0]
+                            let valid = day >= bounds.start && day < bounds.end
+                            Button {
+                                choose(day)
+                            } label: {
+                                RoundedRectangle(cornerRadius: 2).fill(
+                                    Color.wave.opacity(valid ? 0.09 + 0.9 * seconds / peak : 0)
+                                ).aspectRatio(1, contentMode: .fit)
+                            }.buttonStyle(.plain).disabled(!valid)
+                                .help(
+                                    day.formatted(.dateTime.locale(uiLocale).day().month(.abbreviated).year())
+                                        + " · " + seconds.elapsed)
+                        }
                     }
                 }
             }
@@ -480,7 +527,7 @@ struct CategoryHours: View {
     var body: some View {
         Chart(points) { p in
             BarMark(x: .value("Hour", p.hour), y: .value("Minutes", p.minutes))
-                .foregroundStyle(by: .value("Category", p.category))
+                .foregroundStyle(shade(p.category))
         }.chartXScale(domain: 0...23).frame(height: 225)
     }
 }

@@ -7,6 +7,8 @@ import UserNotifications
 
 struct SettingsView: View {
     @ObservedObject var model: Monitor
+    @AppStorage("appearance") var appearance = "auto"
+    @AppStorage("language") var language = "auto"
     @AppStorage("idleMinutes") var idle = 3
     @AppStorage("label") var label = 0
     @AppStorage("retention") var retention = 0
@@ -21,173 +23,214 @@ struct SettingsView: View {
     @AppStorage("web") var web = false
     @AppStorage("excludedHosts") var excludedHosts = ""
     @AppStorage("editor") var editor = false
+    @State private var tab = 0
     @State var login = SMAppService.mainApp.status == .enabled
     @State var confirm = false
     @State var pending: Archive?
     @State var password = ""
     @State var transferring = false
     var body: some View {
-        Form {
-            Section(l("Collection", "Coleta")) {
-                Toggle(l("Start at login", "Iniciar com o Mac"), isOn: $login).onChange(of: login) {
-                    model.attempt {
-                        if login {
-                            try SMAppService.mainApp.register()
-                        } else {
-                            try SMAppService.mainApp.unregister()
+        VStack(spacing: 0) {
+            Picker("", selection: $tab) {
+                Text(l("General", "Geral")).tag(0)
+                Text(l("Schedule", "Horários")).tag(1)
+                Text(l("Privacy", "Privacidade")).tag(2)
+                Text(l("Integrations", "Integrações")).tag(3)
+                Text(l("Data", "Dados")).tag(4)
+            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 600).padding(.bottom, 6)
+            Form {
+                if tab == 0 {
+                    Section(l("Appearance", "Aparência")) {
+                        Picker(l("Theme", "Tema"), selection: $appearance) {
+                            Text(l("System", "Sistema")).tag("auto")
+                            Text(l("Light", "Claro")).tag("light")
+                            Text(l("Dark", "Escuro")).tag("dark")
+                        }.pickerStyle(.segmented)
+                        Picker(l("Language", "Idioma"), selection: $language) {
+                            Text(l("System", "Sistema")).tag("auto")
+                            Text("Português (Brasil)").tag("pt-BR")
+                            Text("English").tag("en")
+                        }.onChange(of: language) { model.revision += 1 }
+                    }
+                    Section(l("Collection", "Coleta")) {
+                        Toggle(l("Start at login", "Iniciar com o Mac"), isOn: $login).onChange(of: login) {
+                            model.attempt {
+                                if login {
+                                    try SMAppService.mainApp.register()
+                                } else {
+                                    try SMAppService.mainApp.unregister()
+                                }
+                            }
                         }
-                    }
-                }
-                Picker(l("Menu bar", "Barra de menu"), selection: $label) {
-                    Text(l("Icon", "Ícone")).tag(0)
-                    Text("Total").tag(1)
-                    Text(l("Session", "Sessão")).tag(2)
-                    Text(l("Focus share", "Foco (%)")).tag(3)
-                }
-                Stepper(l("Idle timeout", "Inatividade") + " · \(idle) min", value: $idle, in: 1...180).onChange(
-                    of: idle
-                ) { model.sample() }
-                Stepper(
-                    l("Focus threshold", "Bloco de foco") + " · \(model.focus) min", value: $model.focus,
-                    in: 1...240
-                )
-                .onChange(of: model.focus) {
-                    model.attempt {
-                        try model.store.set("focus", model.focus)
-                        model.revision += 1
-                    }
-                }
-                Toggle(
-                    l("Notify when a goal or limit is reached", "Avisar ao atingir meta ou limite"), isOn: $notices
-                ).onChange(of: notices) {
-                    if notices {
-                        Task {
-                            notices =
-                                (try? await UNUserNotificationCenter.current().requestAuthorization(options: [
-                                    .alert
-                                ])) == true
+                        Picker(l("Menu bar", "Barra de menu"), selection: $label) {
+                            Text(l("Icon", "Ícone")).tag(0)
+                            Text("Total").tag(1)
+                            Text(l("Session", "Sessão")).tag(2)
+                            Text(l("Focus share", "Foco (%)")).tag(3)
                         }
-                    }
-                }
-            }
-            if notices {
-                Section(l("Reminders", "Lembretes")) {
-                    Toggle(l("Weekly recap", "Resumo semanal"), isOn: $weekly)
-                    Picker(l("Breaks during work hours", "Pausas no expediente"), selection: $breaks) {
-                        Text(l("Off", "Desativado")).tag(0)
-                        ForEach([25, 45, 60, 90, 120], id: \.self) { Text("\($0) min").tag($0) }
-                    }
-                }
-            }
-            Section(l("Work schedule", "Expediente")) {
-                HStack {
-                    ForEach(1...7, id: \.self) { day in
-                        Toggle(
-                            Calendar.current.shortWeekdaySymbols[day - 1],
-                            isOn: Binding(
-                                get: { model.workdays.contains(day) },
-                                set: { value in
-                                    if value { model.workdays.insert(day) } else { model.workdays.remove(day) }
-                                    model.attempt {
-                                        try model.store.set("workdays", model.workdays)
-                                        model.revision += 1
-                                    }
-                                })
-                        ).toggleStyle(.button)
-                    }
-                }
-                Stepper(l("Start", "Início") + " · \(startHour)h", value: $startHour, in: 0...23)
-                Stepper(l("End", "Fim") + " · \(endHour)h", value: $endHour, in: 1...24)
-            }
-            privacy
-            Section(l("Optional integrations", "Integrações opcionais")) {
-                Toggle(
-                    l(
-                        "Track active domains in Chrome, Edge and Brave",
-                        "Registrar domínios ativos no Chrome, Edge e Brave"), isOn: $web
-                )
-                .onChange(of: web) { model.sample() }
-                if web {
-                    Text(
-                        l(
-                            "Automation permission required. Only normal windows are eligible. Samples every five seconds.",
-                            "Requer Automação. Só janelas normais são elegíveis. Verificação a cada cinco segundos."
+                        Stepper(l("Idle timeout", "Inatividade") + " · \(idle) min", value: $idle, in: 1...180)
+                            .onChange(
+                                of: idle
+                            ) { model.sample() }
+                        Stepper(
+                            l("Focus threshold", "Bloco de foco") + " · \(model.focus) min", value: $model.focus,
+                            in: 1...240
                         )
-                    ).font(.caption)
-                    TextField(
-                        l("Excluded domains", "Domínios excluídos"), text: $excludedHosts,
-                        prompt: Text("example.org, example.com"))
-                }
-                Toggle(
-                    l("Match IDE window titles to project names", "Associar títulos da IDE a projetos"),
-                    isOn: $editor
-                )
-                .onChange(of: editor) {
-                    if editor && !AXIsProcessTrusted() {
-                        NSWorkspace.shared.open(
-                            URL(
-                                string:
-                                    "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-                            )!)
+                        .onChange(of: model.focus) {
+                            model.attempt {
+                                try model.store.set("focus", model.focus)
+                                model.revision += 1
+                            }
+                        }
+                        Toggle(
+                            l("Notify when a goal or limit is reached", "Avisar ao atingir meta ou limite"),
+                            isOn: $notices
+                        ).onChange(of: notices) {
+                            if notices {
+                                Task {
+                                    notices =
+                                        (try? await UNUserNotificationCenter.current().requestAuthorization(
+                                            options: [
+                                                .alert
+                                            ])) == true
+                                }
+                            }
+                        }
                     }
-                    model.sample()
                 }
-                Text(
-                    l(
-                        "Xcode, VS Code, Cursor and JetBrains. Requires Accessibility. Titles are never saved.",
-                        "Xcode, VS Code, Cursor e JetBrains. Requer Acessibilidade. Títulos não são salvos.")
-                ).font(.caption)
-            }
-            Section(l("Data", "Dados")) {
-                Picker(l("Keep history", "Manter histórico"), selection: $retention) {
-                    Text(l("Forever", "Sempre")).tag(0)
-                    ForEach([30, 90, 180, 365], id: \.self) { Text("\($0) " + l("days", "dias")).tag($0) }
+                if tab == 1 {
+                    if notices {
+                        Section(l("Reminders", "Lembretes")) {
+                            Toggle(l("Weekly recap", "Resumo semanal"), isOn: $weekly)
+                            Picker(l("Breaks during work hours", "Pausas no expediente"), selection: $breaks) {
+                                Text(l("Off", "Desativado")).tag(0)
+                                ForEach([25, 45, 60, 90, 120], id: \.self) { Text("\($0) min").tag($0) }
+                            }
+                        }
+                    }
+                    Section(l("Work schedule", "Expediente")) {
+                        HStack {
+                            ForEach(1...7, id: \.self) { day in
+                                Toggle(
+                                    uiLocale.calendar.shortWeekdaySymbols[day - 1],
+                                    isOn: Binding(
+                                        get: { model.workdays.contains(day) },
+                                        set: { value in
+                                            if value {
+                                                model.workdays.insert(day)
+                                            } else {
+                                                model.workdays.remove(day)
+                                            }
+                                            model.attempt {
+                                                try model.store.set("workdays", model.workdays)
+                                                model.revision += 1
+                                            }
+                                        })
+                                ).toggleStyle(.button)
+                            }
+                        }
+                        Stepper(l("Start", "Início") + " · \(startHour)h", value: $startHour, in: 0...23)
+                        Stepper(l("End", "Fim") + " · \(endHour)h", value: $endHour, in: 1...24)
+                    }
                 }
-                Text(
-                    l(
-                        "Daily cleanup deletes older sessions. Enter a password to encrypt or restore a backup. Blank creates a plain JSON file.",
-                        "A limpeza diária apaga sessões antigas. Use uma senha para criptografar ou restaurar o backup. Em branco gera JSON sem criptografia."
+                if tab == 2 { privacy }
+                if tab == 3 {
+                    Section(l("Optional integrations", "Integrações opcionais")) {
+                        Toggle(
+                            l(
+                                "Track active domains in Chrome, Edge and Brave",
+                                "Registrar domínios ativos no Chrome, Edge e Brave"), isOn: $web
+                        )
+                        .onChange(of: web) { model.sample() }
+                        if web {
+                            Text(
+                                l(
+                                    "Automation permission required. Only normal windows are eligible. Samples every five seconds.",
+                                    "Requer Automação. Só janelas normais são elegíveis. Verificação a cada cinco segundos."
+                                )
+                            ).font(.caption)
+                            TextField(
+                                l("Excluded domains", "Domínios excluídos"), text: $excludedHosts,
+                                prompt: Text("example.org, example.com"))
+                        }
+                        Toggle(
+                            l("Match IDE window titles to project names", "Associar títulos da IDE a projetos"),
+                            isOn: $editor
+                        )
+                        .onChange(of: editor) {
+                            if editor && !AXIsProcessTrusted() {
+                                NSWorkspace.shared.open(
+                                    URL(
+                                        string:
+                                            "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+                                    )!)
+                            }
+                            model.sample()
+                        }
+                        Text(
+                            l(
+                                "Xcode, VS Code, Cursor and JetBrains. Requires Accessibility. Titles are never saved.",
+                                "Xcode, VS Code, Cursor e JetBrains. Requer Acessibilidade. Títulos não são salvos."
+                            )
+                        ).font(.caption)
+                    }
+                }
+                if tab == 4 {
+                    Section(l("Data", "Dados")) {
+                        Picker(l("Keep history", "Manter histórico"), selection: $retention) {
+                            Text(l("Forever", "Sempre")).tag(0)
+                            ForEach([30, 90, 180, 365], id: \.self) { Text("\($0) " + l("days", "dias")).tag($0) }
+                        }
+                        Text(
+                            l(
+                                "Daily cleanup deletes older sessions. Enter a password to encrypt or restore a backup. Blank creates a plain JSON file.",
+                                "A limpeza diária apaga sessões antigas. Use uma senha para criptografar ou restaurar o backup. Em branco gera JSON sem criptografia."
+                            )
+                        ).font(.caption)
+                        SecureField(l("Backup password", "Senha do backup"), text: $password)
+                        HStack {
+                            Button("Backup") { backup() }.disabled(transferring)
+                            Button(l("Restore…", "Restaurar…")) { restore() }.disabled(transferring)
+                            if transferring { ProgressView().controlSize(.small) }
+                            Spacer()
+                            Button(l("Clear history…", "Apagar histórico…"), role: .destructive) {
+                                pending = Archive(apps: [], sessions: [])
+                                confirm = true
+                            }
+                        }
+                    }
+                }
+                if tab == 0 {
+                    Toggle(
+                        l("Check GitHub daily for updates", "Consultar atualizações no GitHub diariamente"),
+                        isOn: $updates
                     )
-                ).font(.caption)
-                SecureField(l("Backup password", "Senha do backup"), text: $password)
-                HStack {
-                    Button("Backup") { backup() }.disabled(transferring)
-                    Button(l("Restore…", "Restaurar…")) { restore() }.disabled(transferring)
-                    if transferring { ProgressView().controlSize(.small) }
-                    Spacer()
-                    Button(l("Clear history…", "Apagar histórico…"), role: .destructive) {
-                        pending = Archive(apps: [], sessions: [])
-                        confirm = true
-                    }
+                    .onChange(of: updates) { model.checkForUpdates() }
+                    Link(
+                        l("Project and releases", "Projeto e versões"),
+                        destination: URL(string: "https://github.com/thiagomiranda3/Chrona/releases")!)
                 }
-            }
-            Toggle(
-                l("Check GitHub daily for updates", "Consultar atualizações no GitHub diariamente"), isOn: $updates
-            )
-            .onChange(of: updates) { model.checkForUpdates() }
-            Link(
-                l("Project and releases", "Projeto e versões"),
-                destination: URL(string: "https://github.com/thiagomiranda3/Chrona/releases")!)
-        }.formStyle(.grouped)
-            .confirmationDialog(
-                l(
-                    "Replace all history, rules, goals and projects?",
-                    "Substituir todo o histórico, regras, metas e projetos?"), isPresented: $confirm
-            ) {
-                Button(l("Replace all data", "Substituir dados"), role: .destructive) {
-                    guard let pending else { return }
-                    model.stop("restore")
-                    model.attempt {
-                        try model.store.restore(pending)
-                        model.selectedProject = ""
-                        model.reload()
-                        model.revision += 1
-                    }
-                    model.sample()
-                    model.refreshToday()
-                    self.pending = nil
+            }.formStyle(.grouped).scrollContentBackground(.hidden)
+        }
+        .confirmationDialog(
+            l(
+                "Replace all history, rules, goals and projects?",
+                "Substituir todo o histórico, regras, metas e projetos?"), isPresented: $confirm
+        ) {
+            Button(l("Replace all data", "Substituir dados"), role: .destructive) {
+                guard let pending else { return }
+                model.stop("restore")
+                model.attempt {
+                    try model.store.restore(pending)
+                    model.selectedProject = ""
+                    model.reload()
+                    model.revision += 1
                 }
+                model.sample()
+                model.refreshToday()
+                self.pending = nil
             }
+        }
     }
     var privacy: some View {
         Section(l("Privacy", "Privacidade")) {

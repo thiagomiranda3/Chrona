@@ -28,6 +28,7 @@ public struct Report: Sendable {
     public var heat: [Date: [Int: Double]] = [:]
     public var apps: [String: Double] = [:]
     public var categories: [String: Double] = [:]
+    public var appCategories: [String: String] = [:]
     public var tags: [String: Double] = [:]
     public var projects: [String: Double] = [:]
     public var domains: [String: Double] = [:]
@@ -56,6 +57,7 @@ public struct Report: Sendable {
         workdays: Set<Int> = [2, 3, 4, 5, 6], focusMinutes: Int = 25, asOf: Date = .now
     ) {
         let info = Dictionary(uniqueKeysWithValues: archive.apps.map { ($0.id, $0) })
+        appCategories = info.mapValues { $0.category }
         var context = ""
         var block: DateInterval?
         func saveBlock(_ block: DateInterval?, _ focus: inout [DateInterval]) {
@@ -158,5 +160,89 @@ extension Double {
         if n < 60 { return "\(n)s" }
         if n < 3600 { return "\(n / 60)m \(n % 60)s" }
         return String(format: "%dh %02dm", n / 3600, (n / 60) % 60)
+    }
+}
+
+/// A calendar-aligned column in the overview. Keep empty columns so gaps remain visible.
+public struct TimeBin: Sendable, Identifiable {
+    public let start: Date
+    public let end: Date
+    public var id: Date { start }
+    public var values: [String: Double] = [:]
+    public var total: Double { values.values.reduce(0, +) }
+    public static func series(
+        _ data: Report, interval: DateInterval?, isDay: Bool, calendar cal: Calendar = .current
+    ) -> [TimeBin] {
+        guard let first = data.sessions.first, let last = data.sessions.last else { return [] }
+        let start: Date
+        let end: Date
+        var stride: Double = 0
+        var component: Calendar.Component = .day
+        var step = 1
+        if isDay {
+            let length = last.end.timeIntervalSince(first.start)
+            let width = [15.0, 30, 60, 120, 300, 600, 900, 1800].first { length <= $0 * 52 } ?? 1800
+            stride = width
+            let midnight = cal.startOfDay(for: first.start)
+            let a = max(0, floor(first.start.timeIntervalSince(midnight) / width) - 2)
+            let b = max(a + 20, ceil(last.end.timeIntervalSince(midnight) / width) + 2)
+            let tomorrow = cal.date(byAdding: .day, value: 1, to: midnight)!
+            end = min(tomorrow, midnight.addingTimeInterval(b * width))
+            start = max(midnight, min(midnight.addingTimeInterval(a * width), end.addingTimeInterval(-20 * width)))
+        } else {
+            start = interval?.start ?? cal.startOfDay(for: first.start)
+            end = interval?.end ?? cal.dateInterval(of: .day, for: last.end.addingTimeInterval(-0.001))!.end
+            let count = cal.dateComponents([.day], from: start, to: end).day ?? 1
+            if count > 80 {
+                component = .month
+                step = max(1, Int(ceil(Double(count) / 1800)))
+            }
+        }
+        var bins = [TimeBin]()
+        var cursor = start
+        while cursor < end {
+            let stop = min(
+                end,
+                stride > 0
+                    ? cursor.addingTimeInterval(stride)
+                    : cal.date(byAdding: component, value: step, to: cursor) ?? end)
+            guard stop > cursor else { break }
+            bins.append(TimeBin(start: cursor, end: stop))
+            cursor = stop
+        }
+        var index = 0
+        for row in data.sessions {
+            while index < bins.count && bins[index].end <= row.start { index += 1 }
+            var n = index
+            while n < bins.count && bins[n].start < row.end {
+                let overlap = min(row.end, bins[n].end).timeIntervalSince(max(row.start, bins[n].start))
+                if overlap > 0 {
+                    bins[n].values[data.appCategories[row.app] ?? "Uncategorized", default: 0] += overlap
+                }
+                n += 1
+            }
+        }
+        return bins
+    }
+}
+
+extension Report {
+    /// Comparison panels only need totals. Do not hold two full timelines in memory.
+    public static func comparison(_ archive: Archive, in interval: DateInterval?) -> Self {
+        var value = Report(Archive(apps: [], sessions: []))
+        let groups = Dictionary(uniqueKeysWithValues: archive.apps.map { ($0.id, $0.category) })
+        for row in archive.sessions {
+            guard let key = groups[row.app] else { continue }
+            let length: Double
+            if let interval {
+                length = min(row.end, interval.end).timeIntervalSince(max(row.start, interval.start))
+            } else {
+                length = row.seconds
+            }
+            guard length > 0 else { continue }
+            value.total += length
+            value.categories[key, default: 0] += length
+        }
+        return value
     }
 }

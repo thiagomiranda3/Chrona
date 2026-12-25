@@ -1,0 +1,373 @@
+import ChronaCore
+import SwiftUI
+
+struct UsagePlot: View {
+    let bins: [TimeBin]
+    let stacked: Bool
+    var compact = false
+    var choose: ((TimeBin) -> Void)?
+    @State private var hover: Int?
+    private var selection: Int? {
+        if let hover, bins.indices.contains(hover) { return hover }
+        return nil
+    }
+    var highest: Double {
+        let peak = bins.map(\.total).max() ?? 1
+        return [15.0, 30, 60, 120, 180, 300, 600, 900, 1200, 1800, 3600, 7200, 14400, 21600, 28800, 43200, 86400]
+            .first { peak <= $0 + 0.001 } ?? ceil(peak / 36000) * 36000
+    }
+    func axisValue(_ value: Double) -> String {
+        if value == 0 { return "0" }
+        let divisor = value >= 3600 ? 3600.0 : value >= 60 ? 60.0 : 1.0
+        let unit = value >= 3600 ? "h" : value >= 60 ? "m" : "s"
+        return (value / divisor).formatted(.number.locale(uiLocale).precision(.fractionLength(0...1))) + unit
+    }
+    func date(_ d: Date, bin: TimeBin, detail: Bool = false) -> String {
+        let span = bin.end.timeIntervalSince(bin.start)
+        var fmt = Date.FormatStyle().locale(uiLocale)
+        if span < 3600 * 20 {
+            let c = Calendar.current.dateComponents([.hour, .minute, .second], from: d)
+            let base = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+            return span < 60 ? base + String(format: ":%02d", c.second ?? 0) : base
+        } else if span <= 90000 {
+            fmt = detail || bins.count > 7 ? fmt.month(.abbreviated).day() : fmt.weekday(.abbreviated)
+        } else {
+            fmt = bins.count > 12 || detail ? fmt.month(.abbreviated).year(.twoDigits) : fmt.month(.abbreviated)
+        }
+        return d.formatted(fmt)
+    }
+    func labelIndices(_ count: Int) -> [Int] {
+        guard bins.count > 1 else { return bins.indices.map { $0 } }
+        if let first = bins.first {
+            let width = first.end.timeIntervalSince(first.start)
+            if width < 3600 && bins.count >= 15 {
+                let minGap = width * Double(bins.count) / Double(count)
+                let every =
+                    [60, 120, 180, 300, 600, 900, 1200, 1800, 3600, 7200, 10800].first { Double($0) >= minGap }
+                    ?? 10800
+                let indices = bins.indices.filter {
+                    let parts = Calendar.current.dateComponents([.hour, .minute, .second], from: bins[$0].start)
+                    let seconds = (parts.hour ?? 0) * 3600 + (parts.minute ?? 0) * 60 + (parts.second ?? 0)
+                    return seconds % every == 0
+                }
+                if indices.count >= 3 { return indices }
+            }
+        }
+        let stride = max(1, Int(ceil(Double(bins.count) / Double(count))))
+        return bins.indices.filter { $0 % stride == 0 }
+    }
+    var body: some View {
+        let maxValue = highest
+        let ticks = [120.0, 600, 1200, 7200, 14400, 28800].contains(maxValue) ? 4 : 3
+        GeometryReader { box in
+            let w = box.size.width
+            let h = box.size.height
+            let pitch = w / CGFloat(max(1, bins.count))
+            let bar = max(1, min(compact ? 9 : 52, pitch * (bins.count > 20 ? 0.72 : 0.58)))
+            ZStack(alignment: .topLeading) {
+                Canvas { context, size in
+                    for i in 0...ticks {
+                        let y = h * CGFloat(i) / CGFloat(ticks)
+                        var path = Path()
+                        path.move(to: CGPoint(x: 0, y: y))
+                        path.addLine(to: CGPoint(x: w, y: y))
+                        context.stroke(
+                            path, with: .color(Color.quiet.opacity(i == ticks ? 0.26 : 0.18)),
+                            style: StrokeStyle(lineWidth: 0.75, dash: i == ticks ? [] : [3, 4]))
+                    }
+                    for (i, bin) in bins.enumerated() {
+                        let x = (CGFloat(i) + 0.5) * pitch - bar / 2
+                        let height = bin.total > 0 ? max(2, h * bin.total / maxValue) : 0
+                        if height == 0 {
+                            context.fill(
+                                Path(roundedRect: CGRect(x: x, y: h - 2, width: bar, height: 2), cornerRadius: 1),
+                                with: .color(.quiet.opacity(0.32)))
+                            continue
+                        }
+                        var layer = context
+                        layer.opacity = selection == nil || selection == i ? 1 : 0.52
+                        layer.clip(
+                            to: Path(
+                                roundedRect: CGRect(x: x, y: h - height, width: bar, height: height + 4),
+                                cornerRadius: min(4, bar / 2)))
+                        var y = h
+                        let slices = stacked ? ranking(bin.values) : [(key: "Development", value: bin.total)]
+                        for part in slices {
+                            let amount = height * part.value / bin.total
+                            let hue = shade(part.key)
+                            let fill = GraphicsContext.Shading.linearGradient(
+                                Gradient(colors: [hue, hue.opacity(0.76)]), startPoint: .init(x: x, y: y - amount),
+                                endPoint: .init(x: x, y: h))
+                            layer.fill(Path(CGRect(x: x, y: y - amount, width: bar, height: amount)), with: fill)
+                            y -= amount
+                        }
+                    }
+                }.accessibilityHidden(true)
+                if !compact {
+                    ForEach(0...ticks, id: \.self) { n in
+                        Text(axisValue(maxValue * Double(ticks - n) / Double(ticks))).lineLimit(1)
+                            .minimumScaleFactor(0.7).frame(width: 41, alignment: .trailing)
+                            .position(x: -30, y: h * CGFloat(n) / CGFloat(ticks))
+                    }
+                }
+                ForEach(labelIndices(compact ? 5 : max(4, Int(w / 75))), id: \.self) { n in
+                    Text(date(bins[n].start, bin: bins[n])).fixedSize()
+                        .position(x: min(w - 14, max(14, (CGFloat(n) + 0.5) * pitch)), y: h + 17)
+                }
+                if let i = selection, !compact {
+                    tooltip(bins[i]).offset(
+                        x: min(max(0, w - 174), max(0, (CGFloat(i) + 0.5) * pitch - 84)), y: -18
+                    )
+                    .allowsHitTesting(false)
+                }
+            }.font(.system(size: 11, weight: .medium)).foregroundStyle(Color.faint)
+                .contentShape(Rectangle())
+                .onContinuousHover { phase in
+                    switch phase {
+                    case .active(let point): hover = Int(point.x / max(0.1, pitch))
+                    case .ended: hover = nil
+                    }
+                }
+                .onTapGesture { point in
+                    let i = Int(point.x / max(0.1, pitch))
+                    if bins.indices.contains(i) { choose?(bins[i]) }
+                }
+        }.padding(.leading, compact ? 0 : 43).padding(.bottom, 25).padding(.top, 6)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(l("Activity", "Atividade"))
+            .accessibilityValue(
+                bins.filter { $0.total > 0 }.map { date($0.start, bin: $0, detail: true) + " " + $0.total.elapsed }
+                    .joined(separator: ", "))
+    }
+    func tooltip(_ bin: TimeBin) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(date(bin.start, bin: bin, detail: true))
+                Spacer()
+                Text(bin.total.elapsed).bold()
+            }.foregroundStyle(Color.ink)
+            ForEach(ranking(bin.values).prefix(4), id: \.key) { value in
+                HStack(spacing: 4) {
+                    Circle().fill(shade(value.key)).frame(width: 6, height: 6)
+                    Text(categoryName(value.key)).lineLimit(1)
+                    Spacer()
+                    Text(value.value.elapsed)
+                }.foregroundStyle(Color.quiet)
+            }
+        }.padding(10).frame(width: 174).background(Color.control, in: RoundedRectangle(cornerRadius: 10))
+            .shadow(color: .black.opacity(0.16), radius: 8, y: 4)
+    }
+}
+
+struct Metric: View {
+    let title: String
+    let value: String
+    let detail: String
+    let icon: String
+    let hue: Color
+    var body: some View {
+        HStack(spacing: 13) {
+            Image(systemName: icon).font(.system(size: 16, weight: .medium)).foregroundStyle(hue)
+                .frame(width: 35, height: 35).background(hue.opacity(0.12), in: RoundedRectangle(cornerRadius: 11))
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(Color.quiet)
+                Text(value).font(.system(size: 26, weight: .semibold, design: .rounded))
+                    .tracking(-0.6).monospacedDigit().foregroundStyle(Color.ink)
+                Text(detail).font(.system(size: 11)).foregroundStyle(Color.faint)
+            }.lineLimit(1).minimumScaleFactor(0.77)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+struct CategoryRing: View {
+    let report: Report
+    @Binding var filter: String
+    @State private var hover: String?
+    @State private var narrow = false
+    var stats: [(key: String, value: Double)] { ranking(report.categories) }
+    var body: some View {
+        HStack(spacing: narrow ? 10 : 20) {
+            ZStack {
+                Canvas { context, size in
+                    let diameter = min(size.height, size.width)
+                    let thickness = diameter * 0.128
+                    let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                    var angle = -90.0
+                    for item in stats {
+                        let end = angle + item.value * 360 / max(report.total, 0.00001)
+                        let gap = stats.count > 1 ? min(1.2, (end - angle) / 5) : 0
+                        var path = Path()
+                        path.addArc(
+                            center: center, radius: (diameter - thickness) / 2 - 3,
+                            startAngle: .degrees(angle + gap), endAngle: .degrees(end - gap), clockwise: false)
+                        let hue = shade(item.key)
+                        context.stroke(
+                            path, with: .color(hue.opacity(hover == nil || hover == item.key ? 1 : 0.48)),
+                            lineWidth: thickness + (item.key == hover ? 5 : 0))
+                        angle = end
+                    }
+                }
+                VStack(spacing: 3) {
+                    Text((hover.flatMap { report.categories[$0] } ?? report.total).elapsed)
+                        .font(.system(size: 20, weight: .semibold, design: .rounded)).minimumScaleFactor(0.6)
+                    Text(hover.map(categoryName) ?? "Total").font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Color.quiet)
+                }.lineLimit(1).padding(.horizontal, 19)
+            }.aspectRatio(1, contentMode: .fit).frame(minWidth: 98, maxWidth: narrow ? 114 : 164)
+            VStack(spacing: 5) {
+                ForEach(stats.prefix(6), id: \.key) { item in
+                    Button {
+                        filter = filter == item.key ? "" : item.key
+                    } label: {
+                        HStack(spacing: 8) {
+                            Circle().fill(shade(item.key)).frame(width: 8, height: 8)
+                            Text(categoryName(item.key)).lineLimit(1).minimumScaleFactor(0.85)
+                            Spacer(minLength: 3)
+                            Text(
+                                (item.value / max(0.00001, report.total)).formatted(
+                                    .percent.precision(.fractionLength(0)))
+                            )
+                            .foregroundStyle(Color.quiet).monospacedDigit()
+                        }.padding(.horizontal, 5).frame(height: 26)
+                    }.buttonStyle(HoverButton(radius: 6)).onHover { over in hover = over ? item.key : nil }
+                        .help(item.value.elapsed)
+                }
+            }.frame(minWidth: 145, maxWidth: .infinity)
+        }.onGeometryChange(for: Bool.self) {
+            $0.size.width < 350
+        } action: {
+            narrow = $0
+        }
+    }
+}
+extension Dashboard {
+    var summary: some View {
+        let first = data.sessions.first?.start
+        let text =
+            period == .day
+            ? (first.map { l("Since ", "Desde ") + $0.formatted(date: .omitted, time: .shortened) } ?? "—")
+            : "\(data.daily.count) " + l("active days", "dias ativos")
+        let blocks =
+            data.focus.count == 1
+            ? l("1 focus block", "1 bloco") : String(data.focus.count) + l(" focus blocks", " blocos")
+        let unique =
+            data.categories.count == 1
+            ? l("1 category", "1 categoria") : String(data.categories.count) + l(" categories", " categorias")
+        let switches =
+            data.returns == 1 ? l("1 return", "1 retorno") : String(data.returns) + l(" returns", " retornos")
+        return HStack(spacing: 16) {
+            Metric(
+                title: l("Active time", "Tempo ativo"), value: data.total.elapsed, detail: text, icon: "clock",
+                hue: .sea)
+            Color.rule.frame(width: 1, height: 46)
+            Metric(
+                title: l("Focus time", "Foco"), value: data.focusSeconds.elapsed, detail: blocks, icon: "scope",
+                hue: .lilac)
+            Color.rule.frame(width: 1, height: 46)
+            Metric(
+                title: Page.applications.title, value: String(data.apps.count), detail: unique,
+                icon: "square.grid.2x2", hue: .sky)
+            Color.rule.frame(width: 1, height: 46)
+            Metric(
+                title: l("App switches", "Trocas de app"), value: String(data.switches), detail: switches,
+                icon: "arrow.left.arrow.right", hue: .apricot)
+        }.padding(.horizontal, 21).padding(.vertical, compact ? 12 : 19).surface()
+    }
+    var chartPanel: some View {
+        VStack(spacing: 17) {
+            HStack(spacing: 12) {
+                Text(l("Activity", "Atividade")).sectionTitle()
+                if let bin = bins.first, period == .day {
+                    let seconds = Int(bin.end.timeIntervalSince(bin.start))
+                    Text((seconds >= 60 ? "\(seconds/60) min" : "\(seconds) s") + l(" intervals", " por barra"))
+                        .font(.system(size: 11)).foregroundStyle(Color.faint)
+                }
+                Spacer()
+                HStack(spacing: 2) {
+                    ForEach([false, true], id: \.self) { mode in
+                        Button {
+                            stack = mode
+                        } label: {
+                            Text(mode ? l("By category", "Por categoria") : "Total").font(
+                                .system(size: 11, weight: .medium)
+                            )
+                            .foregroundStyle(mode == stack ? Color.ink : Color.quiet)
+                            .padding(.horizontal, 10).frame(height: 23)
+                            .background(
+                                mode == stack ? Color.control : .clear, in: RoundedRectangle(cornerRadius: 6))
+                        }.buttonStyle(.plain)
+                    }
+                }.padding(2).background(Color.page, in: RoundedRectangle(cornerRadius: 8))
+            }
+            UsagePlot(bins: bins, stacked: stack) { bin in
+                if period == .day {
+                    timelineTarget = DateInterval(start: bin.start, end: bin.end)
+                    page = .timeline
+                } else {
+                    anchor = bin.start
+                    period = bin.end.timeIntervalSince(bin.start) > 90000 ? .month : .day
+                }
+            }.frame(height: compact ? 120 : 158)
+        }.padding(20).surface()
+    }
+    var topApps: some View {
+        VStack(spacing: compact ? 6 : 12) {
+            Heading(title: l("Top applications", "Apps mais usados"), action: l("View all", "Ver todos")) {
+                page = .applications
+            }
+            let rows = ranking(data.apps)
+            ForEach(Array(rows.prefix(5)), id: \.key) { row in
+                Button {
+                    filter = filter == row.key ? "" : row.key
+                } label: {
+                    HStack(spacing: 9) {
+                        AppGlyph(id: row.key, model: model, size: 25)
+                        Text(model.apps[row.key]?.name ?? row.key).font(.system(size: 13, weight: .medium))
+                            .lineLimit(1)
+                            .frame(minWidth: 78, maxWidth: .infinity, alignment: .leading)
+                        Track(
+                            ratio: row.value / max(rows.first?.value ?? 1, 0.001),
+                            color: shade(data.appCategories[row.key] ?? "")
+                        )
+                        .frame(maxWidth: 148)
+                        Text(row.value.elapsed).font(.system(size: 12, weight: .medium)).monospacedDigit()
+                            .frame(width: 68, alignment: .trailing)
+                    }.frame(height: 28).padding(.horizontal, 3)
+                }.buttonStyle(HoverButton()).help(l("Filter by app", "Filtrar por app"))
+            }
+            Spacer(minLength: 0)
+        }.padding(20).frame(height: compact ? 239 : 266).surface()
+    }
+    @ViewBuilder var overview: some View {
+        summary
+        if data.sessions.isEmpty {
+            if !loading {
+                ContentUnavailableView(
+                    l("No activity yet", "Sem atividade neste período"), systemImage: "clock.badge.questionmark",
+                    description: Text(
+                        l(
+                            "Chrona counts time in other apps. Try another date or return after using an app.",
+                            "O Chrona mede o tempo nos outros apps. Escolha outro período ou volte após usar um aplicativo."
+                        ))
+                )
+                .frame(height: 264).surface()
+            }
+        } else {
+            chartPanel
+            HStack(spacing: 16) {
+                topApps
+                VStack(alignment: .leading, spacing: 12) {
+                    Heading(title: Page.categories.title, action: l("Details", "Detalhes")) { page = .categories }
+                    CategoryRing(report: data, filter: $filter).frame(maxHeight: .infinity)
+                }.padding(20).frame(height: compact ? 239 : 266).surface()
+            }
+            HStack {
+                stat(l("Longest session", "Maior sessão"), data.longest.elapsed, "timer")
+                stat(
+                    l("Average session", "Sessão média"),
+                    (data.total / Double(max(1, data.sessions.count))).elapsed, "hourglass")
+                stat(l("Sessions", "Sessões"), String(data.sessions.count), "rectangle.stack")
+            }
+            comparison
+        }
+    }
+}

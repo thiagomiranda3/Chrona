@@ -7,7 +7,14 @@
 
 [Download for macOS](https://github.com/thiagomiranda3/Chrona/releases/latest) · [MCP guide](docs/MCP.md) · [Roadmap](docs/PLAN.md) · [Status](docs/STATUS.md)
 
-![Chrona dashboard with fictional activity](docs/dashboard.png)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/dashboard-light.png">
+  <img alt="Chrona dashboard with fictional activity" src="docs/dashboard.png">
+</picture>
+
+[Menu bar preview](docs/menu.png) · [Timeline preview](docs/timeline.png)
+
+Choose the system, light or dark theme and English or Brazilian Portuguese under Settings → General. On the overview, hover over a column for the category breakdown or click it to explore the corresponding time. Click an app or category to filter, then clear the filter using the chip under the title. In the timeline, click the time strip to zoom, use the arrows to step through adjacent intervals and reset to return to the complete period.
 
 ## Install
 
@@ -42,7 +49,7 @@ Use Xcode 26.3 or a compatible newer toolchain. Open `Chrona.xcodeproj` or run f
 ```sh
 swift test
 scripts/smoke.sh
-UNIVERSAL=1 scripts/package.sh 0.1.1
+UNIVERSAL=1 scripts/package.sh 0.2.0
 open dist/Chrona.app --args --preview
 ```
 
@@ -50,7 +57,7 @@ The Xcode project is checked in. When targets or source paths change, regenerate
 
 ## Release process
 
-Push changes to main, then push a version tag such as `v0.1.1` pointing to that commit. Pull requests and pushes to main run tests and build a downloadable Actions artifact. A tag push also checks that the tagged commit is reachable from main, rebuilds the universal binaries and publishes the DMG, ZIP and checksums to GitHub Releases. Other branches cannot publish through the normal release path.
+Push changes to main, then push a version tag such as `v0.2.0` pointing to that commit. Pull requests and pushes to main run tests and build a downloadable Actions artifact. A tag push also checks that the tagged commit is reachable from main, rebuilds the universal binaries and publishes the DMG, ZIP and checksums to GitHub Releases. Other branches cannot publish through the normal release path.
 
 Local maintainers with Developer ID can set `SIGN_IDENTITY` and an existing Keychain `NOTARY_PROFILE` for DMG notarization. Public CI uses ad hoc signing. Never commit certificates, personal databases or credentials.
 

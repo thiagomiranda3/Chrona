@@ -1,5 +1,11 @@
 # Implementation ledger
 
+## 0.2.0
+
+Dashboard and menu redesigned with shared colors, icons, adaptive charts, localized date controls, English and pt-BR, light and dark themes. The timeline supports interval drill-down, navigation, zoom and collapsible hourly groups. The searchable app list includes rules for unused apps. Settings now have separate tabs. Closing the dashboard releases its state. Comparisons use lightweight totals. See CHANGELOG.md.
+
+Verified locally with 19 Swift tests, the MCP integration suite, synthetic UI previews at standard and narrow sizes, and a universal Xcode package. Recheck keyboard accessibility, translations and long-run power use on real hardware. Preserve existing app identity and database during upgrades.
+
 ## First public preview (0.1.x)
 
 - Native Swift app, Xcode project, Swift package and GRDB storage. Workspace activation, running-app inventory, pause, global shortcut, exclusions, idle trimming, sleep, lock, user-switch signals, checkpoints and launch at login.
@@ -15,4 +21,4 @@ Run swift test and scripts/smoke.sh, then UNIVERSAL=1 scripts/package.sh. Use --
 
 Next validation should exercise actual lock/unlock, sleep, fast switching, long unattended runs, battery, RAM and CPU with Instruments. Check VoiceOver, translations and older Macs, widget registration, Shortcuts, login items, Touch ID, Calendar, Automation and Accessibility on signed installations. No performance targets have been certified. Test optional integrations with explicit permission and fictional data only.
 
-Open product work includes safe automated update installation and Developer ID notarization, private-window-safe Safari and Firefox integrations, file/workspace-specific IDE integrations beyond title matching, media-aware inactivity, richer timeline grouping and zoom. Benchmark indexed raw sessions at multi-year scale before adding materialized summaries. Large reports and restore operations may need further memory and latency tuning. Follow the separate backlog in PLAN.md for later ideas.
+Open product work includes safe automated update installation and Developer ID notarization, private-window-safe Safari and Firefox integrations, file/workspace-specific IDE integrations beyond title matching, media-aware inactivity. Benchmark indexed raw sessions at multi-year scale before adding materialized summaries. Large reports and restore operations may need further memory and latency tuning. Follow the separate backlog in PLAN.md for later ideas.

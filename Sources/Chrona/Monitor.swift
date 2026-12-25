@@ -6,8 +6,15 @@ import ServiceManagement
 import SwiftUI
 import UserNotifications
 
+var uiLocale: Locale {
+    let code = UserDefaults.standard.string(forKey: "language") ?? "auto"
+    return code == "auto" ? .current : Locale(identifier: code)
+}
 func l(_ en: String, _ pt: String) -> String {
-    (Locale.preferredLanguages.first?.hasPrefix("pt") == true) ? pt : en
+    let code = UserDefaults.standard.string(forKey: "language") ?? "auto"
+    let portuguese =
+        code == "auto" ? Locale.preferredLanguages.first?.hasPrefix("pt") == true : code.hasPrefix("pt")
+    return portuguese ? pt : en
 }
 let ownID = "io.github.thiagomiranda3.Chrona"
 
@@ -19,12 +26,14 @@ final class Monitor: NSObject, ObservableObject {
     private var tracker = Tracker()
     private var timer: Timer?
     private var window: NSWindow?
+    private var closeObserver: NSObjectProtocol?
     private var blocked = Set<String>()
     private var waitForInput: Date?
     private var observers: [NSObjectProtocol] = []
     private var lastCheckpoint = Date.distantPast
     private var lastPrune = Date.distantPast
     private var lastNotice = Date.distantPast
+    private var reminderCheck = Date.distantPast
     @Published var apps: [String: AppInfo] = [:]
     @Published var projects: [Project] = []
     @Published var goals: [Goal] = []
@@ -124,7 +133,7 @@ final class Monitor: NSObject, ObservableObject {
                 guard let self else { return }
                 blocked.insert(key)
                 unlocked = false
-                window?.orderOut(nil)
+                window?.close()
                 sample()
             }
             listen(center, on) { [weak self] in
@@ -239,7 +248,10 @@ final class Monitor: NSObject, ObservableObject {
         let closed = tracker.update(
             at: now, app: eligible?.id, idle: elapsed, threshold: threshold,
             project: project, domain: currentDomain, reason: app?.ignored == true ? "ignored" : "switch")
-        if let closed { attempt { try store.save(closed) } }
+        if let closed {
+            attempt { try store.save(closed) }
+            if window?.isKeyWindow == true { revision += 1 }
+        }
         active = tracker.current
         let oldStatus = status
         status = tracker.isIdle ? l("Away", "Ausente") : (eligible?.name ?? l("Waiting", "Aguardando"))
@@ -289,7 +301,11 @@ final class Monitor: NSObject, ObservableObject {
                         Archive(apps: data.apps, sessions: rows), in: interval, workdays: work,
                         focusMinutes: minutes)
                 }.value
-                if !preview && defaults.bool(forKey: "notifications") { checkGoals() }
+                if !preview && defaults.bool(forKey: "notifications") && now.timeIntervalSince(reminderCheck) >= 60
+                {
+                    reminderCheck = now
+                    checkGoals()
+                }
             } catch { errorMessage = error.localizedDescription }
         }
     }
@@ -307,29 +323,54 @@ final class Monitor: NSObject, ObservableObject {
                     return
                 }
             }
+            #if DEBUG
+                if preview, let raw = ProcessInfo.processInfo.environment["CHRONA_PAGE"] {
+                    requestedPage = Page(rawValue: raw)
+                }
+            #endif
             unlocked = true
             if window == nil {
                 let panel = NSWindow(contentViewController: NSHostingController(rootView: Dashboard(model: self)))
                 panel.styleMask = [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView]
                 panel.title = "Chrona"
-                panel.setContentSize(NSSize(width: 1100, height: 740))
+                panel.titlebarAppearsTransparent = true
+                panel.titleVisibility = .hidden
+                panel.isMovableByWindowBackground = true
+                panel.setContentSize(NSSize(width: 1160, height: 798))
                 panel.center()
                 panel.isReleasedWhenClosed = false
-                panel.setFrameAutosaveName("ChronaDashboard")
+                if !preview { panel.setFrameAutosaveName("ChronaWorkspace") }
+                #if DEBUG
+                    if preview && ProcessInfo.processInfo.environment["CHRONA_SMALL"] == "1" {
+                        panel.setContentSize(NSSize(width: 960, height: 678))
+                    }
+                #endif
                 window = panel
-                observers.append(
-                    NotificationCenter.default.addObserver(
-                        forName: NSWindow.willCloseNotification, object: panel, queue: .main
-                    ) { [weak self] _ in
-                        MainActor.assumeIsolated { self?.unlocked = false }
-                    })
+                closeObserver = NotificationCenter.default.addObserver(
+                    forName: NSWindow.willCloseNotification, object: panel, queue: .main
+                ) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        guard let self else { return }
+                        self.unlocked = false
+                        if let token = self.closeObserver { NotificationCenter.default.removeObserver(token) }
+                        self.closeObserver = nil
+                        self.window = nil
+                    }
+                }
             }
             revision += 1
             NSApp.activate(ignoringOtherApps: true)
             window?.makeKeyAndOrderFront(nil)
+            if !preview { sample() }
             #if DEBUG
                 if preview, let window, let path = ProcessInfo.processInfo.environment["CHRONA_SNAPSHOT"] {
                     try? await Task.sleep(for: .seconds(2))
+                    if ProcessInfo.processInfo.environment["CHRONA_PAGE"] == "popover" {
+                        let host = NSHostingView(rootView: QuickView(model: self))
+                        window.contentView = host
+                        window.setContentSize(host.fittingSize)
+                        try? await Task.sleep(for: .milliseconds(450))
+                    }
                     if let view = window.contentView,
                         let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)
                     {

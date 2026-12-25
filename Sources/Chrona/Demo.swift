@@ -5,20 +5,32 @@ enum Demo {
     static func seed(_ db: Store) throws {
         let apps = [
             AppInfo("com.apple.dt.Xcode", "Xcode"), AppInfo("com.apple.Safari", "Safari"),
-            AppInfo("com.apple.Terminal", "Terminal"), AppInfo("com.figma.Desktop", "Figma"),
+            AppInfo("com.apple.Terminal", "Terminal"),
+            AppInfo("com.apple.Notes", "Notes", category: "Productivity"),
             AppInfo("com.tinyspeck.slackmacgap", "Slack"),
+            AppInfo("com.apple.Preview", "Preview", category: "Design"),
         ]
         let cal = Calendar.current
-        var rows: [Session] = []
-        for offset in -45...0 {
-            let date = cal.date(byAdding: .day, value: offset, to: cal.startOfDay(for: Date()))!
-            let count = cal.isDateInWeekend(date) ? 5 : 17
-            for n in 0..<count {
-                let start = date.addingTimeInterval(8 * 3600 + Double(n) * 1800)
+        var rows = [Session]()
+        for offset in -56...0 {
+            let day = cal.date(byAdding: .day, value: offset, to: cal.startOfDay(for: Date()))!
+            if offset != 0 && offset.isMultiple(of: 11) { continue }
+            let count = cal.isDateInWeekend(day) ? 6 : 21
+            for i in 0..<count {
+                if i == 9 || i == 10 { continue }
+                let start = day.addingTimeInterval(8 * 3600 + Double(i) * 1800)
                 guard start < Date() else { continue }
-                let app = apps[(n * n + n / 3 + abs(offset)) % 5]
-                rows.append(
-                    Session(app.id, start, min(Date(), start.addingTimeInterval(Double(1300 + n * 127 % 501)))))
+                let n = abs(offset) * 123 + i * 37
+                let duration = [1800, 1200, 1560, 790, 1650, 1790, 1420, 660, 1330][n % 9]
+                let end = min(Date(), start.addingTimeInterval(Double(duration)))
+                let app = [1, 0, 0, 3, 5, 1, 2, 0, 4, 3, 0, 5, 1][n % 13]
+                let mid = min(end, start.addingTimeInterval(Double(240 + n % 400)))
+                if i % 3 != 1 && mid < end {
+                    rows.append(Session(apps[(app + 2) % 6].id, start, mid))
+                    rows.append(Session(apps[app].id, mid, end))
+                } else {
+                    rows.append(Session(apps[app].id, start, end))
+                }
             }
         }
         try db.restore(Archive(apps: apps, sessions: rows))

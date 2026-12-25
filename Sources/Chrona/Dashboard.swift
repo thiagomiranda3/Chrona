@@ -11,8 +11,8 @@ enum Page: String, CaseIterable, Identifiable {
         case .overview: l("Overview", "Visão geral")
         case .timeline: l("Timeline", "Linha do tempo")
         case .applications: l("Applications", "Aplicativos")
-        case .journey: l("Application Journey", "Jornada dos apps")
-        case .weekend: l("Weekend Analysis", "Fim de semana")
+        case .journey: l("App journey", "Jornada dos apps")
+        case .weekend: l("Weekends", "Fim de semana")
         case .categories: l("Categories", "Categorias")
         case .calendar: l("Activity", "Atividade")
         case .focus: l("Focus", "Concentração")
@@ -26,9 +26,9 @@ enum Page: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .overview: "square.grid.2x2"
-        case .timeline: "timeline.selection"
-        case .applications: "macwindow.on.rectangle"
-        case .journey: "point.topleft.down.to.point.bottomright.curvepath"
+        case .timeline: "list.bullet.below.rectangle"
+        case .applications: "square.grid.3x3"
+        case .journey: "point.3.connected.trianglepath.dotted"
         case .weekend: "sun.horizon"
         case .categories: "tag"
         case .calendar: "calendar"
@@ -96,7 +96,7 @@ struct Dashboard: View {
     @State var loading = false
     @State var compareDate = Date()
     @State var customCompare = false
-    @AppStorage("welcomed") var welcomed = false
+    @State var compact = false
     var range: DateInterval? { period.range(anchor, first, last) }
     var title: String {
         guard let r = range else { return Period.all.title }
@@ -104,19 +104,19 @@ struct Dashboard: View {
         return period == .day
             ? start : start + " – " + r.end.addingTimeInterval(-1).formatted(date: .abbreviated, time: .omitted)
     }
+    @State var search = ""
+    @State var timelineTarget: DateInterval?
+    @State var showUnused = false
+    @State var dateOpen = false
+    @State var bins: [TimeBin] = []
+    @AppStorage("appearance") private var appearance = "auto"
+    @AppStorage("language") private var language = "auto"
+    @AppStorage("stack") var stack = true
     var body: some View {
-        NavigationSplitView {
-            List(selection: $page) {
-                Section("Chrona") {
-                    ForEach(Page.allCases) { item in Label(item.title, systemImage: item.icon).tag(item) }
-                }
-            }.navigationSplitViewColumnWidth(min: 190, ideal: 205)
-        } detail: {
+        HStack(spacing: 0) {
+            Sidebar(model: model, page: $page)
             VStack(alignment: .leading, spacing: 0) {
-                if page != .settings {
-                    header.padding(18)
-                    Divider()
-                }
+                header
                 if !model.errorMessage.isEmpty {
                     HStack {
                         Text(model.errorMessage).foregroundStyle(.red)
@@ -124,83 +124,194 @@ struct Dashboard: View {
                     }.padding()
                 }
                 if page == .settings {
-                    SettingsView(model: model)
+                    SettingsView(model: model).scrollContentBackground(.hidden)
                 } else {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 16) {
-                            if !welcomed && !model.preview {
-                                panel(l("Welcome to Chrona", "Boas-vindas ao Chrona")) {
-                                    Text(
-                                        l(
-                                            "Only the frontmost app counts. History stays on this Mac. Pause from the menu bar or exclude apps in Applications.",
-                                            "Só o app em foco conta. O histórico fica neste Mac. Pause pelo menu ou exclua apps em Aplicativos."
-                                        ))
-                                    Button(l("Got it", "Entendi")) { welcomed = true }
-                                }
+                            if !filter.isEmpty {
+                                Button {
+                                    filter = ""
+                                } label: {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: "line.3.horizontal.decrease")
+                                        Text(model.apps[filter]?.name ?? categoryName(filter))
+                                        Image(systemName: "xmark.circle.fill")
+                                    }.font(.system(size: 12, weight: .medium)).foregroundStyle(Color.sea)
+                                        .padding(.horizontal, 12).padding(.vertical, 7).background(
+                                            Color.sea.opacity(0.1), in: Capsule())
+                                }.buttonStyle(.plain)
                             }
                             content
-                        }.padding(22)
-                    }.id(page)
+                        }.padding(.horizontal, 26).padding(.bottom, 26)
+                    }.id(page).scrollIndicators(.automatic)
                 }
-            }.background(Color(nsColor: .windowBackgroundColor))
-        }
-        .frame(minWidth: 900, minHeight: 590)
-        .navigationTitle((page ?? .overview).title)
-        .sheet(item: $editing) { AppEditor(model: model, app: $0) }
-        .sheet(item: $editingSession) { SessionEditor(model: model, session: $0) }
-        .task(
-            id:
-                "\(model.revision)\(range.debugDescription)\(filter)\(customCompare)\(compareDate)\(model.unlocked)"
-        ) { await load() }
-        .onChange(of: model.revision, initial: true) {
-            if let target = model.requestedPage {
-                page = target
-                model.requestedPage = nil
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(Color.page)
+        }.frame(minWidth: 960, minHeight: 650).ignoresSafeArea()
+            .onGeometryChange(for: Bool.self) {
+                $0.size.height < 750
+            } action: {
+                compact = $0
             }
-        }
-        .onChange(of: page) {
-            if page == .journey {
-                period = .all
-                filter = ""
+            .foregroundStyle(Color.ink).tint(Color.sea)
+            .environment(\.locale, language == "auto" ? Locale.current : Locale(identifier: language))
+            .preferredColorScheme(appearance == "auto" ? nil : appearance == "dark" ? .dark : .light)
+            .sheet(item: $editing) { AppEditor(model: model, app: $0) }
+            .sheet(item: $editingSession) { SessionEditor(model: model, session: $0) }
+            .task(
+                id:
+                    "\(model.revision)\(range.debugDescription)\(filter)\(customCompare)\(compareDate)\(model.unlocked)\(language)"
+            ) {
+                await load()
             }
-            if page == .weekend || page == .calendar {
-                period = .thirty
-                anchor = Date()
+            .onChange(of: model.revision, initial: true) {
+                if let target = model.requestedPage {
+                    page = target
+                    model.requestedPage = nil
+                }
             }
+            .onChange(of: range) { timelineTarget = nil }
+            .onChange(of: page) {
+                if page != .timeline { timelineTarget = nil }
+                if page == .journey {
+                    period = .all
+                    filter = ""
+                }
+                if page == .weekend {
+                    period = .thirty
+                    anchor = Date()
+                }
+                if page == .calendar {
+                    period = .year
+                    anchor = Date()
+                }
+                if page == .timeline && period == .all {
+                    period = .day
+                    anchor = Date()
+                }
+            }
+    }
+    var isDated: Bool { page != .settings && page != .goals }
+    var dateTitle: String {
+        let cal = Calendar.current
+        let date = anchor.formatted(.dateTime.locale(uiLocale).day().month(.abbreviated))
+        switch period {
+        case .day:
+            if cal.isDateInToday(anchor) { return l("Today", "Hoje") + ", " + date }
+            if cal.isDateInYesterday(anchor) { return l("Yesterday", "Ontem") + ", " + date }
+            return anchor.formatted(.dateTime.locale(uiLocale).day().month(.abbreviated).year())
+        case .year: return String(cal.component(.year, from: anchor))
+        case .month: return anchor.formatted(.dateTime.locale(uiLocale).month(.wide).year())
+        case .all: return period.title
+        default:
+            guard let r = range else { return title }
+            let fmt = Date.FormatStyle().locale(uiLocale).day().month(.abbreviated)
+            return r.start.formatted(fmt) + " – " + r.end.addingTimeInterval(-1).formatted(fmt)
         }
     }
-    @ViewBuilder var header: some View {
-        HStack {
-            if loading { ProgressView().controlSize(.small) }
-            if period == .custom {
-                DatePicker("", selection: $first, displayedComponents: .date).labelsHidden()
-                DatePicker("", selection: $last, displayedComponents: .date).labelsHidden()
-            } else if period != .all {
-                Button {
-                    shift(-1)
-                } label: {
-                    Image(systemName: "chevron.left")
-                }
-                Button(title) { anchor = Date() }.buttonStyle(.plain)
-                Button {
-                    shift(1)
-                } label: {
-                    Image(systemName: "chevron.right")
-                }.disabled((range?.end ?? Date()) > Date())
-            }
-            Spacer()
-            if !filter.isEmpty { Button((model.apps[filter]?.name ?? filter) + " ×") { filter = "" } }
-            Picker("", selection: $period) {
-                ForEach(Period.allCases, id: \.self) { Text($0.title).tag($0) }
-            }.labelsHidden().frame(width: 145)
+    func arrow(_ n: Int) -> some View {
+        Button {
+            shift(n)
+        } label: {
+            Image(systemName: n == 1 ? "chevron.right" : "chevron.left").font(.system(size: 11, weight: .semibold))
+                .frame(width: 24, height: 26)
+        }.buttonStyle(HoverButton(radius: 6))
+            .disabled(n == 1 && (range?.end ?? Date()) > Date())
+            .help(n == 1 ? l("Next", "Próximo") : l("Previous", "Anterior"))
+    }
+    var dateControl: some View {
+        HStack(spacing: 1) {
+            if period != .custom { arrow(-1) }
             Button {
-                model.revision += 1
+                dateOpen = true
             } label: {
-                Image(systemName: "arrow.clockwise")
-            }.keyboardShortcut("r")
-        }
+                HStack(spacing: 7) {
+                    Image(systemName: "calendar").foregroundStyle(Color.quiet)
+                    Text(dateTitle).lineLimit(1).font(.system(size: 12, weight: .medium))
+                }.padding(.horizontal, 7).frame(height: 27)
+            }.buttonStyle(HoverButton(radius: 6)).popover(isPresented: $dateOpen) {
+                VStack(spacing: 13) {
+                    if period == .custom {
+                        DatePicker(l("From", "De"), selection: $first, in: ...Date(), displayedComponents: .date)
+                        DatePicker(l("To", "Até"), selection: $last, in: ...Date(), displayedComponents: .date)
+                    } else {
+                        DatePicker("", selection: $anchor, in: ...Date(), displayedComponents: .date)
+                            .labelsHidden().datePickerStyle(.graphical)
+                    }
+                    HStack {
+                        Button(l("Today", "Hoje")) {
+                            anchor = Date()
+                            first = Date()
+                            last = Date()
+                            period = .day
+                            dateOpen = false
+                        }
+                        Spacer()
+                        Button("OK") { dateOpen = false }.keyboardShortcut(.defaultAction)
+                    }
+                }.padding().frame(width: 294)
+            }
+            if period != .custom { arrow(1) }
+        }.padding(3).background(Color.surface, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.rule))
     }
-    func shift(_ n: Int) { anchor = Calendar.current.date(byAdding: period.unit, value: n, to: anchor) ?? anchor }
+    var periodPicker: some View {
+        HStack(spacing: 2) {
+            ForEach([Period.day, .week, .month, .year], id: \.self) { choice in
+                Button {
+                    period = choice
+                } label: {
+                    Text(choice.title).font(.system(size: 12, weight: .medium)).fixedSize().padding(
+                        .horizontal, 10
+                    ).frame(height: 27)
+                        .foregroundStyle(choice == period ? Color.ink : Color.quiet)
+                        .background(
+                            choice == period ? Color.control : .clear, in: RoundedRectangle(cornerRadius: 7))
+                }.buttonStyle(HoverButton(radius: 7)).accessibilityAddTraits(choice == period ? .isSelected : [])
+            }
+            Menu {
+                ForEach([Period.seven, .thirty, .all, .custom], id: \.self) { choice in
+                    Button(choice.title) {
+                        period = choice
+                        if choice == .custom { dateOpen = true }
+                    }
+                }
+            } label: {
+                Image(systemName: "ellipsis").font(.system(size: 13, weight: .bold)).frame(width: 27, height: 27)
+                    .foregroundStyle(
+                        [Period.day, .week, .month, .year].contains(period) ? Color.quiet : Color.sea)
+            }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(
+                l("More periods", "Mais períodos"))
+        }.padding(3).background(Color.surface, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.rule))
+    }
+    var header: some View {
+        HStack(spacing: 10) {
+            Text((page ?? .overview).title).font(.system(size: 24, weight: .bold)).tracking(-0.7)
+                .lineLimit(1).minimumScaleFactor(0.70).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            if isDated {
+                if period != .all { dateControl }
+                periodPicker.fixedSize()
+                Button {
+                    model.revision += 1
+                } label: {
+                    if loading {
+                        ProgressView().controlSize(.small).frame(width: 28, height: 31)
+                    } else {
+                        Image(systemName: "arrow.clockwise").font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(Color.quiet).frame(width: 28, height: 31)
+                    }
+                }.keyboardShortcut("r").buttonStyle(HoverButton()).help(l("Refresh", "Atualizar"))
+            }
+        }.frame(height: 37).padding(.horizontal, 26).padding(.top, compact ? 24 : 36).padding(
+            .bottom, compact ? 13 : 20)
+    }
+    func shift(_ n: Int) {
+        let multiplier = period == .seven ? 7 : period == .thirty ? 30 : 1
+        let cal = Calendar.current
+        let base = period == .seven || period == .thirty ? anchor : (range?.start ?? anchor)
+        anchor = min(Date(), cal.date(byAdding: period.unit, value: n * multiplier, to: base) ?? anchor)
+    }
     func load() async {
         guard model.unlocked else { return }
         loading = true
@@ -222,30 +333,40 @@ struct Dashboard: View {
             }
         }
         let comparison = previous
+        let singleDay = period == .day
         do {
-            let result = try await Task.detached(priority: .userInitiated) {
-                func report(_ interval: DateInterval?) throws -> Report {
+            let work = Task.detached(priority: .userInitiated) {
+                func report(_ interval: DateInterval?, summaryOnly: Bool = false) throws -> Report {
+                    try Task.checkCancellation()
                     let archive = try db.history(interval)
-                    let matching = archive.sessions.filter { s in
-                        chosen.isEmpty || s.app == chosen
-                            || archive.apps.contains {
-                                $0.id == s.app
-                                    && ($0.category == chosen
-                                        || $0.tags.split(separator: ",").contains {
-                                            $0.trimmingCharacters(in: .whitespaces) == chosen
-                                        })
-                            }
-                    }
-                    return Report(
-                        Archive(apps: archive.apps, sessions: matching), in: interval, workdays: days,
-                        focusMinutes: minutes)
+                    let ids = Set(
+                        archive.apps.filter {
+                            $0.id == chosen || $0.category == chosen
+                                || $0.tags.split(separator: ",").contains {
+                                    $0.trimmingCharacters(in: .whitespaces) == chosen
+                                }
+                        }.map(\.id))
+                    let matching =
+                        chosen.isEmpty ? archive.sessions : archive.sessions.filter { ids.contains($0.app) }
+                    try Task.checkCancellation()
+                    let input = Archive(apps: archive.apps, sessions: matching)
+                    if summaryOnly { return Report.comparison(input, in: interval) }
+                    return Report(input, in: interval, workdays: days, focusMinutes: minutes)
                 }
-                return (try report(current), try comparison.map(report))
-            }.value
+                let currentData = try report(current)
+                let bars = TimeBin.series(currentData, interval: current, isDay: singleDay)
+                return (currentData, try comparison.map { try report($0, summaryOnly: true) }, bars)
+            }
+            let result = try await withTaskCancellationHandler {
+                try await work.value
+            } onCancel: {
+                work.cancel()
+            }
             guard !Task.isCancelled else { return }
+            bins = result.2
             data = result.0
             prior = result.1 ?? Report(Archive(apps: [], sessions: []))
-        } catch { model.errorMessage = error.localizedDescription }
+        } catch is CancellationError { return } catch { model.errorMessage = error.localizedDescription }
         loading = false
     }
     @ViewBuilder var content: some View {
@@ -256,7 +377,7 @@ struct Dashboard: View {
         case .weekend: weekend
         case .timeline:
             if period == .day { CalendarEvents(day: anchor).id(anchor) }
-            Timeline(model: model, data: data, editing: $editingSession)
+            Timeline(model: model, data: data, editing: $editingSession, selection: $timelineTarget)
         case .categories: categories
         case .calendar: activity
         case .focus: focusView

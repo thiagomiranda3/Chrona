@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- Redesigned the dashboard, menu bar, sidebar, reports, app list, settings and activity timeline.
+- Added selectable light and dark modes and language preferences.
+- Added adaptive time buckets, stacked activity charts, hover details, app search, hourly grouping, interval selection, zoom and navigation.
+- Release dashboard state when closing the window. Period comparisons avoid keeping the entire previous timeline in memory.
+- Added tests for chart intervals, gaps, daylight saving and comparison totals.
+
 ## 0.1.1
 
 Skip an unnecessary generated Objective-C header copy in the Swift-only core target. This fixes Xcode 26 runner sandbox errors without disabling script sandboxing.

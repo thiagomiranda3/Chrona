@@ -33,7 +33,9 @@ struct AppEditor: View {
                 }
                 TextField(l("Focus group", "Grupo de foco"), text: $app.groupName)
                 Picker(l("Productivity", "Produtividade"), selection: $app.rating) {
-                    ForEach(["Neutral", "Productive", "Distracting"], id: \.self) { Text($0) }
+                    ForEach(["Neutral", "Productive", "Distracting"], id: \.self) {
+                        Text(categoryName($0)).tag($0)
+                    }
                 }
                 Picker(l("Project", "Projeto"), selection: $app.project) {
                     Text("—").tag("")
@@ -108,42 +110,181 @@ struct Timeline: View {
     @ObservedObject var model: Monitor
     let data: Report
     @Binding var editing: Session?
-    @State var scale = 1.0
-    @State var short = false
-    var body: some View {
-        HStack {
-            Toggle(l("Hide visits under 10s", "Ocultar visitas abaixo de 10s"), isOn: $short)
-            Spacer()
-            Image(systemName: "magnifyingglass")
-            Slider(value: $scale, in: 1...4).frame(width: 120)
+    @Binding var selection: DateInterval?
+    @State private var hideShort = false
+    @State private var visible = 80
+    @State private var collapsed = Set<Date>()
+    @State private var grouped = true
+
+    func clock(_ date: Date, seconds: Bool = false) -> String {
+        let c = Calendar.current.dateComponents([.hour, .minute, .second], from: date)
+        let s = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+        return seconds ? s + String(format: ":%02d", c.second ?? 0) : s
+    }
+    func edit(_ row: Session) {
+        model.attempt {
+            editing = try model.store.history(DateInterval(start: row.start, end: row.end)).sessions.first {
+                $0.id == row.id
+            }
         }
-        ForEach(Array(data.sessions.enumerated()), id: \.element.id) { index, row in
-            if index > 0 {
-                let gap = row.start.timeIntervalSince(data.sessions[index - 1].end)
-                if gap > 1 { Label(gap.elapsed, systemImage: "pause.circle").foregroundStyle(.secondary) }
-            }
-            if !short || row.seconds >= 10 {
+    }
+    func zoom(_ ratio: Double) {
+        guard let a = data.sessions.first?.start, let b = data.sessions.last?.end else { return }
+        let duration = b.timeIntervalSince(a)
+        let width = min(duration, max(60, (selection?.duration ?? duration) * ratio))
+        if width >= duration {
+            selection = nil
+            return
+        }
+        let center = (selection?.start ?? a).addingTimeInterval((selection?.duration ?? duration) / 2)
+        let start = max(a, min(b.addingTimeInterval(-width), center.addingTimeInterval(-width / 2)))
+        selection = DateInterval(start: start, duration: width)
+    }
+    func move(_ step: Int) {
+        guard let range = selection, let a = data.sessions.first?.start, let b = data.sessions.last?.end else {
+            return
+        }
+        let start = max(
+            a,
+            min(
+                b.addingTimeInterval(-range.duration),
+                range.start.addingTimeInterval(range.duration * Double(step))))
+        selection = DateInterval(start: start, duration: range.duration)
+    }
+    var controls: some View {
+        HStack(spacing: 12) {
+            Toggle(l("Group by hour", "Agrupar por hora"), isOn: $grouped)
+            Toggle(l("Hide visits under 10s", "Ocultar abaixo de 10s"), isOn: $hideShort)
+            Spacer()
+            if selection != nil {
+                Button(l("Reset", "Redefinir")) { selection = nil }.foregroundStyle(Color.sea)
                 Button {
-                    model.attempt {
-                        if let original = try model.store.history(DateInterval(start: row.start, end: row.end))
-                            .sessions.first(where: { $0.id == row.id })
-                        {
-                            editing = original
-                        }
-                    }
+                    move(-1)
                 } label: {
-                    VStack(alignment: .leading) {
-                        HStack {
-                            Text(row.start.formatted(date: .abbreviated, time: .standard)).monospacedDigit()
-                            AppBadge(id: row.app, model: model)
-                            Spacer()
-                            Text(row.project).foregroundStyle(.secondary)
-                            Text(row.seconds.elapsed).monospacedDigit()
-                        }
-                        ProgressView(value: min(1, row.seconds * scale / max(1, data.longest))).tint(.teal)
-                    }.padding(12).background(.background, in: RoundedRectangle(cornerRadius: 10))
-                }.buttonStyle(.plain)
+                    Image(systemName: "chevron.left").frame(width: 25, height: 26)
+                }
+                .help(l("Previous interval", "Intervalo anterior"))
+                Button {
+                    move(1)
+                } label: {
+                    Image(systemName: "chevron.right").frame(width: 25, height: 26)
+                }
+                .help(l("Next interval", "Próximo intervalo"))
             }
+            Button {
+                zoom(2)
+            } label: {
+                Image(systemName: "minus.magnifyingglass").frame(width: 25, height: 26)
+            }
+            .disabled(selection == nil).help(l("Zoom out", "Afastar"))
+            Button {
+                zoom(0.5)
+            } label: {
+                Image(systemName: "plus.magnifyingglass").frame(width: 25, height: 26)
+            }
+            .disabled((selection?.duration ?? data.span) <= 60).help(l("Zoom in", "Ampliar"))
+        }.toggleStyle(.switch).controlSize(.small).buttonStyle(HoverButton())
+    }
+    func ribbon(_ rows: [Session], _ range: DateInterval) -> some View {
+        VStack(spacing: 8) {
+            GeometryReader { geo in
+                let width = geo.size.width
+                Canvas { context, size in
+                    for row in rows {
+                        let x = width * row.start.timeIntervalSince(range.start) / range.duration
+                        let w = width * row.seconds / range.duration
+                        let color = shade(data.appCategories[row.app] ?? "")
+                        let rect = CGRect(x: x, y: 0, width: max(1, w - 1), height: size.height)
+                        context.fill(Path(roundedRect: rect, cornerRadius: min(4, w / 3)), with: .color(color))
+                    }
+                }.background(Color.control).clipShape(RoundedRectangle(cornerRadius: 6))
+                    .contentShape(Rectangle()).onTapGesture { point in
+                        let time = range.start.addingTimeInterval(range.duration * (point.x / width))
+                        let span = min(range.duration, max(60, range.duration / 4))
+                        let start = min(
+                            range.end.addingTimeInterval(-span),
+                            max(range.start, time.addingTimeInterval(-span / 2)))
+                        selection = DateInterval(start: start, duration: span)
+                    }.help(l("Click a time to zoom in", "Clique em um horário para ampliar"))
+            }.frame(height: 32)
+            HStack {
+                Text(displayDate(range.start))
+                Spacer()
+                Text("\(rows.count) " + l("sessions", "sessões"))
+                Spacer()
+                Text(displayDate(range.end))
+            }.font(.system(size: 11, weight: .medium)).foregroundStyle(Color.quiet)
+        }
+    }
+    func entry(_ row: Session) -> some View {
+        Button {
+            edit(row)
+        } label: {
+            HStack(spacing: 14) {
+                Text(clock(row.start, seconds: true)).font(.system(size: 12, design: .monospaced)).foregroundStyle(
+                    Color.quiet)
+                Capsule().fill(shade(data.appCategories[row.app] ?? "")).frame(width: 3, height: 24)
+                AppBadge(id: row.app, model: model)
+                if !row.domain.isEmpty { Text(row.domain).foregroundStyle(Color.faint).lineLimit(1) }
+                Spacer()
+                Text(row.project).foregroundStyle(Color.quiet)
+                Text(row.seconds.elapsed).monospacedDigit().fontWeight(.medium)
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.faint)
+            }.padding(.horizontal, 14).frame(height: 42)
+        }.buttonStyle(HoverButton()).help(l("Edit original session", "Editar sessão original"))
+    }
+    var body: some View {
+        let range = selection ?? data.sessions.first.map { DateInterval(start: $0.start, duration: data.span) }
+        let rows = data.sessions.compactMap { row -> Session? in
+            if hideShort && row.seconds < 10 { return nil }
+            if let selection { return row.clipped(to: selection) }
+            return row
+        }
+        VStack(spacing: 18) {
+            controls
+            if let range, range.duration > 0 { ribbon(rows, range) }
+        }.padding(18).surface().onChange(of: selection) {
+            collapsed = []
+            visible = 80
+        }
+        if rows.isEmpty { ContentUnavailableView(l("No sessions", "Sem sessões"), systemImage: "clock") }
+        let groups = Dictionary(grouping: rows.prefix(visible)) { row in
+            grouped ? Calendar.current.dateInterval(of: .hour, for: row.start)!.start : Date.distantPast
+        }
+        ForEach(groups.keys.sorted(), id: \.self) { hour in
+            let block = groups[hour] ?? []
+            VStack(spacing: 2) {
+                if grouped {
+                    Button {
+                        if collapsed.contains(hour) { collapsed.remove(hour) } else { collapsed.insert(hour) }
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: collapsed.contains(hour) ? "chevron.right" : "chevron.down").frame(
+                                width: 12)
+                            Text(displayDate(hour)).fontWeight(.semibold)
+                            Spacer()
+                            Text("\(block.count) " + l("sessions", "sessões")).foregroundStyle(Color.faint)
+                        }.padding(.horizontal, 14).frame(height: 35)
+                    }.buttonStyle(HoverButton())
+                    Divider()
+                }
+                if !grouped || !collapsed.contains(hour) {
+                    ForEach(Array(block.enumerated()), id: \.element.id) { n, row in
+                        if n > 0 {
+                            let gap = row.start.timeIntervalSince(block[n - 1].end)
+                            if gap >= 60 && !hideShort {
+                                Label(gap.elapsed + l(" untracked", " sem registro"), systemImage: "pause.circle")
+                                    .font(.caption).foregroundStyle(Color.faint)
+                                    .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 15)
+                            }
+                        }
+                        entry(row)
+                    }
+                }
+            }.padding(7).surface()
+        }
+        if rows.count > visible {
+            Button(l("Show more", "Mostrar mais")) { visible += 80 }
         }
     }
 }

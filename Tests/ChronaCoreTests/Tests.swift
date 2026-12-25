@@ -154,3 +154,56 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     #expect(try Backup.decode(encrypted, password: "sample🔒").sessions == archive.sessions)
     #expect(throws: (any Error).self) { try Backup.decode(encrypted, password: "different") }
 }
+
+@Test func shortIntervalsKeepEverySecondAcrossCategories() {
+    var groups = apps
+    groups[0].category = "Design"
+    groups[1].category = "Browsing"
+    let report = Report(
+        Archive(apps: groups, sessions: [Session("a", time(17), time(53)), Session("b", time(53), time(122))]),
+        calendar: calendar())
+    let bars = TimeBin.series(report, interval: nil, isDay: true, calendar: calendar())
+    #expect(bars.count == 20)
+    #expect(bars.reduce(0) { $0 + $1.total } == 105)
+    #expect(bars.contains { $0.values.count == 2 })
+    #expect(bars.allSatisfy { $0.total <= $0.end.timeIntervalSince($0.start) })
+}
+@Test func reportComparisonClipsSessionsAndDropsRawHistory() {
+    let archive = Archive(
+        apps: apps, sessions: [Session("a", time(-150), time(300)), Session("b", time(400), time(700))])
+    let span = DateInterval(start: time(-3), end: time(538))
+    let full = Report(archive, in: span)
+    let comparison = Report.comparison(archive, in: span)
+    #expect(comparison.categories == full.categories)
+    #expect(comparison.total == full.total)
+    #expect(comparison.sessions.isEmpty)
+}
+@Test func chartsKeepEmptyDaysAndSplitMidnight() {
+    let cal = calendar()
+    let week = DateInterval(start: cal.startOfDay(for: start), duration: 7 * 86400)
+    let report = Report(Archive(apps: apps, sessions: [Session("a", start, time(3600))]), in: week, calendar: cal)
+    let bins = TimeBin.series(report, interval: week, isDay: false, calendar: cal)
+    #expect(bins.map(\.total) == [1800, 1800, 0, 0, 0, 0, 0])
+}
+@Test func unevenCalendarDaysDoNotDuplicateTime() {
+    let cal = calendar("America/New_York")
+    for month in [3, 11] {
+        let day = cal.date(from: DateComponents(year: 2024, month: month, day: month == 3 ? 10 : 3))!
+        let range = cal.dateInterval(of: .day, for: day)!
+        let report = Report(
+            Archive(apps: apps, sessions: [Session("a", range.start, range.end)]), in: range, calendar: cal)
+        let bins = TimeBin.series(report, interval: range, isDay: true, calendar: cal)
+        #expect(bins.reduce(0) { $0 + $1.total } == range.duration)
+        #expect(bins.first?.start == range.start)
+        #expect(bins.last?.end == range.end)
+    }
+}
+@Test func annualChartIncludesAllMonths() {
+    let cal = calendar()
+    let range = cal.dateInterval(of: .year, for: start)!
+    let report = Report(Archive(apps: apps, sessions: [Session("a", start, time(123))]), in: range, calendar: cal)
+    let bins = TimeBin.series(report, interval: range, isDay: false, calendar: cal)
+    #expect(bins.count == 12)
+    #expect(bins.first?.total == 123)
+    #expect(bins.last?.end == range.end)
+}
