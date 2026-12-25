@@ -254,3 +254,21 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     #expect(clipped.profile(for: "a")?.incoming.isEmpty == true)
     #expect(clipped.profile(for: "b") == nil)
 }
+
+@Test func chartAlignsPartialMonthsAndIncludesLastDraggedBar() throws {
+    let cal = calendar("America/New_York")
+    let first = cal.date(from: DateComponents(year: 2024, month: 1, day: 31))!
+    let last = cal.date(from: DateComponents(year: 2024, month: 5, day: 7))!
+    let interval = DateInterval(start: first, end: last)
+    let report = Report(Archive(apps: apps, sessions: [Session("a", first, last)]), calendar: cal)
+    let bins = TimeBin.series(report, interval: interval, isDay: false, calendar: cal)
+    #expect(bins.map { cal.component(.day, from: $0.start) } == [31, 1, 1, 1, 1])
+    #expect(bins.reduce(0) { $0 + $1.total } == interval.duration)
+    let selected = try #require(TimeBin.selection(in: bins, from: 3, through: 1))
+    #expect(selected == TimeBin.selection(in: bins, from: 1, through: 3))
+    #expect(cal.component(.month, from: selected.end) == 5)
+    #expect(TimeBin.selection(in: bins, from: 0, through: 4) == interval)
+    #expect(TimeBin.selection(in: bins, from: 0, through: 0)?.duration == 86400)
+    #expect(TimeBin.selection(in: bins, from: -1, through: 1) == nil)
+    #expect(TimeBin.selection(in: [], from: 0, through: 0) == nil)
+}

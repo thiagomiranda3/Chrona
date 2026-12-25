@@ -5,10 +5,43 @@ struct UsagePlot: View {
     let bins: [TimeBin]
     let stacked: Bool
     var compact = false
-    var choose: ((TimeBin) -> Void)?
+    var choose: ((DateInterval) -> Void)?
+    @GestureState private var drag: ClosedRange<Int>?
+    private func brush(pitch: CGFloat) -> some Gesture {
+        func index(_ x: CGFloat) -> Int {
+            min(bins.count - 1, max(0, Int(x / max(0.1, pitch))))
+        }
+        return DragGesture(minimumDistance: 5).updating($drag) { event, state, _ in
+            guard !compact, !bins.isEmpty else { return }
+            let a = index(event.startLocation.x)
+            let b = index(event.location.x)
+            state = min(a, b)...max(a, b)
+        }.onEnded { event in
+            guard !compact,
+                let span = TimeBin.selection(
+                    in: bins, from: index(event.startLocation.x), through: index(event.location.x))
+            else { return }
+            choose?(span)
+        }
+    }
     @State private var hover: Int?
+    @FocusState private var focused: Bool
+    @State private var cursor: Int?
+    private var firstActive: Int? { bins.firstIndex { $0.total > 0 } ?? bins.indices.first }
+    private func moveCursor(_ offset: Int) {
+        guard let start = firstActive else { return }
+        cursor = min(bins.count - 1, max(0, (selection ?? start) + offset))
+        hover = nil
+    }
+    private func activate() {
+        guard let i = selection ?? firstActive, let span = TimeBin.selection(in: bins, from: i, through: i) else {
+            return
+        }
+        choose?(span)
+    }
     private var selection: Int? {
         if let hover, bins.indices.contains(hover) { return hover }
+        if let cursor, bins.indices.contains(cursor) { return cursor }
         return nil
     }
     var highest: Double {
@@ -85,7 +118,8 @@ struct UsagePlot: View {
                             continue
                         }
                         var layer = context
-                        layer.opacity = selection == nil || selection == i ? 1 : 0.52
+                        let highlighted = drag?.contains(i) ?? (selection == nil || selection == i)
+                        layer.opacity = highlighted ? 1 : 0.38
                         layer.clip(
                             to: Path(
                                 roundedRect: CGRect(x: x, y: h - height, width: bar, height: height + 4),
@@ -114,7 +148,19 @@ struct UsagePlot: View {
                     Text(date(bins[n].start, bin: bins[n])).fixedSize()
                         .position(x: min(w - 14, max(14, (CGFloat(n) + 0.5) * pitch)), y: h + 17)
                 }
-                if let i = selection, !compact {
+                if let drag, bins.indices.contains(drag.upperBound) {
+                    let length = CGFloat(drag.count) * pitch
+                    let start = CGFloat(drag.lowerBound) * pitch
+                    RoundedRectangle(cornerRadius: 5).fill(Color.sea.opacity(0.11))
+                        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.sea.opacity(0.65)))
+                        .frame(width: length, height: h)
+                        .offset(x: start).allowsHitTesting(false)
+                    Text(bins[drag].reduce(0.0) { $0 + $1.total }.elapsed)
+                        .fontWeight(.semibold).foregroundStyle(Color.ink).padding(7)
+                        .background(Color.control, in: Capsule())
+                        .position(x: min(w - 42, max(42, start + length / 2)), y: 12)
+                        .allowsHitTesting(false)
+                } else if let i = selection, !compact {
                     tooltip(bins[i]).offset(
                         x: min(max(0, w - 174), max(0, (CGFloat(i) + 0.5) * pitch - 84)), y: -18
                     )
@@ -128,16 +174,47 @@ struct UsagePlot: View {
                     case .ended: hover = nil
                     }
                 }
+                .gesture(brush(pitch: pitch))
                 .onTapGesture { point in
                     let i = Int(point.x / max(0.1, pitch))
-                    if bins.indices.contains(i) { choose?(bins[i]) }
+                    if let span = TimeBin.selection(in: bins, from: i, through: i) { choose?(span) }
                 }
         }.padding(.leading, compact ? 0 : 43).padding(.bottom, 25).padding(.top, 6)
+            .focusable(!compact)
+            .focused($focused)
+            .onChange(of: focused) { cursor = focused ? firstActive : nil }
+            .onChange(of: bins.first?.start) {
+                cursor = focused ? firstActive : nil
+                hover = nil
+            }
+            .onKeyPress(.leftArrow) {
+                moveCursor(-1)
+                return .handled
+            }
+            .onKeyPress(.rightArrow) {
+                moveCursor(1)
+                return .handled
+            }
+            .onKeyPress(.return) {
+                activate()
+                return .handled
+            }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(l("Activity", "Atividade"))
-            .accessibilityValue(
-                bins.filter { $0.total > 0 }.map { date($0.start, bin: $0, detail: true) + " " + $0.total.elapsed }
-                    .joined(separator: ", "))
+            .accessibilityValue(accessibleValue)
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: moveCursor(1)
+                case .decrement: moveCursor(-1)
+                @unknown default: break
+                }
+            }
+            .accessibilityAction { activate() }
+    }
+    private var accessibleValue: String {
+        guard let i = selection ?? firstActive else { return l("No activity", "Sem atividade") }
+        let bin = bins[i]
+        return date(bin.start, bin: bin, detail: true) + ", " + bin.total.elapsed
     }
     func tooltip(_ bin: TimeBin) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -298,15 +375,27 @@ extension Dashboard {
                     }
                 }.padding(2).background(Color.page, in: RoundedRectangle(cornerRadius: 8))
             }
-            UsagePlot(bins: bins, stacked: stack) { bin in
+            UsagePlot(bins: bins, stacked: stack) { span in
+                let cal = Calendar.current
                 if period == .day {
-                    timelineTarget = DateInterval(start: bin.start, end: bin.end)
+                    timelineTarget = span
                     page = .timeline
+                } else if span == cal.dateInterval(of: .day, for: span.start) {
+                    anchor = span.start
+                    period = .day
+                } else if span == cal.dateInterval(of: .month, for: span.start) {
+                    anchor = span.start
+                    period = .month
                 } else {
-                    anchor = bin.start
-                    period = bin.end.timeIntervalSince(bin.start) > 90000 ? .month : .day
+                    first = span.start
+                    last = span.end.addingTimeInterval(-1)
+                    period = .custom
                 }
             }.frame(height: compact ? 120 : 158)
+                .help(
+                    l(
+                        "Click a bar or drag across the chart to explore a range.",
+                        "Clique em uma barra ou arraste sobre o gráfico para explorar um intervalo."))
         }.padding(20).surface()
     }
     var topApps: some View {
@@ -359,22 +448,113 @@ extension Dashboard {
                 .frame(height: 264).surface()
             }
         } else {
-            chartPanel
-            HStack(spacing: 16) {
-                topApps
-                VStack(alignment: .leading, spacing: 12) {
-                    Heading(title: Page.categories.title, action: l("Details", "Detalhes")) { page = .categories }
-                    CategoryRing(report: data, filter: $filter).frame(maxHeight: .infinity)
-                }.padding(20).frame(height: compact ? 239 : 266).surface()
+            ForEach(OverviewSection.visible(overviewSections), id: \.self) { section in
+                switch section {
+                case .activity: chartPanel
+                case .breakdown:
+                    HStack(spacing: 16) {
+                        topApps
+                        VStack(alignment: .leading, spacing: 12) {
+                            Heading(title: Page.categories.title, action: l("Details", "Detalhes")) {
+                                page = .categories
+                            }
+                            CategoryRing(report: data, filter: $filter).frame(maxHeight: .infinity)
+                        }.padding(20).frame(height: compact ? 239 : 266).surface()
+                    }
+                case .sessions:
+                    HStack {
+                        stat(l("Longest session", "Maior sessão"), data.longest.elapsed, "timer")
+                        stat(
+                            l("Average session", "Sessão média"),
+                            (data.total / Double(max(1, data.sessions.count))).elapsed, "hourglass")
+                        stat(l("Sessions", "Sessões"), String(data.sessions.count), "rectangle.stack")
+                    }
+                case .comparison: comparison
+                }
             }
-            HStack {
-                stat(l("Longest session", "Maior sessão"), data.longest.elapsed, "timer")
-                stat(
-                    l("Average session", "Sessão média"),
-                    (data.total / Double(max(1, data.sessions.count))).elapsed, "hourglass")
-                stat(l("Sessions", "Sessões"), String(data.sessions.count), "rectangle.stack")
-            }
-            comparison
         }
+    }
+}
+
+enum OverviewSection: String, CaseIterable {
+    case activity, breakdown, sessions, comparison
+    static let defaults = allCases.map(\.rawValue).joined(separator: ",")
+    static func visible(_ saved: String) -> [Self] {
+        var seen = Set<Self>()
+        let values = saved.split(separator: ",").compactMap { Self(rawValue: String($0)) }
+            .filter { seen.insert($0).inserted }
+        return values.isEmpty && !saved.isEmpty ? allCases : values
+    }
+    var title: String {
+        switch self {
+        case .activity: l("Activity chart", "Gráfico de atividade")
+        case .breakdown: l("Apps and categories", "Apps e categorias")
+        case .sessions: l("Session statistics", "Estatísticas das sessões")
+        case .comparison: l("Period comparison", "Comparar períodos")
+        }
+    }
+}
+
+private struct OverviewEditorContent: View {
+    @Binding var saved: String
+    private var visible: [OverviewSection] { OverviewSection.visible(saved) }
+    private var rows: [OverviewSection] { visible + OverviewSection.allCases.filter { !visible.contains($0) } }
+    private func save(_ enabled: [OverviewSection]) {
+        saved = enabled.map(\.rawValue).joined(separator: ",")
+    }
+    private func reorder(_ row: OverviewSection, by offset: Int) -> some View {
+        let index = visible.firstIndex(of: row) ?? -10
+        let target = index + offset
+        return Button {
+            var next = visible
+            guard next.indices.contains(index), next.indices.contains(target) else { return }
+            next.swapAt(index, target)
+            save(next)
+        } label: {
+            Image(systemName: offset < 0 ? "chevron.up" : "chevron.down")
+                .font(.system(size: 11, weight: .semibold)).frame(width: 24, height: 24)
+        }.buttonStyle(HoverButton()).disabled(!visible.indices.contains(target))
+            .accessibilityLabel(
+                (offset < 0 ? l("Move up", "Mover para cima") : l("Move down", "Mover para baixo")) + " · "
+                    + row.title)
+    }
+    var body: some View {
+        ForEach(rows, id: \.self) { row in
+            HStack(spacing: 4) {
+                Toggle(
+                    row.title,
+                    isOn: Binding(
+                        get: { visible.contains(row) },
+                        set: { shown in
+                            var enabled = visible.filter { $0 != row }
+                            if shown { enabled.append(row) }
+                            save(enabled)
+                        })
+                ).toggleStyle(.checkbox)
+                Spacer()
+                reorder(row, by: -1)
+                reorder(row, by: 1)
+            }
+        }
+    }
+}
+
+struct OverviewEditor: View {
+    @Binding var saved: String
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(l("Customize overview", "Personalizar visão geral")).sectionTitle()
+            Text(l("The summary stays at the top.", "O resumo fica sempre no topo."))
+                .font(.callout).foregroundStyle(Color.quiet)
+            OverviewEditorContent(saved: $saved)
+            Divider()
+            HStack {
+                Button(l("Restore defaults", "Restaurar padrão")) { saved = OverviewSection.defaults }
+                    .disabled(saved == OverviewSection.defaults)
+                Spacer()
+                Button(l("Done", "Concluir")) { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+        }.frame(width: 292).padding(18)
     }
 }

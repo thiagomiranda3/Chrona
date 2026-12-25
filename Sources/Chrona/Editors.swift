@@ -216,6 +216,11 @@ struct Timeline: View {
             }.font(.system(size: 11, weight: .medium)).foregroundStyle(Color.quiet)
         }
     }
+    func breakLabel(_ gap: TimeInterval) -> some View {
+        Label(gap.elapsed + l(" between sessions", " entre sessões"), systemImage: "pause.circle")
+            .font(.caption).foregroundStyle(Color.quiet)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 15)
+    }
     func entry(_ row: Session) -> some View {
         Button {
             edit(row)
@@ -251,8 +256,13 @@ struct Timeline: View {
         let groups = Dictionary(grouping: rows.prefix(visible)) { row in
             grouped ? Calendar.current.dateInterval(of: .hour, for: row.start)!.start : Date.distantPast
         }
-        ForEach(groups.keys.sorted(), id: \.self) { hour in
+        let hours = groups.keys.sorted()
+        ForEach(Array(hours.enumerated()), id: \.element) { index, hour in
             let block = groups[hour] ?? []
+            if index > 0, !hideShort, let previous = groups[hours[index - 1]]?.last, let first = block.first {
+                let gap = first.start.timeIntervalSince(previous.end)
+                if gap >= 60 { breakLabel(gap) }
+            }
             VStack(spacing: 2) {
                 if grouped {
                     Button {
@@ -273,9 +283,7 @@ struct Timeline: View {
                         if n > 0 {
                             let gap = row.start.timeIntervalSince(block[n - 1].end)
                             if gap >= 60 && !hideShort {
-                                Label(gap.elapsed + l(" untracked", " sem registro"), systemImage: "pause.circle")
-                                    .font(.caption).foregroundStyle(Color.faint)
-                                    .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 15)
+                                breakLabel(gap)
                             }
                         }
                         entry(row)

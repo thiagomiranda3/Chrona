@@ -16,6 +16,8 @@
 
 Choose the system, light or dark theme and English or Brazilian Portuguese under Settings → General. On the overview, hover over a column for the category breakdown or click it to explore the corresponding time. Click an app or category to filter, then clear the filter using the chip under the title. In the timeline, click the time strip to zoom, use the arrows to step through adjacent intervals and reset to return to the complete period.
 
+Use the sliders beside Overview to show, hide or reorder sections. Drag across the chart to open a time range. With the chart focused, use the left and right arrow keys to inspect bars and Return to open one.
+
 Open Applications and click an app name to see its hourly use, session lengths and direct switches to and from other apps. Select a neighboring app to follow the sequence or choose View sessions to inspect its timeline. You can also right-click a top app on the overview to open its profile.
 
 ## Install

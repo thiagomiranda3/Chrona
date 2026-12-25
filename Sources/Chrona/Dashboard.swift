@@ -121,6 +121,8 @@ struct Dashboard: View {
     @State var bins: [TimeBin] = []
     @AppStorage("appearance") private var appearance = "auto"
     @AppStorage("language") private var language = "auto"
+    @AppStorage("overviewSections") var overviewSections = OverviewSection.defaults
+    @State private var layoutOpen = false
     @AppStorage("stack") var stack = true
     var body: some View {
         HStack(spacing: 0) {
@@ -242,7 +244,7 @@ struct Dashboard: View {
             } label: {
                 HStack(spacing: 7) {
                     Image(systemName: "calendar").foregroundStyle(Color.quiet)
-                    Text(dateTitle).lineLimit(1).font(.system(size: 12, weight: .medium))
+                    Text(dateTitle).lineLimit(1).minimumScaleFactor(0.85).font(.system(size: 12, weight: .medium))
                 }.padding(.horizontal, 7).frame(height: 27)
             }.buttonStyle(HoverButton(radius: 6)).popover(isPresented: $dateOpen) {
                 VStack(spacing: 13) {
@@ -304,9 +306,22 @@ struct Dashboard: View {
         HStack(spacing: 10) {
             Text((page ?? .overview).title).font(.system(size: 24, weight: .bold)).tracking(-0.7)
                 .lineLimit(1).minimumScaleFactor(0.70).accessibilityAddTraits(.isHeader)
+            if page == .overview {
+                Button {
+                    layoutOpen.toggle()
+                } label: {
+                    Image(systemName: "slider.horizontal.3").foregroundStyle(Color.quiet)
+                        .frame(width: 27, height: 27)
+                }.buttonStyle(HoverButton())
+                    .help(l("Customize overview", "Personalizar visão geral"))
+                    .accessibilityLabel(l("Customize overview", "Personalizar visão geral"))
+                    .popover(isPresented: $layoutOpen, arrowEdge: .bottom) {
+                        OverviewEditor(saved: $overviewSections)
+                    }
+            }
             Spacer(minLength: 0)
             if isDated {
-                if period != .all { dateControl }
+                if period != .all { dateControl.layoutPriority(1) }
                 periodPicker.fixedSize()
                 Button {
                     model.revision += 1

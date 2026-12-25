@@ -172,6 +172,12 @@ public struct TimeBin: Sendable, Identifiable {
     public var id: Date { start }
     public var values: [String: Double] = [:]
     public var total: Double { values.values.reduce(0, +) }
+    /// The selection includes the last bar, even when the pointer travels backward.
+    public static func selection(in bins: [TimeBin], from first: Int, through last: Int) -> DateInterval? {
+        guard bins.indices.contains(first), bins.indices.contains(last) else { return nil }
+        return DateInterval(start: bins[min(first, last)].start, end: bins[max(first, last)].end)
+    }
+
     public static func series(
         _ data: Report, interval: DateInterval?, isDay: Bool, calendar cal: Calendar = .current
     ) -> [TimeBin] {
@@ -203,11 +209,13 @@ public struct TimeBin: Sendable, Identifiable {
         var bins = [TimeBin]()
         var cursor = start
         while cursor < end {
+            // A partial first month must end at a calendar boundary, even for a Jan 31 start.
+            let origin = component == .month ? cal.dateInterval(of: .month, for: cursor)?.start ?? cursor : cursor
             let stop = min(
                 end,
                 stride > 0
                     ? cursor.addingTimeInterval(stride)
-                    : cal.date(byAdding: component, value: step, to: cursor) ?? end)
+                    : cal.date(byAdding: component, value: step, to: origin) ?? end)
             guard stop > cursor else { break }
             bins.append(TimeBin(start: cursor, end: stop))
             cursor = stop

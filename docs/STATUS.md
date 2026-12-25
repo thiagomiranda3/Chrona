@@ -4,7 +4,9 @@
 
 Application profiles show active time, share, session statistics, hourly peaks and direct transitions within the selected report. Open them from Applications or the overview context menu. App, tag and category filters now match only their own field. Added coverage for midnight, gaps, interval clipping and ambiguous filter names. Checked narrow dark pt-BR and standard light English synthetic previews.
 
-Next, add overview customization and precise chart interval navigation. Keep the existing profile accessible from the app list and preserve search and date context.
+The sliders beside Overview open a persistent section editor. The chart supports range selection and keyboard navigation, with calendar-aligned partial months. Gaps between hourly groups are visible in the timeline. A 23-test run covers calendar alignment and forward and reverse selection. Visually checked the default and reordered layouts with fictional data. Verify pointer and VoiceOver behavior on a physical Mac.
+
+Next, reduce comparison query cost for long ranges and verify it against the previous in-memory reference.
 
 ## 0.2.1
 
