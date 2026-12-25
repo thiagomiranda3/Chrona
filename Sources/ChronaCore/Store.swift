@@ -32,6 +32,13 @@ public final class Store: Sendable {
                     CREATE TABLE settings(key TEXT PRIMARY KEY, value BLOB NOT NULL);
                     """)
         }
+        migrator.registerMigration("long-session-index") { db in
+            try db.execute(
+                sql: """
+                    CREATE INDEX sessionsLong ON sessions("end")
+                    WHERE julianday("end") - julianday(start) >= 1
+                    """)
+        }
         try migrator.migrate(db)
     }
     public func save(_ app: AppInfo) throws { try db.write { try app.save($0) } }
@@ -58,10 +65,25 @@ public final class Store: Sendable {
     public func get<T: Decodable & Sendable>(_ key: String, _ fallback: T) throws -> T {
         try db.read { try Self.value($0, key, fallback) }
     }
+    // Bound the end-index scan even for the oldest day in a long archive. A session
+    // ending later than the cutoff can overlap only if it lasted at least 24 hours.
+    // The disjoint second branch uses the sparse index, including on DST boundaries.
+    private static let overlapping = """
+        SELECT * FROM sessions
+        WHERE "end" > ? AND "end" <= ? AND start < ?
+        UNION ALL
+        SELECT * FROM sessions
+        WHERE "end" > ? AND start < ? AND julianday("end") - julianday(start) >= 1
+        """
+
+    private static func bounds(_ interval: DateInterval) -> StatementArguments {
+        let cutoff = interval.end.addingTimeInterval(86400)
+        return [interval.start, cutoff, interval.end, cutoff, interval.end]
+    }
+
     private static func rows(_ db: Database, _ interval: DateInterval?) throws -> [Session] {
-        var request = Session.all()
-        if let i = interval { request = request.filter(Column("end") > i.start && Column("start") < i.end) }
-        return try request.order(Column("start")).fetchAll(db)
+        guard let interval else { return try Session.order(Column("start")).fetchAll(db) }
+        return try Session.fetchAll(db, sql: overlapping + " ORDER BY start", arguments: bounds(interval))
     }
     public func history(_ interval: DateInterval? = nil, mcp: Bool = false) throws -> Archive {
         try db.read { db in
@@ -87,10 +109,9 @@ public final class Store: Sendable {
                     SELECT app, SUM(CAST(ROUND(
                         (julianday(MIN("end", ?)) - julianday(MAX(start, ?))) * 86400000
                     ) AS INTEGER)) AS milliseconds
-                    FROM sessions INDEXED BY sessionsEnd
-                    WHERE "end" > ? AND start < ?
+                    FROM (\(Self.overlapping))
                     GROUP BY app
-                    """, arguments: [interval.end, interval.start, interval.start, interval.end])
+                    """, arguments: StatementArguments([interval.end, interval.start]) + Self.bounds(interval))
             while let row = try totals.next() {
                 try Task.checkCancellation()
                 let id: String = row["app"]

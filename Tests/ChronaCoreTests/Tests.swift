@@ -357,3 +357,48 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     let night = r.weekdayUsage(schedule: WorkSchedule(workdays: [6], start: 22, end: 2), calendar: cal)
     #expect(night.reduce(0) { $0 + $1.scheduled } == r.total)
 }
+
+@Test func boundedHistoryIncludesLongSessionsAndSupportsReadOnlyClients() throws {
+    try database { store, url in
+        let interval = DateInterval(start: start, end: time(100))
+        let crossing = Session("a", time(-10), time(5 * 86400))
+        try store.save(crossing)
+        try store.save(Session("b", time(6 * 86400), time(8 * 86400)))
+        let reader = try Store(url: url, readOnly: true)
+        #expect(try reader.history(interval).sessions == [crossing])
+        #expect(try reader.comparison(in: interval).total == 100)
+        try store.remove(interval)
+        #expect(try store.history(interval).sessions.isEmpty)
+        #expect(try store.history().sessions.map(\.seconds) == [10, 5 * 86400 - 100, 2 * 86400])
+    }
+}
+
+@Test func boundedHistoryDoesNotDuplicateSessionsOnCutoff() throws {
+    try database { store, _ in
+        let interval = DateInterval(start: start, end: time(100))
+        let session = Session("a", time(75), time(86500))
+        try store.save(session)
+        #expect(try store.history(interval).sessions == [session])
+        #expect(try store.comparison(in: interval).total == 25)
+    }
+}
+
+@Test func upgradeAddsSparseIndexWithoutChangingExistingHistory() throws {
+    try database { store, url in
+        let row = Session("a", start, time(3 * 86400))
+        try store.save(row)
+        try store.set("mcp", true)
+        // Recreate the v1 schema inside the temporary fixture only.
+        try store.db.write { db in
+            try db.execute(sql: "DROP INDEX sessionsLong")
+            try db.execute(sql: "DELETE FROM grdb_migrations WHERE identifier = 'long-session-index'")
+        }
+        let interval = DateInterval(start: time(3600), duration: 60)
+        let reader = try Store(url: url, readOnly: true)
+        #expect(try reader.history(interval, mcp: true).sessions == [row])
+        let upgraded = try Store(url: url)
+        #expect(try upgraded.history(interval, mcp: true).sessions == [row])
+        #expect(try upgraded.comparison(in: interval).total == 60)
+        #expect(try upgraded.db.read { try $0.indexes(on: "sessions").contains { $0.name == "sessionsLong" } })
+    }
+}

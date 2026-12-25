@@ -60,7 +60,7 @@ scripts/verify-release.sh 0.3.0
 open dist/Chrona.app --args --preview
 ```
 
-To benchmark previous-period comparisons, run `CHRONA_BENCHMARK=1 swift test -c release --filter comparisonBenchmark`. This creates a temporary database with 182,500 fictional sessions, checks totals against the original implementation, and prints median timings for five warm runs.
+To benchmark previous-period comparisons, run `CHRONA_BENCHMARK=1 swift test -c release --filter comparisonBenchmark`. This creates a temporary database with 182,500 fictional sessions, checks totals against the original implementation, and prints median timings for five warm runs. Set `CHRONA_MILLION=1` alongside `CHRONA_BENCHMARK=1` to exercise 2,000 days with one million sessions.
 
 The Xcode project is checked in. When targets or source paths change, regenerate it from `project.yml` using XcodeGen 2.49.1. The Swift package provides the core tests and standalone MCP executable. The complete distribution includes widget, intents and helper via the Xcode build script.
 

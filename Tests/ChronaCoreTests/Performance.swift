@@ -10,8 +10,8 @@ func comparisonBenchmark() throws {
     defer { try? FileManager.default.removeItem(at: folder) }
     let store = try Store(url: folder.appending(path: "synthetic.sqlite"))
     let apps = (0..<20).map { AppInfo("demo.\($0)", "Demo \($0)", category: "Group \($0 % 5)") }
-    let start = Date(timeIntervalSince1970: 1_704_067_200)
-    let days = 365
+    let days = ProcessInfo.processInfo.environment["CHRONA_MILLION"] == "1" ? 2000 : 365
+    let start = Date(timeIntervalSince1970: 1_735_603_200 - Double(days * 86400))
     let perDay = 500
     func populate() throws {
         var rows = [Session]()
