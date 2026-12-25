@@ -134,10 +134,13 @@ extension Dashboard {
         }
     }
     func dayGroup(_ title:String,_ group:DayGroup) -> some View {
-        panel(title) {
-            Text(group.average.elapsed).font(.largeTitle.monospacedDigit())
+        let dayCount: String = String(group.days) + l(" days"," dias")
+        let share: String = group.share.formatted(.percent.precision(.fractionLength(1)))
+        let caption: String = [dayCount,group.seconds.elapsed,share].joined(separator:" · ")
+        return panel(title) {
+            Text(group.average.elapsed).font(.largeTitle).monospacedDigit()
             Text(l("per active day","por dia ativo")).foregroundStyle(.secondary)
-            Text("\(group.days) " + l("days","dias") + " · " + group.seconds.elapsed + " · " + group.share.formatted(.percent.precision(.fractionLength(1))))
+            Text(caption)
             Divider()
             bars(group.apps,limit:10)
         }
@@ -159,14 +162,35 @@ extension Dashboard {
     var categories: some View {
         Group {
             panel(Page.categories.title) { donut }
+            if !data.apps.isEmpty {
+                panel(l("App share · top 20","Participação · 20 principais")) {
+                    Tiles(values:data.apps,model:model,selection:$filter)
+                }
+            }
             panel("Tags") { bars(data.tags) }
             panel(l("Productivity","Produtividade")) { bars(data.ratings,selectable:false) }
             if !data.domains.isEmpty { panel(l("Domains","Domínios")) { bars(data.domains,selectable:false) } }
         }
     }
     var activity: some View {
+        Group {
+        panel(l("Activity calendar","Calendário de atividade")) {
+            HStack {
+                Text(String(Calendar.current.component(.year,from:anchor)))
+                Spacer()
+                if period != .year { Button(l("Show full year","Mostrar ano inteiro")) { period = .year } }
+            }
+            YearGrid(daily:data.daily,year:anchor) { day in
+                anchor = day; period = .day; page = .timeline
+            }
+        }
         panel(l("Activity by hour","Atividade por hora")) {
-            Text("00             04             08             12             16             20").font(.caption.monospaced()).padding(.leading,112)
+            HStack(spacing:3) {
+                Color.clear.frame(width:108,height:1)
+                ForEach(0..<24,id:\.self) { hour in
+                    Text(hour%4 == 0 ? "\(hour)" : "").font(.caption.monospaced()).frame(maxWidth:.infinity)
+                }
+            }
             let peak = data.heat.values.flatMap { $0.values }.max() ?? 1
             ForEach(data.daily.keys.sorted(by:>),id:\.self) { day in
                 HStack(spacing:3) {
@@ -179,6 +203,7 @@ extension Dashboard {
                 }.onTapGesture { anchor = day; period = .day; page = .timeline }
             }
         }
+    }
     }
     var focusView: some View {
         Group {
@@ -194,6 +219,9 @@ extension Dashboard {
                 }
             }
             panel(l("Most frequent switches","Trocas frequentes")) {
+                Chart(data.transitions.sorted { $0.value > $1.value }.prefix(8),id:\.key) { entry in
+                    BarMark(x:.value("Count",entry.value),y:.value("Transition",entry.key)).foregroundStyle(.teal.gradient)
+                }.frame(height:160)
                 ForEach(data.transitions.sorted { $0.value > $1.value }.prefix(15),id:\.key) { item in
                     HStack { Text(item.key); Spacer(); Text("\(item.value)") }
                 }
@@ -236,6 +264,87 @@ extension Dashboard {
                 if let s = data.sessions.first, let e = data.sessions.last {
                     Text(s.start.formatted() + " → " + e.end.formatted())
                     Text(l("Time without tracked sessions","Tempo sem sessões registradas") + " · " + (data.span-data.total).elapsed)
+                }
+            }
+        }
+    }
+}
+
+struct Tiles: View {
+    let values: [String: Double]
+    @ObservedObject var model: Monitor
+    @Binding var selection: String
+    struct Tile: Identifiable {
+        let id: String
+        let rect: CGRect
+        let color: Color
+    }
+    func layout(_ size: CGSize) -> [Tile] {
+        var result: [Tile] = []
+        func split(_ rows: ArraySlice<(key:String,value:Double)>, _ rect: CGRect) {
+            guard let first = rows.first else { return }
+            if rows.count == 1 {
+                let index = Int(model.apps[first.key]?.color ?? "") ?? result.count
+                result.append(Tile(id:first.key,rect:rect,color:palette[max(0,index)%palette.count]))
+                return
+            }
+            let sum = rows.reduce(0) { $0 + $1.value }
+            var part = 0.0, n = 0
+            for item in rows.dropLast() {
+                part += item.value; n += 1
+                if part >= sum/2 { break }
+            }
+            let wide = rect.width >= rect.height
+            let (a,b) = rect.divided(atDistance:(wide ? rect.width : rect.height)*part/sum,from:wide ? .minXEdge : .minYEdge)
+            split(rows.prefix(n),a)
+            split(rows.dropFirst(n),b)
+        }
+        split(ranking(values).prefix(20),CGRect(origin:.zero,size:size))
+        return result
+    }
+    var body: some View {
+        GeometryReader { proxy in
+            ForEach(layout(proxy.size)) { tile in
+                let name = model.apps[tile.id]?.name ?? tile.id
+                let duration = values[tile.id,default:0].elapsed
+                Button { selection = selection == tile.id ? "" : tile.id } label: {
+                    RoundedRectangle(cornerRadius:8).fill(tile.color.opacity(0.35))
+                        .overlay {
+                            if tile.rect.width > 65 && tile.rect.height > 42 {
+                                VStack { Text(name).bold().lineLimit(1); Text(duration).font(.caption) }.padding(4)
+                            }
+                        }
+                }.buttonStyle(.plain)
+                    .frame(width:max(0,tile.rect.width-3),height:max(0,tile.rect.height-3))
+                    .position(x:tile.rect.midX,y:tile.rect.midY)
+                    .help(name + " · " + duration).accessibilityLabel(name + " " + duration)
+            }
+        }.frame(height:230)
+    }
+}
+
+struct YearGrid: View {
+    let daily: [Date: Double]
+    let year: Date
+    let choose: (Date) -> Void
+    var body: some View {
+        let cal = Calendar.current
+        let bounds = cal.dateInterval(of:.year,for:year)!
+        let start = cal.dateInterval(of:.weekOfYear,for:bounds.start)!.start
+        let peak = daily.values.max() ?? 1
+        let count = (cal.dateComponents([.day],from:start,to:bounds.end).day!+6)/7
+        HStack(spacing:2) {
+            ForEach(0..<count,id:\.self) { column in
+                VStack(spacing:2) {
+                    ForEach(0..<7,id:\.self) { row in
+                        let day = cal.date(byAdding:.day,value:column*7+row,to:start)!
+                        let seconds = daily[day,default:0]
+                        let valid = day >= bounds.start && day < bounds.end
+                        Button { choose(day) } label: {
+                            RoundedRectangle(cornerRadius:2).fill(.teal.opacity(valid ? 0.09+0.9*seconds/peak : 0)).aspectRatio(1,contentMode:.fit)
+                        }.buttonStyle(.plain).disabled(!valid)
+                            .help(day.formatted(date:.abbreviated,time:.omitted) + " · " + seconds.elapsed)
+                    }
                 }
             }
         }

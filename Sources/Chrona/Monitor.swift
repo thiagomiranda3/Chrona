@@ -34,6 +34,7 @@ final class Monitor: NSObject, ObservableObject {
     @Published var pausedUntil: Date?
     @Published var status = ""
     @Published var errorMessage = ""
+    @Published var availableVersion = ""
     @Published var requestedPage: Page?
     @Published var revision = 0
     @Published var today = Report(Archive(apps: [], sessions: []))
@@ -75,6 +76,9 @@ final class Monitor: NSObject, ObservableObject {
         }
         pausedUntil = defaults.object(forKey: "pause") as? Date
         observe()
+        for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
+            _ = info(app)
+        }
         sample()
         refreshToday()
     }
@@ -99,6 +103,10 @@ final class Monitor: NSObject, ObservableObject {
             })
         }
         listen(ws, NSWorkspace.didActivateApplicationNotification) { [weak self] in self?.sample() }
+        observers.append(ws.addObserver(forName:NSWorkspace.didLaunchApplicationNotification,object:nil,queue:.main) { [weak self] event in
+            guard let app = event.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, app.activationPolicy == .regular else { return }
+            MainActor.assumeIsolated { _ = self?.info(app) }
+        })
         listen(ws, NSWorkspace.didTerminateApplicationNotification) { [weak self] in self?.sample() }
         let distributed = DistributedNotificationCenter.default()
         func pair(_ center: NotificationCenter, _ off: Notification.Name, _ on: Notification.Name, _ key: String) {
@@ -128,7 +136,7 @@ final class Monitor: NSObject, ObservableObject {
         let id = running.bundleIdentifier ?? running.bundleURL?.lastPathComponent ?? name
         guard id != ownID, running.processIdentifier != ProcessInfo.processInfo.processIdentifier,
             !["com.apple.loginwindow","com.apple.ScreenSaver.Engine","com.apple.dock","com.apple.controlcenter"].contains(id) else { return nil }
-        if icons[id] == nil, let icon = running.icon {
+        if icons[id] == nil, running.isActive, let icon = running.icon {
             icon.size = NSSize(width: 24,height: 24)
             icons[id] = icon
         }
@@ -205,6 +213,7 @@ final class Monitor: NSObject, ObservableObject {
             if closed != nil || oldStatus != status || now.timeIntervalSince(lastNotice) >= 60 { refreshToday() }
         }
         if now.timeIntervalSince(lastPrune) >= 86400 {
+            checkForUpdates()
             lastPrune = now
             let keep = defaults.integer(forKey: "retention")
             if keep > 0, let cutoff = Calendar.current.date(byAdding: .day, value: -keep, to: now) {

@@ -14,6 +14,9 @@ struct SettingsView: View {
     @AppStorage("protect") var protect = false
     @AppStorage("startHour") var startHour = 9
     @AppStorage("endHour") var endHour = 18
+    @AppStorage("weekly") var weekly = false
+    @AppStorage("breakMinutes") var breaks = 0
+    @AppStorage("updates") var updates = false
     @AppStorage("web") var web = false
     @AppStorage("excludedHosts") var excludedHosts = ""
     @AppStorage("editor") var editor = false
@@ -39,6 +42,15 @@ struct SettingsView: View {
                 Toggle(l("Notify when a goal or limit is reached","Avisar ao atingir meta ou limite"),isOn:$notices).onChange(of:notices) {
                     if notices {
                         Task { notices = (try? await UNUserNotificationCenter.current().requestAuthorization(options:[.alert])) == true }
+                    }
+                }
+            }
+            if notices {
+                Section(l("Reminders","Lembretes")) {
+                    Toggle(l("Weekly recap","Resumo semanal"),isOn:$weekly)
+                    Picker(l("Breaks during work hours","Pausas no expediente"),selection:$breaks) {
+                        Text(l("Off","Desativado")).tag(0)
+                        ForEach([25,45,60,90,120],id:\.self) { Text("\($0) min").tag($0) }
                     }
                 }
             }
@@ -86,6 +98,8 @@ struct SettingsView: View {
                     }
                 }
             }
+            Toggle(l("Check GitHub daily for updates","Consultar atualizações no GitHub diariamente"),isOn:$updates)
+                .onChange(of:updates) { model.checkForUpdates() }
             Link(l("Project and releases","Projeto e versões"),destination:URL(string:"https://github.com/thiagomiranda3/Chrona/releases")!)
         }.formStyle(.grouped)
         .confirmationDialog(l("Replace all history, rules, goals and projects?","Substituir todo o histórico, regras, metas e projetos?"),isPresented:$confirm) {

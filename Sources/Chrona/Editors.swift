@@ -10,6 +10,15 @@ struct AppEditor: View {
             Form {
                 LabeledContent(app.name,value:app.id)
                 TextField(Page.categories.title,text:$app.category)
+                HStack {
+                    Text(l("Tile color","Cor do bloco"))
+                    ForEach(palette.indices,id:\.self) { i in
+                        Button { app.color = String(i) } label: {
+                            Circle().fill(palette[i]).frame(width:18,height:18)
+                                .overlay { if app.color == String(i) { Image(systemName:"checkmark").font(.caption) } }
+                        }.buttonStyle(.plain).accessibilityLabel("Color \(i+1)")
+                    }
+                }
                 TextField("Tags",text:$app.tags,prompt:Text("Swift, Work"))
                 Button(l("Import Finder tags","Importar tags do Finder")) {
                     if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier:app.id),
@@ -28,7 +37,7 @@ struct AppEditor: View {
             HStack { Button(l("Cancel","Cancelar")) { dismiss() }; Spacer()
                 Button(l("Save","Salvar")) { model.update(app); dismiss() }.keyboardShortcut(.defaultAction).disabled(app.category.isEmpty)
             }.padding()
-        }.frame(width:470,height:500)
+        }.frame(width:490,height:540)
     }
 }
 

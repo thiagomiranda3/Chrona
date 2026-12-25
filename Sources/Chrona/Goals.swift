@@ -22,9 +22,10 @@ extension Monitor {
         }.value
     }
     func checkGoals() {
-        guard !goals.isEmpty else { return }
         Task {
             do {
+                try await checkReminders()
+                guard !goals.isEmpty else { return }
                 let values = try await goalValues()
                 for goal in goals where values[goal.id,default:0] >= Double(goal.minutes)*60 {
                     let key = goal.id.uuidString
@@ -114,6 +115,63 @@ struct ProjectView: View {
                 }
             }
             Text(l("Unassigned","Sem projeto") + " · " + data.projects["",default:0].elapsed)
+        }
+    }
+}
+
+extension Monitor {
+    func checkReminders() async throws {
+        let cal = Calendar.current, now = Date()
+        let center = UNUserNotificationCenter.current()
+        if defaults.bool(forKey:"weekly"),let week = cal.dateInterval(of:.weekOfYear,for:now),
+           defaults.object(forKey:"lastWeekly") as? Date != week.start,
+           let previous = cal.dateInterval(of:.weekOfYear,for:week.start.addingTimeInterval(-1)) {
+            let db = store, minutes = focus
+            let report = try await Task.detached(priority:.utility) {
+                Report(try db.history(previous),in:previous,focusMinutes:minutes)
+            }.value
+            if report.total > 0 {
+                let content = UNMutableNotificationContent()
+                content.title = l("Last week in Chrona","Semana anterior no Chrona")
+                content.body = report.total.elapsed + " · " + Page.focus.title + " " + report.focusSeconds.elapsed + " · \(report.apps.count) apps"
+                try await center.add(UNNotificationRequest(identifier:"weekly",content:content,trigger:nil))
+            }
+            defaults.set(week.start,forKey:"lastWeekly")
+        }
+        let minutes = defaults.integer(forKey:"breakMinutes")
+        let hour = cal.component(.hour,from:now)
+        let last = defaults.object(forKey:"lastBreak") as? Date ?? .distantPast
+        if minutes > 0, workdays.contains(cal.component(.weekday,from:now)),
+           hour >= defaults.integer(forKey:"startHour"), hour < defaults.integer(forKey:"endHour"),
+           let end = today.sessions.last?.end, now.timeIntervalSince(end) < 65 {
+            var from = end
+            for row in today.sessions.reversed() {
+                if from.timeIntervalSince(row.end) >= Double(idleMinutes)*60 { break }
+                from = row.start
+            }
+            if now.timeIntervalSince(max(last,from)) >= Double(minutes)*60 {
+                let content = UNMutableNotificationContent()
+                content.title = l("Time for a break","Hora de uma pausa")
+                content.body = l("You’ve been active for ","Você está em atividade há ") + "\(minutes) min."
+                try await center.add(UNNotificationRequest(identifier:"break",content:content,trigger:nil))
+                defaults.set(now,forKey:"lastBreak")
+            }
+        }
+    }
+    func checkForUpdates() {
+        guard defaults.bool(forKey:"updates"), !preview,
+              Date().timeIntervalSince(defaults.object(forKey:"updateChecked") as? Date ?? .distantPast) >= 86400 else { return }
+        defaults.set(Date(),forKey:"updateChecked")
+        Task {
+            do {
+                let url = URL(string:"https://api.github.com/repos/thiagomiranda3/Chrona/releases/latest")!
+                let (data, response) = try await URLSession.shared.data(from:url)
+                guard (response as? HTTPURLResponse)?.statusCode == 200,
+                      let release = try JSONSerialization.jsonObject(with:data) as? [String:Any],
+                      let tag = release["tag_name"] as? String, tag.hasPrefix("v"),
+                      let installed = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String else { return }
+                if installed.compare(String(tag.dropFirst()),options:.numeric) == .orderedAscending { availableVersion = tag }
+            } catch { /* Retry on the next daily check. */ }
         }
     }
 }

@@ -4,6 +4,9 @@ import ChronaCore
 import Charts
 
 final class LaunchDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        _ = Monitor.shared
+    }
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let url = urls.first, url.scheme == "chrona", let host = url.host,
               ["overview","timeline","focus"].contains(host) else { return }
@@ -85,6 +88,9 @@ struct QuickView: View {
                         ForEach(model.projects) { Text($0.id).tag($0.id) }
                     }.onChange(of:model.selectedProject) { model.sample() }
                 }
+            }
+            if !model.availableVersion.isEmpty {
+                Link(l("Download ","Baixar ") + model.availableVersion,destination:URL(string:"https://github.com/thiagomiranda3/Chrona/releases/latest")!)
             }
             if !model.errorMessage.isEmpty { Text(model.errorMessage).foregroundStyle(.red).font(.caption) }
             Divider()
