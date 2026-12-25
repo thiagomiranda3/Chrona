@@ -1,0 +1,2 @@
+# Chrona
+Read docs/PLAN.md and docs/STATUS.md before continuing. Keep the status ledger accurate across sessions. Chrona is public, free and open source with no monetization. Use English identifiers, native macOS APIs, local-first storage and explicit consent for optional integrations. Never commit personal history, sample data from real devices, credentials or signing material. Use temporary databases for tests. Run swift test and scripts/build.sh before release. Keep version tags on main.
