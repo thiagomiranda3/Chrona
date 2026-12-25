@@ -212,7 +212,6 @@
 			buildConfigurationList = D6E8BC6338563B79324E2639 /* Build configuration list for PBXNativeTarget "ChronaCore" */;
 			buildPhases = (
 				0EF83538E167255E5EEFE9FA /* Sources */,
-				39E59E6B33B3F8BEF19076B7 /* Copy Swift Objective-C Interface Header */,
 				C995D86BDA967B4F299F0BD4 /* Frameworks */,
 			);
 			buildRules = (
@@ -347,25 +346,6 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
-/* Begin PBXShellScriptBuildPhase section */
-		39E59E6B33B3F8BEF19076B7 /* Copy Swift Objective-C Interface Header */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputPaths = (
-				"$(DERIVED_SOURCES_DIR)/$(SWIFT_OBJC_INTERFACE_HEADER_NAME)",
-			);
-			name = "Copy Swift Objective-C Interface Header";
-			outputPaths = (
-				"$(BUILT_PRODUCTS_DIR)/include/$(PRODUCT_MODULE_NAME)/$(SWIFT_OBJC_INTERFACE_HEADER_NAME)",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "ditto \"${SCRIPT_INPUT_FILE_0}\" \"${SCRIPT_OUTPUT_FILE_0}\"\n";
-		};
-/* End PBXShellScriptBuildPhase section */
-
 /* Begin PBXSourcesBuildPhase section */
 		0EF83538E167255E5EEFE9FA /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -414,11 +394,11 @@
 /* Begin PBXTargetDependency section */
 		398C5CEEBD2B1518680D0352 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			productRef = "TEMP_DEA8BF0E-304A-4198-8B41-9AF092A1EA0C" /* GRDB */;
+			productRef = "TEMP_26D78E1A-96BA-47D5-95AD-DF1C7B7FFA37" /* GRDB */;
 		};
 		4CEFEEEE0CC0FD901DDB360C /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			productRef = "TEMP_50C0F17B-C947-4443-B7F9-403DB6BF39E0" /* GRDB */;
+			productRef = "TEMP_A2C3D403-B52C-4DDC-B489-E2A7FD990142" /* GRDB */;
 		};
 		5FE9804BA457272EA355E73C /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -453,6 +433,7 @@
 				);
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
+				SWIFT_INSTALL_OBJC_HEADER = NO;
 			};
 			name = Release;
 		};
@@ -596,6 +577,7 @@
 				);
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
+				SWIFT_INSTALL_OBJC_HEADER = NO;
 			};
 			name = Debug;
 		};
@@ -767,12 +749,12 @@
 			package = 82173BE9355040A4DD1D87F9 /* XCRemoteSwiftPackageReference "GRDB.swift" */;
 			productName = GRDB;
 		};
-		"TEMP_50C0F17B-C947-4443-B7F9-403DB6BF39E0" /* GRDB */ = {
+		"TEMP_26D78E1A-96BA-47D5-95AD-DF1C7B7FFA37" /* GRDB */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 82173BE9355040A4DD1D87F9 /* XCRemoteSwiftPackageReference "GRDB.swift" */;
 			productName = GRDB;
 		};
-		"TEMP_DEA8BF0E-304A-4198-8B41-9AF092A1EA0C" /* GRDB */ = {
+		"TEMP_A2C3D403-B52C-4DDC-B489-E2A7FD990142" /* GRDB */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 82173BE9355040A4DD1D87F9 /* XCRemoteSwiftPackageReference "GRDB.swift" */;
 			productName = GRDB;

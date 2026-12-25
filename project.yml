@@ -16,6 +16,9 @@ settings:
 targets:
   ChronaCore:
     type: library.static
+    settings:
+      base:
+        SWIFT_INSTALL_OBJC_HEADER: NO
     platform: macOS
     sources: [Sources/ChronaCore]
     dependencies:

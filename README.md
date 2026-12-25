@@ -42,7 +42,7 @@ Use Xcode 26.3 or a compatible newer toolchain. Open `Chrona.xcodeproj` or run f
 ```sh
 swift test
 scripts/smoke.sh
-UNIVERSAL=1 scripts/package.sh 0.1.0
+UNIVERSAL=1 scripts/package.sh 0.1.1
 open dist/Chrona.app --args --preview
 ```
 
@@ -50,7 +50,7 @@ The Xcode project is checked in. When targets or source paths change, regenerate
 
 ## Release process
 
-Push changes to main, then push a version tag such as `v0.1.0` pointing to that commit. Pull requests and pushes to main run tests and build a downloadable Actions artifact. A tag push also checks that the tagged commit is reachable from main, rebuilds the universal binaries and publishes the DMG, ZIP and checksums to GitHub Releases. Other branches cannot publish through the normal release path.
+Push changes to main, then push a version tag such as `v0.1.1` pointing to that commit. Pull requests and pushes to main run tests and build a downloadable Actions artifact. A tag push also checks that the tagged commit is reachable from main, rebuilds the universal binaries and publishes the DMG, ZIP and checksums to GitHub Releases. Other branches cannot publish through the normal release path.
 
 Local maintainers with Developer ID can set `SIGN_IDENTITY` and an existing Keychain `NOTARY_PROFILE` for DMG notarization. Public CI uses ad hoc signing. Never commit certificates, personal databases or credentials.
 

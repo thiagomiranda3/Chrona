@@ -1,6 +1,6 @@
 # Implementation ledger
 
-## First public preview (0.1.0)
+## First public preview (0.1.x)
 
 - Native Swift app, Xcode project, Swift package and GRDB storage. Workspace activation, running-app inventory, pause, global shortcut, exclusions, idle trimming, sleep, lock, user-switch signals, checkpoints and launch at login.
 - Interactive dashboard in English and Brazilian Portuguese, date or app/category/tag filters, period comparisons, timeline editing, annual calendar, hourly activity, treemap, session histogram, transition flow and stacked hourly category bars, categorization and optional Finder tag import.
