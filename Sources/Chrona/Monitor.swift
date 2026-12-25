@@ -1,0 +1,250 @@
+import AppKit
+import ChronaCore
+import CoreGraphics
+import SwiftUI
+import LocalAuthentication
+import UserNotifications
+import ServiceManagement
+
+func l(_ en: String, _ pt: String) -> String {
+    (Locale.preferredLanguages.first?.hasPrefix("pt") == true) ? pt : en
+}
+let ownID = "io.github.thiagomiranda3.Chrona"
+
+@MainActor
+final class Monitor: NSObject, ObservableObject {
+    let store: Store
+    private var tracker = Tracker()
+    private var timer: Timer?
+    private var window: NSWindow?
+    private var blocked = Set<String>()
+    private var waitForInput: Date?
+    private var observers: [NSObjectProtocol] = []
+    private var lastCheckpoint = Date.distantPast
+    private var lastPrune = Date.distantPast
+    private var lastNotice = Date.distantPast
+    private var currentApp: AppInfo?
+    private var projectOverride: String?
+    @Published var apps: [String:AppInfo] = [:]
+    @Published var projects: [Project] = []
+    @Published var goals: [Goal] = []
+    @Published var mcp = false
+    @Published var workdays: Set<Int> = [2,3,4,5,6]
+    @Published var focus = 25
+    @Published var active: Session?
+    @Published var pausedUntil: Date?
+    @Published var status = ""
+    @Published var errorMessage = ""
+    @Published var revision = 0
+    @Published var today = Report(Archive(apps: [], sessions: []))
+    @Published var selectedProject = ""
+    @Published var icons: [String:NSImage] = [:]
+    @Published var unlocked = false
+    @Published var refreshing = false
+    var menuOpen = false
+    var defaults: UserDefaults { .standard }
+    var idleMinutes: Int { max(1, defaults.integer(forKey: "idleMinutes")) }
+    var needsAuth: Bool { defaults.bool(forKey: "protect") }
+    var browsing = false
+    var lastDomain = ""
+    var lastContext = ""
+    var calendarTask: Task<Void,Never>?
+
+    override init() {
+        do { store = try Store() }
+        catch {
+            NSAlert(error: error).runModal()
+            exit(1)
+        }
+        super.init()
+        defaults.register(defaults: ["idleMinutes": 3, "startHour": 9, "endHour": 18])
+        reload()
+        pausedUntil = defaults.object(forKey: "pause") as? Date
+        observe()
+        sample()
+        refreshToday()
+    }
+    func reload() {
+        attempt {
+            apps = Dictionary(uniqueKeysWithValues: try store.apps().map { ($0.id,$0) })
+            goals = try store.get("goals", [])
+            projects = try store.get("projects", [])
+            workdays = try store.get("workdays", workdays)
+            focus = try store.get("focus", 25)
+            mcp = try store.get("mcp", false)
+        }
+    }
+    func attempt(_ body: () throws -> Void) {
+        do { try body() } catch { errorMessage = error.localizedDescription }
+    }
+    func observe() {
+        let ws = NSWorkspace.shared.notificationCenter
+        func listen(_ center: NotificationCenter, _ name: Notification.Name, _ action: @MainActor @escaping () -> Void) {
+            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { action() }
+            })
+        }
+        listen(ws, NSWorkspace.didActivateApplicationNotification) { [weak self] in self?.sample() }
+        listen(ws, NSWorkspace.didTerminateApplicationNotification) { [weak self] in self?.sample() }
+        let distributed = DistributedNotificationCenter.default()
+        func pair(_ center: NotificationCenter, _ off: Notification.Name, _ on: Notification.Name, _ key: String) {
+            listen(center, off) { [weak self] in
+                guard let self else { return }
+                blocked.insert(key)
+                unlocked = false
+                window?.orderOut(nil)
+                sample()
+            }
+            listen(center, on) { [weak self] in
+                guard let self else { return }
+                blocked.remove(key)
+                waitForInput = Date()
+                sample()
+            }
+        }
+        pair(ws, NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification, "sleep")
+        pair(ws, NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification, "screen")
+        pair(ws, NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification, "user")
+        pair(distributed, Notification.Name("com.apple.screenIsLocked"), Notification.Name("com.apple.screenIsUnlocked"), "lock")
+        listen(NotificationCenter.default, NSApplication.willTerminateNotification) { [weak self] in self?.stop("quit") }
+        listen(NotificationCenter.default, .NSCalendarDayChanged) { [weak self] in self?.refreshToday() }
+    }
+    func info(_ running: NSRunningApplication) -> AppInfo? {
+        guard let name = running.localizedName, !running.isTerminated else { return nil }
+        let id = running.bundleIdentifier ?? running.bundleURL?.lastPathComponent ?? name
+        guard id != ownID, running.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+            !["com.apple.loginwindow","com.apple.ScreenSaver.Engine","com.apple.dock","com.apple.controlcenter"].contains(id) else { return nil }
+        if icons[id] == nil, let icon = running.icon {
+            icon.size = NSSize(width: 24,height: 24)
+            icons[id] = icon
+        }
+        if let app = apps[id] { return app }
+        let declared = running.bundleURL.flatMap { Bundle(url: $0)?.object(forInfoDictionaryKey: "LSApplicationCategoryType") as? String }
+        let app = AppInfo(id, name, category: AppInfo.classify(id, name, declared: declared))
+        update(app, resample: false)
+        return app
+    }
+    func update(_ app: AppInfo, resample: Bool = true) {
+        attempt {
+            try store.save(app)
+            apps[app.id] = app
+            if resample { sample(); revision += 1; refreshToday() }
+        }
+    }
+    var idle: Double { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!) }
+    func stop(_ reason: String) {
+        timer?.invalidate()
+        if let s = tracker.update(at: Date(), app: nil, idle: idle, threshold: 180, reason: reason) {
+            attempt { try store.save(s) }
+        }
+        active = nil
+        lastCheckpoint = .distantPast
+    }
+    func pause(_ until: Date?) {
+        defaults.set(until, forKey: "pause")
+        pausedUntil = until
+        sample()
+        refreshToday()
+    }
+    func schedule(_ seconds: Double) {
+        timer?.invalidate()
+        let next = Timer(timeInterval: max(0.25, seconds), repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sample() }
+        }
+        next.tolerance = min(2, seconds * 0.05)
+        RunLoop.main.add(next, forMode: .common)
+        timer = next
+    }
+    func sample() {
+        let now = Date()
+        if !blocked.isEmpty { stop("locked"); status = l("Locked","Bloqueado"); return }
+        if let until = pausedUntil {
+            if until > now {
+                stop("pause"); status = l("Paused","Pausado")
+                if until != .distantFuture { schedule(until.timeIntervalSince(now)) }
+                return
+            }
+            pausedUntil = nil; defaults.removeObject(forKey: "pause")
+        }
+        let elapsed = idle
+        if let waitForInput, now.timeIntervalSince(waitForInput) < elapsed {
+            schedule(3); return
+        }
+        waitForInput = nil
+        let app = NSWorkspace.shared.frontmostApplication.flatMap(info)
+        let eligible = app?.ignored == false ? app : nil
+        let threshold = Double((eligible?.idleMinutes ?? 0) > 0 ? eligible!.idleMinutes : idleMinutes) * 60
+        let autoProject = eligible?.project ?? ""
+        let project = selectedProject.isEmpty ? autoProject : selectedProject
+        let closed = tracker.update(at: now, app: eligible?.id, idle: elapsed, threshold: threshold,
+            project: project, reason: app?.ignored == true ? "ignored" : "switch")
+        if let closed { attempt { try store.save(closed) } }
+        active = tracker.current
+        let oldStatus = status
+        status = tracker.isIdle ? l("Away","Ausente") : (eligible?.name ?? l("Waiting","Aguardando"))
+        if let active, now.timeIntervalSince(lastCheckpoint) >= 60 || closed != nil {
+            if active.seconds > 0 { attempt { try store.save(active) }; lastCheckpoint = now }
+        }
+        if menuOpen || window?.isVisible == true || defaults.integer(forKey: "label") > 0 || defaults.bool(forKey:"notifications") {
+            if closed != nil || oldStatus != status || now.timeIntervalSince(lastNotice) >= 60 { refreshToday() }
+        }
+        if now.timeIntervalSince(lastPrune) >= 86400 {
+            lastPrune = now
+            let keep = defaults.integer(forKey: "retention")
+            if keep > 0, let cutoff = Calendar.current.date(byAdding: .day, value: -keep, to: now) {
+                attempt { try store.remove(DateInterval(start: Date(timeIntervalSince1970: 0), end: cutoff)) }
+            }
+        }
+        schedule(tracker.isIdle ? 4 : max(1, min(60,threshold-elapsed)))
+    }
+    func refreshToday() {
+        guard !refreshing else { return }
+        refreshing = true
+        lastNotice = Date()
+        let db = store, work = workdays, minutes = focus
+        let now = Date(), current = active
+        let interval = DateInterval(start: Calendar.current.startOfDay(for: now), end: now)
+        Task {
+            defer { refreshing = false }
+            do {
+                today = try await Task.detached(priority: .utility) {
+                    let data = try db.history(interval)
+                    var rows = data.sessions
+                    if var s = current {
+                        rows.removeAll { $0.id == s.id }
+                        s.end = now
+                        rows.append(s)
+                    }
+                    return Report(Archive(apps: data.apps, sessions: rows), in: interval, workdays: work, focusMinutes: minutes)
+                }.value
+                if defaults.bool(forKey: "notifications") { checkGoals() }
+            } catch { errorMessage = error.localizedDescription }
+        }
+    }
+    func show() {
+        Task { [self] in
+            if needsAuth && !unlocked {
+                do {
+                    guard try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: l("Open Chrona history","Abrir o histórico do Chrona")) else { return }
+                } catch { errorMessage = error.localizedDescription; return }
+            }
+            unlocked = true
+            if window == nil {
+                let panel = NSWindow(contentViewController: NSHostingController(rootView: Dashboard(model: self)))
+                panel.styleMask = [.titled,.closable,.resizable,.miniaturizable,.fullSizeContentView]
+                panel.title = "Chrona"
+                panel.setContentSize(NSSize(width: 1100, height: 740))
+                panel.center()
+                panel.isReleasedWhenClosed = false
+                panel.setFrameAutosaveName("ChronaDashboard")
+                window = panel
+                observers.append(NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: panel, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.unlocked = false }
+                })
+            }
+            revision += 1
+            NSApp.activate(ignoringOtherApps: true)
+            window?.makeKeyAndOrderFront(nil)
+        }
+    }
+}

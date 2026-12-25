@@ -1,0 +1,110 @@
+import Foundation
+import GRDB
+
+public final class Store: Sendable {
+    let db: DatabaseQueue
+    public static var location: URL {
+        URL.applicationSupportDirectory.appending(path: "Chrona/history.sqlite")
+    }
+    public init(url: URL = Store.location, readOnly: Bool = false) throws {
+        var configuration = Configuration()
+        configuration.readonly = readOnly
+        configuration.busyMode = .timeout(3)
+        if !readOnly {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        }
+        db = try DatabaseQueue(path: url.path, configuration: configuration)
+        guard !readOnly else { return }
+        var migrator = DatabaseMigrator()
+        migrator.registerMigration("history-v1") { db in
+            try db.execute(sql: """
+            CREATE TABLE apps(id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL,
+            tags TEXT NOT NULL, groupName TEXT NOT NULL, color TEXT NOT NULL, rating TEXT NOT NULL,
+            ignored BOOLEAN NOT NULL, idleMinutes INTEGER NOT NULL, project TEXT NOT NULL);
+            CREATE TABLE sessions(id TEXT PRIMARY KEY, app TEXT NOT NULL REFERENCES apps(id),
+            start DATETIME NOT NULL, end DATETIME NOT NULL, project TEXT NOT NULL,
+            domain TEXT NOT NULL, reason TEXT NOT NULL, CHECK(end >= start));
+            CREATE INDEX sessionsEnd ON sessions(end);
+            CREATE INDEX byApp ON sessions(app,start);
+            CREATE TABLE settings(key TEXT PRIMARY KEY, value BLOB NOT NULL);
+            """)
+        }
+        try migrator.migrate(db)
+    }
+    public func save(_ app: AppInfo) throws { try db.write { try app.save($0) } }
+    public func save(_ session: Session) throws {
+        try db.write { db in
+            if session.seconds < 0.001 { _ = try session.delete(db) }
+            else { try session.save(db) }
+        }
+    }
+    public func apps() throws -> [AppInfo] {
+        try db.read { try AppInfo.order(Column("name").collating(.localizedCaseInsensitiveCompare)).fetchAll($0) }
+    }
+    public func set<T: Encodable & Sendable>(_ key: String, _ value: T) throws {
+        let data = try JSONEncoder().encode(value)
+        try db.write { try Self.put($0, key, data) }
+    }
+    private static func put(_ db: Database, _ key: String, _ data: Data) throws {
+        try db.execute(sql: "INSERT OR REPLACE INTO settings VALUES (?,?)", arguments: [key, data])
+    }
+    private static func value<T: Decodable>(_ db: Database, _ key: String, _ fallback: T) throws -> T {
+        guard let data = try Data.fetchOne(db, sql: "SELECT value FROM settings WHERE key=?", arguments: [key]) else { return fallback }
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+    public func get<T: Decodable & Sendable>(_ key: String, _ fallback: T) throws -> T {
+        try db.read { try Self.value($0, key, fallback) }
+    }
+    private static func rows(_ db: Database, _ interval: DateInterval?) throws -> [Session] {
+        var request = Session.all()
+        if let i = interval { request = request.filter(Column("end") > i.start && Column("start") < i.end) }
+        return try request.order(Column("start")).fetchAll(db)
+    }
+    public func history(_ interval: DateInterval? = nil, mcp: Bool = false) throws -> Archive {
+        try db.read { db in
+            if mcp, try !Self.value(db, "mcp", false) { throw HistoryError.disabled }
+            return Archive(apps: try AppInfo.fetchAll(db), sessions: try Self.rows(db, interval),
+                projects: try Self.value(db, "projects", []), goals: try Self.value(db, "goals", []))
+        }
+    }
+    public func restore(_ archive: Archive) throws {
+        let sorted = archive.sessions.sorted { $0.start < $1.start }
+        guard sorted.allSatisfy({ $0.seconds > 0 && $0.end <= Date.now.addingTimeInterval(1) }),
+            zip(sorted, sorted.dropFirst()).allSatisfy({ $0.end <= $1.start }),
+            Set(archive.projects.map(\.id)).count == archive.projects.count,
+            Set(archive.goals.map(\.id)).count == archive.goals.count else { throw HistoryError.invalid }
+        try db.write { db in
+            try db.execute(sql: "DELETE FROM sessions; DELETE FROM apps; DELETE FROM settings")
+            for app in archive.apps { try app.insert(db) }
+            for row in sorted { try row.insert(db) }
+            try Self.put(db, "projects", JSONEncoder().encode(archive.projects))
+            try Self.put(db, "goals", JSONEncoder().encode(archive.goals))
+        }
+    }
+    public func edit(_ row: Session) throws {
+        try db.write { db in
+            guard row.seconds > 0, row.end <= Date.now,
+                try Session.filter(Column("id") != row.id && Column("end") > row.start && Column("start") < row.end).fetchCount(db) == 0
+                else { throw HistoryError.invalid }
+            try row.update(db)
+        }
+    }
+    public func remove(_ interval: DateInterval) throws {
+        try db.write { db in
+            for row in try Self.rows(db, interval) {
+                _ = try row.delete(db)
+                if row.start < interval.start {
+                    var before = row
+                    before.end = interval.start
+                    try before.insert(db)
+                }
+                if row.end > interval.end {
+                    var after = row
+                    after.id = UUID().uuidString
+                    after.start = interval.end
+                    try after.insert(db)
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,133 @@
+import Foundation
+import Testing
+@testable import ChronaCore
+
+private let start = Date(timeIntervalSince1970: 1704497400) // Fri, Jan 5 2024 23:30 UTC
+private func time(_ seconds: Int) -> Date { start.addingTimeInterval(Double(seconds)) }
+private let apps = [AppInfo("a","Editor"),AppInfo("b","Browser")]
+private func calendar(_ zone: String = "UTC") -> Calendar {
+    var cal = Calendar(identifier:.gregorian)
+    cal.timeZone = TimeZone(identifier:zone)!
+    return cal
+}
+private func database(_ body:(Store,URL) throws ->Void) throws {
+    let folder = URL.temporaryDirectory.appending(path:UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at:folder) }
+    let url = folder.appending(path:"test.sqlite")
+    let store = try Store(url:url)
+    for app in apps { try store.save(app) }
+    try body(store,url)
+}
+
+@Test func onlyOneForegroundApp() {
+    var tracker = Tracker()
+    tracker.update(at:start,app:"a",idle:0,threshold:180)
+    #expect(tracker.update(at:time(10),app:"a",idle:1,threshold:180) == nil)
+    #expect(tracker.update(at:time(20),app:"b",idle:0,threshold:180)?.seconds == 20)
+    #expect(tracker.update(at:time(30),app:nil,idle:0,threshold:180,reason:"pause")?.seconds == 10)
+    #expect(tracker.update(at:time(500),app:nil,idle:0,threshold:180) == nil)
+    #expect(tracker.current == nil)
+}
+@Test func retroactiveIdleAndResume() {
+    var tracker = Tracker()
+    tracker.update(at:start,app:"a",idle:0,threshold:180)
+    tracker.update(at:time(90),app:"a",idle:30,threshold:180)
+    let closed = tracker.update(at:time(240),app:"a",idle:180,threshold:180)
+    #expect(closed?.end == time(60))
+    #expect(tracker.current == nil)
+    tracker.update(at:time(250),app:"a",idle:3,threshold:180)
+    #expect(tracker.current?.start == time(247))
+}
+@Test func returnBetweenPolls() {
+    var tracker = Tracker()
+    tracker.update(at:start,app:"a",idle:0,threshold:180)
+    tracker.update(at:time(150),app:"a",idle:140,threshold:180)
+    #expect(tracker.update(at:time(200),app:"a",idle:2,threshold:180)?.end == time(10))
+    #expect(tracker.current?.start == time(198))
+}
+@Test func projectBoundary() {
+    var tracker = Tracker()
+    tracker.update(at:start,app:"a",idle:0,threshold:180,project:"one")
+    #expect(tracker.update(at:time(5),app:"a",idle:0,threshold:180,project:"two")?.project == "one")
+    #expect(tracker.current?.project == "two")
+}
+@Test func fridayToSaturday() {
+    let data = Report(Archive(apps:apps,sessions:[Session("a",start,time(5400))]),calendar:calendar())
+    #expect(data.weekdays.seconds == 1800)
+    #expect(data.weekends.seconds == 3600)
+    #expect(data.daily.count == 2)
+    #expect(data.weekends.share == 2.0/3.0)
+    #expect(data.journeys["a"]?.days == 2)
+}
+@Test func exactMidnight() {
+    let data = Report(Archive(apps:apps,sessions:[Session("a",start,time(1800))]),calendar:calendar())
+    #expect(data.journeys["a"]?.days == 1)
+    #expect(data.weekends.days == 0)
+}
+@Test func gapAndWeekendMix() {
+    let data = Report(Archive(apps:apps,sessions:[Session("a",start,time(5)),Session("a",time(3*86400),time(3*86400+15))]),calendar:calendar())
+    #expect(data.journeys["a"]?.longestAbsence == 2)
+    #expect(data.journeys["a"]?.gaps.count == 1)
+    #expect(data.weekdays.average == 10)
+    #expect(data.weekends.average == 0)
+}
+@Test func daylightSaving() {
+    let cal = calendar("America/New_York")
+    for month in [3,11] {
+        let date = cal.date(from:DateComponents(year:2024,month:month,day:month == 3 ? 10 : 3))!
+        let range = cal.dateInterval(of:.day,for:date)!
+        let data = Report(Archive(apps:apps,sessions:[Session("a",range.start,range.end)]),calendar:cal)
+        #expect(data.daily.count == 1)
+        #expect(data.hourly.values.reduce(0,+) == (month == 3 ? 23.0 : 25.0)*3600)
+    }
+}
+@Test func groupedFocusAndSwitches() {
+    var related = apps
+    related[0].groupName = "work"; related[1].groupName = "work"
+    let data = Report(Archive(apps:related,sessions:[Session("a",start,time(600)),Session("b",time(600),time(1200)),Session("a",time(1200),time(1600))]))
+    #expect(data.focusSeconds == 1600)
+    #expect(data.switches == 2 && data.returns == 1 && data.interruptions == 0)
+}
+@Test func classifications() {
+    #expect(AppInfo.classify("com.apple.dt.Xcode","Test",declared:"public.app-category.games") == "Development")
+    #expect(AppInfo.classify("unknown","App",declared:"public.app-category.photo-video") == "Photo Video")
+}
+@Test func checkpointSurvivesReopen() throws {
+    try database { store,url in
+        var row = Session("a",start,time(90))
+        try store.save(row)
+        let reopened = try Store(url:url)
+        #expect(try reopened.history().sessions.first?.seconds == 90)
+        row.end = time(25)
+        try reopened.save(row)
+        #expect(try store.history().sessions.count == 1)
+        #expect(try store.history().sessions.first?.seconds == 25)
+    }
+}
+@Test func consentCheckedForEveryMCPRead() throws {
+    try database { store,url in
+        let reader = try Store(url:url,readOnly:true)
+        #expect(throws:HistoryError.self) { try reader.history(mcp:true) }
+        try store.set("mcp",true)
+        #expect(try reader.history(mcp:true).apps.count == 2)
+        try store.set("mcp",false)
+        #expect(throws:HistoryError.self) { try reader.history(mcp:true) }
+    }
+}
+@Test func eraseAndRestore() throws {
+    try database { store,_ in
+        try store.save(Session("a",start,time(100)))
+        let original = try store.history()
+        try store.remove(DateInterval(start:time(20),end:time(70)))
+        let records = try store.history().sessions
+        #expect(records.map(\.seconds) == [20,30])
+        var edit = records[1]
+        edit.start = time(10)
+        #expect(throws:HistoryError.self) { try store.edit(edit) }
+        #expect(throws:HistoryError.self) { try store.restore(Archive(apps:apps,sessions:[records[0],edit])) }
+        #expect(try store.history().sessions.count == 2)
+        try store.restore(original)
+        let range = DateInterval(start:time(20),end:time(45))
+        #expect(try Report(store.history(range),in:range).total == 25)
+    }
+}
