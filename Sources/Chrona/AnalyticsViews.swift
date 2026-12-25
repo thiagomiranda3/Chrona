@@ -342,27 +342,81 @@ extension Dashboard {
             }
         }
     }
+    func comparisonDate(_ interval: DateInterval) -> String {
+        let end = interval.end.addingTimeInterval(-1)
+        let style = Date.FormatStyle(date: .abbreviated, time: .omitted).locale(uiLocale)
+        if Calendar.current.isDate(interval.start, inSameDayAs: end) {
+            return interval.start.formatted(style)
+        }
+        return (interval.start..<end).formatted(.interval.year().month().day().locale(uiLocale))
+    }
+
     var comparison: some View {
         panel(l("Period comparison", "Comparar períodos")) {
-            if range != nil {
+            if let range {
                 HStack {
                     Toggle(l("Custom start", "Início personalizado"), isOn: $customCompare)
                     if customCompare {
-                        DatePicker("", selection: $compareDate, displayedComponents: .date).labelsHidden()
+                        DatePicker(
+                            l("Start", "Início"), selection: $compareDate, in: ...Date.now,
+                            displayedComponents: .date
+                        ).labelsHidden()
                     }
                     Spacer()
-                    Text(prior.total.elapsed + " → " + data.total.elapsed).bold()
+                    if range.end > .now && range.start <= .now {
+                        Label(l("Period in progress", "Período em andamento"), systemImage: "clock")
+                            .foregroundStyle(Color.quiet)
+                    }
                 }
-                ForEach(ranking(data.categories), id: \.key) { item in
-                    let old = prior.categories[item.key, default: 0]
-                    HStack {
-                        Text(categoryName(item.key))
-                        Spacer()
-                        Text(old.elapsed + " → " + item.value.elapsed)
-                        if old > 0 {
-                            Text((item.value / old - 1).formatted(.percent.precision(.fractionLength(1))))
-                                .foregroundStyle(.secondary)
+                if let baselineRange {
+                    HStack(spacing: 14) {
+                        ForEach([false, true], id: \.self) { current in
+                            VStack(alignment: .leading, spacing: 5) {
+                                HStack {
+                                    Circle().fill(current ? Color.sea : Color.quiet).frame(width: 8, height: 8)
+                                    Text(comparisonDate(current ? range : baselineRange)).foregroundStyle(
+                                        Color.quiet)
+                                }
+                                Text((current ? data.total : prior.total).elapsed)
+                                    .font(.system(size: 23, weight: .semibold, design: .rounded))
+                            }.frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(13).background(Color.control, in: RoundedRectangle(cornerRadius: 10))
+                                .accessibilityElement(children: .combine)
                         }
+                    }
+                    let changes = data.changes(since: prior)
+                    if prior.total == 0 || data.total == 0 {
+                        Text(
+                            l("No activity recorded for ", "Sem atividade registrada em ")
+                                + comparisonDate(prior.total == 0 ? baselineRange : range)
+                        )
+                        .foregroundStyle(Color.quiet)
+                    }
+                    ForEach(changes) { item in
+                        HStack(spacing: 12) {
+                            Text(categoryName(item.id)).lineLimit(1).frame(width: 132, alignment: .leading)
+                            let scale = max(1, changes.first?.maximum ?? 1)
+                            VStack(spacing: 4) {
+                                Track(ratio: item.baseline / scale, color: .quiet)
+                                Track(ratio: item.current / scale, color: .sea)
+                            }.accessibilityHidden(true)
+                            Text(item.baseline.elapsed).foregroundStyle(Color.quiet).frame(
+                                width: 78, alignment: .trailing)
+                            Image(systemName: "arrow.right").font(.caption).foregroundStyle(Color.quiet)
+                            Text(item.current.elapsed).fontWeight(.medium).frame(width: 78, alignment: .leading)
+                            Group {
+                                if let change = item.relativeChange {
+                                    Text(
+                                        change.formatted(
+                                            .percent.precision(.fractionLength(0...1)).sign(
+                                                strategy: .always(includingZero: false)
+                                            ).locale(uiLocale)))
+                                } else {
+                                    Text(prior.total > 0 ? l("New", "Nova") : "—")
+                                }
+                            }.foregroundStyle(Color.sea).frame(width: 85, alignment: .trailing)
+                        }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+                            .accessibilityElement(children: .combine)
                     }
                 }
             } else {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Compare every category across both periods, including those that fell to zero. New categories have no invented percentage.
+- Show both date ranges, scaled bars, totals and a label for periods still in progress.
+
 ## 0.2.0
 
 - Redesigned the dashboard, menu bar, sidebar, reports, app list, settings and activity timeline.

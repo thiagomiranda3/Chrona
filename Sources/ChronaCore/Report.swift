@@ -246,3 +246,23 @@ extension Report {
         return value
     }
 }
+
+public struct CategoryChange: Identifiable, Sendable {
+    public let id: String
+    public let baseline: Double
+    public let current: Double
+    public var relativeChange: Double? { baseline > 0 ? (current - baseline) / baseline : nil }
+    public var maximum: Double { max(baseline, current) }
+}
+
+extension Report {
+    /// Include categories that disappeared, and keep the scale stable when swapping periods.
+    public func changes(since baseline: Report) -> [CategoryChange] {
+        Set(categories.keys).union(baseline.categories.keys).map { key in
+            CategoryChange(
+                id: key, baseline: baseline.categories[key, default: 0], current: categories[key, default: 0])
+        }.sorted {
+            $0.maximum == $1.maximum ? $0.id < $1.id : $0.maximum > $1.maximum
+        }
+    }
+}

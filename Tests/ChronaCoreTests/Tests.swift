@@ -207,3 +207,17 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     #expect(bins.first?.total == 123)
     #expect(bins.last?.end == range.end)
 }
+
+@Test func compareBothSidesOfCategoryChanges() {
+    var a = Report(Archive(apps: [], sessions: []))
+    var b = a
+    #expect(a.changes(since: b).isEmpty)
+    a.categories = ["Gone": 40, "Both": 20, "Stable": 10]
+    b.categories = ["New": 40, "Both": 30, "Stable": 10]
+    let rows = b.changes(since: a)
+    #expect(rows.map(\.id) == ["Gone", "New", "Both", "Stable"])
+    #expect(rows.map(\.relativeChange) == [-1, nil, 0.5, 0])
+    #expect(rows.map(\.maximum) == a.changes(since: b).map(\.maximum))
+    #expect(rows.reduce(0) { $0 + $1.current } == 80)
+    #expect(rows.reduce(0) { $0 + $1.baseline } == 70)
+}

@@ -90,6 +90,7 @@ struct Dashboard: View {
     @State var last = Date()
     @State var data = Report(Archive(apps: [], sessions: []))
     @State var prior = Report(Archive(apps: [], sessions: []))
+    @State var baselineRange: DateInterval?
     @State var editing: AppInfo?
     @State var editingSession: Session?
     @State var filter = ""
@@ -365,6 +366,7 @@ struct Dashboard: View {
             guard !Task.isCancelled else { return }
             bins = result.2
             data = result.0
+            baselineRange = comparison
             prior = result.1 ?? Report(Archive(apps: [], sessions: []))
         } catch is CancellationError { return } catch { model.errorMessage = error.localizedDescription }
         loading = false

@@ -1,5 +1,11 @@
 # Implementation ledger
 
+## 0.2.1
+
+Period comparisons include categories present on either side, with dates, totals and a shared bar scale. The preview with a 960-point-wide window confirmed a drop to zero in Portuguese. The previous period remains a summary without raw sessions.
+
+Next up is a per-app profile with usage by hour, session highlights and direct app transitions. Continue improving native navigation and accessibility before the 1.0 stabilization pass.
+
 ## 0.2.0
 
 Dashboard and menu redesigned with shared colors, icons, adaptive charts, localized date controls, English and pt-BR, light and dark themes. The timeline supports interval drill-down, navigation, zoom and collapsible hourly groups. The searchable app list includes rules for unused apps. Settings now have separate tabs. Closing the dashboard releases its state. Comparisons use lightweight totals. See CHANGELOG.md.
