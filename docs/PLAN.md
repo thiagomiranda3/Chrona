@@ -11,6 +11,17 @@ Chrona is a free, public, open-source macOS app for understanding where time goe
 5. **Projects and integrations.** Manual project/client switch, retrospective assignment, rates and estimated billable value. Opt-in integrations for editor workspaces, browser active domains (exclude private mode, background tabs and duplicate time), Calendar, widgets, Shortcuts and App Intents. Keep sensitive collection disabled unless explicitly enabled. Assess permissions per integration.
 6. **Distribution and quality.** Onboarding, localization, accessibility, configurable retention, Touch ID dashboard protection, backup/restore, long-run tests, Instruments, signing, notarization, DMG, update support. GitHub Actions must test main and publish downloadable binaries and checksums for version tags on main. Keep Developer ID credentials out of source. Track CPU <0.1% mean in background, memory <30 MB idle / <100 MB with dashboard, menu <100 ms and daily queries <50 ms as measurement goals, not promises.
 
+## Path to 1.0
+
+The sequence below is a working plan. Ship tested improvements in small releases and revise priorities using issues and measurements.
+
+- **0.3 · Explore usage.** Make the overview configurable. Open app profiles, inspect switches, select intervals with a pointer or keyboard, and verify both languages in narrow windows.
+- **0.4 · Understand patterns.** Explain peaks, short interruptions, workday differences and trends using the actual dates and sample sizes. Label incomplete periods and avoid claiming to measure intent.
+- **0.5 · Accuracy and efficiency.** Exercise idle recovery, sleep, lock, fast switching, DST and crash recovery. Profile multi-year synthetic histories, dashboard latency, menu memory and background power on hardware.
+- **0.6 · Optional integrations.** Test authorization, revocation, redaction and offline behavior for MCP, widgets, Calendar, IDE and browser support. Keep integrations off by default. Defer browsers with unreliable private-window detection.
+- **0.7 onward · Distribution and accessibility.** Test first launch, upgrades, backup recovery, keyboard navigation, VoiceOver, contrast, localization and compatibility across supported macOS versions. Document release verification, signing and notarization status.
+- **1.0 · Stable use.** Verify release artifacts on both architectures. Review unresolved data loss, privacy, tracking accuracy and upgrade issues before promoting a release candidate. Record measured results and gaps in STATUS.md. Keep maintaining performance, privacy, accessibility and compatibility after 1.0.
+
 ## Later ideas only
 
 Chrona Wrapped, Time Machine comparisons of routines, Work Patterns, Smart Reminders, Pomodoro-style Focus Sessions, grouping app versions, Privacy Vault, Multi-Mac/iCloud, general CLI, natural language queries, Git activity correlation and automation rules. Keep these out of current scope.

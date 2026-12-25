@@ -59,6 +59,17 @@ public struct Report: Sendable {
     ) {
         let info = Dictionary(uniqueKeysWithValues: archive.apps.map { ($0.id, $0) })
         appCategories = info.mapValues { $0.category }
+        let appTags = info.mapValues { app in
+            Set(app.tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }).subtracting([""])
+        }
+        var lastDay = [String: Date]()
+        // Sessions are chronological. Reuse the calendar boundaries only within the same
+        // absolute hour so repeated hours during a fall-back still contribute separately.
+        var hourStart = Date.distantPast
+        var hourEnd = Date.distantPast
+        var day = Date.distantPast
+        var hour = 0
+        var working = false
         var context = ""
         var block: DateInterval?
         func saveBlock(_ block: DateInterval?, _ focus: inout [DateInterval]) {
@@ -78,10 +89,7 @@ public struct Report: Sendable {
             ratings[app.rating, default: 0] += seconds
             projects[s.project, default: 0] += seconds
             if !s.domain.isEmpty { domains[s.domain, default: 0] += seconds }
-            for t in Set(app.tags.split(separator: ",").map({ $0.trimmingCharacters(in: .whitespaces) }))
-            where !t.isEmpty {
-                tags[t, default: 0] += seconds
-            }
+            for t in appTags[s.app] ?? [] { tags[t, default: 0] += seconds }
             histogram[[10.0, 60, 300, 1500].firstIndex(where: { seconds < $0 }) ?? 4] += 1
             let group = app.groupName.isEmpty ? app.id : app.groupName
             if let previous = sessions.last, s.start.timeIntervalSince(previous.end) < 1 {
@@ -111,9 +119,15 @@ public struct Report: Sendable {
             journey.longest = max(journey.longest, seconds)
             var cursor = s.start
             while cursor < s.end {
-                let day = cal.startOfDay(for: cursor)
-                let hour = cal.component(.hour, from: cursor)
-                let next = min(cal.dateInterval(of: .hour, for: cursor)?.end ?? s.end, s.end)
+                if cursor < hourStart || cursor >= hourEnd {
+                    let bounds = cal.dateInterval(of: .hour, for: cursor)
+                    hourStart = bounds?.start ?? cursor
+                    hourEnd = bounds?.end ?? s.end
+                    day = cal.startOfDay(for: cursor)
+                    hour = cal.component(.hour, from: cursor)
+                    working = workdays.contains(cal.component(.weekday, from: cursor))
+                }
+                let next = min(hourEnd, s.end)
                 guard next > cursor else { break }
                 let length = next.timeIntervalSince(cursor)
                 let isNewDay = daily[day] == nil
@@ -122,7 +136,7 @@ public struct Report: Sendable {
                 appHours[s.app, default: [:]][hour, default: 0] += length
                 categoryHours[hour, default: [:]][app.category, default: 0] += length
                 heat[day, default: [:]][hour, default: 0] += length
-                if workdays.contains(cal.component(.weekday, from: cursor)) {
+                if working {
                     weekdays.seconds += length
                     weekdays.apps[s.app, default: 0] += length
                     if isNewDay { weekdays.days += 1 }
@@ -131,20 +145,18 @@ public struct Report: Sendable {
                     weekends.apps[s.app, default: 0] += length
                     if isNewDay { weekends.days += 1 }
                 }
-                let distance =
-                    cal.dateComponents([.day], from: cal.startOfDay(for: journey.last), to: day).day ?? 0
-                if distance > 0 { journey.days += 1 }
-                if distance > 1 {
-                    journey.gaps.append(cursor)
-                    journey.longestAbsence = max(journey.longestAbsence, distance - 1)
+                if let previous = lastDay[s.app], previous != day {
+                    let distance = cal.dateComponents([.day], from: previous, to: day).day ?? 0
+                    if distance > 0 { journey.days += 1 }
+                    if distance > 1 {
+                        journey.gaps.append(cursor)
+                        journey.longestAbsence = max(journey.longestAbsence, distance - 1)
+                    }
                 }
-                journey.last = max(cursor, next.addingTimeInterval(-0.0001))
+                lastDay[s.app] = day
                 cursor = next
             }
-            journey.daysSinceUse = max(
-                0,
-                cal.dateComponents([.day], from: cal.startOfDay(for: journey.last), to: cal.startOfDay(for: asOf))
-                    .day ?? 0)
+            journey.last = s.end
             journeys[s.app] = journey
         }
         saveBlock(block, &focus)
@@ -152,7 +164,10 @@ public struct Report: Sendable {
             weekdays.share = weekdays.seconds / total
             weekends.share = weekends.seconds / total
         }
-        for id in journeys.keys { journeys[id]?.last.addTimeInterval(0.0001) }
+        let today = cal.startOfDay(for: asOf)
+        for (id, day) in lastDay {
+            journeys[id]?.daysSinceUse = max(0, cal.dateComponents([.day], from: day, to: today).day ?? 0)
+        }
     }
 }
 

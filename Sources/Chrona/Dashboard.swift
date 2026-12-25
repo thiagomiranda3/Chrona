@@ -171,7 +171,7 @@ struct Dashboard: View {
             .sheet(item: $editingSession) { SessionEditor(model: model, session: $0) }
             .task(
                 id:
-                    "\(model.revision)\(range.debugDescription)\(String(describing: filter))\(customCompare)\(compareDate)\(model.unlocked)\(language)"
+                    "\(model.revision)\(range.debugDescription)\(String(describing: filter))\(period.rawValue)\(model.unlocked)\(language)"
             ) {
                 await load()
             }
@@ -351,40 +351,23 @@ struct Dashboard: View {
         let chosen = filter
         let days = model.workdays
         let minutes = model.focus
-        var previous: DateInterval?
-        if let current {
-            let cal = Calendar.current
-            let count = cal.dateComponents([.day], from: current.start, to: current.end).day ?? 1
-            let start =
-                customCompare
-                ? cal.startOfDay(for: compareDate) : cal.date(byAdding: .day, value: -count, to: current.start)!
-            previous = DateInterval(start: start, end: cal.date(byAdding: .day, value: count, to: start)!)
-            if !customCompare && [.year, .month, .week].contains(period) {
-                previous = cal.dateInterval(of: period.unit, for: current.start.addingTimeInterval(-1))
-            }
-        }
-        let comparison = previous
         let singleDay = period == .day
         do {
             let work = Task.detached(priority: .userInitiated) {
-                func report(_ interval: DateInterval?, summaryOnly: Bool = false) throws -> Report {
-                    try Task.checkCancellation()
-                    let archive = try db.history(interval)
-                    let matching: [Session]
-                    if let chosen {
-                        let ids = Set(archive.apps.filter(chosen.matches).map(\.id))
-                        matching = archive.sessions.filter { ids.contains($0.app) }
-                    } else {
-                        matching = archive.sessions
-                    }
-                    try Task.checkCancellation()
-                    let input = Archive(apps: archive.apps, sessions: matching)
-                    if summaryOnly { return Report.comparison(input, in: interval) }
-                    return Report(input, in: interval, workdays: days, focusMinutes: minutes)
+                try Task.checkCancellation()
+                let archive = try db.history(current)
+                let matching: [Session]
+                if let chosen {
+                    let ids = Set(archive.apps.filter(chosen.matches).map(\.id))
+                    matching = archive.sessions.filter { ids.contains($0.app) }
+                } else {
+                    matching = archive.sessions
                 }
-                let currentData = try report(current)
-                let bars = TimeBin.series(currentData, interval: current, isDay: singleDay)
-                return (currentData, try comparison.map { try report($0, summaryOnly: true) }, bars)
+                try Task.checkCancellation()
+                let input = Archive(apps: archive.apps, sessions: matching)
+                let report = Report(input, in: current, workdays: days, focusMinutes: minutes)
+                try Task.checkCancellation()
+                return (report, TimeBin.series(report, interval: current, isDay: singleDay))
             }
             let result = try await withTaskCancellationHandler {
                 try await work.value
@@ -392,10 +375,8 @@ struct Dashboard: View {
                 work.cancel()
             }
             guard !Task.isCancelled else { return }
-            bins = result.2
+            bins = result.1
             data = result.0
-            baselineRange = comparison
-            prior = result.1 ?? Report(Archive(apps: [], sessions: []))
         } catch is CancellationError { return } catch { model.errorMessage = error.localizedDescription }
         loading = false
     }

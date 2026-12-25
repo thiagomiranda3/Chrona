@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- Open an app profile to inspect session lengths, usage by hour, and direct switches to other apps.
+- Reorder or hide overview sections. Select chart intervals by dragging, or inspect bars with arrow keys and Return.
+- Keep app, category and tag filters separate. Align partial month bars with calendar dates and show gaps across hourly timeline groups.
+- Calculate previous-period totals in SQLite and load them only for the comparison panel. Reuse calendar boundaries in reports and preserve exact journey endpoints.
+- Verify the packaged ZIP, DMG and both architectures of the app, widget and MCP helper before uploading artifacts.
+- Add a reproducible local comparison benchmark, plus tests for daylight saving, filters, app transitions and date selection.
+
 ## 0.2.1
 
 - Compare every category across both periods, including those that fell to zero. New categories have no invented percentage.

@@ -272,3 +272,61 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     #expect(TimeBin.selection(in: bins, from: -1, through: 1) == nil)
     #expect(TimeBin.selection(in: [], from: 0, through: 0) == nil)
 }
+
+@Test func storedComparisonMatchesClippedHistoryWithFilters() throws {
+    try database { store, _ in
+        var a = apps[0]
+        a.category = "Design"
+        a.tags = "Music, Tools"
+        var b = apps[1]
+        b.category = "Music"
+        try store.save(a)
+        try store.save(b)
+        let rows = [
+            Session("a", time(-30), start), Session("b", start, time(12)),
+            Session("a", time(15), time(20).addingTimeInterval(0.875)),
+            Session("b", time(21), time(900)), Session("a", time(900), time(1000)),
+        ]
+        for row in rows { try store.save(row) }
+        let range = DateInterval(start: start, end: time(900))
+        let full = try Report(store.history(range), in: range)
+        let summary = try store.comparison(in: range)
+        #expect(summary.total == full.total)
+        #expect(summary.categories == full.categories)
+        #expect(summary.sessions.isEmpty)
+        #expect(try store.comparison(in: range, filter: .app("b")).total == 891)
+        #expect(try store.comparison(in: range, filter: .category("Music")).total == 891)
+        #expect(try store.comparison(in: range, filter: .tag("Music")).total == 5.875)
+        #expect(try store.comparison(in: range, filter: .tag("missing")).total == 0)
+        let clipped = DateInterval(start: time(1), end: time(22))
+        #expect(try store.comparison(in: clipped).total == 17.875)
+        #expect(try store.comparison(in: DateInterval(start: time(1001), duration: 10)).total == 0)
+    }
+}
+
+@Test func cachedHoursPreserveRepeatedHoursAndExactEndTimes() throws {
+    let cal = calendar("America/New_York")
+    let midnight = cal.date(from: DateComponents(year: 2024, month: 11, day: 3))!
+    let tomorrow = cal.date(byAdding: .day, value: 1, to: midnight)!
+    var tagged = apps[0]
+    tagged.tags = "Work, Work,  , Focus"
+    let rows = (0..<100).map { n in
+        Session(
+            "a", midnight.addingTimeInterval(Double(n * 900)), midnight.addingTimeInterval(Double((n + 1) * 900)))
+    }
+    let report = Report(Archive(apps: [tagged], sessions: rows), calendar: cal, asOf: tomorrow)
+    #expect(report.hourly[1] == 7200)
+    #expect(report.hourly.count == 24)
+    #expect(report.weekends.seconds == 90000)
+    #expect(report.tags == ["Work": 90000, "Focus": 90000])
+    let journey = try #require(report.journeys["a"])
+    #expect(journey.days == 1)
+    #expect(journey.last == tomorrow)
+    #expect(journey.daysSinceUse == 1)
+}
+
+@Test func veryShortJourneyDoesNotInventAnEndTime() {
+    let end = start.addingTimeInterval(0.00005)
+    let report = Report(Archive(apps: apps, sessions: [Session("a", start, end)]))
+    #expect(report.journeys["a"]?.last == end)
+}

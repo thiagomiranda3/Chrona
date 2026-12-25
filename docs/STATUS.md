@@ -1,12 +1,16 @@
 # Implementation ledger
 
-## In development
+## 0.3.0
 
 Application profiles show active time, share, session statistics, hourly peaks and direct transitions within the selected report. Open them from Applications or the overview context menu. App, tag and category filters now match only their own field. Added coverage for midnight, gaps, interval clipping and ambiguous filter names. Checked narrow dark pt-BR and standard light English synthetic previews.
 
-The sliders beside Overview open a persistent section editor. The chart supports range selection and keyboard navigation, with calendar-aligned partial months. Gaps between hourly groups are visible in the timeline. A 23-test run covers calendar alignment and forward and reverse selection. Visually checked the default and reordered layouts with fictional data. Verify pointer and VoiceOver behavior on a physical Mac.
+The sliders beside Overview open a persistent section editor. The chart supports range selection and keyboard navigation, with calendar-aligned partial months. Gaps between hourly groups are visible in the timeline. Tests cover calendar alignment and forward and reverse selection. Visually checked the default and reordered layouts with fictional data. Verify pointer and VoiceOver behavior on a physical Mac.
 
-Next, reduce comparison query cost for long ranges and verify it against the previous in-memory reference.
+The comparison panel now requests a SQLite summary only when displayed. In a local release build with 182,500 fictional sessions, the median of five warm annual comparisons fell from 391 ms to 106 ms. The most recent 500-session day fell from 1.08 ms to 0.27 ms. The oldest day still took 19 ms. Reproduce with the opt-in benchmark in README.md. These timings cover comparison queries, not overall UI latency or background power. The full report also reuses calendar boundaries and retains exact journey end times.
+
+Locally verified 26 regular Swift tests and the opt-in benchmark, all four MCP tools, universal packaging, disk image integrity, checksums and ZIP signatures and architectures. The workflow now runs scripts/verify-release.sh before uploading. The first builds are still ad hoc signed.
+
+Next, investigate historical query bounds and verify the new keyboard and drag interactions. Improve the explanation of trends and sparse periods before expanding optional integrations. See PLAN.md for the path to 1.0.
 
 ## 0.2.1
 

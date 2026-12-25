@@ -358,6 +358,53 @@ extension Dashboard {
         return (interval.start..<end).formatted(.interval.year().month().day().locale(uiLocale))
     }
 
+    private struct ComparisonRequest: Equatable {
+        let interval: DateInterval
+        let filter: UsageFilter?
+        let revision: Int
+    }
+    private var comparisonRequest: ComparisonRequest? {
+        guard model.unlocked, let current = range else { return nil }
+        let cal = Calendar.current
+        let baseline: DateInterval?
+        if !customCompare && [.year, .month, .week].contains(period) {
+            baseline = cal.dateInterval(of: period.unit, for: current.start.addingTimeInterval(-1))
+        } else {
+            let days = cal.dateComponents([.day], from: current.start, to: current.end).day ?? 1
+            let start =
+                customCompare
+                ? cal.startOfDay(for: compareDate)
+                : cal.date(byAdding: .day, value: -days, to: current.start)
+            guard let start, let end = cal.date(byAdding: .day, value: days, to: start) else { return nil }
+            baseline = DateInterval(start: start, end: end)
+        }
+        guard let baseline else { return nil }
+        return ComparisonRequest(interval: baseline, filter: filter, revision: model.revision)
+    }
+
+    private func loadComparison() async {
+        baselineRange = nil
+        guard let request = comparisonRequest else { return }
+        let db = model.store
+        do {
+            let task = Task.detached(priority: .utility) {
+                try db.comparison(in: request.interval, filter: request.filter)
+            }
+            let result = try await withTaskCancellationHandler {
+                try await task.value
+            } onCancel: {
+                task.cancel()
+            }
+            guard !Task.isCancelled, request == comparisonRequest else { return }
+            prior = result
+            baselineRange = request.interval
+        } catch is CancellationError {
+            return
+        } catch {
+            if !Task.isCancelled { model.errorMessage = error.localizedDescription }
+        }
+    }
+
     var comparison: some View {
         panel(l("Period comparison", "Comparar períodos")) {
             if let range {
@@ -429,7 +476,7 @@ extension Dashboard {
             } else {
                 Text(l("Choose a shorter range to compare.", "Escolha um intervalo para comparar."))
             }
-        }
+        }.task(id: comparisonRequest) { await loadComparison() }
     }
     var insights: some View {
         Group {

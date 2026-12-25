@@ -71,6 +71,38 @@ public final class Store: Sendable {
                 projects: try Self.value(db, "projects", []), goals: try Self.value(db, "goals", []))
         }
     }
+    /// Sum clipped intervals in SQLite, reading one result per app instead of decoding every session.
+    /// GRDB stores these dates to milliseconds. Round each difference before addition to avoid
+    /// accumulating Julian-day floating point errors over long periods.
+    public func comparison(in interval: DateInterval, filter: UsageFilter? = nil) throws -> Report {
+        try db.read { db in
+            var result = Report(Archive(apps: [], sessions: []))
+            let apps = try AppInfo.fetchAll(db).filter { filter?.matches($0) ?? true }
+            let categories = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0.category) })
+            guard !categories.isEmpty else { return result }
+            try Task.checkCancellation()
+            let totals = try Row.fetchCursor(
+                db,
+                sql: """
+                    SELECT app, SUM(CAST(ROUND(
+                        (julianday(MIN("end", ?)) - julianday(MAX(start, ?))) * 86400000
+                    ) AS INTEGER)) AS milliseconds
+                    FROM sessions INDEXED BY sessionsEnd
+                    WHERE "end" > ? AND start < ?
+                    GROUP BY app
+                    """, arguments: [interval.end, interval.start, interval.start, interval.end])
+            while let row = try totals.next() {
+                try Task.checkCancellation()
+                let id: String = row["app"]
+                let ms: Int64 = row["milliseconds"]
+                guard ms > 0, let category = categories[id] else { continue }
+                let duration = Double(ms) / 1000
+                result.total += duration
+                result.categories[category, default: 0] += duration
+            }
+            return result
+        }
+    }
     public func restore(_ archive: Archive) throws {
         let sorted = archive.sessions.sorted { $0.start < $1.start }
         guard sorted.allSatisfy({ $0.seconds > 0 && $0.end <= Date.now.addingTimeInterval(1) }),

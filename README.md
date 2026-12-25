@@ -53,15 +53,20 @@ Use Xcode 26.3 or a compatible newer toolchain. Open `Chrona.xcodeproj` or run f
 ```sh
 swift test
 scripts/smoke.sh
-UNIVERSAL=1 scripts/package.sh 0.2.1
+UNIVERSAL=1 scripts/package.sh 0.3.0
+scripts/verify-release.sh 0.3.0
 open dist/Chrona.app --args --preview
 ```
+
+To benchmark previous-period comparisons, run `CHRONA_BENCHMARK=1 swift test -c release --filter comparisonBenchmark`. This creates a temporary database with 182,500 fictional sessions, checks totals against the original implementation, and prints median timings for five warm runs.
 
 The Xcode project is checked in. When targets or source paths change, regenerate it from `project.yml` using XcodeGen 2.49.1. The Swift package provides the core tests and standalone MCP executable. The complete distribution includes widget, intents and helper via the Xcode build script.
 
 ## Release process
 
-Push changes to main, then push a version tag such as `v0.2.1` pointing to that commit. Pull requests and pushes to main run tests and build a downloadable Actions artifact. A tag push also checks that the tagged commit is reachable from main, rebuilds the universal binaries and publishes the DMG, ZIP and checksums to GitHub Releases. Other branches cannot publish through the normal release path.
+Push changes to main, then push a version tag such as `v0.3.0` pointing to that commit. Pull requests and pushes to main run tests and build a downloadable Actions artifact. A tag push also checks that the tagged commit is reachable from main, rebuilds the universal binaries and publishes the DMG, ZIP and checksums to GitHub Releases. Other branches cannot publish through the normal release path.
+
+To check a downloaded release without launching the app, place both archives and SHA256SUMS in one directory and run `scripts/verify-release.sh 0.3.0 /path/to/downloads` on macOS. The script checks the manifest, disk image integrity, ZIP bundle signatures, versions and architecture support.
 
 Local maintainers with Developer ID can set `SIGN_IDENTITY` and an existing Keychain `NOTARY_PROFILE` for DMG notarization. Public CI uses ad hoc signing. Never commit certificates, personal databases or credentials.
 

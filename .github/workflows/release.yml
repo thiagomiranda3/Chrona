@@ -33,6 +33,13 @@ jobs:
           else
             scripts/package.sh
           fi
+      - name: Verify disk image and universal app, widget and helper
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            scripts/verify-release.sh "${GITHUB_REF_NAME#v}"
+          else
+            scripts/verify-release.sh
+          fi
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: Chrona-macOS
