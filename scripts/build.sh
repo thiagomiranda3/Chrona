@@ -28,6 +28,8 @@ codesign "${sign[@]}" "$app/Contents/Helpers/chrona-mcp"
 codesign "${sign[@]}" "$app"
 codesign --verify --strict --deep "$app"
 if [[ "${UNIVERSAL:-0}" == 1 ]]; then
-  lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/Chrona"
-  lipo -verify_arch arm64 x86_64 "$app/Contents/Helpers/chrona-mcp"
+  for executable in "$app/Contents/MacOS/Chrona" "$app/Contents/Helpers/chrona-mcp"; do
+    archs=$(lipo -archs "$executable")
+    [[ "$archs" == *arm64* && "$archs" == *x86_64* ]]
+  done
 fi
