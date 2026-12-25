@@ -480,6 +480,10 @@ extension Dashboard {
     }
     var insights: some View {
         Group {
+            if data.daily.count > 1 {
+                let schedule = WorkSchedule(workdays: model.workdays, start: startHour, end: endHour)
+                WeeklyPattern(rows: data.weekdayUsage(schedule: schedule), schedule: schedule)
+            }
             comparison
             panel(l("Patterns in this period", "Padrões neste período")) {
                 if let hour = data.peak {
@@ -676,5 +680,72 @@ struct TransitionFlow: View {
                 AppBadge(id: id, model: model).frame(height: 34)
             }
         }.frame(width: 155)
+    }
+}
+
+private struct WeeklyPattern: View {
+    let rows: [WeekdayUsage]
+    let schedule: WorkSchedule
+    private var peak: Double { max(0.001, rows.compactMap(\.average).max() ?? 0) }
+    private var inside: Double { rows.reduce(0) { $0 + $1.scheduled } }
+    private var outside: Double { rows.reduce(0) { $0 + $1.outside } }
+    private var hasHours: Bool { !schedule.workdays.isEmpty && schedule.start != schedule.end }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            HStack {
+                Text(l("Average by weekday", "Média por dia da semana")).sectionTitle()
+                Spacer()
+                if hasHours {
+                    Label(String(format: "%02d:00 – %02d:00", schedule.start, schedule.end), systemImage: "clock")
+                        .font(.callout).foregroundStyle(Color.quiet)
+                }
+            }
+            HStack(alignment: .bottom, spacing: 10) {
+                ForEach(rows) { row in
+                    day(row)
+                }
+            }
+            Divider()
+            if hasHours {
+                HStack(spacing: 24) {
+                    legend(l("During work hours", "No expediente"), value: inside, color: .wave)
+                    legend(l("Outside work hours", "Fora do expediente"), value: outside, color: .lilac)
+                }
+            }
+            Text(
+                l(
+                    "Only recorded days count toward each average. The numbers in parentheses show the day counts.",
+                    "A média considera apenas dias com registro. Entre parênteses aparece a quantidade de dias.")
+            )
+            .font(.callout).foregroundStyle(Color.quiet)
+        }.padding(20).surface()
+    }
+    private func legend(_ label: String, value: Double, color: Color) -> some View {
+        HStack(spacing: 7) {
+            Circle().fill(color).frame(width: 8, height: 8)
+            Text(label).foregroundStyle(Color.quiet)
+            Text(value.elapsed).fontWeight(.medium)
+        }.accessibilityElement(children: .combine)
+    }
+    private func day(_ row: WeekdayUsage) -> some View {
+        let short = uiLocale.calendar.shortWeekdaySymbols[row.id - 1].capitalized(with: uiLocale)
+        let name = uiLocale.calendar.weekdaySymbols[row.id - 1]
+        let height = row.average.map { max(4, $0 / peak * 96) } ?? 2
+        let average = row.average?.elapsed ?? "—"
+        let sample = row.days == 1 ? l("1 day", "1 dia") : String(row.days) + l(" days", " dias")
+        let detail = name + " · " + average + " · " + sample
+        return VStack(spacing: 9) {
+            Text(average).font(.system(size: 12, weight: .medium)).monospacedDigit().lineLimit(1)
+                .minimumScaleFactor(0.72)
+            ZStack(alignment: .bottom) {
+                Rectangle().fill(row.days > 0 ? (hasHours ? Color.lilac : Color.wave) : Color.control)
+                if hasHours && row.total > 0 {
+                    Rectangle().fill(Color.wave).frame(height: height * row.scheduled / row.total)
+                }
+            }.frame(maxWidth: 52).frame(height: height).clipShape(RoundedRectangle(cornerRadius: 5))
+            Text(short + " (\(row.days))").font(.system(size: 12)).foregroundStyle(Color.quiet)
+        }.frame(maxWidth: .infinity)
+            .accessibilityElement(children: .ignore).accessibilityLabel(detail).help(detail)
     }
 }

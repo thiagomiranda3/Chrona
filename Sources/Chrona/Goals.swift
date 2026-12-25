@@ -175,8 +175,10 @@ extension Monitor {
         let minutes = defaults.integer(forKey: "breakMinutes")
         let hour = cal.component(.hour, from: now)
         let last = defaults.object(forKey: "lastBreak") as? Date ?? .distantPast
-        if minutes > 0, workdays.contains(cal.component(.weekday, from: now)),
-            hour >= defaults.integer(forKey: "startHour"), hour < defaults.integer(forKey: "endHour"),
+        let schedule = WorkSchedule(
+            workdays: workdays, start: defaults.integer(forKey: "startHour"),
+            end: defaults.integer(forKey: "endHour"))
+        if minutes > 0, schedule.contains(weekday: cal.component(.weekday, from: now), hour: hour),
             let end = today.sessions.last?.end, now.timeIntervalSince(end) < 65
         {
             var from = end

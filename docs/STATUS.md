@@ -1,5 +1,11 @@
 # Implementation ledger
 
+## In development after 0.3.0
+
+Insights now shows averages by weekday for ranges with multiple active days. Missing days are omitted from the average and the number of contributing days is shown beside each weekday. Work hours and break reminder eligibility use the same rule for overnight shifts. Synthetic previews covered a 30-day window in pt-BR and an incomplete week in English. Verified weekend rollover, split sessions and missing days in unit tests. Check overnight reminders with permissions on a dedicated test system.
+
+Next, improve explanations of interruptions and short visits. Verify first-launch guidance and sparse reports. Keep testing chart selection with keyboard and VoiceOver.
+
 ## 0.3.0
 
 Application profiles show active time, share, session statistics, hourly peaks and direct transitions within the selected report. Open them from Applications or the overview context menu. App, tag and category filters now match only their own field. Added coverage for midnight, gaps, interval clipping and ambiguous filter names. Checked narrow dark pt-BR and standard light English synthetic previews.
@@ -13,6 +19,8 @@ Locally verified 26 regular Swift tests and the opt-in benchmark, all four MCP t
 Next, investigate historical query bounds and verify the new keyboard and drag interactions. Improve the explanation of trends and sparse periods before expanding optional integrations. See PLAN.md for the path to 1.0.
 
 ## 0.2.1
+
+The tag job timed out before a hosted macOS runner was assigned. The public release uses the verified DMG, ZIP and manifest produced by the successful [main build](https://github.com/thiagomiranda3/Chrona/actions/runs/51864872899) on the identical commit. Published digests match. No tag changes or reruns are needed for 0.2.1.
 
 Period comparisons include categories present on either side, with dates, totals and a shared bar scale. The preview with a 960-point-wide window confirmed a drop to zero in Portuguese. The previous period remains a summary without raw sessions.
 

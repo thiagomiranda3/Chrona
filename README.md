@@ -20,6 +20,8 @@ Use the sliders beside Overview to show, hide or reorder sections. Drag across t
 
 Open Applications and click an app name to see its hourly use, session lengths and direct switches to and from other apps. Select a neighboring app to follow the sequence or choose View sessions to inspect its timeline. You can also right-click a top app on the overview to open its profile.
 
+In Insights, select a week or longer to see average use by weekday. Each average includes days with recorded activity. The chart separates time inside and outside the hours set in Settings → Schedule. Overnight shifts belong to the day they start, so a Friday shift from 22:00 to 06:00 includes early Saturday morning.
+
 ## Install
 
 macOS 14 or later, Apple Silicon or Intel. Download the DMG from a release, open it and drag Chrona into Applications. A ZIP and SHA-256 manifest are provided too. The first builds are ad hoc signed and have no Apple notarization. Gatekeeper may block the downloaded app. You can also build locally from the reviewed sources with Xcode.

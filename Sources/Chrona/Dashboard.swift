@@ -121,6 +121,8 @@ struct Dashboard: View {
     @State var bins: [TimeBin] = []
     @AppStorage("appearance") private var appearance = "auto"
     @AppStorage("language") private var language = "auto"
+    @AppStorage("startHour") var startHour = 9
+    @AppStorage("endHour") var endHour = 18
     @AppStorage("overviewSections") var overviewSections = OverviewSection.defaults
     @State private var layoutOpen = false
     @AppStorage("stack") var stack = true
@@ -179,6 +181,11 @@ struct Dashboard: View {
                 if let target = model.requestedPage {
                     page = target
                     #if DEBUG
+                        if model.preview, let raw = ProcessInfo.processInfo.environment["CHRONA_PERIOD"],
+                            let choice = Period(rawValue: raw)
+                        {
+                            period = choice
+                        }
                         if model.preview && target == .applications {
                             profileID = ProcessInfo.processInfo.environment["CHRONA_PROFILE"]
                         }

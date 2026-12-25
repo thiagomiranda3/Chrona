@@ -336,3 +336,53 @@ extension Report {
             incoming: ranked(incoming), outgoing: ranked(edges[id] ?? [:]))
     }
 }
+
+/// Selected weekdays identify the start of a shift. A Friday night shift may include Saturday morning.
+public struct WorkSchedule: Sendable {
+    public let workdays: Set<Int>
+    public let start: Int
+    public let end: Int
+
+    public init(workdays: Set<Int>, start: Int, end: Int) {
+        self.workdays = workdays
+        self.start = start
+        self.end = end
+    }
+
+    public func contains(weekday: Int, hour: Int) -> Bool {
+        guard start != end else { return false }
+        if start < end {
+            return workdays.contains(weekday) && hour >= start && hour < end
+        }
+        let previous = weekday == 1 ? 7 : weekday - 1
+        return (hour >= start && workdays.contains(weekday)) || (hour < end && workdays.contains(previous))
+    }
+}
+
+public struct WeekdayUsage: Identifiable, Sendable {
+    public let id: Int
+    public var days = 0
+    public var scheduled = 0.0
+    public var outside = 0.0
+    public var total: Double { scheduled + outside }
+    public var average: Double? { days > 0 ? total / Double(days) : nil }
+}
+
+extension Report {
+    /// A day without a recorded session is not evidence that the Mac was unused.
+    public func weekdayUsage(schedule: WorkSchedule, calendar: Calendar = .current) -> [WeekdayUsage] {
+        var result = (1...7).map { WeekdayUsage(id: $0) }
+        for (day, hours) in heat {
+            let weekday = calendar.component(.weekday, from: day)
+            result[weekday - 1].days += 1
+            for (hour, seconds) in hours {
+                if schedule.contains(weekday: weekday, hour: hour) {
+                    result[weekday - 1].scheduled += seconds
+                } else {
+                    result[weekday - 1].outside += seconds
+                }
+            }
+        }
+        return (0..<7).map { result[(calendar.firstWeekday - 1 + $0) % 7] }
+    }
+}

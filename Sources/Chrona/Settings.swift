@@ -131,6 +131,21 @@ struct SettingsView: View {
                         }
                         Stepper(l("Start", "Início") + " · \(startHour)h", value: $startHour, in: 0...23)
                         Stepper(l("End", "Fim") + " · \(endHour)h", value: $endHour, in: 1...24)
+                        if startHour > endHour && !model.workdays.isEmpty {
+                            Text(
+                                l(
+                                    "Shifts start on selected days and end the following morning.",
+                                    "O expediente começa nos dias selecionados e termina na manhã seguinte.")
+                            )
+                            .foregroundStyle(Color.quiet)
+                        } else if startHour == endHour || model.workdays.isEmpty {
+                            Text(
+                                l(
+                                    "No scheduled hours. Break reminders are inactive.",
+                                    "Sem horário de expediente. Os lembretes de pausa estão inativos.")
+                            )
+                            .foregroundStyle(Color.quiet)
+                        }
                     }
                 }
                 if tab == 2 { privacy }

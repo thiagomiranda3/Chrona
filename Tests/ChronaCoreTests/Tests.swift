@@ -330,3 +330,30 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     let report = Report(Archive(apps: apps, sessions: [Session("a", start, end)]))
     #expect(report.journeys["a"]?.last == end)
 }
+
+@Test func overnightSchedulesUseTheShiftStartWeekday() {
+    let shift = WorkSchedule(workdays: [6, 7], start: 22, end: 6)
+    #expect(!shift.contains(weekday: 6, hour: 5))
+    #expect(shift.contains(weekday: 6, hour: 22))
+    #expect(shift.contains(weekday: 7, hour: 5))
+    #expect(shift.contains(weekday: 1, hour: 0))
+    #expect(!shift.contains(weekday: 1, hour: 6))
+    #expect(!shift.contains(weekday: 1, hour: 23))
+    #expect(!WorkSchedule(workdays: [1], start: 10, end: 10).contains(weekday: 1, hour: 10))
+}
+
+@Test func weekdayAveragesUseActiveDaysAndPreserveGaps() throws {
+    var cal = calendar()
+    cal.firstWeekday = 2
+    let rows = [Session("a", start, time(5400)), Session("b", time(604800), time(605400))]
+    let r = Report(Archive(apps: apps, sessions: rows), calendar: cal)
+    let stats = r.weekdayUsage(schedule: WorkSchedule(workdays: [6], start: 9, end: 24), calendar: cal)
+    #expect(stats.map(\.id) == [2, 3, 4, 5, 6, 7, 1])
+    #expect(stats[0].average == nil)
+    #expect(stats[4].days == 2)
+    #expect(stats[4].average == 1200)
+    #expect(stats[5].outside == 3600)
+    #expect(stats.reduce(0) { $0 + $1.total } == r.total)
+    let night = r.weekdayUsage(schedule: WorkSchedule(workdays: [6], start: 22, end: 2), calendar: cal)
+    #expect(night.reduce(0) { $0 + $1.scheduled } == r.total)
+}
