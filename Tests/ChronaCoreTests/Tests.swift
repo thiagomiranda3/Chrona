@@ -365,11 +365,16 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
         try store.save(crossing)
         try store.save(Session("b", time(6 * 86400), time(8 * 86400)))
         let reader = try Store(url: url, readOnly: true)
-        #expect(try reader.history(interval).sessions == [crossing])
-        #expect(try reader.comparison(in: interval).total == 100)
+        let found = try reader.history(interval).sessions
+        let total = try reader.comparison(in: interval).total
+        #expect(found == [crossing])
+        #expect(total == 100)
         try store.remove(interval)
-        #expect(try store.history(interval).sessions.isEmpty)
-        #expect(try store.history().sessions.map(\.seconds) == [10, 5 * 86400 - 100, 2 * 86400])
+        let remaining = try store.history(interval).sessions
+        let lengths: [Double] = try store.history().sessions.map { $0.seconds }
+        let expected: [Double] = [10, 431_900, 172_800]
+        #expect(remaining.isEmpty)
+        #expect(lengths == expected)
     }
 }
 
@@ -399,6 +404,10 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
         let upgraded = try Store(url: url)
         #expect(try upgraded.history(interval, mcp: true).sessions == [row])
         #expect(try upgraded.comparison(in: interval).total == 60)
-        #expect(try upgraded.db.read { try $0.indexes(on: "sessions").contains { $0.name == "sessionsLong" } })
+        let indexNames: [String] = try upgraded.db.read { db in
+            let indexes = try db.indexes(on: "sessions")
+            return indexes.map { $0.name }
+        }
+        #expect(indexNames.contains("sessionsLong"))
     }
 }
