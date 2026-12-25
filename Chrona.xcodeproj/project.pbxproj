@@ -1,0 +1,783 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		089C9097F1079E4726744B88 /* libChronaCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5E8E0393DE1CA482ED791838 /* libChronaCore.a */; };
+		14FAE2CE5FD45177823782EC /* Chrona.swift in Sources */ = {isa = PBXBuildFile; fileRef = A168DB82F8CEA545C561FDD1 /* Chrona.swift */; };
+		239C0828442FF1D592DE35F2 /* Goals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0128FB28C32C883FAFF6A086 /* Goals.swift */; };
+		66C48C59F8E80D4E1D0AEB81 /* Dashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10BAF7F3CB5642D135051ACA /* Dashboard.swift */; };
+		86870D05513307CBF1083B12 /* Report.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCB61C1FAA71C4EC87FD191D /* Report.swift */; };
+		87BA7624094F3CA9EED6317A /* Chrona.icns in Resources */ = {isa = PBXBuildFile; fileRef = 5FF08ED3BAC6DF83AD2C9382 /* Chrona.icns */; };
+		90B771060E9C2266F61B1F47 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = DAA933717C398B47C2647FC3 /* GRDB */; };
+		987402E22E2FF1250F7833BC /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A05F8AC69B0B2C48805503A /* main.swift */; };
+		9E3225D58D2D32011D2DDDB6 /* Monitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5391DF8236B49870B513D324 /* Monitor.swift */; };
+		9E408AFDE5CF469D60ADAE5C /* Demo.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE318C08A0253A0BF5D8DDCC /* Demo.swift */; };
+		9F7F301686BE721304DD6EEF /* libChronaCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5E8E0393DE1CA482ED791838 /* libChronaCore.a */; };
+		A8BF4AA093EF780ED8B539AB /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5CE1A11250E75F36C2B723F /* Store.swift */; };
+		AE5FE2BB22014FEFC8426174 /* ChronaWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 660B620EDE8E82BC541AE4C8 /* ChronaWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		BACFA946806430B78CE1DCB4 /* Editors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9157877E00F660A6E460C7D1 /* Editors.swift */; };
+		D4A28E902C69A103C90BAED2 /* ChronaWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EF8F596D9C585D0A11C29BA /* ChronaWidget.swift */; };
+		DCF38C679B0C0E25F883FA88 /* Integrations.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBE2DC7D96EFF0BF3039778A /* Integrations.swift */; };
+		F042DA93A9A3091A3A24899D /* Core.swift in Sources */ = {isa = PBXBuildFile; fileRef = C06CEAE16828C533A33DB553 /* Core.swift */; };
+		F5ECF0CBD7E64C0C401C69D3 /* AnalyticsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECFE816E42115888CD4DA21D /* AnalyticsViews.swift */; };
+		FE2F418375EFA97291334D9F /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88A5A1E3F2F65101B42B6B38 /* Settings.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5022A56861AE31D2706A6AC7 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C71BC8660F44BDF770C84DBF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F298A8C489C471633B5972E2;
+			remoteInfo = ChronaWidget;
+		};
+		5F57962556B9FFAB9EE4CED6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C71BC8660F44BDF770C84DBF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5ABA66A60BBE73ACD7298DB6;
+			remoteInfo = ChronaCore;
+		};
+		76F5CBEDE0752765F265C07A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C71BC8660F44BDF770C84DBF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5ABA66A60BBE73ACD7298DB6;
+			remoteInfo = ChronaCore;
+		};
+		BCD6EEAB02782DEE9158A2EF /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C71BC8660F44BDF770C84DBF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7EEA406C41BBF984E36D7603;
+			remoteInfo = "chrona-mcp";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		31999C1EEB0B265C9FD53AF9 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				AE5FE2BB22014FEFC8426174 /* ChronaWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		0128FB28C32C883FAFF6A086 /* Goals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Goals.swift; sourceTree = "<group>"; };
+		10BAF7F3CB5642D135051ACA /* Dashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dashboard.swift; sourceTree = "<group>"; };
+		3EF8F596D9C585D0A11C29BA /* ChronaWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChronaWidget.swift; sourceTree = "<group>"; };
+		4A05F8AC69B0B2C48805503A /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		5391DF8236B49870B513D324 /* Monitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Monitor.swift; sourceTree = "<group>"; };
+		5E8E0393DE1CA482ED791838 /* libChronaCore.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libChronaCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		5FF08ED3BAC6DF83AD2C9382 /* Chrona.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = Chrona.icns; sourceTree = "<group>"; };
+		660B620EDE8E82BC541AE4C8 /* ChronaWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ChronaWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		6B717F79BFB3FEE7F6176316 /* Chrona.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Chrona.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		88A5A1E3F2F65101B42B6B38 /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
+		9157877E00F660A6E460C7D1 /* Editors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Editors.swift; sourceTree = "<group>"; };
+		A168DB82F8CEA545C561FDD1 /* Chrona.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Chrona.swift; sourceTree = "<group>"; };
+		B5CE1A11250E75F36C2B723F /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
+		C06CEAE16828C533A33DB553 /* Core.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Core.swift; sourceTree = "<group>"; };
+		D1EEA43F94A9D7980A20643C /* chrona-mcp */ = {isa = PBXFileReference; includeInIndex = 0; path = "chrona-mcp"; sourceTree = BUILT_PRODUCTS_DIR; };
+		DBE2DC7D96EFF0BF3039778A /* Integrations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Integrations.swift; sourceTree = "<group>"; };
+		ECFE816E42115888CD4DA21D /* AnalyticsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsViews.swift; sourceTree = "<group>"; };
+		FCB61C1FAA71C4EC87FD191D /* Report.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Report.swift; sourceTree = "<group>"; };
+		FE318C08A0253A0BF5D8DDCC /* Demo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Demo.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		6A2403C2811C1D2EB4C81EF1 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9F7F301686BE721304DD6EEF /* libChronaCore.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		90DED2B7E46EF4D6D5FE1E7A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				089C9097F1079E4726744B88 /* libChronaCore.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C995D86BDA967B4F299F0BD4 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				90B771060E9C2266F61B1F47 /* GRDB in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		26B66ECF241D16643E2FCB8D /* Widget */ = {
+			isa = PBXGroup;
+			children = (
+				3EF8F596D9C585D0A11C29BA /* ChronaWidget.swift */,
+			);
+			path = Widget;
+			sourceTree = "<group>";
+		};
+		3190B60EB8BF33D0700BB67E /* Chrona */ = {
+			isa = PBXGroup;
+			children = (
+				ECFE816E42115888CD4DA21D /* AnalyticsViews.swift */,
+				A168DB82F8CEA545C561FDD1 /* Chrona.swift */,
+				10BAF7F3CB5642D135051ACA /* Dashboard.swift */,
+				FE318C08A0253A0BF5D8DDCC /* Demo.swift */,
+				9157877E00F660A6E460C7D1 /* Editors.swift */,
+				0128FB28C32C883FAFF6A086 /* Goals.swift */,
+				DBE2DC7D96EFF0BF3039778A /* Integrations.swift */,
+				5391DF8236B49870B513D324 /* Monitor.swift */,
+				88A5A1E3F2F65101B42B6B38 /* Settings.swift */,
+			);
+			path = Chrona;
+			sourceTree = "<group>";
+		};
+		59231E4FB1F891F1111B1595 = {
+			isa = PBXGroup;
+			children = (
+				FF995F0848AB0F689E03CCA5 /* Resources */,
+				E28D0907496337CF9E9C74EC /* Sources */,
+				26B66ECF241D16643E2FCB8D /* Widget */,
+				DF283CCB56955FB93D25A070 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		5C2FC6CA50D98313D399A765 /* ChronaCore */ = {
+			isa = PBXGroup;
+			children = (
+				C06CEAE16828C533A33DB553 /* Core.swift */,
+				FCB61C1FAA71C4EC87FD191D /* Report.swift */,
+				B5CE1A11250E75F36C2B723F /* Store.swift */,
+			);
+			path = ChronaCore;
+			sourceTree = "<group>";
+		};
+		D9278BA2A64E9EE30649461C /* ChronaMCP */ = {
+			isa = PBXGroup;
+			children = (
+				4A05F8AC69B0B2C48805503A /* main.swift */,
+			);
+			path = ChronaMCP;
+			sourceTree = "<group>";
+		};
+		DF283CCB56955FB93D25A070 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D1EEA43F94A9D7980A20643C /* chrona-mcp */,
+				6B717F79BFB3FEE7F6176316 /* Chrona.app */,
+				660B620EDE8E82BC541AE4C8 /* ChronaWidget.appex */,
+				5E8E0393DE1CA482ED791838 /* libChronaCore.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E28D0907496337CF9E9C74EC /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				3190B60EB8BF33D0700BB67E /* Chrona */,
+				5C2FC6CA50D98313D399A765 /* ChronaCore */,
+				D9278BA2A64E9EE30649461C /* ChronaMCP */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		FF995F0848AB0F689E03CCA5 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				5FF08ED3BAC6DF83AD2C9382 /* Chrona.icns */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5ABA66A60BBE73ACD7298DB6 /* ChronaCore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D6E8BC6338563B79324E2639 /* Build configuration list for PBXNativeTarget "ChronaCore" */;
+			buildPhases = (
+				0EF83538E167255E5EEFE9FA /* Sources */,
+				39E59E6B33B3F8BEF19076B7 /* Copy Swift Objective-C Interface Header */,
+				C995D86BDA967B4F299F0BD4 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ChronaCore;
+			packageProductDependencies = (
+				DAA933717C398B47C2647FC3 /* GRDB */,
+			);
+			productName = ChronaCore;
+			productReference = 5E8E0393DE1CA482ED791838 /* libChronaCore.a */;
+			productType = "com.apple.product-type.library.static";
+		};
+		7EEA406C41BBF984E36D7603 /* chrona-mcp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 65CE346B242B337F0306F985 /* Build configuration list for PBXNativeTarget "chrona-mcp" */;
+			buildPhases = (
+				C941BD899226825997BC07A0 /* Sources */,
+				90DED2B7E46EF4D6D5FE1E7A /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CC506BE6ADA86C655F194D98 /* PBXTargetDependency */,
+				398C5CEEBD2B1518680D0352 /* PBXTargetDependency */,
+			);
+			name = "chrona-mcp";
+			packageProductDependencies = (
+			);
+			productName = "chrona-mcp";
+			productReference = D1EEA43F94A9D7980A20643C /* chrona-mcp */;
+			productType = "com.apple.product-type.tool";
+		};
+		AC60B97489C91DA6E825A858 /* Chrona */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 528A9F6FC2ADA49309CF0556 /* Build configuration list for PBXNativeTarget "Chrona" */;
+			buildPhases = (
+				CCFCC84DBE91D653DB8F960C /* Sources */,
+				3099B1AECF5BEB015226EB82 /* Resources */,
+				6A2403C2811C1D2EB4C81EF1 /* Frameworks */,
+				31999C1EEB0B265C9FD53AF9 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				628F5B78A73F85963D805A6B /* PBXTargetDependency */,
+				4CEFEEEE0CC0FD901DDB360C /* PBXTargetDependency */,
+				86D7B74078C235017084C32D /* PBXTargetDependency */,
+				5FE9804BA457272EA355E73C /* PBXTargetDependency */,
+			);
+			name = Chrona;
+			packageProductDependencies = (
+			);
+			productName = Chrona;
+			productReference = 6B717F79BFB3FEE7F6176316 /* Chrona.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F298A8C489C471633B5972E2 /* ChronaWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B57997A201FCA9547121FC63 /* Build configuration list for PBXNativeTarget "ChronaWidget" */;
+			buildPhases = (
+				9A0B7F4BC9F4B137E8C4A777 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ChronaWidget;
+			packageProductDependencies = (
+			);
+			productName = ChronaWidget;
+			productReference = 660B620EDE8E82BC541AE4C8 /* ChronaWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		C71BC8660F44BDF770C84DBF /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					5ABA66A60BBE73ACD7298DB6 = {
+						ProvisioningStyle = Manual;
+					};
+					7EEA406C41BBF984E36D7603 = {
+						ProvisioningStyle = Manual;
+					};
+					AC60B97489C91DA6E825A858 = {
+						ProvisioningStyle = Manual;
+					};
+					F298A8C489C471633B5972E2 = {
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = 066F2D3447A73AA594BE3E86 /* Build configuration list for PBXProject "Chrona" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 59231E4FB1F891F1111B1595;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				82173BE9355040A4DD1D87F9 /* XCRemoteSwiftPackageReference "GRDB.swift" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = DF283CCB56955FB93D25A070 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5ABA66A60BBE73ACD7298DB6 /* ChronaCore */,
+				AC60B97489C91DA6E825A858 /* Chrona */,
+				F298A8C489C471633B5972E2 /* ChronaWidget */,
+				7EEA406C41BBF984E36D7603 /* chrona-mcp */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		3099B1AECF5BEB015226EB82 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				87BA7624094F3CA9EED6317A /* Chrona.icns in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		39E59E6B33B3F8BEF19076B7 /* Copy Swift Objective-C Interface Header */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(DERIVED_SOURCES_DIR)/$(SWIFT_OBJC_INTERFACE_HEADER_NAME)",
+			);
+			name = "Copy Swift Objective-C Interface Header";
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/include/$(PRODUCT_MODULE_NAME)/$(SWIFT_OBJC_INTERFACE_HEADER_NAME)",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "ditto \"${SCRIPT_INPUT_FILE_0}\" \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0EF83538E167255E5EEFE9FA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F042DA93A9A3091A3A24899D /* Core.swift in Sources */,
+				86870D05513307CBF1083B12 /* Report.swift in Sources */,
+				A8BF4AA093EF780ED8B539AB /* Store.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9A0B7F4BC9F4B137E8C4A777 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D4A28E902C69A103C90BAED2 /* ChronaWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C941BD899226825997BC07A0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				987402E22E2FF1250F7833BC /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CCFCC84DBE91D653DB8F960C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F5ECF0CBD7E64C0C401C69D3 /* AnalyticsViews.swift in Sources */,
+				14FAE2CE5FD45177823782EC /* Chrona.swift in Sources */,
+				66C48C59F8E80D4E1D0AEB81 /* Dashboard.swift in Sources */,
+				9E408AFDE5CF469D60ADAE5C /* Demo.swift in Sources */,
+				BACFA946806430B78CE1DCB4 /* Editors.swift in Sources */,
+				239C0828442FF1D592DE35F2 /* Goals.swift in Sources */,
+				DCF38C679B0C0E25F883FA88 /* Integrations.swift in Sources */,
+				9E3225D58D2D32011D2DDDB6 /* Monitor.swift in Sources */,
+				FE2F418375EFA97291334D9F /* Settings.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		398C5CEEBD2B1518680D0352 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			productRef = "TEMP_DEA8BF0E-304A-4198-8B41-9AF092A1EA0C" /* GRDB */;
+		};
+		4CEFEEEE0CC0FD901DDB360C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			productRef = "TEMP_50C0F17B-C947-4443-B7F9-403DB6BF39E0" /* GRDB */;
+		};
+		5FE9804BA457272EA355E73C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7EEA406C41BBF984E36D7603 /* chrona-mcp */;
+			targetProxy = BCD6EEAB02782DEE9158A2EF /* PBXContainerItemProxy */;
+		};
+		628F5B78A73F85963D805A6B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5ABA66A60BBE73ACD7298DB6 /* ChronaCore */;
+			targetProxy = 76F5CBEDE0752765F265C07A /* PBXContainerItemProxy */;
+		};
+		86D7B74078C235017084C32D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F298A8C489C471633B5972E2 /* ChronaWidget */;
+			targetProxy = 5022A56861AE31D2706A6AC7 /* PBXContainerItemProxy */;
+		};
+		CC506BE6ADA86C655F194D98 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5ABA66A60BBE73ACD7298DB6 /* ChronaCore */;
+			targetProxy = 5F57962556B9FFAB9EE4CED6 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0C986FD41E336DB5711379BE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		26C40DF8426C75511A5941A9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		3869E152CE0D3782601E4E81 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Widget/Widget.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.thiagomiranda3.Chrona.Widget;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		3E8F9483772530D5331A0006 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Widget/Widget.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.thiagomiranda3.Chrona.Widget;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		53F06B7B4461FE6B1500F98C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		6C11B778E708B035E783647A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.thiagomiranda3.Chrona;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		7B9951778D35A804EB874B42 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		7F6092BA5F5EC40F2D3950B8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.thiagomiranda3.Chrona;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		9B175A5726C78896D5B03E48 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		DBF816DA63E2292C908CE5FE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		066F2D3447A73AA594BE3E86 /* Build configuration list for PBXProject "Chrona" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9B175A5726C78896D5B03E48 /* Debug */,
+				26C40DF8426C75511A5941A9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		528A9F6FC2ADA49309CF0556 /* Build configuration list for PBXNativeTarget "Chrona" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6C11B778E708B035E783647A /* Debug */,
+				7F6092BA5F5EC40F2D3950B8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		65CE346B242B337F0306F985 /* Build configuration list for PBXNativeTarget "chrona-mcp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				53F06B7B4461FE6B1500F98C /* Debug */,
+				DBF816DA63E2292C908CE5FE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B57997A201FCA9547121FC63 /* Build configuration list for PBXNativeTarget "ChronaWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3E8F9483772530D5331A0006 /* Debug */,
+				3869E152CE0D3782601E4E81 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D6E8BC6338563B79324E2639 /* Build configuration list for PBXNativeTarget "ChronaCore" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7B9951778D35A804EB874B42 /* Debug */,
+				0C986FD41E336DB5711379BE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		82173BE9355040A4DD1D87F9 /* XCRemoteSwiftPackageReference "GRDB.swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/groue/GRDB.swift.git";
+			requirement = {
+				kind = exactVersion;
+				version = 7.12.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		DAA933717C398B47C2647FC3 /* GRDB */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 82173BE9355040A4DD1D87F9 /* XCRemoteSwiftPackageReference "GRDB.swift" */;
+			productName = GRDB;
+		};
+		"TEMP_50C0F17B-C947-4443-B7F9-403DB6BF39E0" /* GRDB */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 82173BE9355040A4DD1D87F9 /* XCRemoteSwiftPackageReference "GRDB.swift" */;
+			productName = GRDB;
+		};
+		"TEMP_DEA8BF0E-304A-4198-8B41-9AF092A1EA0C" /* GRDB */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 82173BE9355040A4DD1D87F9 /* XCRemoteSwiftPackageReference "GRDB.swift" */;
+			productName = GRDB;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = C71BC8660F44BDF770C84DBF /* Project object */;
+}

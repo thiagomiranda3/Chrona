@@ -3,9 +3,18 @@ import AppKit
 import ChronaCore
 import Charts
 
+final class LaunchDelegate: NSObject, NSApplicationDelegate {
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let url = urls.first, url.scheme == "chrona", let host = url.host,
+              ["overview","timeline","focus"].contains(host) else { return }
+        Monitor.shared.requestedPage = Page(rawValue:host)
+        Monitor.shared.show()
+    }
+}
 @main
 struct Chrona: App {
-    @StateObject private var model = Monitor()
+    @NSApplicationDelegateAdaptor(LaunchDelegate.self) var delegate
+    @StateObject private var model = Monitor.shared
     @AppStorage("label") var label = 0
     @AppStorage("protect") var protect = false
     var body: some Scene {

@@ -1,0 +1,71 @@
+name: Chrona
+options:
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+packages:
+  GRDB:
+    url: https://github.com/groue/GRDB.swift.git
+    exactVersion: 7.12.1
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  ChronaCore:
+    type: library.static
+    platform: macOS
+    sources: [Sources/ChronaCore]
+    dependencies:
+      - package: GRDB
+        link: true
+  Chrona:
+    type: application
+    platform: macOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.thiagomiranda3.Chrona
+        INFOPLIST_FILE: Resources/Info.plist
+    sources:
+      - Sources/Chrona
+      - Resources/Chrona.icns
+    dependencies:
+      - target: ChronaCore
+      - package: GRDB
+        link: false
+      - target: ChronaWidget
+      - target: chrona-mcp
+        embed: false
+        link: false
+  ChronaWidget:
+    type: app-extension
+    platform: macOS
+    sources:
+      - Widget/ChronaWidget.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.thiagomiranda3.Chrona.Widget
+        INFOPLIST_FILE: Widget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Widget/Widget.entitlements
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+  chrona-mcp:
+    type: tool
+    platform: macOS
+    sources: [Sources/ChronaMCP]
+    dependencies:
+      - target: ChronaCore
+      - package: GRDB
+        link: false
+schemes:
+  Chrona:
+    build:
+      targets:
+        Chrona: all
+        chrona-mcp: all
+    run:
+      config: Debug
+    archive:
+      config: Release

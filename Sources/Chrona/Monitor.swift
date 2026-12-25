@@ -13,6 +13,7 @@ let ownID = "io.github.thiagomiranda3.Chrona"
 
 @MainActor
 final class Monitor: NSObject, ObservableObject {
+    static let shared = Monitor()
     let store: Store
     private var tracker = Tracker()
     private var timer: Timer?
@@ -23,8 +24,6 @@ final class Monitor: NSObject, ObservableObject {
     private var lastCheckpoint = Date.distantPast
     private var lastPrune = Date.distantPast
     private var lastNotice = Date.distantPast
-    private var currentApp: AppInfo?
-    private var projectOverride: String?
     @Published var apps: [String:AppInfo] = [:]
     @Published var projects: [Project] = []
     @Published var goals: [Goal] = []
@@ -35,6 +34,7 @@ final class Monitor: NSObject, ObservableObject {
     @Published var pausedUntil: Date?
     @Published var status = ""
     @Published var errorMessage = ""
+    @Published var requestedPage: Page?
     @Published var revision = 0
     @Published var today = Report(Archive(apps: [], sessions: []))
     @Published var selectedProject = ""
@@ -45,13 +45,21 @@ final class Monitor: NSObject, ObservableObject {
     var defaults: UserDefaults { .standard }
     var idleMinutes: Int { max(1, defaults.integer(forKey: "idleMinutes")) }
     var needsAuth: Bool { defaults.bool(forKey: "protect") }
-    var browsing = false
-    var lastDomain = ""
-    var lastContext = ""
-    var calendarTask: Task<Void,Never>?
+    let preview = CommandLine.arguments.contains("--preview")
+    var currentDomain = ""
+    var detectedProject = ""
+    var contextApp = ""
+    var readingContext = false
+    var lastContextUpdate = Date.distantPast
 
     override init() {
-        do { store = try Store() }
+        do {
+            if preview {
+                let temp = URL.temporaryDirectory.appending(path:UUID().uuidString)
+                store = try Store(url:temp.appending(path:"sample.sqlite"))
+                try Demo.seed(store)
+            } else { store = try Store() }
+        }
         catch {
             NSAlert(error: error).runModal()
             exit(1)
@@ -59,6 +67,12 @@ final class Monitor: NSObject, ObservableObject {
         super.init()
         defaults.register(defaults: ["idleMinutes": 3, "startHour": 9, "endHour": 18])
         reload()
+        if preview {
+            status = "Preview"
+            refreshToday()
+            Task { [self] in show() }
+            return
+        }
         pausedUntil = defaults.object(forKey: "pause") as? Date
         observe()
         sample()
@@ -156,6 +170,7 @@ final class Monitor: NSObject, ObservableObject {
         timer = next
     }
     func sample() {
+        guard !preview else { return }
         let now = Date()
         if !blocked.isEmpty { stop("locked"); status = l("Locked","Bloqueado"); return }
         if let until = pausedUntil {
@@ -174,10 +189,11 @@ final class Monitor: NSObject, ObservableObject {
         let app = NSWorkspace.shared.frontmostApplication.flatMap(info)
         let eligible = app?.ignored == false ? app : nil
         let threshold = Double((eligible?.idleMinutes ?? 0) > 0 ? eligible!.idleMinutes : idleMinutes) * 60
-        let autoProject = eligible?.project ?? ""
+        let contextual = updateContext(elapsed >= threshold ? nil : eligible, at: now)
+        let autoProject = detectedProject.isEmpty ? (eligible?.project ?? "") : detectedProject
         let project = selectedProject.isEmpty ? autoProject : selectedProject
         let closed = tracker.update(at: now, app: eligible?.id, idle: elapsed, threshold: threshold,
-            project: project, reason: app?.ignored == true ? "ignored" : "switch")
+            project: project, domain: currentDomain, reason: app?.ignored == true ? "ignored" : "switch")
         if let closed { attempt { try store.save(closed) } }
         active = tracker.current
         let oldStatus = status
@@ -195,7 +211,7 @@ final class Monitor: NSObject, ObservableObject {
                 attempt { try store.remove(DateInterval(start: Date(timeIntervalSince1970: 0), end: cutoff)) }
             }
         }
-        schedule(tracker.isIdle ? 4 : max(1, min(60,threshold-elapsed)))
+        schedule(tracker.isIdle ? 4 : max(1, min(contextual ? 5 : 60,threshold-elapsed)))
     }
     func refreshToday() {
         guard !refreshing else { return }
@@ -217,13 +233,13 @@ final class Monitor: NSObject, ObservableObject {
                     }
                     return Report(Archive(apps: data.apps, sessions: rows), in: interval, workdays: work, focusMinutes: minutes)
                 }.value
-                if defaults.bool(forKey: "notifications") { checkGoals() }
+                if !preview && defaults.bool(forKey: "notifications") { checkGoals() }
             } catch { errorMessage = error.localizedDescription }
         }
     }
     func show() {
         Task { [self] in
-            if needsAuth && !unlocked {
+            if !preview && needsAuth && !unlocked {
                 do {
                     guard try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: l("Open Chrona history","Abrir o histórico do Chrona")) else { return }
                 } catch { errorMessage = error.localizedDescription; return }
@@ -245,6 +261,16 @@ final class Monitor: NSObject, ObservableObject {
             revision += 1
             NSApp.activate(ignoringOtherApps: true)
             window?.makeKeyAndOrderFront(nil)
+            #if DEBUG
+            if preview, let window, let path = ProcessInfo.processInfo.environment["CHRONA_SNAPSHOT"] {
+                try? await Task.sleep(for:.seconds(2))
+                if let view = window.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in:view.bounds) {
+                    view.cacheDisplay(in:view.bounds,to:bitmap)
+                    try? bitmap.representation(using:.png,properties:[:])?.write(to:URL(fileURLWithPath:path))
+                }
+                NSApp.terminate(nil)
+            }
+            #endif
         }
     }
 }

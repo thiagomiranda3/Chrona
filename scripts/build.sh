@@ -3,27 +3,29 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 version="${1:-0.1.0}"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
-args=(-c release)
-if [[ "${UNIVERSAL:-0}" == 1 ]]; then args+=(--arch arm64 --arch x86_64); fi
-swift build "${args[@]}"
-bin="$(swift build "${args[@]}" --show-bin-path)"
+args=(-project Chrona.xcodeproj -scheme Chrona -configuration Release
+      -destination 'generic/platform=macOS' -derivedDataPath .build/xcode
+      -clonedSourcePackagesDirPath .build/SourcePackages CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO)
+if [[ "${UNIVERSAL:-0}" == 1 ]]; then args+=('ARCHS=arm64 x86_64'); else args+=("ARCHS=$(uname -m)"); fi
+xcodebuild "${args[@]}" -quiet build
+bin=.build/xcode/Build/Products/Release
 app=dist/Chrona.app
 rm -rf "$app"
-mkdir -p "$app/Contents/"{MacOS,Resources,Helpers}
-cp Resources/Info.plist "$app/Contents/"
-cp "$bin/Chrona" "$app/Contents/MacOS/"
+mkdir -p dist
+ditto "$bin/Chrona.app" "$app"
+mkdir -p "$app/Contents/Helpers"
 cp "$bin/chrona-mcp" "$app/Contents/Helpers/"
 cp LICENSE "$app/Contents/Resources/"
-cp .build/checkouts/GRDB.swift/LICENSE "$app/Contents/Resources/GRDB-LICENSE"
-if [[ -f Resources/Chrona.icns ]]; then cp Resources/Chrona.icns "$app/Contents/Resources/"; fi
-for bundle in "$bin"/*.bundle; do
-  if [[ -d "$bundle" ]]; then cp -R "$bundle" "$app/Contents/Resources/"; fi
-done
+cp .build/SourcePackages/checkouts/GRDB.swift/LICENSE "$app/Contents/Resources/GRDB-LICENSE"
+widget="$app/Contents/PlugIns/ChronaWidget.appex"
+plutil -replace CFBundleShortVersionString -string "$version" "$widget/Contents/Info.plist"
+plutil -replace CFBundleVersion -string "${GITHUB_RUN_NUMBER:-1}" "$widget/Contents/Info.plist"
 plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "${GITHUB_RUN_NUMBER:-1}" "$app/Contents/Info.plist"
 identity="${SIGN_IDENTITY:--}"
 sign=(--force --sign "$identity")
 if [[ "$identity" != "-" ]]; then sign+=(--timestamp --options runtime); fi
+codesign "${sign[@]}" --entitlements Widget/Widget.entitlements "$widget"
 codesign "${sign[@]}" "$app/Contents/Helpers/chrona-mcp"
 codesign "${sign[@]}" "$app"
 codesign --verify --strict --deep "$app"

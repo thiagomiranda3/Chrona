@@ -14,6 +14,9 @@ struct SettingsView: View {
     @AppStorage("protect") var protect = false
     @AppStorage("startHour") var startHour = 9
     @AppStorage("endHour") var endHour = 18
+    @AppStorage("web") var web = false
+    @AppStorage("excludedHosts") var excludedHosts = ""
+    @AppStorage("editor") var editor = false
     @State var login = SMAppService.mainApp.status == .enabled
     @State var confirm = false
     @State var pending: Archive?
@@ -52,6 +55,22 @@ struct SettingsView: View {
                 Stepper(l("End","Fim") + " · \(endHour)h",value:$endHour,in:1...24)
             }
             privacy
+            Section(l("Optional integrations","Integrações opcionais")) {
+                Toggle(l("Track active domains in Chrome, Edge and Brave","Registrar domínios ativos no Chrome, Edge e Brave"),isOn:$web)
+                    .onChange(of:web) { model.sample() }
+                if web {
+                    Text(l("Automation permission required. Only normal windows are eligible. Samples every five seconds.","Requer Automação. Só janelas normais são elegíveis. Verificação a cada cinco segundos.")).font(.caption)
+                    TextField(l("Excluded domains","Domínios excluídos"),text:$excludedHosts,prompt:Text("example.org, example.com"))
+                }
+                Toggle(l("Match IDE window titles to project names","Associar títulos da IDE a projetos"),isOn:$editor)
+                    .onChange(of:editor) {
+                        if editor && !AXIsProcessTrusted() {
+                            NSWorkspace.shared.open(URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+                        }
+                        model.sample()
+                    }
+                Text(l("Xcode, VS Code, Cursor and JetBrains. Requires Accessibility. Titles are never saved.","Xcode, VS Code, Cursor e JetBrains. Requer Acessibilidade. Títulos não são salvos.")).font(.caption)
+            }
             Section(l("Data","Dados")) {
                 Picker(l("Keep history","Manter histórico"),selection:$retention) {
                     Text(l("Forever","Sempre")).tag(0)

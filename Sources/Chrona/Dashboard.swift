@@ -111,7 +111,7 @@ struct Dashboard: View {
                 else {
                     ScrollView {
                         LazyVStack(alignment:.leading, spacing:16) {
-                            if !welcomed {
+                            if !welcomed && !model.preview {
                                 panel(l("Welcome to Chrona","Boas-vindas ao Chrona")) {
                                     Text(l("Only the frontmost app counts. History stays on this Mac. Pause from the menu bar or exclude apps in Applications.","Só o app em foco conta. O histórico fica neste Mac. Pause pelo menu ou exclua apps em Aplicativos."))
                                     Button(l("Got it","Entendi")) { welcomed = true }
@@ -128,6 +128,9 @@ struct Dashboard: View {
         .sheet(item:$editing) { AppEditor(model:model, app:$0) }
         .sheet(item:$editingSession) { SessionEditor(model:model, session:$0) }
         .task(id:"\(model.revision)\(range.debugDescription)\(filter)\(customCompare)\(compareDate)\(model.unlocked)") { await load() }
+        .onChange(of:model.revision,initial:true) {
+            if let target = model.requestedPage { page = target; model.requestedPage = nil }
+        }
         .onChange(of:page) {
             if page == .journey { period = .all; filter = "" }
             if page == .weekend || page == .calendar { period = .thirty; anchor = Date() }
@@ -191,7 +194,9 @@ struct Dashboard: View {
         case .applications: applications
         case .journey: journey
         case .weekend: weekend
-        case .timeline: Timeline(model:model,data:data,editing:$editingSession)
+        case .timeline:
+            if period == .day { CalendarEvents(day:anchor).id(anchor) }
+            Timeline(model:model,data:data,editing:$editingSession)
         case .categories: categories
         case .calendar: activity
         case .focus: focusView
