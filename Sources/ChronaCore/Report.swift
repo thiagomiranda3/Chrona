@@ -37,6 +37,7 @@ public struct Report: Sendable {
     public var weekends = DayGroup()
     public var weekdays = DayGroup()
     public var edges: [String: [String: Int]] = [:]
+    private var appHours: [String: [Int: Double]] = [:]
     public var categoryHours: [Int: [String: Double]] = [:]
     public var transitions: [String: Int] = [:]
     public var switches = 0
@@ -118,6 +119,7 @@ public struct Report: Sendable {
                 let isNewDay = daily[day] == nil
                 daily[day, default: 0] += length
                 hourly[hour, default: 0] += length
+                appHours[s.app, default: [:]][hour, default: 0] += length
                 categoryHours[hour, default: [:]][app.category, default: 0] += length
                 heat[day, default: [:]][hour, default: 0] += length
                 if workdays.contains(cal.component(.weekday, from: cursor)) {
@@ -264,5 +266,50 @@ extension Report {
         }.sorted {
             $0.maximum == $1.maximum ? $0.id < $1.id : $0.maximum > $1.maximum
         }
+    }
+}
+
+/// Namespaces prevent a tag from accidentally selecting an app or category of the same name.
+public enum UsageFilter: Hashable, Sendable {
+    case app(String)
+    case category(String)
+    case tag(String)
+
+    public func matches(_ info: AppInfo) -> Bool {
+        switch self {
+        case .app(let id): info.id == id
+        case .category(let name): info.category == name
+        case .tag(let name):
+            info.tags.split(separator: ",").contains { $0.trimmingCharacters(in: .whitespaces) == name }
+        }
+    }
+}
+
+public struct AppProfile: Sendable {
+    public struct SwitchCount: Identifiable, Sendable, Equatable {
+        public let id: String
+        public let count: Int
+    }
+    public let journey: Journey
+    public let share: Double
+    public let hourly: [Int: Double]
+    public let incoming: [SwitchCount]
+    public let outgoing: [SwitchCount]
+    public var averageVisit: Double { journey.seconds / Double(max(1, journey.visits)) }
+    public var peakHour: Int? { hourly.keys.sorted().max { hourly[$0, default: 0] < hourly[$1, default: 0] } }
+}
+
+extension Report {
+    public func profile(for id: String) -> AppProfile? {
+        guard let journey = journeys[id], total > 0 else { return nil }
+        func ranked(_ values: [String: Int]) -> [AppProfile.SwitchCount] {
+            values.map { AppProfile.SwitchCount(id: $0.key, count: $0.value) }.sorted {
+                $0.count == $1.count ? $0.id < $1.id : $0.count > $1.count
+            }
+        }
+        let incoming = edges.compactMapValues { $0[id] }
+        return AppProfile(
+            journey: journey, share: journey.seconds / total, hourly: appHours[id] ?? [:],
+            incoming: ranked(incoming), outgoing: ranked(edges[id] ?? [:]))
     }
 }

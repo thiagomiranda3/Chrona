@@ -23,6 +23,7 @@
 		A8BF4AA093EF780ED8B539AB /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5CE1A11250E75F36C2B723F /* Store.swift */; };
 		AE5FE2BB22014FEFC8426174 /* ChronaWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 660B620EDE8E82BC541AE4C8 /* ChronaWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		BACFA946806430B78CE1DCB4 /* Editors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9157877E00F660A6E460C7D1 /* Editors.swift */; };
+		C3D0AE7AFE5445BE0DE26A7B /* ApplicationProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0C438DE11B59ECA3B098BE1 /* ApplicationProfileView.swift */; };
 		D4A28E902C69A103C90BAED2 /* ChronaWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EF8F596D9C585D0A11C29BA /* ChronaWidget.swift */; };
 		DCF38C679B0C0E25F883FA88 /* Integrations.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBE2DC7D96EFF0BF3039778A /* Integrations.swift */; };
 		F042DA93A9A3091A3A24899D /* Core.swift in Sources */ = {isa = PBXBuildFile; fileRef = C06CEAE16828C533A33DB553 /* Core.swift */; };
@@ -94,6 +95,7 @@
 		D1EEA43F94A9D7980A20643C /* chrona-mcp */ = {isa = PBXFileReference; includeInIndex = 0; path = "chrona-mcp"; sourceTree = BUILT_PRODUCTS_DIR; };
 		DBE2DC7D96EFF0BF3039778A /* Integrations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Integrations.swift; sourceTree = "<group>"; };
 		DCBDE404A83AA94EA0104E00 /* Overview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Overview.swift; sourceTree = "<group>"; };
+		E0C438DE11B59ECA3B098BE1 /* ApplicationProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplicationProfileView.swift; sourceTree = "<group>"; };
 		ECFE816E42115888CD4DA21D /* AnalyticsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsViews.swift; sourceTree = "<group>"; };
 		FCB61C1FAA71C4EC87FD191D /* Report.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Report.swift; sourceTree = "<group>"; };
 		FE318C08A0253A0BF5D8DDCC /* Demo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Demo.swift; sourceTree = "<group>"; };
@@ -139,6 +141,7 @@
 			isa = PBXGroup;
 			children = (
 				ECFE816E42115888CD4DA21D /* AnalyticsViews.swift */,
+				E0C438DE11B59ECA3B098BE1 /* ApplicationProfileView.swift */,
 				A168DB82F8CEA545C561FDD1 /* Chrona.swift */,
 				10BAF7F3CB5642D135051ACA /* Dashboard.swift */,
 				FE318C08A0253A0BF5D8DDCC /* Demo.swift */,
@@ -384,6 +387,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F5ECF0CBD7E64C0C401C69D3 /* AnalyticsViews.swift in Sources */,
+				C3D0AE7AFE5445BE0DE26A7B /* ApplicationProfileView.swift in Sources */,
 				14FAE2CE5FD45177823782EC /* Chrona.swift in Sources */,
 				66C48C59F8E80D4E1D0AEB81 /* Dashboard.swift in Sources */,
 				9E408AFDE5CF469D60ADAE5C /* Demo.swift in Sources */,

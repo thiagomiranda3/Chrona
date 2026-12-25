@@ -180,7 +180,7 @@ struct Metric: View {
 }
 struct CategoryRing: View {
     let report: Report
-    @Binding var filter: String
+    @Binding var filter: UsageFilter?
     @State private var hover: String?
     @State private var narrow = false
     var stats: [(key: String, value: Double)] { ranking(report.categories) }
@@ -216,7 +216,7 @@ struct CategoryRing: View {
             VStack(spacing: 5) {
                 ForEach(stats.prefix(6), id: \.key) { item in
                     Button {
-                        filter = filter == item.key ? "" : item.key
+                        filter = filter == .category(item.key) ? nil : .category(item.key)
                     } label: {
                         HStack(spacing: 8) {
                             Circle().fill(shade(item.key)).frame(width: 8, height: 8)
@@ -317,7 +317,7 @@ extension Dashboard {
             let rows = ranking(data.apps)
             ForEach(Array(rows.prefix(5)), id: \.key) { row in
                 Button {
-                    filter = filter == row.key ? "" : row.key
+                    filter = filter == .app(row.key) ? nil : .app(row.key)
                 } label: {
                     HStack(spacing: 9) {
                         AppGlyph(id: row.key, model: model, size: 25)
@@ -333,6 +333,13 @@ extension Dashboard {
                             .frame(width: 68, alignment: .trailing)
                     }.frame(height: 28).padding(.horizontal, 3)
                 }.buttonStyle(HoverButton()).help(l("Filter by app", "Filtrar por app"))
+                    .contextMenu {
+                        Button(l("Open app profile", "Abrir perfil do app")) {
+                            profileID = row.key
+                            page = .applications
+                        }
+                        Button(l("Edit rules", "Editar regras")) { editing = model.apps[row.key] }
+                    }
             }
             Spacer(minLength: 0)
         }.padding(20).frame(height: compact ? 239 : 266).surface()

@@ -93,7 +93,16 @@ struct Dashboard: View {
     @State var baselineRange: DateInterval?
     @State var editing: AppInfo?
     @State var editingSession: Session?
-    @State var filter = ""
+    @State var filter: UsageFilter?
+    @State var profileID: String?
+    var filterLabel: String {
+        switch filter {
+        case .app(let id): model.apps[id]?.name ?? id
+        case .category(let name): categoryName(name)
+        case .tag(let name): "#" + name
+        case nil: ""
+        }
+    }
     @State var loading = false
     @State var compareDate = Date()
     @State var customCompare = false
@@ -129,13 +138,13 @@ struct Dashboard: View {
                 } else {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 16) {
-                            if !filter.isEmpty {
+                            if filter != nil {
                                 Button {
-                                    filter = ""
+                                    filter = nil
                                 } label: {
                                     HStack(spacing: 8) {
                                         Image(systemName: "line.3.horizontal.decrease")
-                                        Text(model.apps[filter]?.name ?? categoryName(filter))
+                                        Text(filterLabel)
                                         Image(systemName: "xmark.circle.fill")
                                     }.font(.system(size: 12, weight: .medium)).foregroundStyle(Color.sea)
                                         .padding(.horizontal, 12).padding(.vertical, 7).background(
@@ -160,22 +169,28 @@ struct Dashboard: View {
             .sheet(item: $editingSession) { SessionEditor(model: model, session: $0) }
             .task(
                 id:
-                    "\(model.revision)\(range.debugDescription)\(filter)\(customCompare)\(compareDate)\(model.unlocked)\(language)"
+                    "\(model.revision)\(range.debugDescription)\(String(describing: filter))\(customCompare)\(compareDate)\(model.unlocked)\(language)"
             ) {
                 await load()
             }
             .onChange(of: model.revision, initial: true) {
                 if let target = model.requestedPage {
                     page = target
+                    #if DEBUG
+                        if model.preview && target == .applications {
+                            profileID = ProcessInfo.processInfo.environment["CHRONA_PROFILE"]
+                        }
+                    #endif
                     model.requestedPage = nil
                 }
             }
             .onChange(of: range) { timelineTarget = nil }
             .onChange(of: page) {
                 if page != .timeline { timelineTarget = nil }
+                if page != .applications { profileID = nil }
                 if page == .journey {
                     period = .all
-                    filter = ""
+                    filter = nil
                 }
                 if page == .weekend {
                     period = .thirty
@@ -340,15 +355,13 @@ struct Dashboard: View {
                 func report(_ interval: DateInterval?, summaryOnly: Bool = false) throws -> Report {
                     try Task.checkCancellation()
                     let archive = try db.history(interval)
-                    let ids = Set(
-                        archive.apps.filter {
-                            $0.id == chosen || $0.category == chosen
-                                || $0.tags.split(separator: ",").contains {
-                                    $0.trimmingCharacters(in: .whitespaces) == chosen
-                                }
-                        }.map(\.id))
-                    let matching =
-                        chosen.isEmpty ? archive.sessions : archive.sessions.filter { ids.contains($0.app) }
+                    let matching: [Session]
+                    if let chosen {
+                        let ids = Set(archive.apps.filter(chosen.matches).map(\.id))
+                        matching = archive.sessions.filter { ids.contains($0.app) }
+                    } else {
+                        matching = archive.sessions
+                    }
                     try Task.checkCancellation()
                     let input = Archive(apps: archive.apps, sessions: matching)
                     if summaryOnly { return Report.comparison(input, in: interval) }
@@ -374,7 +387,23 @@ struct Dashboard: View {
     @ViewBuilder var content: some View {
         switch page ?? .overview {
         case .overview: overview
-        case .applications: applications
+        case .applications:
+            if let id = profileID, let app = model.apps[id] {
+                ApplicationProfileView(
+                    model: model, app: app, profile: data.profile(for: id), back: { profileID = nil },
+                    edit: { editing = app },
+                    timeline: {
+                        filter = .app(id)
+                        if period == .all, let last = data.journeys[id]?.last {
+                            anchor = last.addingTimeInterval(-0.0001)
+                            period = .day
+                        }
+                        page = .timeline
+                    }, select: { profileID = $0 }
+                ).id(id)
+            } else {
+                applications
+            }
         case .journey: journey
         case .weekend: weekend
         case .timeline:

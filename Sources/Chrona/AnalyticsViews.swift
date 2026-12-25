@@ -7,18 +7,25 @@ func ranking(_ map: [String: Double]) -> [(key: String, value: Double)] {
 }
 
 extension Dashboard {
-    func bars(_ values: [String: Double], limit: Int = 12, selectable: Bool = true) -> some View {
+    func bars(_ values: [String: Double], limit: Int = 12, selection: ((String) -> UsageFilter)? = UsageFilter.app)
+        -> some View
+    {
         let top = ranking(values)
         return VStack(alignment: .leading, spacing: 12) {
             ForEach(Array(top.prefix(limit)), id: \.key) { item in
+                let value = selection?(item.key)
                 Button {
-                    if selectable { filter = filter == item.key ? "" : item.key }
+                    if let value { filter = filter == value ? nil : value }
                 } label: {
                     HStack {
-                        if model.apps[item.key] != nil {
+                        if case .app = value {
                             AppBadge(id: item.key, model: model)
                         } else {
-                            Text(item.key.isEmpty ? "—" : categoryName(item.key)).lineLimit(1)
+                            if case .tag = value {
+                                Text(item.key).lineLimit(1)
+                            } else {
+                                Text(item.key.isEmpty ? "—" : categoryName(item.key)).lineLimit(1)
+                            }
                         }
                         Spacer()
                         Track(
@@ -44,7 +51,7 @@ extension Dashboard {
     var donut: some View {
         HStack(spacing: 32) {
             CategoryRing(report: data, filter: $filter).frame(maxWidth: 380)
-            bars(data.categories)
+            bars(data.categories, selection: UsageFilter.category)
         }
     }
     var matchingApps: [AppInfo] {
@@ -103,15 +110,15 @@ extension Dashboard {
         let hue = shade(app.category)
         return HStack {
             Button {
-                editing = app
+                profileID = app.id
             } label: {
                 HStack(spacing: 9) {
                     AppGlyph(id: app.id, model: model, size: 31)
                     Text(app.name).fontWeight(.medium).lineLimit(1)
                     if app.ignored { Image(systemName: "eye.slash").foregroundStyle(Color.faint) }
                     Spacer(minLength: 0)
-                }.frame(maxWidth: .infinity)
-            }.buttonStyle(.plain)
+                }.frame(maxWidth: .infinity).contentShape(Rectangle())
+            }.buttonStyle(HoverButton()).help(l("Open app profile", "Abrir perfil do app"))
             HStack(spacing: 6) {
                 Circle().fill(hue).frame(width: 7, height: 7)
                 Text(categoryName(app.category)).lineLimit(1).font(.system(size: 12))
@@ -120,7 +127,7 @@ extension Dashboard {
             Text(seconds.elapsed).monospacedDigit().frame(width: 72, alignment: .trailing)
             HStack(spacing: 6) {
                 Button {
-                    filter = app.id
+                    filter = .app(app.id)
                     page = .overview
                 } label: {
                     Image(systemName: "chart.bar").frame(width: 29, height: 29)
@@ -151,7 +158,7 @@ extension Dashboard {
                             Text(j.seconds.elapsed).foregroundStyle(Color.quiet).monospacedDigit()
                             Spacer()
                             Button(l("Explore", "Explorar")) {
-                                filter = item.key
+                                filter = .app(item.key)
                                 page = .overview
                             }.buttonStyle(.plain).foregroundStyle(Color.sea)
                         }
@@ -226,9 +233,9 @@ extension Dashboard {
                 }
             }
             panel(l("Categories by hour · minutes", "Categorias por hora · minutos")) { CategoryHours(data: data) }
-            if !data.tags.isEmpty { panel("Tags") { bars(data.tags) } }
-            panel(l("Productivity", "Produtividade")) { bars(data.ratings, selectable: false) }
-            if !data.domains.isEmpty { panel(l("Domains", "Domínios")) { bars(data.domains, selectable: false) } }
+            if !data.tags.isEmpty { panel("Tags") { bars(data.tags, selection: UsageFilter.tag) } }
+            panel(l("Productivity", "Produtividade")) { bars(data.ratings, selection: nil) }
+            if !data.domains.isEmpty { panel(l("Domains", "Domínios")) { bars(data.domains, selection: nil) } }
         }
     }
     var activity: some View {
@@ -436,7 +443,9 @@ extension Dashboard {
                 if let day = data.daily.max(by: { $0.value < $1.value }) {
                     Text(
                         l("Most active day", "Dia mais ativo") + " · "
-                            + day.key.formatted(date: .abbreviated, time: .omitted) + " · " + day.value.elapsed)
+                            + day.key.formatted(
+                                Date.FormatStyle(date: .abbreviated, time: .omitted).locale(uiLocale)) + " · "
+                            + day.value.elapsed)
                 }
                 Text(l("Visits under 10 seconds", "Visitas abaixo de 10 segundos") + " · \(data.histogram[0])")
                 Text(
@@ -456,7 +465,7 @@ extension Dashboard {
 struct Tiles: View {
     let values: [String: Double]
     @ObservedObject var model: Monitor
-    @Binding var selection: String
+    @Binding var selection: UsageFilter?
     struct Tile: Identifiable {
         let id: String
         let rect: CGRect
@@ -497,7 +506,7 @@ struct Tiles: View {
                 let name = model.apps[tile.id]?.name ?? tile.id
                 let duration = values[tile.id, default: 0].elapsed
                 Button {
-                    selection = selection == tile.id ? "" : tile.id
+                    selection = selection == .app(tile.id) ? nil : .app(tile.id)
                 } label: {
                     RoundedRectangle(cornerRadius: 8).fill(tile.color.opacity(0.35))
                         .overlay {

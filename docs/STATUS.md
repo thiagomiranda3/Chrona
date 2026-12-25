@@ -1,10 +1,14 @@
 # Implementation ledger
 
+## In development
+
+Application profiles show active time, share, session statistics, hourly peaks and direct transitions within the selected report. Open them from Applications or the overview context menu. App, tag and category filters now match only their own field. Added coverage for midnight, gaps, interval clipping and ambiguous filter names. Checked narrow dark pt-BR and standard light English synthetic previews.
+
+Next, add overview customization and precise chart interval navigation. Keep the existing profile accessible from the app list and preserve search and date context.
+
 ## 0.2.1
 
 Period comparisons include categories present on either side, with dates, totals and a shared bar scale. The preview with a 960-point-wide window confirmed a drop to zero in Portuguese. The previous period remains a summary without raw sessions.
-
-Next up is a per-app profile with usage by hour, session highlights and direct app transitions. Continue improving native navigation and accessibility before the 1.0 stabilization pass.
 
 ## 0.2.0
 

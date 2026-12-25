@@ -221,3 +221,36 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     #expect(rows.reduce(0) { $0 + $1.current } == 80)
     #expect(rows.reduce(0) { $0 + $1.baseline } == 70)
 }
+
+@Test func filtersKeepTagsCategoriesAndBundleIDsSeparate() {
+    var tagged = AppInfo("app.one", "One", category: "Work")
+    tagged.tags = "Read,  Music  , app.two"
+    let other = AppInfo("app.two", "Two", category: "Music")
+    #expect([tagged, other].filter(UsageFilter.category("Music").matches) == [other])
+    #expect([tagged, other].filter(UsageFilter.tag("Music").matches) == [tagged])
+    #expect([tagged, other].filter(UsageFilter.app("app.two").matches) == [other])
+}
+
+@Test func profileSplitsHoursAndKeepsSwitchDirection() throws {
+    let rows = [
+        Session("b", time(-30), start), Session("a", start, time(2100)),
+        Session("b", time(2100), time(2160)), Session("a", time(2160), time(2280)),
+        Session("b", time(2350), time(2400)),
+    ]
+    let r = Report(Archive(apps: apps, sessions: rows), calendar: calendar())
+    let p = try #require(r.profile(for: "a"))
+    #expect(p.hourly == [23: 1800, 0: 420])
+    #expect(p.peakHour == 23)
+    #expect(p.averageVisit == 1110)
+    #expect(p.journey.days == 2)
+    #expect(p.share == 2220.0 / 2360)
+    #expect(p.incoming == [.init(id: "b", count: 2)])
+    #expect(p.outgoing == [.init(id: "b", count: 1)])
+    #expect(r.profile(for: "unknown") == nil)
+    let clipped = Report(
+        Archive(apps: apps, sessions: rows), in: DateInterval(start: time(1800), end: time(2000)),
+        calendar: calendar())
+    #expect(clipped.profile(for: "a")?.hourly == [0: 200])
+    #expect(clipped.profile(for: "a")?.incoming.isEmpty == true)
+    #expect(clipped.profile(for: "b") == nil)
+}
