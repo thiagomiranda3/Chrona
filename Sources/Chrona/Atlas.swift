@@ -302,79 +302,90 @@ struct AtlasView: View {
         }
     }
     func links(_ x: String, _ y: String) -> Int { (data.edges[x]?[y] ?? 0) + (data.edges[y]?[x] ?? 0) }
+    private func coordinates(_ size: CGSize, center: String, outer: [String]) -> [CGPoint] {
+        let mid = CGPoint(x: size.width / 2, y: size.height / 2)
+        let peak = max(1, outer.map { links(center, $0) }.max() ?? 0)
+        var result = [mid]
+        for (i, key) in outer.enumerated() {
+            let angle = 2 * CGFloat.pi * CGFloat(i) / CGFloat(outer.count)
+            let ratio = CGFloat(links(center, key)) / CGFloat(peak)
+            let factor: CGFloat = kind == .network ? 1 : 1 - 0.28 * ratio
+            let x = mid.x + cos(angle) * (mid.x - 66) * factor
+            let y = mid.y + sin(angle) * (mid.y - 52) * factor
+            result.append(CGPoint(x: x, y: y))
+        }
+        return result
+    }
+    private func connections(_ a: AtlasData, ids: [String], points: [CGPoint]) -> some View {
+        Canvas { ctx, size in
+            let w = size.width
+            let h = size.height
+            if kind == .galaxy {
+                for factor: CGFloat in [0.52, 0.76, 1.0] {
+                    let rect = CGRect(x: 0, y: 0, width: w, height: h).insetBy(
+                        dx: w / 2 - (w / 2 - 66) * factor, dy: h / 2 - (h / 2 - 52) * factor)
+                    ctx.stroke(
+                        Path(ellipseIn: rect), with: .color(Color.quiet.opacity(0.25)),
+                        style: StrokeStyle(lineWidth: 1, dash: [3, 6]))
+                }
+            }
+            for i in ids.indices where i == 0 || kind == .network {
+                for j in ids.indices where j > i {
+                    let count = links(ids[i], ids[j])
+                    if count > 0 {
+                        var path = Path()
+                        path.move(to: points[i])
+                        path.addLine(to: points[j])
+                        ctx.stroke(
+                            path, with: .color(color(ids[j], a).opacity(i == 0 ? 0.48 : 0.2)),
+                            lineWidth: CGFloat(min(7, 1 + log(Double(count)))))
+                    }
+                }
+            }
+        }
+
+    }
+    private func planet(_ id: String, _ a: AtlasData, center: String, peak: Double) -> some View {
+        let shade = color(id, a)
+        let seconds = data.apps[id, default: 0]
+        let size: CGFloat = 22 + 38 * CGFloat(sqrt(seconds / peak))
+        let label = "\(name(id)) · \(seconds.elapsed)"
+        let note = "\(label) · \(links(id,center)) ↔"
+        return Button {
+            selected = id
+        } label: {
+            ZStack {
+                Circle().fill(
+                    RadialGradient(
+                        colors: [shade, shade.opacity(0.66)], center: .topLeading, startRadius: 1,
+                        endRadius: size)
+                ).frame(width: size, height: size)
+                    .shadow(color: shade.opacity(0.24), radius: 9)
+                if id == center { Image(systemName: "scope").foregroundStyle(.white) }
+            }.overlay(alignment: .bottom) {
+                Text(name(id)).lineLimit(1).font(.caption.bold()).padding(.horizontal, 5).background(
+                    Color.surface.opacity(0.93), in: Capsule()
+                ).frame(width: 114).offset(y: 18)
+            }
+        }.buttonStyle(.plain).help(note).accessibilityLabel(label)
+    }
     func network(_ a: AtlasData) -> some View {
         let center = selected.isEmpty ? a.ids[0] : selected
         let outer = a.ids.filter { $0 != center }.sorted { links($0, center) > links($1, center) }
-        let peak = max(1, outer.map { links(center, $0) }.max() ?? 0)
+        let ids = [center] + outer
         let peakTime = max(1, data.apps[a.ids[0]] ?? 1)
+        let count = outer.reduce(0) { $0 + links(center, $1) }
+        let total = data.apps[center, default: 0].elapsed
+        let summary = "\(name(center)) · \(total) · \(count) " + l("switches shown", "trocas exibidas")
         return VStack(alignment: .leading, spacing: 12) {
             GeometryReader { box in
-                let w = box.size.width
-                let h = box.size.height
-                let points =
-                    [CGPoint(x: w / 2, y: h / 2)]
-                    + outer.enumerated().map { n, id in
-                        let angle = 2 * Double.pi * Double(n) / Double(max(1, outer.count))
-                        let factor = kind == .network ? 1 : 1 - 0.28 * Double(links(center, id)) / Double(peak)
-                        return CGPoint(
-                            x: w / 2 + cos(angle) * (w / 2 - 66) * factor,
-                            y: h / 2 + sin(angle) * (h / 2 - 52) * factor)
-                    }
-                let ids = [center] + outer
-                Canvas { ctx, _ in
-                    if kind == .galaxy {
-                        for factor in [0.52, 0.76, 1.0] {
-                            let rect = CGRect(x: 0, y: 0, width: w, height: h).insetBy(
-                                dx: w / 2 - (w / 2 - 66) * factor, dy: h / 2 - (h / 2 - 52) * factor)
-                            ctx.stroke(
-                                Path(ellipseIn: rect), with: .color(Color.quiet.opacity(0.25)),
-                                style: StrokeStyle(lineWidth: 1, dash: [3, 6]))
-                        }
-                    }
-                    for i in ids.indices where i == 0 || kind == .network {
-                        for j in ids.indices where j > i {
-                            let count = links(ids[i], ids[j])
-                            if count > 0 {
-                                var path = Path()
-                                path.move(to: points[i])
-                                path.addLine(to: points[j])
-                                ctx.stroke(
-                                    path, with: .color(color(ids[j], a).opacity(i == 0 ? 0.48 : 0.2)),
-                                    lineWidth: min(7, 1 + log(Double(count))))
-                            }
-                        }
-                    }
-                }
+                let points = coordinates(box.size, center: center, outer: outer)
+                connections(a, ids: ids, points: points)
                 ForEach(ids.indices, id: \.self) { i in
-                    let id = ids[i]
-                    let shade = color(id, a)
-                    let size = 22 + 38 * sqrt(data.apps[id, default: 0] / peakTime)
-                    Button {
-                        selected = id
-                    } label: {
-                        ZStack {
-                            Circle().fill(
-                                RadialGradient(
-                                    colors: [shade, shade.opacity(0.66)], center: .topLeading, startRadius: 1,
-                                    endRadius: size)
-                            ).frame(width: size, height: size)
-                                .shadow(color: shade.opacity(0.24), radius: 9)
-                            if i == 0 { Image(systemName: "scope").foregroundStyle(.white) }
-                        }.overlay(alignment: .bottom) {
-                            Text(name(id)).lineLimit(1).font(.caption.bold()).padding(.horizontal, 5).background(
-                                Color.surface.opacity(0.93), in: Capsule()
-                            ).frame(width: 114).offset(y: 18)
-                        }
-                    }.buttonStyle(.plain).position(points[i]).help(
-                        name(id) + " · " + data.apps[id, default: 0].elapsed + " · \(links(id,center)) ↔"
-                    )
-                    .accessibilityLabel(name(id) + " · " + data.apps[id, default: 0].elapsed)
+                    planet(ids[i], a, center: center, peak: peakTime).position(points[i])
                 }
             }.frame(height: 370)
-            Text(
-                name(center) + " · " + data.apps[center, default: 0].elapsed
-                    + " · \(outer.reduce(0){$0+links(center,$1)}) " + l("switches shown", "trocas exibidas")
-            ).fontWeight(.medium)
+            Text(summary).fontWeight(.medium)
             hint(
                 kind == .galaxy
                     ? l(

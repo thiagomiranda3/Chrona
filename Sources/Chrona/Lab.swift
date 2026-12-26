@@ -258,40 +258,44 @@ struct StudyView: View {
     @State var before: Report?
     @State var current: Report?
     @State var score = (0, 0)
+    private var descriptionText: String {
+        let title = model.apps[item.app]?.name ?? item.app
+        let unit = l("days", "dias")
+        return "\(studioDate(item.start)) · \(item.days) \(unit) · \(title) ≤ \(item.limit) min · < \(item.hour)h"
+    }
     var body: some View {
         panel(item.name) {
-            Text(
-                studioDate(item.start) + " · \(item.days) " + l("days", "dias") + " · "
-                    + (model.apps[item.app]?.name ?? item.app) + " ≤ \(item.limit) min · < \(item.hour)h")
-            if let before, let current {
-                studioValue(
-                    l("Days within limit", "Dias dentro da meta"), "\(score.0) / \(score.1)", "checkmark.circle")
-                hint(l("Before → experiment · days with activity", "Antes → experimento · dias com atividade"))
-                studioValue(l("Sample", "Amostra"), "\(before.daily.count) → \(current.daily.count)", "calendar")
-                studioValue(
-                    l("Focus", "Foco"), before.focusSeconds.elapsed + " → " + current.focusSeconds.elapsed, "scope"
-                )
-                studioValue(
-                    l("Context changes", "Trocas de contexto"),
-                    "\(before.interruptions) → \(current.interruptions)", "arrow.left.arrow.right")
-                studioValue(
-                    l("Productive apps", "Apps produtivos"),
-                    before.ratings["Productive", default: 0].elapsed + " → "
-                        + current.ratings["Productive", default: 0].elapsed, "bolt")
-            }
-        }.task(id: model.revision) {
-            guard let (a, b) = item.intervals(now: .now) else { return }
-            let db = model.store
-            let focus = model.focus
-            do {
-                let result = try await Task.detached {
-                    let prior = Report(try db.history(a), in: a, focusMinutes: focus)
-                    let current = Report(try db.history(b), in: b, focusMinutes: focus)
-                    return (prior, current, item.adherence(current, through: b.end))
-                }.value
-                if !Task.isCancelled { (before, current, score) = result }
-            } catch { model.errorMessage = error.localizedDescription }
-        }
+            Text(descriptionText)
+            if let before, let current { comparison(before, current) }
+        }.task(id: model.revision) { await load() }
+    }
+    @ViewBuilder private func comparison(_ before: Report, _ current: Report) -> some View {
+        studioValue(
+            l("Days within limit", "Dias dentro da meta"), "\(score.0) / \(score.1)", "checkmark.circle")
+        hint(l("Before → experiment · days with activity", "Antes → experimento · dias com atividade"))
+        studioValue(l("Sample", "Amostra"), "\(before.daily.count) → \(current.daily.count)", "calendar")
+        studioValue(
+            l("Focus", "Foco"), before.focusSeconds.elapsed + " → " + current.focusSeconds.elapsed, "scope"
+        )
+        studioValue(
+            l("Context changes", "Trocas de contexto"),
+            "\(before.interruptions) → \(current.interruptions)", "arrow.left.arrow.right")
+        let original = before.ratings["Productive", default: 0].elapsed
+        let latest = current.ratings["Productive", default: 0].elapsed
+        studioValue(l("Productive apps", "Apps produtivos"), "\(original) → \(latest)", "bolt")
+    }
+    private func load() async {
+        guard let (a, b) = item.intervals(now: .now) else { return }
+        let db = model.store
+        let focus = model.focus
+        do {
+            let result: (Report, Report, (Int, Int)) = try await Task.detached {
+                let prior = Report(try db.history(a), in: a, focusMinutes: focus)
+                let current = Report(try db.history(b), in: b, focusMinutes: focus)
+                return (prior, current, item.adherence(current, through: b.end))
+            }.value
+            if !Task.isCancelled { (before, current, score) = result }
+        } catch { model.errorMessage = error.localizedDescription }
     }
 }
 
