@@ -38,7 +38,10 @@ extension Monitor {
                     let content = UNMutableNotificationContent()
                     content.title =
                         goal.isLimit ? l("Limit reached", "Limite atingido") : l("Goal reached", "Meta atingida")
-                    content.body = (apps[goal.target]?.name ?? goal.target) + " · \(goal.minutes) min"
+                    content.body =
+                        needsAuth
+                        ? l("Open Chrona for details.", "Abra o Chrona para ver os detalhes.")
+                        : (apps[goal.target]?.name ?? goal.target) + " · \(goal.minutes) min"
                     try await UNUserNotificationCenter.current().add(
                         UNNotificationRequest(identifier: key, content: content, trigger: nil))
                     defaults.set(start, forKey: key)
@@ -166,8 +169,10 @@ extension Monitor {
                 let content = UNMutableNotificationContent()
                 content.title = l("Last week in Chrona", "Semana anterior no Chrona")
                 content.body =
-                    report.total.elapsed + " · " + Page.focus.title + " " + report.focusSeconds.elapsed
-                    + " · \(report.apps.count) apps"
+                    needsAuth
+                    ? l("Open Chrona for details.", "Abra o Chrona para ver os detalhes.")
+                    : report.total.elapsed + " · " + Page.focus.title + " " + report.focusSeconds.elapsed
+                        + " · \(report.apps.count) apps"
                 try await center.add(UNNotificationRequest(identifier: "weekly", content: content, trigger: nil))
             }
             defaults.set(week.start, forKey: "lastWeekly")
@@ -189,7 +194,8 @@ extension Monitor {
             if now.timeIntervalSince(max(last, from)) >= Double(minutes) * 60 {
                 let content = UNMutableNotificationContent()
                 content.title = l("Time for a break", "Hora de uma pausa")
-                content.body = l("You’ve been active for ", "Você está em atividade há ") + "\(minutes) min."
+                content.body =
+                    needsAuth ? "" : l("You’ve been active for ", "Você está em atividade há ") + "\(minutes) min."
                 try await center.add(UNNotificationRequest(identifier: "break", content: content, trigger: nil))
                 defaults.set(now, forKey: "lastBreak")
             }

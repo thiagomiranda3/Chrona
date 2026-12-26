@@ -7,7 +7,7 @@ import SwiftUI
 
 enum ContextReader {
     static let browsers = ["com.google.Chrome", "com.brave.Browser", "com.microsoft.edgemac"]
-    static func domain(_ id: String) -> String {
+    static func domain(_ id: String, exclusions: String) -> String {
         guard browsers.contains(id) else { return "" }
         let source = """
             tell application id "\(id)"
@@ -18,10 +18,8 @@ enum ContextReader {
               return URL of active tab of currentWindow
             end tell
             """
-        guard let raw = NSAppleScript(source: source)?.executeAndReturnError(nil).stringValue,
-            let url = URL(string: raw), ["http", "https"].contains(url.scheme?.lowercased() ?? "")
-        else { return "" }
-        return url.host?.lowercased() ?? ""
+        guard let raw = NSAppleScript(source: source)?.executeAndReturnError(nil).stringValue else { return "" }
+        return ContextPolicy.host(of: raw, exclusions: exclusions)
     }
     static func project(_ pid: pid_t, names: [String]) -> String {
         guard AXIsProcessTrusted() else { return "" }
@@ -35,11 +33,19 @@ enum ContextReader {
                 == .success,
             let text = title as? String
         else { return "" }
-        return names.sorted { $0.count > $1.count }.first { text.localizedCaseInsensitiveContains($0) } ?? ""
+        return ContextPolicy.project(title: text, names: names)
     }
 }
 
 extension Monitor {
+    func invalidateContext() {
+        contextRevision &+= 1
+        contextApp = ""
+        currentDomain = ""
+        detectedProject = ""
+        lastContextUpdate = .distantPast
+    }
+
     func updateContext(_ app: AppInfo?, at now: Date) -> Bool {
         let id = app?.id ?? ""
         let web = defaults.bool(forKey: "web") && ContextReader.browsers.contains(id)
@@ -47,34 +53,35 @@ extension Monitor {
             defaults.bool(forKey: "editor")
             && (id.hasPrefix("com.jetbrains.")
                 || ["com.apple.dt.Xcode", "com.microsoft.VSCode", "com.todesktop.230313mzl4w4u92"].contains(id))
-        if contextApp != id || !web { currentDomain = "" }
-        if contextApp != id || !editor { detectedProject = "" }
+        guard web || editor, let front = NSWorkspace.shared.frontmostApplication, front.bundleIdentifier == id
+        else {
+            if !contextApp.isEmpty { invalidateContext() }
+            return false
+        }
         if contextApp != id {
-            lastContextUpdate = .distantPast
+            invalidateContext()
             contextApp = id
         }
-        guard web || editor, let front = NSWorkspace.shared.frontmostApplication, front.bundleIdentifier == id
-        else { return false }
         guard !readingContext, now.timeIntervalSince(lastContextUpdate) >= 4 else { return true }
         readingContext = true
         lastContextUpdate = now
         let names = projects.map(\.id)
         let pid = front.processIdentifier
+        let request = contextRevision
+        let exclusions = defaults.string(forKey: "excludedHosts") ?? ""
         Task {
             let result = await Task.detached(priority: .utility) {
-                web ? ContextReader.domain(id) : ContextReader.project(pid, names: names)
+                web ? ContextReader.domain(id, exclusions: exclusions) : ContextReader.project(pid, names: names)
             }.value
             readingContext = false
             guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, contextApp == id,
-                pausedUntil == nil
+                pausedUntil == nil, contextRevision == request, defaults.bool(forKey: web ? "web" : "editor")
             else { return }
             if web {
-                let excluded = (defaults.string(forKey: "excludedHosts") ?? "").lowercased().split(separator: ",")
-                    .map { $0.trimmingCharacters(in: .whitespaces) }
-                currentDomain =
-                    excluded.contains(where: { result == $0 || result.hasSuffix("." + $0) }) ? "" : result
+                guard (defaults.string(forKey: "excludedHosts") ?? "") == exclusions else { return }
+                currentDomain = result
             } else {
-                detectedProject = result
+                detectedProject = projects.contains(where: { $0.id == result }) ? result : ""
             }
             sample()
         }

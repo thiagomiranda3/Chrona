@@ -161,6 +161,13 @@ struct Dashboard: View {
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(Color.page)
         }.frame(minWidth: 960, minHeight: 650).ignoresSafeArea()
+            .disabled(model.changingHistory)
+            .overlay {
+                if model.changingHistory {
+                    ProgressView(l("Updating history…", "Atualizando histórico…")).padding(24).background(
+                        .regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                }
+            }
             .onGeometryChange(for: Bool.self) {
                 $0.size.height < 750
             } action: {

@@ -90,7 +90,9 @@ public final class Store: Sendable {
             if mcp, try !Self.value(db, "mcp", false) { throw HistoryError.disabled }
             return Archive(
                 apps: try AppInfo.fetchAll(db), sessions: try Self.rows(db, interval),
-                projects: try Self.value(db, "projects", []), goals: try Self.value(db, "goals", []))
+                projects: try Self.value(db, "projects", []), goals: try Self.value(db, "goals", []),
+                workdays: try Self.value(db, "workdays", Set([2, 3, 4, 5, 6])),
+                focusMinutes: try Self.value(db, "focus", 25))
         }
     }
     /// Sum clipped intervals in SQLite, reading one result per app instead of decoding every session.
@@ -126,10 +128,24 @@ public final class Store: Sendable {
     }
     public func restore(_ archive: Archive) throws {
         let sorted = archive.sessions.sorted { $0.start < $1.start }
-        guard sorted.allSatisfy({ $0.seconds > 0 && $0.end <= Date.now.addingTimeInterval(1) }),
+        let ids = Set(archive.apps.map(\.id))
+        let latest = Date.now.addingTimeInterval(1)
+        guard ids.count == archive.apps.count, !ids.contains(""),
+            archive.apps.allSatisfy({ (0...240).contains($0.idleMinutes) }),
+            Set(sorted.map(\.id)).count == sorted.count,
+            sorted.allSatisfy({
+                ids.contains($0.app) && $0.seconds >= 0.0005 && $0.end <= latest
+                    && $0.start >= Date(timeIntervalSince1970: 0)
+            }),
             zip(sorted, sorted.dropFirst()).allSatisfy({ $0.end <= $1.start }),
             Set(archive.projects.map(\.id)).count == archive.projects.count,
-            Set(archive.goals.map(\.id)).count == archive.goals.count
+            archive.projects.allSatisfy({ !$0.id.isEmpty && $0.rate.isFinite && $0.rate >= 0 }),
+            Set(archive.goals.map(\.id)).count == archive.goals.count,
+            archive.goals.allSatisfy({
+                (1...44640).contains($0.minutes) && ["day", "week", "month"].contains($0.period)
+            }),
+            (archive.workdays ?? []).isSubset(of: Set(1...7)),
+            (1...240).contains(archive.focusMinutes ?? 25)
         else { throw HistoryError.invalid }
         try db.write { db in
             try db.execute(sql: "DELETE FROM sessions; DELETE FROM apps; DELETE FROM settings")
@@ -137,11 +153,17 @@ public final class Store: Sendable {
             for row in sorted { try row.insert(db) }
             try Self.put(db, "projects", JSONEncoder().encode(archive.projects))
             try Self.put(db, "goals", JSONEncoder().encode(archive.goals))
+            if let days = archive.workdays { try Self.put(db, "workdays", JSONEncoder().encode(days)) }
+            if let focus = archive.focusMinutes { try Self.put(db, "focus", JSONEncoder().encode(focus)) }
         }
+    }
+    /// Deleting time records must preserve app exclusions, rules and user preferences.
+    public func clearHistory() throws {
+        try db.write { db in try db.execute(sql: "DELETE FROM sessions") }
     }
     public func edit(_ row: Session) throws {
         try db.write { db in
-            guard row.seconds > 0, row.end <= Date.now,
+            guard row.seconds >= 0.001, row.start >= Date(timeIntervalSince1970: 0), row.end <= Date.now,
                 try Session.filter(
                     Column("id") != row.id && Column("end") > row.start && Column("start") < row.end
                 ).fetchCount(db) == 0

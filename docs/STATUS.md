@@ -1,6 +1,10 @@
 # Implementation ledger
 
-## In development after 0.4.0
+## 1.0 stabilization
+
+Synthetic tests cover overlapping lock, display sleep and user switching signals, input after wake, a backward clock change and 1,200 foreground changes in two minutes. A checkpoint saved after 60 seconds with 40 seconds idle restored 20 seconds. A normal subsequent switch replaced that checkpoint with the full session. A crash can lose time since the last confirmed input checkpoint. Tracking pauses on a backward clock jump until local time catches up.
+
+Clearing sessions preserves exclusions and settings. Transactional restore validates identities, references, intervals, goals and preferences before replacement. Old backups remain readable. New backups carry workdays and focus threshold. Restore revokes MCP access. The four-tool MCP smoke test passed with temporary histories including consent changes. Context samples now expire on pause, lock and permission changes. Exclusion checks include subdomains and trailing dots. Protected reminders omit usage details.
 
 Idle recovery now backdates to the last input only if the same eligible app stayed in front. Resuming after a pause, lock or exclusion starts a new interval at observation time. A shortened idle limit takes effect immediately on the current app and does not trim a different app when switching. Regression tests reproduced all three failures on the earlier implementation. Verify actual sleep and unlock behavior on a separate Mac and check the accuracy of checkpoint recovery.
 

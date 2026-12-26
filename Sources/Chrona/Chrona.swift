@@ -188,7 +188,9 @@ struct QuickView: View {
                     l("Download ", "Baixar ") + model.availableVersion,
                     destination: URL(string: "https://github.com/thiagomiranda3/Chrona/releases/latest")!)
             }
-            if !model.errorMessage.isEmpty { Text(model.errorMessage).foregroundStyle(.red).font(.caption) }
+            if !model.needsAuth && !model.errorMessage.isEmpty {
+                Text(model.errorMessage).foregroundStyle(.red).font(.caption)
+            }
             Divider()
             actions
         }.padding(16).frame(width: 350).foregroundStyle(Color.ink)

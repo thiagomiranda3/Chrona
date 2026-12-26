@@ -501,3 +501,122 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     #expect(closed?.end == time(90))
     #expect(tracker.current == nil)
 }
+
+@Test func lockSleepAndSessionEventsWaitForFreshInput() {
+    var gate = ActivityGate()
+    for event in ["sleep", "lock", "switch", "lock"] { gate.suspend(event) }
+    #expect(gate.generation == 3)
+    gate.resume("sleep", at: start)
+    gate.resume("switch", at: time(2))
+    let whileLocked = gate.allowsTracking(at: time(3), idle: 0)
+    #expect(!whileLocked)
+    gate.resume("lock", at: time(5))
+    gate.resume("lock", at: time(8))
+    let stale = gate.allowsTracking(at: time(10), idle: 6)
+    let fresh = gate.allowsTracking(at: time(10), idle: 4)
+    #expect(!stale)
+    #expect(fresh)
+}
+
+@Test func recoverOnlyConfirmedInputAfterInterruptedSession() throws {
+    try database { store, url in
+        var tracker = Tracker()
+        tracker.update(at: start, app: "a", idle: 0, threshold: 180)
+        #expect(tracker.checkpoint == nil)
+        tracker.update(at: time(60), app: "a", idle: 40, threshold: 180)
+        try store.save(#require(tracker.checkpoint))
+        let reopened = try Store(url: url)
+        #expect(try reopened.history().sessions.map(\.seconds) == [20])
+        let complete = tracker.update(at: time(80), app: "b", idle: 0, threshold: 180)
+        try store.save(#require(complete))
+        #expect(try reopened.history().sessions.map(\.seconds) == [80])
+    }
+}
+
+@Test func clockRollbackAndRapidSwitchesKeepSessionsDisjoint() {
+    var tracker = Tracker()
+    tracker.update(at: start, app: "a", idle: 0, threshold: 180)
+    tracker.update(at: time(10), app: "a", idle: 0, threshold: 180)
+    let row = tracker.update(at: time(1), app: "b", idle: 0, threshold: 180)
+    #expect(row?.end == time(10))
+    #expect(row?.reason == "clock")
+    #expect(tracker.current == nil)
+    var rows = [Session]()
+    for i in 0...1200 {
+        let date = time(10).addingTimeInterval(Double(i) / 10)
+        if let item = tracker.update(at: date, app: i.isMultiple(of: 2) ? "a" : "b", idle: 0, threshold: 180) {
+            rows.append(item)
+        }
+    }
+    #expect(rows.count == 1200)
+    #expect(rows.reduce(0.0) { $0 + $1.seconds } == 120)
+    #expect(zip(rows, rows.dropFirst()).allSatisfy { $0.end == $1.start })
+}
+
+@Test func onlyPublicWebHostsAndKnownProjectNamesAreRetained() {
+    let rules = " https://ExAmPlE.org/private, *.test.example.,\nblocked.net"
+    for raw in [
+        "about:blank", "file:///tmp/private", "https://example.org", "https://mail.example.org./?s=1",
+        "https://foo.test.example", "https://blocked.net:8888", "chrome://settings",
+    ] {
+        #expect(ContextPolicy.host(of: raw, exclusions: rules).isEmpty)
+    }
+    #expect(
+        ContextPolicy.host(of: "https://NOTexample.org:443/p?q=secret#frag", exclusions: rules) == "notexample.org"
+    )
+    #expect(
+        ContextPolicy.project(title: "File.swift — Chrona Pro", names: ["Chrona", "Chrona Pro"]) == "Chrona Pro")
+    #expect(ContextPolicy.project(title: "private file", names: ["Chrona"]) == "")
+}
+
+@Test func clearingSessionsPreservesRulesAndBackupDoesNotGrantAccess() throws {
+    try database { store, _ in
+        var app = apps[0]
+        app.ignored = true
+        app.tags = "work"
+        try store.save(app)
+        try store.save(Session("b", start, time(12)))
+        try store.set("mcp", true)
+        try store.set("focus", 40)
+        try store.set("workdays", Set([1, 3, 5]))
+        try store.set("goals", [Goal("Focus", minutes: 50, period: "day", isLimit: false)])
+        try store.set("projects", [Project("Demo", client: "", rate: 10)])
+        let archive = try store.history()
+        try store.clearHistory()
+        let after = try store.history(mcp: true)
+        #expect(after.sessions.isEmpty)
+        #expect(after.apps.contains(app))
+        #expect(after.goals.count == 1 && after.projects == archive.projects)
+        #expect(after.workdays == [1, 3, 5] && after.focusMinutes == 40)
+        try store.set("focus", 10)
+        try store.restore(archive)
+        #expect(throws: HistoryError.self) { try store.history(mcp: true) }
+        let restored = try store.history()
+        #expect(restored.workdays == [1, 3, 5] && restored.focusMinutes == 40)
+        #expect(restored.sessions == archive.sessions)
+        let legacy = Archive(apps: apps, sessions: archive.sessions)
+        let decoded = try JSONDecoder().decode(Archive.self, from: JSONEncoder().encode(legacy))
+        try store.restore(decoded)
+        #expect(try store.history().focusMinutes == 25)
+    }
+}
+
+@Test func invalidArchivesCannotReplaceExistingData() throws {
+    try database { store, _ in
+        let original = Session("a", start, time(5))
+        try store.save(original)
+        for archive in [
+            Archive(apps: apps, sessions: [Session("missing", start, time(6))]),
+            Archive(apps: apps, sessions: [original], workdays: [0]),
+            Archive(apps: apps, sessions: [original], focusMinutes: 0),
+            Archive(apps: apps, sessions: [Session("a", start, start)]),
+            Archive(apps: apps, sessions: [original], projects: [Project("A", client: "", rate: -1)]),
+            Archive(
+                apps: apps, sessions: [original],
+                goals: [Goal("Total", minutes: 1, period: "unknown", isLimit: false)]),
+        ] {
+            #expect(throws: HistoryError.self) { try store.restore(archive) }
+            #expect(try store.history().sessions == [original])
+        }
+    }
+}

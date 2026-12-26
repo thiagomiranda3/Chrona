@@ -27,8 +27,9 @@ final class Monitor: NSObject, ObservableObject {
     private var timer: Timer?
     private var window: NSWindow?
     private var closeObserver: NSObjectProtocol?
-    private var blocked = Set<String>()
-    private var waitForInput: Date?
+    private var gate = ActivityGate()
+    private var wantsRefresh = false
+    private var opening = false
     private var observers: [NSObjectProtocol] = []
     private var lastCheckpoint = Date.distantPast
     private var lastPrune = Date.distantPast
@@ -59,6 +60,7 @@ final class Monitor: NSObject, ObservableObject {
     let preview = CommandLine.arguments.contains("--preview")
     var currentDomain = ""
     var detectedProject = ""
+    var contextRevision: UInt64 = 0
     var contextApp = ""
     var readingContext = false
     var lastContextUpdate = Date.distantPast
@@ -99,7 +101,7 @@ final class Monitor: NSObject, ObservableObject {
             apps = Dictionary(uniqueKeysWithValues: try store.apps().map { ($0.id, $0) })
             goals = try store.get("goals", [])
             projects = try store.get("projects", [])
-            workdays = try store.get("workdays", workdays)
+            workdays = try store.get("workdays", [2, 3, 4, 5, 6])
             focus = try store.get("focus", 25)
             mcp = try store.get("mcp", false)
         }
@@ -131,15 +133,14 @@ final class Monitor: NSObject, ObservableObject {
         func pair(_ center: NotificationCenter, _ off: Notification.Name, _ on: Notification.Name, _ key: String) {
             listen(center, off) { [weak self] in
                 guard let self else { return }
-                blocked.insert(key)
+                gate.suspend(key)
                 unlocked = false
                 window?.close()
                 sample()
             }
             listen(center, on) { [weak self] in
                 guard let self else { return }
-                blocked.remove(key)
-                waitForInput = Date()
+                gate.resume(key, at: Date())
                 sample()
             }
         }
@@ -157,7 +158,7 @@ final class Monitor: NSObject, ObservableObject {
         listen(NotificationCenter.default, .NSCalendarDayChanged) { [weak self] in self?.refreshToday() }
     }
     func info(_ running: NSRunningApplication) -> AppInfo? {
-        guard let name = running.localizedName, !running.isTerminated else { return nil }
+        guard !changingHistory, let name = running.localizedName, !running.isTerminated else { return nil }
         let id = running.bundleIdentifier ?? running.bundleURL?.lastPathComponent ?? name
         guard id != ownID, running.processIdentifier != ProcessInfo.processInfo.processIdentifier,
             ![
@@ -194,6 +195,7 @@ final class Monitor: NSObject, ObservableObject {
     }
     func stop(_ reason: String) {
         timer?.invalidate()
+        invalidateContext()
         if let s = tracker.update(at: Date(), app: nil, idle: idle, threshold: 180, reason: reason) {
             attempt { try store.save(s) }
         }
@@ -215,10 +217,31 @@ final class Monitor: NSObject, ObservableObject {
         RunLoop.main.add(next, forMode: .common)
         timer = next
     }
+    @Published private(set) var changingHistory = false
+    func replaceHistory(with archive: Archive?) async {
+        guard !changingHistory else { return }
+        changingHistory = true
+        stop("restore")
+        defer {
+            changingHistory = false
+            revision += 1
+            sample()
+            refreshToday()
+        }
+        do {
+            let db = store
+            try await Task.detached(priority: .userInitiated) {
+                if let archive { try db.restore(archive) } else { try db.clearHistory() }
+            }.value
+            if archive != nil { selectedProject = "" }
+            reload()
+        } catch { errorMessage = error.localizedDescription }
+    }
+
     func sample() {
-        guard !preview else { return }
+        guard !preview, !changingHistory else { return }
         let now = Date()
-        if !blocked.isEmpty {
+        if gate.isBlocked {
             stop("locked")
             status = l("Locked", "Bloqueado")
             return
@@ -234,11 +257,10 @@ final class Monitor: NSObject, ObservableObject {
             defaults.removeObject(forKey: "pause")
         }
         let elapsed = idle
-        if let waitForInput, now.timeIntervalSince(waitForInput) < elapsed {
+        if !gate.allowsTracking(at: now, idle: elapsed) {
             schedule(3)
             return
         }
-        waitForInput = nil
         let app = NSWorkspace.shared.frontmostApplication.flatMap(info)
         let eligible = app?.ignored == false ? app : nil
         let threshold = Double((eligible?.idleMinutes ?? 0) > 0 ? eligible!.idleMinutes : idleMinutes) * 60
@@ -255,9 +277,9 @@ final class Monitor: NSObject, ObservableObject {
         active = tracker.current
         let oldStatus = status
         status = tracker.isIdle ? l("Away", "Ausente") : (eligible?.name ?? l("Waiting", "Aguardando"))
-        if let active, now.timeIntervalSince(lastCheckpoint) >= 60 || closed != nil {
-            if active.seconds > 0 {
-                attempt { try store.save(active) }
+        if let snapshot = tracker.checkpoint, now.timeIntervalSince(lastCheckpoint) >= 60 || closed != nil {
+            attempt {
+                try store.save(snapshot)
                 lastCheckpoint = now
             }
         }
@@ -277,7 +299,10 @@ final class Monitor: NSObject, ObservableObject {
         schedule(tracker.isIdle ? 4 : max(1, min(contextual ? 5 : 60, threshold - elapsed)))
     }
     func refreshToday() {
-        guard !refreshing else { return }
+        guard !refreshing else {
+            wantsRefresh = true
+            return
+        }
         refreshing = true
         lastNotice = Date()
         let db = store
@@ -287,9 +312,15 @@ final class Monitor: NSObject, ObservableObject {
         let current = active
         let interval = DateInterval(start: Calendar.current.startOfDay(for: now), end: now)
         Task {
-            defer { refreshing = false }
+            defer {
+                refreshing = false
+                if wantsRefresh {
+                    wantsRefresh = false
+                    refreshToday()
+                }
+            }
             do {
-                today = try await Task.detached(priority: .utility) {
+                let refreshed = try await Task.detached(priority: .utility) {
                     let data = try db.history(interval)
                     var rows = data.sessions
                     if var s = current {
@@ -301,6 +332,8 @@ final class Monitor: NSObject, ObservableObject {
                         Archive(apps: data.apps, sessions: rows), in: interval, workdays: work,
                         focusMinutes: minutes)
                 }.value
+                guard !changingHistory, !wantsRefresh else { return }
+                today = refreshed
                 if !preview && defaults.bool(forKey: "notifications") && now.timeIntervalSince(reminderCheck) >= 60
                 {
                     reminderCheck = now
@@ -310,7 +343,11 @@ final class Monitor: NSObject, ObservableObject {
         }
     }
     func show() {
+        guard !opening, !gate.isBlocked else { return }
+        opening = true
+        let request = gate.generation
         Task { [self] in
+            defer { opening = false }
             if !preview && needsAuth && !unlocked {
                 do {
                     guard
@@ -328,6 +365,7 @@ final class Monitor: NSObject, ObservableObject {
                     requestedPage = Page(rawValue: raw)
                 }
             #endif
+            guard request == gate.generation, !gate.isBlocked else { return }
             unlocked = true
             if window == nil {
                 let panel = NSWindow(contentViewController: NSHostingController(rootView: Dashboard(model: self)))

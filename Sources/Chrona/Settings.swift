@@ -26,6 +26,7 @@ struct SettingsView: View {
     @State private var tab = 0
     @State var login = SMAppService.mainApp.status == .enabled
     @State var confirm = false
+    @State private var clearing = false
     @State var pending: Archive?
     @State var password = ""
     @State var transferring = false
@@ -156,7 +157,14 @@ struct SettingsView: View {
                                 "Track active domains in Chrome, Edge and Brave",
                                 "Registrar domínios ativos no Chrome, Edge e Brave"), isOn: $web
                         )
-                        .onChange(of: web) { model.sample() }
+                        .onChange(of: web) {
+                            model.invalidateContext()
+                            model.sample()
+                        }
+                        .onChange(of: excludedHosts) {
+                            model.invalidateContext()
+                            model.sample()
+                        }
                         if web {
                             Text(
                                 l(
@@ -173,6 +181,7 @@ struct SettingsView: View {
                             isOn: $editor
                         )
                         .onChange(of: editor) {
+                            model.invalidateContext()
                             if editor && !AXIsProcessTrusted() {
                                 NSWorkspace.shared.open(
                                     URL(
@@ -209,9 +218,10 @@ struct SettingsView: View {
                             if transferring { ProgressView().controlSize(.small) }
                             Spacer()
                             Button(l("Clear history…", "Apagar histórico…"), role: .destructive) {
-                                pending = Archive(apps: [], sessions: [])
+                                pending = nil
+                                clearing = true
                                 confirm = true
-                            }
+                            }.disabled(transferring)
                         }
                     }
                 }
@@ -228,23 +238,32 @@ struct SettingsView: View {
             }.formStyle(.grouped).scrollContentBackground(.hidden)
         }
         .confirmationDialog(
-            l(
-                "Replace all history, rules, goals and projects?",
-                "Substituir todo o histórico, regras, metas e projetos?"), isPresented: $confirm
+            clearing
+                ? l("Delete all recorded sessions?", "Apagar todas as sessões registradas?")
+                : l(
+                    "Replace history, rules, goals and projects?",
+                    "Substituir histórico, regras, metas e projetos?"),
+            isPresented: $confirm, titleVisibility: .visible
         ) {
-            Button(l("Replace all data", "Substituir dados"), role: .destructive) {
-                guard let pending else { return }
-                model.stop("restore")
-                model.attempt {
-                    try model.store.restore(pending)
-                    model.selectedProject = ""
-                    model.reload()
-                    model.revision += 1
-                }
-                model.sample()
-                model.refreshToday()
-                self.pending = nil
+            Button(
+                clearing ? l("Delete sessions", "Apagar sessões") : l("Restore backup", "Restaurar backup"),
+                role: .destructive
+            ) {
+                guard clearing || pending != nil else { return }
+                let archive = clearing ? nil : pending
+                pending = nil
+                Task { await model.replaceHistory(with: archive) }
             }
+            Button(l("Cancel", "Cancelar"), role: .cancel) { pending = nil }
+        } message: {
+            Text(
+                clearing
+                    ? l(
+                        "This cannot be undone. Exclusions, projects, goals and preferences will be kept.",
+                        "Esta ação é irreversível. Exclusões, projetos, metas e preferências serão mantidos.")
+                    : l(
+                        "This cannot be undone. MCP access will be disabled.",
+                        "Esta ação é irreversível. O acesso MCP será desativado."))
         }
     }
     var privacy: some View {
@@ -313,6 +332,7 @@ struct SettingsView: View {
         Task {
             defer { transferring = false }
             do {
+                clearing = false
                 pending = try await Task.detached(priority: .utility) {
                     try Backup.decode(Data(contentsOf: url), password: secret)
                 }.value

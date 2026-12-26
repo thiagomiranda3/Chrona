@@ -19,5 +19,5 @@
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSCalendarsFullAccessUsageDescription</key><string>Show local calendar events beside tracked sessions when requested.</string>
-<key>NSAppleEventsUsageDescription</key><string>Read the active editor project when optional project detection is enabled.</string>
+<key>NSAppleEventsUsageDescription</key><string>Read the active tab URL to keep only its domain when browser tracking is enabled.</string>
 </dict></plist>

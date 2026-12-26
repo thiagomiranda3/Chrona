@@ -93,6 +93,56 @@ public struct Session: Codable, FetchableRecord, PersistableRecord, Identifiable
     }
 }
 
+/// Sleep, screen lock and switching users may overlap. Only the last wake can resume collection.
+public struct ActivityGate: Sendable {
+    private var blocked = Set<String>()
+    private var awaitingInputSince: Date?
+    public private(set) var generation = 0
+    public var isBlocked: Bool { !blocked.isEmpty }
+    public init() {}
+
+    public mutating func suspend(_ reason: String) {
+        if blocked.insert(reason).inserted { generation &+= 1 }
+    }
+
+    public mutating func resume(_ reason: String, at now: Date) {
+        guard blocked.remove(reason) != nil, blocked.isEmpty else { return }
+        awaitingInputSince = now
+    }
+
+    public mutating func allowsTracking(at now: Date, idle: Double) -> Bool {
+        guard !isBlocked, idle.isFinite, idle >= 0 else { return false }
+        if let boundary = awaitingInputSince {
+            guard now.timeIntervalSince(boundary) >= idle else { return false }
+            awaitingInputSince = nil
+        }
+        return true
+    }
+}
+
+public enum ContextPolicy {
+    public static func host(of raw: String, exclusions: String) -> String {
+        guard let url = URL(string: raw), ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+            let name = url.host?.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".")),
+            !name.isEmpty
+        else { return "" }
+        for token in exclusions.split(whereSeparator: { $0 == "," || $0.isNewline }) {
+            let value = token.lowercased().trimmingCharacters(in: .whitespaces)
+            let address = value.contains("://") ? value : "https://" + value
+            guard let rule = URL(string: address)?.host?.trimmingCharacters(in: CharacterSet(charactersIn: "*.")),
+                !rule.isEmpty
+            else { continue }
+            if name == rule || name.hasSuffix("." + rule) { return "" }
+        }
+        return name
+    }
+
+    public static func project(title: String, names: [String]) -> String {
+        names.filter { !$0.isEmpty && title.localizedCaseInsensitiveContains($0) }
+            .sorted { $0.count == $1.count ? $0 < $1 : $0.count > $1.count }.first ?? ""
+    }
+}
+
 public struct Tracker: Sendable {
     public private(set) var current: Session?
     public private(set) var isIdle = false
@@ -102,11 +152,27 @@ public struct Tracker: Sendable {
     private var observed = Date.distantPast
     public init() {}
 
+    /// Only persist time confirmed by input. A normal switch still includes reading time.
+    public var checkpoint: Session? {
+        guard var snapshot = current else { return nil }
+        snapshot.end = min(snapshot.end, lastInput)
+        return snapshot.seconds >= 0.001 ? snapshot : nil
+    }
+
     // Feed both activation events and idle samples through a single transition.
     @discardableResult public mutating func update(
         at now: Date, app: String?, idle: Double, threshold: Double,
         project: String = "", domain: String = "", reason: String = "switch"
     ) -> Session? {
+        // A backward wall-clock jump must not create overlapping sessions or erase a saved checkpoint.
+        if now < observed {
+            var saved = current
+            saved?.reason = "clock"
+            current = nil
+            idleApp = nil
+            isIdle = false
+            return saved
+        }
         let input = now.addingTimeInterval(-max(0, idle))
         var closed: Session?
         if var old = current {
@@ -172,11 +238,19 @@ public struct Archive: Codable, Sendable {
     public let sessions: [Session]
     public var projects: [Project]
     public var goals: [Goal]
-    public init(apps: [AppInfo], sessions: [Session], projects: [Project] = [], goals: [Goal] = []) {
+    // Optional fields keep old JSON and encrypted backups readable. Consent stays on this Mac.
+    public var workdays: Set<Int>?
+    public var focusMinutes: Int?
+    public init(
+        apps: [AppInfo], sessions: [Session], projects: [Project] = [], goals: [Goal] = [],
+        workdays: Set<Int>? = nil, focusMinutes: Int? = nil
+    ) {
         self.apps = apps
         self.sessions = sessions
         self.projects = projects
         self.goals = goals
+        self.workdays = workdays
+        self.focusMinutes = focusMinutes
     }
 }
 
