@@ -19,6 +19,7 @@ struct SettingsView: View {
     @AppStorage("endHour") var endHour = 18
     @AppStorage("weekly") var weekly = false
     @AppStorage("breakMinutes") var breaks = 0
+    @AppStorage("automaticUpdates") var automaticUpdates = false
     @AppStorage("updates") var updates = false
     @AppStorage("web") var web = false
     @AppStorage("excludedHosts") var excludedHosts = ""
@@ -244,10 +245,30 @@ struct SettingsView: View {
                         l("Check GitHub daily for updates", "Consultar atualizações no GitHub diariamente"),
                         isOn: $updates
                     )
-                    .onChange(of: updates) { model.checkForUpdates() }
+                    .onChange(of: updates) {
+                        if !updates { automaticUpdates = false }
+                        model.resetUpdater()
+                    }
+                    if updates {
+                        if Updater.currentTeam != nil {
+                            Toggle(
+                                l("Install verified updates on quit", "Instalar atualizações verificadas ao sair"),
+                                isOn: $automaticUpdates
+                            ).onChange(of: automaticUpdates) { model.resetUpdater() }
+                        } else {
+                            Text(
+                                l(
+                                    "Manual installation for this build. Automatic installation requires signed releases from the same Developer ID team.",
+                                    "Instalação manual nesta versão. A instalação automática exige versões assinadas pela mesma equipe Developer ID."
+                                )
+                            ).font(.caption)
+                        }
+                        if !model.updateStatus.isEmpty { Text(model.updateStatus).font(.caption) }
+                    }
                     Link(
                         l("Project and releases", "Projeto e versões"),
                         destination: URL(string: "https://github.com/thiagomiranda3/Chrona/releases")!)
+                    Diagnostics(model: model)
                 }
             }.formStyle(.grouped).scrollContentBackground(.hidden)
         }

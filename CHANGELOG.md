@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 2.0.0
+
+- See live menu totals, an updated app ranking and a shortcut to the active timeline. Customize overview chart height and app rows.
+- Explore Work Patterns, weekly recaps, Time Machine and Chrona Wrapped.
+- Review unusual sessions and opt into reading, playback, call and editor workspace signals. Try the experimental paired browser extension.
+- Protect selected sessions in the encrypted Privacy Vault, schedule encrypted daily backups and compare multiple Macs through an optional encrypted folder.
+- Check diagnostics locally. Automatic update installation requires matching verified Developer ID builds.
 
 - Compare an ongoing day, week, month or year against the same elapsed time in the previous period. Switch back to the full period at any time.
 - Switch between category percentages and the largest per-app time changes. See apps that appeared or disappeared in the selected period.

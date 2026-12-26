@@ -898,3 +898,31 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
         #expect(try db.history().sessions.isEmpty)
     }
 }
+
+@Test func updateRequiresOfficialAssetAndNewerStableVersion() throws {
+    func example(_ tag: String = "v2.0.0", host: String = "github.com", preview: Bool = false) throws -> Release {
+        let name = "Chrona-" + tag.dropFirst() + ".zip"
+        let object: [String: Any] = [
+            "tag_name": tag, "draft": false, "prerelease": preview,
+            "assets": [
+                [
+                    "name": name, "size": 3,
+                    "digest": "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                    "browser_download_url": "https://" + host + "/thiagomiranda3/Chrona/releases/download/" + tag
+                        + "/" + name,
+                ]
+            ],
+        ]
+        return try JSONDecoder().decode(Release.self, from: JSONSerialization.data(withJSONObject: object))
+    }
+    let release = try example()
+    #expect(release.url != nil)
+    #expect(release.matches(Data("abc".utf8)))
+    #expect(!release.matches(Data("abd".utf8)))
+    #expect(release.newer(than: "1.99.1"))
+    #expect(!release.newer(than: "2.0.0"))
+    #expect(!release.newer(than: "2.0.1"))
+    #expect(try example("v2.0.0-rc1").url == nil)
+    #expect(try example(host: "example.invalid").url == nil)
+    #expect(try example(preview: true).url == nil)
+}

@@ -35,3 +35,7 @@ These are development milestones. Release tags require tested deliverables. Keep
 ## Later ideas only
 
 Smart Reminders, Pomodoro-style Focus Sessions, grouping app versions, general CLI, natural language queries, Git activity correlation and automation rules remain deferred.
+
+## Release verification for 2.0
+
+The roadmap tracks implementation by milestone with one combined 2.0.0 release. Verification includes scripted Swift and browser tests, synthetic preview review, archive comparisons and the four universal executables. Keep real-device evidence separate from simulated tests. Developer ID distribution, notarization and the signed upgrade path require external signing credentials. Permanent Firefox installation and real Safari extension verification have separate prerequisites documented in BROWSERS.md.

@@ -1,5 +1,11 @@
 # Implementation ledger
 
+## 2.0.0 candidate
+
+Added on-demand process and query diagnostics, release metadata verification, a Developer ID update path on quit and optional app and DMG notarization. Ad hoc releases retain manual installation. The local 63-test run and both smoke suites passed. Verified that the update signature requirement rejects the local ad hoc build and that notarization without a signing identity fails before packaging. No Developer ID identity is available to validate a signed upgrade.
+
+A first macOS 15 runner with Xcode 26.3 timed out type-checking the routine summary even though local Xcode built it. Split the view, simplified the strings and checked local compiler timings. Pending CI and release validation.
+
 ## 1.5 and 2.0 data controls
 
 Added encrypted daily backup jobs, Privacy Vault for completed intervals, and an opt-in encrypted 30-day shared folder with separate files per Mac. Storage shows a combined ranking with simultaneous time removed. See STORAGE.md for privacy boundaries. Tested verified archive movement, failed restore rollback, repeated imports, overlapping devices, empty replacement, invalid remote files and redaction using temporary stores. All 62 registered tests passed or skipped the opt-in benchmark. Reviewed synthetic narrow Portuguese Integrations, Review and Storage screens. Real Keychain and cloud accounts remain untouched.

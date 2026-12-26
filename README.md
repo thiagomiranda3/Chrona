@@ -49,23 +49,31 @@ To try a synthetic preview without recording real app usage, run `open -a Chrona
 - Back up history, app rules, projects, goals, workdays and focus threshold in Settings → Data. A password encrypts the backup. Without one, the file is plain JSON. Restore replaces these records and switches off MCP. Clearing history removes recorded sessions and keeps rules, exclusions, goals and preferences.
 - Use Shortcuts, the launch widget or an [opt-in local MCP client](docs/MCP.md).
 
+## Explore your history
+
+[Work Patterns](docs/patterns.png) shows 28 completed days of hourly usage, focus peaks and rapid returns, with a baseline from matching weekdays. Review the last completed week or select an earlier one. In Time Machine, compare two windows of 1, 7, 14 or 30 days and swap them. Chrona Wrapped lets you revisit a year in four chapters. All views use recorded history on this Mac.
+
+Settings → Review flags unusual intervals for manual inspection. Under Privacy, optionally allow extra reading time or use the foreground process’s audio state to estimate playback and possible calls on macOS 14.2+. Silent playback or audio handled by other processes can be missed. These options are off by default. In General, measure process memory, CPU and daily query latency on demand.
+
+Under Settings → Storage, move completed sessions into a Privacy Vault, create encrypted daily backups or compare the last 30 days across Macs using a shared folder. Simultaneous time counts once in the combined ranking. Remote sessions stay out of local history and MCP. Read the [storage and recovery guide](docs/STORAGE.md) before moving sessions.
+
 ## Privacy and measurement
 
-Chrona uses workspace events and time since the last input. It never saves typed content, screenshots, audio, window titles or full URLs. It registers running apps locally, tracks one foreground app and excludes its own process. Pausing or excluding an app prevents new tracked intervals. Existing records stay until deleted. A lock, display sleep, Mac sleep or user switch stops collection. After three minutes without input the session is trimmed to the last interaction. Extend that timeout for reading, video or calls. After wake, tracking waits for fresh input. A periodic checkpoint stores only time confirmed by input. An unexpected exit can lose the interval since the last checkpoint. Passive attention cannot be identified reliably.
+Chrona uses workspace events and time since the last input. It never saves typed content, screenshots, audio, window titles or full URLs. It registers running apps locally, tracks one foreground app and excludes its own process. Pausing or excluding an app prevents new tracked intervals. Existing records stay until deleted. A lock, display sleep, Mac sleep or user switch stops collection. After three minutes without input the session is trimmed to the last interaction. Extend that timeout for reading, video or calls. After wake, tracking waits for fresh input. A periodic checkpoint stores time confirmed by input or the optional playback signal. An unexpected exit can lose the interval since the last checkpoint. Passive attention cannot be identified reliably.
 
 The SQLite database lives under `~/Library/Application Support/Chrona/`. It is not encrypted by Chrona. The optional Touch ID/password prompt protects the dashboard interface. Keep exports private. The program works offline. Update checks are optional and contact GitHub. No telemetry is sent.
 
-Optional integrations are disabled until requested. Active-domain tracking uses Automation for normal windows of Chrome, Edge and Brave. It samples about every five seconds while the browser is active, reads the tab URL in memory and stores only the host. IDE matching compares a focused window title to project names using Accessibility. Calendar events are shown on demand in the daily timeline. MCP clients can share results with their providers.
+Optional integrations are disabled until requested. Active-domain tracking uses Automation for normal windows of Chrome, Edge and Brave. It samples about every five seconds while the browser is active, reads the tab URL in memory and stores only the host. The experimental [Safari and Firefox integration](docs/BROWSERS.md) uses a paired extension with separate setup and signing requirements. IDE matching uses Accessibility to compare document folders and focused window titles to local project rules. Calendar events are shown on demand in the daily timeline. MCP clients can share results with their providers.
 
 ## Build and test
 
-Use Xcode 26.3 or a compatible newer toolchain. Open `Chrona.xcodeproj` or run from the repository root.
+Use Xcode 26.3 or a compatible newer toolchain and Node 20+ for the extension smoke test. Open `Chrona.xcodeproj` or run from the repository root.
 
 ```sh
 swift test
 scripts/smoke.sh
-UNIVERSAL=1 scripts/package.sh 1.1.0
-scripts/verify-release.sh 1.1.0
+UNIVERSAL=1 scripts/package.sh 2.0.0
+scripts/verify-release.sh 2.0.0
 open dist/Chrona.app --args --preview
 ```
 
@@ -77,11 +85,11 @@ The Xcode project is checked in. When targets or source paths change, regenerate
 
 ## Release process
 
-Push changes to main, then push a version tag such as `v1.1.0` pointing to that commit. Pull requests and pushes to main run tests and build a downloadable Actions artifact. A tag push also checks that the tagged commit is reachable from main, rebuilds the universal binaries and publishes the DMG, ZIP and checksums to GitHub Releases. Other branches cannot publish through the normal release path.
+Push changes to main, then push a version tag such as `v2.0.0` pointing to that commit. Pull requests and pushes to main run tests and build a downloadable Actions artifact. A tag push also checks that the tagged commit is reachable from main, rebuilds the universal binaries and publishes the DMG, ZIP and checksums to GitHub Releases. Other branches cannot publish through the normal release path.
 
-To check a downloaded release without launching the app, place both archives and SHA256SUMS in one directory and run `scripts/verify-release.sh 1.1.0 /path/to/downloads` on macOS. The script checks the manifest, mounts the disk image read-only, verifies both app bundles, and compares the universal app, widget and MCP helper byte for byte.
+To check a downloaded release without launching the app, place both archives and SHA256SUMS in one directory and run `scripts/verify-release.sh 2.0.0 /path/to/downloads` on macOS. The script checks the manifest, mounts the disk image read-only, verifies both app bundles, and compares the universal app, widget, Safari extension and MCP helper byte for byte.
 
-Local maintainers with Developer ID can set `SIGN_IDENTITY` and an existing Keychain `NOTARY_PROFILE` for DMG notarization. Public CI uses ad hoc signing. Never commit certificates, personal databases or credentials.
+Local maintainers with Developer ID can set `SIGN_IDENTITY` and an existing Keychain `NOTARY_PROFILE` to notarize and staple the app before packaging both archives, then notarize and staple the disk image. Public CI uses ad hoc signing. Automatic installation is unavailable in ad hoc builds. On eligible Developer ID builds you can enable installation on quit. Chrona checks the GitHub release version, origin, size and digest, requires the matching app identifier and Developer ID team, verifies the code and notarization, and checks Gatekeeper approval. It rechecks signatures before an atomic swap in a writable installation directory and keeps the previous bundle for rollback. Never commit certificates, personal databases or credentials.
 
 ## Contributing
 

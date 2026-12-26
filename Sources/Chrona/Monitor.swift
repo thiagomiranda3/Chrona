@@ -46,6 +46,10 @@ final class Monitor: NSObject, ObservableObject {
     @Published var pausedUntil: Date?
     @Published var status = ""
     @Published var errorMessage = ""
+    var updateGeneration = 0
+    var pendingUpdate: Updater.Pending?
+    @Published var updateStatus = ""
+    var samples = 0
     @Published var availableVersion = ""
     @Published var requestedPage: Page?
     var requestedProfile: String?
@@ -173,6 +177,7 @@ final class Monitor: NSObject, ObservableObject {
             Notification.Name("com.apple.screenIsUnlocked"), "lock")
         listen(NotificationCenter.default, NSApplication.willTerminateNotification) { [weak self] in
             self?.stop("quit")
+            self?.finishUpdate()
         }
         listen(NotificationCenter.default, .NSCalendarDayChanged) { [weak self] in self?.refreshToday() }
     }
@@ -260,6 +265,7 @@ final class Monitor: NSObject, ObservableObject {
 
     func sample() {
         guard !preview, !changingHistory else { return }
+        samples += 1
         let now = Date()
         if gate.isBlocked {
             storage.suspend()

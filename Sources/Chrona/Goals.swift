@@ -201,24 +201,4 @@ extension Monitor {
             }
         }
     }
-    func checkForUpdates() {
-        guard defaults.bool(forKey: "updates"), !preview,
-            Date().timeIntervalSince(defaults.object(forKey: "updateChecked") as? Date ?? .distantPast) >= 86400
-        else { return }
-        defaults.set(Date(), forKey: "updateChecked")
-        Task {
-            do {
-                let url = URL(string: "https://api.github.com/repos/thiagomiranda3/Chrona/releases/latest")!
-                let (data, response) = try await URLSession.shared.data(from: url)
-                guard (response as? HTTPURLResponse)?.statusCode == 200,
-                    let release = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                    let tag = release["tag_name"] as? String, tag.hasPrefix("v"),
-                    let installed = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
-                else { return }
-                if installed.compare(String(tag.dropFirst()), options: .numeric) == .orderedAscending {
-                    availableVersion = tag
-                }
-            } catch { /* Retry on the next daily check. */  }
-        }
-    }
 }

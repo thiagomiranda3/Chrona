@@ -237,59 +237,69 @@ struct Discover: View {
         HStack {
             stat(l("Active days", "Dias ativos"), String(p.activeDays), "calendar")
             stat(l("Daily average", "Média diária"), p.dailyMean.elapsed, "clock")
-            stat(l("Peak focus", "Pico de foco"), p.focusPeak.map(clock) ?? "—", "scope")
+            stat(l("Peak focus", "Pico de foco"), p.focusPeak.map { self.clock($0) } ?? "—", "scope")
         }
         matrix(p)
         panel(l("Your routine", "Sua rotina")) {
-            if let baseline = s.routine, let mean = baseline.mean, let current = baseline.comparableMean {
-                let diff = current - mean
-                Text(l("Daily usage on matching weekdays", "Uso diário nos mesmos dias da semana")).font(.headline)
-                Text(
-                    mean.elapsed + " → " + current.elapsed + "  (" + (diff < 0 ? "−" : "+") + abs(diff).elapsed
-                        + ")"
-                ).font(.title2.monospacedDigit())
-                Text(
-                    label(baseline.dates) + " · " + String(baseline.samples)
-                        + l(" historical days · ", " dias anteriores · ") + String(baseline.matchedDays)
-                        + l(" matched days", " dias comparáveis")
-                ).font(.callout).foregroundStyle(Color.quiet)
-            } else {
-                Text(
-                    l(
-                        "More history is needed to compare the same weekdays.",
-                        "É preciso mais histórico para comparar os mesmos dias da semana.")
-                ).foregroundStyle(Color.quiet)
-            }
+            routineComparison(s.routine)
             Divider()
-            if let h = p.focusPeak {
-                Label(
-                    clock(h) + " · " + p.focused[h, default: 0].elapsed
-                        + l(" inside sustained blocks", " em blocos contínuos"), systemImage: "scope")
-            }
-            if let rate = p.returnsPerHour {
-                Label(
-                    rate.formatted(.number.precision(.fractionLength(1)).locale(uiLocale))
-                        + l(" quick returns per active hour", " retornos rápidos por hora ativa"),
-                    systemImage: "arrow.uturn.backward")
-            }
-            if let app = s.current.quickReturnApps.first {
-                HStack {
-                    AppBadge(id: app.id, model: model)
-                    Text("· " + String(app.count) + l(" returns under 10s", " retornos abaixo de 10s"))
-                }
-            }
-            if p.distracting > 0 {
-                Text(
-                    p.distracting.elapsed
-                        + l(" in apps you marked as distracting", " em apps que você marcou como distração"))
-            }
+            focusNotes(p)
+            returnNotes(s)
+        }
+    }
+    @ViewBuilder private func routineComparison(_ routine: RoutineBaseline?) -> some View {
+        if let baseline = routine, let mean = baseline.mean, let current = baseline.comparableMean {
+            let diff = current - mean
+            let sign = diff < 0 ? "−" : "+"
+            let amounts = [mean.elapsed, " → ", current.elapsed, "  (", sign, abs(diff).elapsed, ")"].joined()
+            let caption = [
+                label(baseline.dates), " · ", String(baseline.samples),
+                l(" historical days · ", " dias anteriores · "), String(baseline.matchedDays),
+                l(" matched days", " dias comparáveis"),
+            ].joined()
+            Text(l("Daily usage on matching weekdays", "Uso diário nos mesmos dias da semana")).font(.headline)
+            Text(amounts).font(.title2.monospacedDigit())
+            Text(caption).font(.callout).foregroundStyle(Color.quiet)
+        } else {
             Text(
                 l(
-                    "Based on foreground activity over 28 completed days. Focus is inferred from continuous use, not measured attention.",
-                    "Com base no app em primeiro plano em 28 dias completos. Foco é uma estimativa de uso contínuo."
-                )
-            ).font(.caption).foregroundStyle(Color.quiet)
+                    "More history is needed to compare the same weekdays.",
+                    "É preciso mais histórico para comparar os mesmos dias da semana.")
+            ).foregroundStyle(Color.quiet)
         }
+    }
+    @ViewBuilder private func focusNotes(_ p: Patterns) -> some View {
+        if let h = p.focusPeak {
+            Label(
+                clock(h) + " · " + p.focused[h, default: 0].elapsed
+                    + l(" inside sustained blocks", " em blocos contínuos"), systemImage: "scope")
+        }
+        if let rate = p.returnsPerHour {
+            Label(
+                rate.formatted(.number.precision(.fractionLength(1)).locale(uiLocale))
+                    + l(" quick returns per active hour", " retornos rápidos por hora ativa"),
+                systemImage: "arrow.uturn.backward")
+        }
+    }
+    @ViewBuilder private func returnNotes(_ s: Snapshot) -> some View {
+        let p = s.patterns
+        if let app = s.current.quickReturnApps.first {
+            HStack {
+                AppBadge(id: app.id, model: model)
+                Text("· " + String(app.count) + l(" returns under 10s", " retornos abaixo de 10s"))
+            }
+        }
+        if p.distracting > 0 {
+            Text(
+                p.distracting.elapsed
+                    + l(" in apps you marked as distracting", " em apps que você marcou como distração"))
+        }
+        Text(
+            l(
+                "Based on foreground activity over 28 completed days. Focus is inferred from continuous use, not measured attention.",
+                "Com base no app em primeiro plano em 28 dias completos. Foco é uma estimativa de uso contínuo."
+            )
+        ).font(.caption).foregroundStyle(Color.quiet)
     }
     @ViewBuilder private func weekly(_ s: Snapshot) -> some View {
         HStack {
