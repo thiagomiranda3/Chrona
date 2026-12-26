@@ -22,6 +22,16 @@ The sequence below is a working plan. Ship tested improvements in small releases
 - **0.7 onward · Distribution and accessibility.** Test first launch, upgrades, backup recovery, keyboard navigation, VoiceOver, contrast, localization and compatibility across supported macOS versions. Document release verification, signing and notarization status.
 - **1.0 · Stable use.** Verify release artifacts on both architectures. Review unresolved data loss, privacy, tracking accuracy and upgrade issues before promoting a release candidate. Record measured results and gaps in STATUS.md. Keep maintaining performance, privacy, accessibility and compatibility after 1.0.
 
+## Approved roadmap through 2.0
+
+These are development milestones. Release tags require tested deliverables. Keep native macOS 14 support and the app free and local by default. Never enroll users in integrations, uploads or background sync on upgrade.
+
+- **1.2 · Everyday interface.** Give the quick menu live, privacy-aware totals and a direct session shortcut. Compare partial intervals and app deltas. Resize the activity chart and breakdown independently, retain the layout, respect Reduce Motion and keep keyboard controls.
+- **1.3 · Local intelligence.** Rank sustained focus hours, quantify rapid returns and potential distractions, show historical baselines with sample size and generate weekly summaries automatically on device. Describe observations without inferring intent.
+- **1.4 · Tracking accuracy.** Opt-in foreground media, meeting and reading support, workspace assignment, private-safe Safari and Firefox integration, and a review queue for uncertain intervals. Exclusions, pause and lock always win.
+- **1.5 · Reliability.** Add opt-in automatic updates with authenticated code verification, encrypted scheduled backups, diagnostics and power-aware scheduling. Support Developer ID signing and notarization without storing credentials in source. Record missing external approvals separately.
+- **2.0 · Personal history.** Deliver Chrona Wrapped, Time Machine period exploration, Work Patterns, a local encrypted Privacy Vault and optional encrypted multi-Mac sync. Prevent overlapping histories from silently inflating time. Test migrations, consent withdrawal, duplicate input, failure recovery and both languages. Verify the public release downloads.
+
 ## Later ideas only
 
-Chrona Wrapped, Time Machine comparisons of routines, Work Patterns, Smart Reminders, Pomodoro-style Focus Sessions, grouping app versions, Privacy Vault, Multi-Mac/iCloud, general CLI, natural language queries, Git activity correlation and automation rules. Keep these out of current scope.
+Smart Reminders, Pomodoro-style Focus Sessions, grouping app versions, general CLI, natural language queries, Git activity correlation and automation rules remain deferred.
