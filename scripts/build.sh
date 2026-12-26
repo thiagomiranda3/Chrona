@@ -22,9 +22,14 @@ plutil -replace CFBundleShortVersionString -string "$version" "$widget/Contents/
 plutil -replace CFBundleVersion -string "${GITHUB_RUN_NUMBER:-1}" "$widget/Contents/Info.plist"
 plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "${GITHUB_RUN_NUMBER:-1}" "$app/Contents/Info.plist"
+domains="$app/Contents/PlugIns/ChronaDomains.appex"
+plutil -replace CFBundleShortVersionString -string "$version" "$domains/Contents/Info.plist"
+plutil -replace CFBundleVersion -string "${GITHUB_RUN_NUMBER:-1}" "$domains/Contents/Info.plist"
+test -f "$domains/Contents/Resources/manifest.json"
 identity="${SIGN_IDENTITY:--}"
 sign=(--force --sign "$identity")
 if [[ "$identity" != "-" ]]; then sign+=(--timestamp --options runtime); fi
+codesign "${sign[@]}" --entitlements Safari/Domains.entitlements "$domains"
 codesign "${sign[@]}" --entitlements Widget/Widget.entitlements "$widget"
 codesign "${sign[@]}" "$app/Contents/Helpers/chrona-mcp"
 codesign "${sign[@]}" "$app"

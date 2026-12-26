@@ -38,10 +38,22 @@ targets:
       - target: ChronaCore
       - package: GRDB
         link: false
+      - target: ChronaDomains
       - target: ChronaWidget
       - target: chrona-mcp
         embed: false
         link: false
+  ChronaDomains:
+    type: app-extension
+    platform: macOS
+    sources: [Safari, Browser]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.thiagomiranda3.Chrona.Domains
+        INFOPLIST_FILE: Safari/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Safari/Domains.entitlements
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
   ChronaWidget:
     type: app-extension
     platform: macOS

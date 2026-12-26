@@ -19,7 +19,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .insights: l("Insights", "Tendências")
         case .projects: l("Projects", "Projetos")
         case .goals: l("Goals", "Metas")
-        case .discover: l("Explore","Explorar")
+        case .discover: l("Explore", "Explorar")
         case .reports: l("Reports", "Relatórios")
         case .settings: l("Settings", "Ajustes")
         }
@@ -435,9 +435,9 @@ struct Dashboard: View {
     @ViewBuilder var content: some View {
         switch page ?? .overview {
         case .discover:
-            Discover(model:model) { day in
-                filter=nil
-                anchor=day
+            Discover(model: model) { day in
+                filter = nil
+                anchor = day
                 period = .day
                 page = .timeline
             }

@@ -21,14 +21,24 @@ enum ContextReader {
         guard let raw = NSAppleScript(source: source)?.executeAndReturnError(nil).stringValue else { return "" }
         return ContextPolicy.host(of: raw, exclusions: exclusions)
     }
-    static func project(_ pid: pid_t, names: [String]) -> String {
+    static func project(_ pid: pid_t, names: [String], folders: [String: String]) -> String {
         guard AXIsProcessTrusted() else { return "" }
         let element = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(element, 0.3)
         var window: CFTypeRef?
         var title: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXFocusedWindowAttribute as CFString, &window) == .success,
-            let window, CFGetTypeID(window) == AXUIElementGetTypeID(),
+            let window, CFGetTypeID(window) == AXUIElementGetTypeID()
+        else { return "" }
+        var document: CFTypeRef?
+        if !folders.isEmpty,
+            AXUIElementCopyAttributeValue(window as! AXUIElement, kAXDocumentAttribute as CFString, &document)
+                == .success, let url = document as? String,
+            let project = ContextPolicy.workspace(document: url, folders: folders, projects: names)
+        {
+            return project
+        }
+        guard
             AXUIElementCopyAttributeValue(window as! AXUIElement, kAXTitleAttribute as CFString, &title)
                 == .success,
             let text = title as? String
@@ -41,6 +51,7 @@ extension Monitor {
     func invalidateContext() {
         contextRevision &+= 1
         contextApp = ""
+        browserSignal = nil
         currentDomain = ""
         detectedProject = ""
         lastContextUpdate = .distantPast
@@ -48,6 +59,15 @@ extension Monitor {
 
     func updateContext(_ app: AppInfo?, at now: Date) -> Bool {
         let id = app?.id ?? ""
+        if defaults.bool(forKey: "domainBridge") && DomainSignal.browsers.contains(id) {
+            if contextApp != id {
+                invalidateContext()
+                contextApp = id
+            }
+            currentDomain =
+                browserSignal?.value(at: now, exclusions: defaults.string(forKey: "excludedHosts") ?? "") ?? ""
+            return !currentDomain.isEmpty
+        }
         let web = defaults.bool(forKey: "web") && ContextReader.browsers.contains(id)
         let editor =
             defaults.bool(forKey: "editor")
@@ -65,13 +85,16 @@ extension Monitor {
         guard !readingContext, now.timeIntervalSince(lastContextUpdate) >= 4 else { return true }
         readingContext = true
         lastContextUpdate = now
+        let folders = defaults.dictionary(forKey: "workspaceFolders") as? [String: String] ?? [:]
         let names = projects.map(\.id)
         let pid = front.processIdentifier
         let request = contextRevision
         let exclusions = defaults.string(forKey: "excludedHosts") ?? ""
         Task {
             let result = await Task.detached(priority: .utility) {
-                web ? ContextReader.domain(id, exclusions: exclusions) : ContextReader.project(pid, names: names)
+                web
+                    ? ContextReader.domain(id, exclusions: exclusions)
+                    : ContextReader.project(pid, names: names, folders: folders)
             }.value
             readingContext = false
             guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, contextApp == id,

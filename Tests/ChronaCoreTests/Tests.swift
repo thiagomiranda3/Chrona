@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Testing
 
@@ -787,4 +788,59 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     #expect(recap.busiest == march)
     #expect(recap.mostFrequent == "a")
     #expect(recap.leadingApp == "a")
+}
+
+@Test func foregroundConfirmationEndsWithItsOwner() {
+    var tracker = Tracker()
+    tracker.update(at: start, app: "a", idle: 0, threshold: 60)
+    for tick in stride(from: 15, through: 180, by: 15) {
+        tracker.update(at: time(tick), app: "a", idle: Double(tick), threshold: 60, presence: .meeting)
+    }
+    #expect(tracker.checkpoint?.end == time(180))
+    let closed = tracker.update(at: time(195), app: "b", idle: 195, threshold: 60)
+    #expect(closed?.reason == "meeting")
+    #expect(tracker.current == nil)
+    #expect(Presence.signal(input: true, output: false) == nil)
+    #expect(Presence.signal(input: false, output: true) == .playback)
+    #expect(Presence.signal(input: true, output: true) == .meeting)
+    tracker.update(at: time(200), app: "b", idle: 0, threshold: 60)
+    tracker.update(at: time(245), app: "b", idle: 45, threshold: 60, presence: .playback)
+    #expect(tracker.update(at: time(310), app: "b", idle: 110, threshold: 60)?.end == time(245))
+}
+@Test func workspaceBoundariesAndReview() {
+    let roots = ["one": "/tmp/work", "two": "/tmp/work/sub"]
+    func match(_ path: String) -> String? {
+        ContextPolicy.workspace(document: path, folders: roots, projects: ["one", "two"])
+    }
+    #expect(match("file:///tmp/work/sub/name%20here") == "two")
+    #expect(match("file:///tmp/work2/sub") == nil)
+    #expect(match("file:///tmp/work/../other") == nil)
+    #expect(match("https://example.org/tmp/work") == nil)
+    let s = Session("a", start, time(8000))
+    #expect(ReviewReason.flag(s, active: s.id) == nil)
+    #expect(ReviewReason.flag(s, active: nil) == .longSession)
+    #expect(TrackingPolicy.threshold(minutes: 3, reader: true, app: "com.apple.Preview") == 720)
+    #expect(TrackingPolicy.threshold(minutes: 3, reader: true, app: "a") == 180)
+    #expect(TrackingPolicy.interval(away: false, contextual: true, media: false, saving: true, remaining: 3) == 3)
+}
+
+@Test func domainSignalsRequirePairingFocusFreshnessAndConsentRules() throws {
+    let key = DomainSignal.newKey()
+    let app = "com.apple.Safari"
+    let stamp = start.timeIntervalSince1970 * 1000
+    func read(_ host: String, front: String = "com.apple.Safari", after: Double = 0, now: Date = start) throws
+        -> DomainSignal
+    {
+        let raw = try JSONEncoder().encode(DomainSignal(app: app, host: host, timestamp: stamp))
+        let packet = try AES.GCM.seal(raw, using: SymmetricKey(data: Data(base64Encoded: key)!)).combined!
+        return try DomainSignal.read(packet.base64EncodedString(), key: key, now: now, after: after, front: front)
+    }
+    let signal = try read("www.example.org")
+    #expect(signal.value(at: start, exclusions: "") == "www.example.org")
+    #expect(signal.value(at: time(15), exclusions: "") == "")
+    #expect(signal.value(at: start, exclusions: "example.org") == "")
+    #expect(throws: HistoryError.self) { try read("example.org/path") }
+    #expect(throws: HistoryError.self) { try read("example.org", front: "org.mozilla.firefox") }
+    #expect(throws: HistoryError.self) { try read("example.org", after: stamp) }
+    #expect(throws: HistoryError.self) { try read("example.org", now: time(10)) }
 }

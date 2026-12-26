@@ -147,6 +147,7 @@ public struct Tracker: Sendable {
     public private(set) var current: Session?
     public private(set) var isIdle = false
     private var idleApp: String?
+    private var confirmed: Presence?
     private var limit: Double = 180
     private var lastInput = Date.distantPast
     private var observed = Date.distantPast
@@ -162,7 +163,7 @@ public struct Tracker: Sendable {
     // Feed both activation events and idle samples through a single transition.
     @discardableResult public mutating func update(
         at now: Date, app: String?, idle: Double, threshold: Double,
-        project: String = "", domain: String = "", reason: String = "switch"
+        project: String = "", domain: String = "", reason: String = "switch", presence: Presence? = nil
     ) -> Session? {
         // A backward wall-clock jump must not create overlapping sessions or erase a saved checkpoint.
         if now < observed {
@@ -173,13 +174,22 @@ public struct Tracker: Sendable {
             isIdle = false
             return saved
         }
-        let input = now.addingTimeInterval(-max(0, idle))
+        let physical = now.addingTimeInterval(-max(0, idle))
+        var input = physical
+        if current != nil, current?.app == app, let presence {
+            input = now
+            confirmed = presence
+        }
         var closed: Session?
         if var old = current {
             // If the user returned between polls, recover the gap from the last sample.
-            let gap = input > observed.addingTimeInterval(0.25) && input.timeIntervalSince(lastInput) >= limit
+            if confirmed != nil { input = max(input, lastInput) }
+            let silent = now.timeIntervalSince(input)
+            let gap =
+                input > observed.addingTimeInterval(0.25) && input.timeIntervalSince(lastInput) >= limit
+                && (presence == nil || old.app != app || now.timeIntervalSince(observed) > limit)
             // A shorter limit applies immediately, but only to the same foreground app.
-            let inactive = idle >= limit || gap || (old.app == app && idle >= threshold)
+            let inactive = silent >= limit || gap || (old.app == app && silent >= threshold)
             if !inactive && old.app == app && old.project == project && old.domain == domain && now >= observed {
                 lastInput = input
                 limit = threshold
@@ -188,14 +198,18 @@ public struct Tracker: Sendable {
                 return nil
             }
             old.end = max(old.start, min(now, gap ? lastInput : (inactive ? input : now)))
-            old.reason = inactive ? "idle" : reason
+            old.reason = inactive ? "idle" : (reason == "switch" ? confirmed?.rawValue ?? reason : reason)
+            if old.app != app { input = physical }
             closed = old
             current = nil
         }
         // Only recover input time while the same eligible app stayed in front.
         // Paused, locked and excluded periods have no eligible app.
         let resumed = (isIdle && idleApp == app) || (closed?.reason == "idle" && closed?.app == app)
-        isIdle = idle >= threshold || (closed?.reason == "idle" && input <= observed && app == nil)
+        confirmed = nil
+        isIdle =
+            now.timeIntervalSince(input) >= threshold
+            || (closed?.reason == "idle" && input <= observed && app == nil)
         idleApp = isIdle ? app : nil
         if let app, !isIdle {
             let start = resumed ? min(now, max(observed, input)) : now

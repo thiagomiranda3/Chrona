@@ -31,7 +31,7 @@ zip="$tmp/unpacked/Chrona.app"
 image="$volume/Chrona.app"
 for app in "$zip" "$image"; do
   codesign --verify --deep --strict "$app"
-  for bundle in "$app" "$app/Contents/PlugIns/ChronaWidget.appex"; do
+  for bundle in "$app" "$app/Contents/PlugIns/ChronaWidget.appex" "$app/Contents/PlugIns/ChronaDomains.appex"; do
     actual=$(plutil -extract CFBundleShortVersionString raw "$bundle/Contents/Info.plist")
     if [[ "$actual" != "$version" ]]; then
       echo "Expected $version, found $actual in $(basename "$bundle")" >&2
@@ -39,7 +39,7 @@ for app in "$zip" "$image"; do
     fi
   done
 done
-for file in MacOS/Chrona Helpers/chrona-mcp PlugIns/ChronaWidget.appex/Contents/MacOS/ChronaWidget; do
+for file in MacOS/Chrona Helpers/chrona-mcp PlugIns/ChronaWidget.appex/Contents/MacOS/ChronaWidget PlugIns/ChronaDomains.appex/Contents/MacOS/ChronaDomains; do
   cmp "$zip/Contents/$file" "$image/Contents/$file"
   archs=" $(lipo -archs "$zip/Contents/$file") "
   if [[ "$archs" != *" arm64 "* || "$archs" != *" x86_64 "* ]]; then

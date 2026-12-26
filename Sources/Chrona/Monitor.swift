@@ -65,6 +65,8 @@ final class Monitor: NSObject, ObservableObject {
     var idleMinutes: Int { max(1, defaults.integer(forKey: "idleMinutes")) }
     var needsAuth: Bool { defaults.bool(forKey: "protect") }
     let preview = CommandLine.arguments.contains("--preview")
+    var browserSignal: DomainSignal?
+    var lastPacket: Double = 0
     var currentDomain = ""
     var detectedProject = ""
     var contextRevision: UInt64 = 0
@@ -137,6 +139,12 @@ final class Monitor: NSObject, ObservableObject {
             })
         listen(ws, NSWorkspace.didTerminateApplicationNotification) { [weak self] in self?.sample() }
         let distributed = DistributedNotificationCenter.default()
+        observers.append(
+            distributed.addObserver(forName: Notification.Name(ownID + ".domain"), object: nil, queue: .main) {
+                [weak self] event in
+                guard let packet = event.object as? String else { return }
+                MainActor.assumeIsolated { self?.receiveDomain(packet) }
+            })
         func pair(_ center: NotificationCenter, _ off: Notification.Name, _ on: Notification.Name, _ key: String) {
             listen(center, off) { [weak self] in
                 guard let self else { return }
@@ -271,15 +279,23 @@ final class Monitor: NSObject, ObservableObject {
             schedule(3)
             return
         }
-        let app = NSWorkspace.shared.frontmostApplication.flatMap(info)
+        let front = NSWorkspace.shared.frontmostApplication
+        let app = front.flatMap(info)
         let eligible = app?.ignored == false ? app : nil
-        let threshold = Double((eligible?.idleMinutes ?? 0) > 0 ? eligible!.idleMinutes : idleMinutes) * 60
-        let contextual = updateContext(elapsed >= threshold ? nil : eligible, at: now)
+        let threshold = TrackingPolicy.threshold(
+            minutes: (eligible?.idleMinutes ?? 0) > 0 ? eligible!.idleMinutes : idleMinutes,
+            reader: defaults.bool(forKey: "reading") && (eligible?.idleMinutes ?? 0) == 0, app: eligible?.id)
+        let saving =
+            ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.thermalState.rawValue >= 2
+        let probe = eligible != nil && defaults.bool(forKey: "detectMedia") && active?.app == eligible?.id
+        let presence = probe ? front.flatMap { ForegroundAudio.signal($0.processIdentifier) } : nil
+        let contextual = updateContext(elapsed >= threshold && presence == nil ? nil : eligible, at: now)
         let autoProject = detectedProject.isEmpty ? (eligible?.project ?? "") : detectedProject
         let project = selectedProject.isEmpty ? autoProject : selectedProject
         let closed = tracker.update(
             at: now, app: eligible?.id, idle: elapsed, threshold: threshold,
-            project: project, domain: currentDomain, reason: app?.ignored == true ? "ignored" : "switch")
+            project: project, domain: currentDomain, reason: app?.ignored == true ? "ignored" : "switch",
+            presence: presence)
         if let closed {
             attempt { try store.save(closed) }
             if window?.isKeyWindow == true { revision += 1 }
@@ -306,7 +322,10 @@ final class Monitor: NSObject, ObservableObject {
                 attempt { try store.remove(DateInterval(start: Date(timeIntervalSince1970: 0), end: cutoff)) }
             }
         }
-        schedule(tracker.isIdle ? 4 : max(1, min(contextual ? 5 : 60, threshold - elapsed)))
+        schedule(
+            TrackingPolicy.interval(
+                away: tracker.isIdle, contextual: contextual, media: probe, saving: saving,
+                remaining: presence == nil && elapsed < threshold ? threshold - elapsed : threshold))
     }
     func refreshToday() {
         guard !refreshing else {

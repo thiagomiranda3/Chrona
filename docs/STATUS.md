@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 1.4 tracking and review
+
+Added opt-in front-process playback and possible call heuristics via Core Audio on 14.2+, a bounded default reading allowance with per-app rules taking priority, low-power sampling, IDE document folder mapping and a 30-day review list linking to the interval editor. Added the optional encrypted native browser relay. See BROWSERS.md for consent and distribution limits. The arm64 bundle includes the Safari extension. Swift tests (60 registered) and smoke checks passed, including synthetic private-tab, framing, focus, expiry and workspace cases. Live browser delivery, actual calls, helper-process media and screen reader testing still require hardware checks.
+
 ## 1.3 and 2.0 analytics
 
 Explore includes 28-day Work Patterns and a weekday-matched reference, a weekly recap, Time Machine with reversible custom ranges and an interactive annual Chrona Wrapped. Calculations run on demand. Reviewed all four views in a narrow Portuguese preview using only fictional history. Live ranking uses the same snapshot clock as the menu total. The session context menu opens Timeline. Swift tests passed (57 registered, including the optional benchmark).

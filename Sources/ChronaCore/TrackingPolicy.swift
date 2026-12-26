@@ -1,0 +1,49 @@
+import Foundation
+
+public enum Presence: String, Sendable {
+    case playback, meeting
+    public static func signal(input: Bool, output: Bool) -> Self? {
+        input && output ? .meeting : output ? .playback : nil
+    }
+}
+public enum TrackingPolicy {
+    public static func threshold(minutes: Int, reader: Bool, app: String?) -> Double {
+        let readers = [
+            "com.apple.iBooksX", "com.apple.Preview", "com.adobe.Reader", "net.sourceforge.skim-app.skim",
+        ]
+        return Double(max(minutes, reader && readers.contains(app ?? "") ? 12 : 1)) * 60
+    }
+    public static func interval(away: Bool, contextual: Bool, media: Bool, saving: Bool, remaining: Double)
+        -> Double
+    {
+        if away { return saving ? 10 : 4 }
+        let cap: Double = contextual ? (saving ? 10 : 5) : media ? (saving ? 30 : 15) : 60
+        return max(1, min(cap, remaining))
+    }
+}
+extension ContextPolicy {
+    public static func workspace(document: String, folders: [String: String], projects: [String]) -> String? {
+        guard let file = URL(string: document), file.isFileURL,
+            file.host == nil || file.host == "" || file.host == "localhost"
+        else { return nil }
+        let path = file.standardizedFileURL.pathComponents
+        return projects.sorted().filter { name in
+            guard let root = folders[name], root.hasPrefix("/") else { return false }
+            let prefix = URL(fileURLWithPath: root, isDirectory: true).standardizedFileURL.pathComponents
+            return prefix.count > 1 && path.starts(with: prefix)
+        }.max { folders[$0]!.count < folders[$1]!.count }
+    }
+}
+public enum ReviewReason: String, CaseIterable, Sendable {
+    case clock, interrupted, longSession, veryShort, playback, meeting
+    public static func flag(_ s: Session, active: String?) -> Self? {
+        guard s.id != active else { return nil }
+        switch s.reason {
+        case "clock": return .clock
+        case "checkpoint": return .interrupted
+        case "meeting": return .meeting
+        case "playback": return .playback
+        default: return s.seconds >= 7200 ? .longSession : (s.seconds < 2 ? .veryShort : nil)
+        }
+    }
+}

@@ -16,3 +16,4 @@ assert init["result"]["protocolVersion"] == "2025-11-25"
 assert len(tools["result"]["tools"]) == 4
 assert invalid["error"]["code"] == -32602'
 python3 scripts/test-mcp.py "$(swift build --show-bin-path)/chrona-mcp"
+node scripts/test-browser.js "$(swift build --show-bin-path)/chrona-mcp"

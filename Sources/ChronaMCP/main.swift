@@ -75,6 +75,24 @@ func call(_ name: String, _ args: Object) throws -> Object {
     }
 }
 
+// Firefox launches a native host with its manifest path and the extension ID.
+// This mode handles a single bounded message and never opens the history store.
+if CommandLine.arguments.last == "domains@chrona.local" {
+    let input = FileHandle.standardInput
+    let header = input.readData(ofLength: 4)
+    guard header.count == 4 else { exit(1) }
+    let size = Int(header.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) })
+    guard size > 0, size < 1400,
+        let message = try? JSONDecoder().decode([String: String].self, from: input.readData(ofLength: size)),
+        let packet = message["packet"], packet.utf8.count < 1024
+    else { exit(1) }
+    DistributedNotificationCenter.default().postNotificationName(
+        Notification.Name("io.github.thiagomiranda3.Chrona.domain"), object: packet, userInfo: nil,
+        deliverImmediately: true)
+    let reply = Data("{\"received\":true}".utf8)
+    FileHandle.standardOutput.write(withUnsafeBytes(of: UInt32(reply.count)) { Data($0) } + reply)
+    exit(0)
+}
 var initialized = false
 while let line = readLine() {
     guard let json = try? JSONSerialization.jsonObject(with: Data(line.utf8)) else {

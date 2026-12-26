@@ -38,6 +38,7 @@ struct SettingsView: View {
                 Text(l("Privacy", "Privacidade")).tag(2)
                 Text(l("Integrations", "Integrações")).tag(3)
                 Text(l("Data", "Dados")).tag(4)
+                Text(l("Review", "Revisão")).tag(5)
             }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 600).padding(.bottom, 6)
             Form {
                 if tab == 0 {
@@ -149,8 +150,14 @@ struct SettingsView: View {
                         }
                     }
                 }
-                if tab == 2 { privacy }
+                if tab == 2 {
+                    privacy
+                    PrecisionSettings(model: model)
+                }
+                if tab == 5 { Review(model: model) }
                 if tab == 3 {
+                    BrowserSetup(model: model)
+                    if editor { Workspaces(model: model) }
                     Section(l("Optional integrations", "Integrações opcionais")) {
                         Toggle(
                             l(
