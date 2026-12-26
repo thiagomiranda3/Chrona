@@ -2,6 +2,8 @@
 
 ## After 1.1.0
 
+Release verification now mounts the DMG read-only, checks the installation shortcut, verifies signatures and versions in both archives, and compares each executable byte for byte. The public 1.0.0 files and a clean local 1.1.0 package passed. A deliberately mismatched 1.0.0 DMG and 1.1.0 ZIP with a valid combined manifest failed version verification.
+
 Period comparison now matches elapsed seconds by default for an ongoing period when the prior period is long enough. Both cards show their cutoffs. Users can switch to the full prior period, choose a custom start or rank the absolute changes by app. Comparison aggregates contain app totals without retaining sessions. The baseline still uses one SQL aggregate per app.
 
 Verified partial and complete comparisons, the app selector, and switching to the current week using fictional data. Narrow English and Brazilian Portuguese layouts were reviewed. The local build, 52 regular tests and four-tool MCP smoke suite passed. The optional one-million-session comparison benchmark passed separately. Median aggregate times were 0.35 ms for both the newest and oldest day, 7.50 ms for 30 days and 652 ms for all 2,000 days across five warm runs.

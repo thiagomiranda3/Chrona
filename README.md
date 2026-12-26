@@ -79,7 +79,7 @@ The Xcode project is checked in. When targets or source paths change, regenerate
 
 Push changes to main, then push a version tag such as `v1.1.0` pointing to that commit. Pull requests and pushes to main run tests and build a downloadable Actions artifact. A tag push also checks that the tagged commit is reachable from main, rebuilds the universal binaries and publishes the DMG, ZIP and checksums to GitHub Releases. Other branches cannot publish through the normal release path.
 
-To check a downloaded release without launching the app, place both archives and SHA256SUMS in one directory and run `scripts/verify-release.sh 1.1.0 /path/to/downloads` on macOS. The script checks the manifest, disk image integrity, ZIP bundle signatures, versions and architecture support.
+To check a downloaded release without launching the app, place both archives and SHA256SUMS in one directory and run `scripts/verify-release.sh 1.1.0 /path/to/downloads` on macOS. The script checks the manifest, mounts the disk image read-only, verifies both app bundles, and compares the universal app, widget and MCP helper byte for byte.
 
 Local maintainers with Developer ID can set `SIGN_IDENTITY` and an existing Keychain `NOTARY_PROFILE` for DMG notarization. Public CI uses ad hoc signing. Never commit certificates, personal databases or credentials.
 
