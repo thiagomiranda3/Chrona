@@ -403,3 +403,59 @@ extension Report {
         return (0..<7).map { result[(calendar.firstWeekday - 1 + $0) % 7] }
     }
 }
+
+extension Report {
+    /// Stream rows to an adjacent temporary file so a failed export cannot truncate a previous one.
+    public func writeSessions(to url: URL, asCSV: Bool) throws {
+        let manager = FileManager.default
+        let temp = url.deletingLastPathComponent().appending(path: ".chrona-\(UUID().uuidString)")
+        guard manager.createFile(atPath: temp.path, contents: nil, attributes: [.posixPermissions: 0o600]) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        defer { try? manager.removeItem(at: temp) }
+        let handle = try FileHandle(forWritingTo: temp)
+        let time = ISO8601DateFormatter()
+        time.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .custom { date, encoder in
+            var value = encoder.singleValueContainer()
+            try value.encode(date.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
+        }
+        func cell(_ text: String) -> String {
+            let lead = text.trimmingCharacters(in: .whitespacesAndNewlines).first ?? " "
+            let safe = "=+-@".contains(lead) || "\t\r\n".contains(text.first ?? " ") ? "'" + text : text
+            return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        }
+        var chunk = Data((asCSV ? "bundleID,start,end,seconds,project,domain\n" : "[").utf8)
+        do {
+            for (index, item) in sessions.enumerated() {
+                if asCSV {
+                    let fields = [
+                        item.app, time.string(from: item.start), time.string(from: item.end),
+                        String(item.seconds), item.project, item.domain,
+                    ]
+                    chunk.append(contentsOf: fields.map(cell).joined(separator: ",").utf8)
+                    chunk.append(10)
+                } else {
+                    if index > 0 { chunk.append(44) }
+                    chunk.append(try encoder.encode(item))
+                }
+                if chunk.count >= 65536 {
+                    try handle.write(contentsOf: chunk)
+                    chunk.removeAll(keepingCapacity: true)
+                }
+            }
+            if !asCSV { chunk.append(93) }
+            try handle.write(contentsOf: chunk)
+            try handle.close()
+        } catch {
+            try? handle.close()
+            throw error
+        }
+        if manager.fileExists(atPath: url.path) {
+            _ = try manager.replaceItemAt(url, withItemAt: temp, options: .usingNewMetadataOnly)
+        } else {
+            try manager.moveItem(at: temp, to: url)
+        }
+    }
+}

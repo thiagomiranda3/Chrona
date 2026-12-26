@@ -20,7 +20,8 @@ struct AppEditor: View {
                                 .overlay {
                                     if app.color == String(i) { Image(systemName: "checkmark").font(.caption) }
                                 }
-                        }.buttonStyle(.plain).accessibilityLabel("Color \(i+1)")
+                        }.buttonStyle(.plain).accessibilityLabel(l("Color ", "Cor ") + String(i + 1))
+                            .accessibilityAddTraits(app.color == String(i) ? .isSelected : [])
                     }
                 }
                 TextField("Tags", text: $app.tags, prompt: Text("Swift, Work"))

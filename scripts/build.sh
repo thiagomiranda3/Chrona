@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version="${1:-0.4.0}"
+version="${1:-1.0.0}"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
 args=(-project Chrona.xcodeproj -scheme Chrona -configuration Release
       -destination 'generic/platform=macOS' -derivedDataPath .build/xcode

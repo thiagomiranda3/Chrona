@@ -75,7 +75,8 @@ struct QuickView: View {
                 open(.settings)
             } label: {
                 Image(systemName: "gearshape").frame(width: 24, height: 24).foregroundStyle(Color.quiet)
-            }.buttonStyle(HoverButton()).help(Page.settings.title).keyboardShortcut(",")
+            }.buttonStyle(HoverButton()).help(Page.settings.title).accessibilityLabel(Page.settings.title)
+                .keyboardShortcut(",")
         }
     }
     var summary: some View {
@@ -168,6 +169,7 @@ struct QuickView: View {
             } label: {
                 Image(systemName: "power").frame(width: 27, height: 32).foregroundStyle(Color.quiet)
             }.buttonStyle(HoverButton()).keyboardShortcut("q").help(l("Quit Chrona", "Sair do Chrona"))
+                .accessibilityLabel(l("Quit Chrona", "Sair do Chrona"))
         }
     }
     var body: some View {

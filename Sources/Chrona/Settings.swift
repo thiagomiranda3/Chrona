@@ -346,74 +346,151 @@ struct ReportsView: View {
     @ObservedObject var model: Monitor
     let data: Report
     let title: String
+    @State private var exporting = false
+    @State private var saved: URL?
+
     var body: some View {
-        panel(title) {
-            Text(
-                l("Active", "Ativo") + " · " + data.total.elapsed + "     " + Page.focus.title + " · "
-                    + data.focusSeconds.elapsed)
-            HStack {
-                ForEach(["csv", "json", "pdf"], id: \.self) { ext in
-                    Button(l("Export ", "Exportar ") + ext.uppercased()) { export(ext) }
-                }
-            }
-            ForEach(ranking(data.apps), id: \.key) { item in
+        if data.sessions.isEmpty {
+            ContentUnavailableView(
+                l("No sessions to export", "Sem sessões para exportar"), systemImage: "doc.text.magnifyingglass",
+                description: Text(
+                    l("Choose another period or remove filters.", "Escolha outro período ou remova os filtros."))
+            )
+            .frame(maxWidth: .infinity, minHeight: 280).surface()
+        } else {
+            VStack(alignment: .leading, spacing: 18) {
                 HStack {
-                    AppBadge(id: item.key, model: model)
+                    Text(title).sectionTitle().accessibilityAddTraits(.isHeader)
                     Spacer()
-                    Text(item.value.elapsed)
+                    if exporting { ProgressView().controlSize(.small) }
+                    if let saved {
+                        Button(l("Show in Finder", "Mostrar no Finder")) {
+                            NSWorkspace.shared.activateFileViewerSelecting([saved])
+                        }.buttonStyle(.plain).foregroundStyle(Color.sea)
+                    }
+                }
+                HStack(spacing: 16) {
+                    Metric(
+                        title: l("Active time", "Tempo ativo"), value: data.total.elapsed,
+                        detail: "\(data.sessions.count) " + l("sessions", "sessões"), icon: "clock", hue: .sea)
+                    Metric(
+                        title: Page.focus.title, value: data.focusSeconds.elapsed,
+                        detail: l("Minimum block", "Bloco mínimo") + " · \(model.focus) min", icon: "scope",
+                        hue: .lilac)
+                    Metric(
+                        title: Page.applications.title, value: String(data.apps.count),
+                        detail: "\(data.categories.count) " + l("categories", "categorias"),
+                        icon: "square.grid.2x2", hue: .sky)
+                }
+                Divider()
+                HStack(spacing: 12) {
+                    formatButton("pdf", "doc.richtext", l("Summary", "Resumo"), .sea)
+                    formatButton("csv", "tablecells", l("Spreadsheet", "Planilha"), .sky)
+                    formatButton("json", "curlybraces", l("Session data", "Dados das sessões"), .lilac)
+                }.disabled(exporting)
+                Label(
+                    l(
+                        "CSV and JSON include session times, projects and recorded domains.",
+                        "CSV e JSON incluem horários das sessões, projetos e domínios registrados."),
+                    systemImage: "lock.open"
+                )
+                .font(.callout).foregroundStyle(Color.quiet)
+            }.padding(20).surface().onChange(of: title) { saved = nil }
+
+            panel(l("Time by app", "Tempo por aplicativo")) {
+                ForEach(ranking(data.apps), id: \.key) { item in
+                    let ratio = item.value / max(data.total, 0.001)
+                    HStack(spacing: 14) {
+                        AppBadge(id: item.key, model: model).frame(maxWidth: 192, alignment: .leading)
+                        Track(ratio: ratio, color: shade(data.appCategories[item.key] ?? ""))
+                        Text(ratio, format: .percent.precision(.fractionLength(1))).foregroundStyle(Color.quiet)
+                            .frame(width: 66, alignment: .trailing)
+                        Text(item.value.elapsed).fontWeight(.medium).frame(width: 80, alignment: .trailing)
+                    }.monospacedDigit().accessibilityElement(children: .combine)
                 }
             }
         }
     }
+
+    func formatButton(_ ext: String, _ icon: String, _ detail: String, _ hue: Color) -> some View {
+        Button {
+            export(ext)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: icon).font(.title2).foregroundStyle(hue)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(ext.uppercased()).fontWeight(.semibold)
+                    Text(detail).font(.caption).foregroundStyle(Color.quiet)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.down.to.line").foregroundStyle(Color.quiet)
+            }.lineLimit(1).minimumScaleFactor(0.8).padding(13).background(
+                hue.opacity(0.07), in: RoundedRectangle(cornerRadius: 10))
+        }.buttonStyle(HoverButton(radius: 10)).accessibilityLabel(
+            l("Export ", "Exportar ") + detail + " · " + ext.uppercased())
+    }
+
     func export(_ ext: String) {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "Chrona." + ext
+        if let type = UTType(filenameExtension: ext) { panel.allowedContentTypes = [type] }
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        model.attempt {
-            switch ext {
-            case "csv":
-                let time = ISO8601DateFormatter()
-                func cell(_ text: String) -> String {
-                    let safe = "=+-@\t\r".contains(text.first ?? " ") ? "'" + text : text
-                    return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        let snapshot = data
+        saved = nil
+        exporting = true
+        Task {
+            defer { exporting = false }
+            do {
+                if ext == "pdf" {
+                    try writePDF(to: url)
+                } else {
+                    try await Task.detached(priority: .userInitiated) {
+                        try snapshot.writeSessions(to: url, asCSV: ext == "csv")
+                    }.value
                 }
-                let rows = data.sessions.map { s in
-                    [
-                        s.app, time.string(from: s.start), time.string(from: s.end), String(s.seconds), s.project,
-                        s.domain,
-                    ].map(cell).joined(separator: ",")
-                }
-                try ("bundleID,start,end,seconds,project,domain\n" + rows.joined(separator: "\n")).write(
-                    to: url, atomically: true, encoding: .utf8)
-            case "json":
-                let encoder = JSONEncoder()
-                encoder.dateEncodingStrategy = .iso8601
-                try encoder.encode(data.sessions).write(to: url, options: .atomic)
-            default:
-                var box = CGRect(x: 0, y: 0, width: 595, height: 842)
-                guard let context = CGContext(url as CFURL, mediaBox: &box, nil) else {
-                    throw CocoaError(.fileWriteUnknown)
-                }
-                let lines =
-                    ["Chrona", title, "Total   " + data.total.elapsed, "Focus   " + data.focusSeconds.elapsed, ""]
-                    + ranking(data.apps).map { (model.apps[$0.key]?.name ?? $0.key) + "     " + $0.value.elapsed }
-                for (index, line) in lines.enumerated() {
-                    if index % 30 == 0 {
-                        if index > 0 { context.endPDFPage() }
-                        context.beginPDFPage(nil)
-                    }
-                    let string = NSAttributedString(
-                        string: line,
-                        attributes: [
-                            .font: NSFont.systemFont(ofSize: index == 0 ? 23 : 13),
-                            .foregroundColor: NSColor.black,
-                        ])
-                    context.textPosition = CGPoint(x: 42, y: 780 - (index % 30) * 24)
-                    CTLineDraw(CTLineCreateWithAttributedString(string), context)
-                }
-                context.endPDFPage()
-                context.closePDF()
-            }
+                saved = url
+            } catch { model.errorMessage = error.localizedDescription }
         }
+    }
+
+    func writePDF(to url: URL) throws {
+        let buffer = NSMutableData()
+        var box = CGRect(x: 0, y: 0, width: 595, height: 842)
+        guard let consumer = CGDataConsumer(data: buffer),
+            let context = CGContext(consumer: consumer, mediaBox: &box, nil)
+        else { throw CocoaError(.fileWriteUnknown) }
+        func label(
+            _ value: String, _ x: CGFloat, _ y: CGFloat, size: CGFloat = 12, bold: Bool = false,
+            width: CGFloat = 500
+        ) {
+            let font = NSFont.systemFont(ofSize: size, weight: bold ? .semibold : .regular)
+            let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.black]
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: value, attributes: attributes))
+            let token = CTLineCreateWithAttributedString(NSAttributedString(string: "…", attributes: attributes))
+            context.textPosition = CGPoint(x: x, y: y)
+            CTLineDraw(CTLineCreateTruncatedLine(line, Double(width), .end, token) ?? line, context)
+        }
+        let items = ranking(data.apps)
+        for offset in stride(from: 0, to: items.count, by: 23) {
+            context.beginPDFPage(nil)
+            label("Chrona", 42, 775, size: 25, bold: true)
+            label("\(offset/23 + 1) / \((items.count + 22)/23)", 493, 778)
+            label(title, 42, 744, size: 15, bold: true)
+            label(
+                "Total   " + data.total.elapsed + "       " + Page.focus.title + "   " + data.focusSeconds.elapsed
+                    + "       Apps   \(items.count)", 42, 714)
+            for (index, item) in items.dropFirst(offset).prefix(23).enumerated() {
+                let y = CGFloat(665 - index * 27)
+                let share = item.value / max(data.total, 0.001)
+                label(model.apps[item.key]?.name ?? item.key, 42, y, width: 200)
+                context.setFillColor(CGColor(srgbRed: 0.04, green: 0.55, blue: 0.48, alpha: 1))
+                context.fill(CGRect(x: 253, y: y + 2, width: 150 * share, height: 6))
+                label(share.formatted(.percent.precision(.fractionLength(1)).locale(uiLocale)), 415, y)
+                label(item.value.elapsed, 486, y, bold: true)
+            }
+            context.endPDFPage()
+        }
+        context.closePDF()
+        try (buffer as Data).write(to: url, options: .atomic)
     }
 }

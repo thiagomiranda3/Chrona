@@ -84,7 +84,7 @@ final class Monitor: NSObject, ObservableObject {
         if preview {
             status = "Preview"
             refreshToday()
-            Task { [self] in show() }
+            if !CommandLine.arguments.contains("--menu-only") { Task { [self] in show() } }
             return
         }
         pausedUntil = defaults.object(forKey: "pause") as? Date
@@ -334,6 +334,7 @@ final class Monitor: NSObject, ObservableObject {
                 }.value
                 guard !changingHistory, !wantsRefresh else { return }
                 today = refreshed
+                if preview && CommandLine.arguments.contains("--menu-only") { signalPreview("menu") }
                 if !preview && defaults.bool(forKey: "notifications") && now.timeIntervalSince(reminderCheck) >= 60
                 {
                     reminderCheck = now
@@ -341,6 +342,11 @@ final class Monitor: NSObject, ObservableObject {
                 }
             } catch { errorMessage = error.localizedDescription }
         }
+    }
+    func signalPreview(_ surface: String) {
+        guard preview, CommandLine.arguments.contains("--check-runtime"), !apps.isEmpty, errorMessage.isEmpty
+        else { return }
+        FileHandle.standardOutput.write(Data("Chrona preview ready: \(surface)\n".utf8))
     }
     func show() {
         guard !opening, !gate.isBlocked else { return }
@@ -397,8 +403,12 @@ final class Monitor: NSObject, ObservableObject {
                 }
             }
             revision += 1
-            NSApp.activate(ignoringOtherApps: true)
-            window?.makeKeyAndOrderFront(nil)
+            if preview && CommandLine.arguments.contains("--check-runtime") {
+                window?.orderBack(nil)
+            } else {
+                NSApp.activate(ignoringOtherApps: true)
+                window?.makeKeyAndOrderFront(nil)
+            }
             if !preview { sample() }
             #if DEBUG
                 if preview, let window, let path = ProcessInfo.processInfo.environment["CHRONA_SNAPSHOT"] {

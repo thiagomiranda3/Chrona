@@ -620,3 +620,24 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
         }
     }
 }
+
+@Test func sessionExportsKeepSubsecondTimesAndEscapeSpreadsheetCells() throws {
+    try database { _, url in
+        let output = url.deletingLastPathComponent().appending(path: "report")
+        let session = Session("a", start, start.addingTimeInterval(0.125), project: " =hello,\"world\"")
+        let report = Report(Archive(apps: apps, sessions: [session]))
+        try report.writeSessions(to: output, asCSV: true)
+        let csv = try String(contentsOf: output, encoding: .utf8)
+        #expect(csv.contains(".125Z"))
+        #expect(csv.contains("\"' =hello,\"\"world\"\"\""))
+        try report.writeSessions(to: output, asCSV: false)
+        let rows = try #require(
+            JSONSerialization.jsonObject(with: Data(contentsOf: output)) as? [[String: String]])
+        #expect(rows.count == 1)
+        #expect(rows.first?["project"] == session.project)
+        #expect(rows.first?["end"] == "2024-01-05T23:30:00.125Z")
+        let empty = Report(Archive(apps: apps, sessions: []))
+        try empty.writeSessions(to: output, asCSV: false)
+        #expect(try String(contentsOf: output, encoding: .utf8) == "[]")
+    }
+}

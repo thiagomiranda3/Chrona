@@ -1,6 +1,12 @@
 # Implementation ledger
 
-## 1.0 stabilization
+## 1.0.0
+
+The local universal package passed archive checks, version, signature and architecture checks for the app, widget and MCP helper. A Swift test run reported 47 tests including the opt-in benchmark skipped by default. The benchmark passed separately. The MCP integration suite covered all four tools, consent, redaction and revocation. Synthetic previews covered narrow dark pt-BR reports, light English reports and an empty pt-BR period. CSV and JSON tests cover subsecond timestamps, quoting, spreadsheet cell escaping, replacing a file and empty output.
+
+The release comparison benchmark used 1,000,000 synthetic sessions across 2,000 days. Five warm runs gave median SQL comparison times of 0.32 ms for the latest day, 0.36 ms for the oldest, 7.49 ms for 30 days and 649 ms for all dates. The reference calculation took 2.18 s for all dates. These are comparison queries, not full dashboard render times.
+
+On macOS 27, the packaged preview and MCP handshake ran under arm64 and x86_64 via Rosetta. One synthetic preview run after three seconds measured 20.2 MB physical footprint in the menu process and 53.1 MB with the dashboard on arm64 (RSS 84.5 and 123.7 MiB). Rosetta measured 26.3 and 61.3 MB, respectively. The preview omits live tracking. Results do not establish steady-state power use, physical Intel compatibility or performance on macOS 14. Developer ID and notarization remain unavailable in public builds. Verify native permissions, VoiceOver and hardware transitions as described below. No existing installation or personal history was used for these checks.
 
 Synthetic tests cover overlapping lock, display sleep and user switching signals, input after wake, a backward clock change and 1,200 foreground changes in two minutes. A checkpoint saved after 60 seconds with 40 seconds idle restored 20 seconds. A normal subsequent switch replaced that checkpoint with the full session. A crash can lose time since the last confirmed input checkpoint. Tracking pauses on a backward clock jump until local time catches up.
 

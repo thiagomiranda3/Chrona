@@ -110,9 +110,10 @@ struct Dashboard: View {
     var range: DateInterval? { period.range(anchor, first, last) }
     var title: String {
         guard let r = range else { return Period.all.title }
-        let start = r.start.formatted(date: .abbreviated, time: .omitted)
+        let style = Date.FormatStyle().locale(uiLocale).day().month(.abbreviated).year()
+        let start = r.start.formatted(style)
         return period == .day
-            ? start : start + " – " + r.end.addingTimeInterval(-1).formatted(date: .abbreviated, time: .omitted)
+            ? start : start + " – " + r.end.addingTimeInterval(-1).formatted(style)
     }
     @State var search = ""
     @State var timelineTarget: DateInterval?
@@ -248,6 +249,9 @@ struct Dashboard: View {
                 .frame(width: 24, height: 26)
         }.buttonStyle(HoverButton(radius: 6))
             .disabled(n == 1 && (range?.end ?? Date()) > Date())
+            .accessibilityLabel(
+                n == 1 ? l("Next period", "Próximo período") : l("Previous period", "Período anterior")
+            )
             .help(n == 1 ? l("Next", "Próximo") : l("Previous", "Anterior"))
     }
     var dateControl: some View {
@@ -312,7 +316,8 @@ struct Dashboard: View {
                     .foregroundStyle(
                         [Period.day, .week, .month, .year].contains(period) ? Color.quiet : Color.sea)
             }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(
-                l("More periods", "Mais períodos"))
+                l("More periods", "Mais períodos")
+            ).accessibilityLabel(l("More periods", "Mais períodos"))
         }.padding(3).background(Color.surface, in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.rule))
     }
@@ -347,6 +352,7 @@ struct Dashboard: View {
                             .foregroundStyle(Color.quiet).frame(width: 28, height: 31)
                     }
                 }.keyboardShortcut("r").buttonStyle(HoverButton()).help(l("Refresh", "Atualizar"))
+                    .accessibilityLabel(l("Refresh", "Atualizar"))
             }
         }.frame(height: 37).padding(.horizontal, 26).padding(.top, compact ? 24 : 36).padding(
             .bottom, compact ? 13 : 20)
@@ -391,6 +397,7 @@ struct Dashboard: View {
             guard !Task.isCancelled else { return }
             bins = result.1
             data = result.0
+            if model.preview { model.signalPreview("dashboard") }
         } catch is CancellationError { return } catch { model.errorMessage = error.localizedDescription }
         loading = false
     }
@@ -425,7 +432,9 @@ struct Dashboard: View {
         case .insights: insights
         case .projects: ProjectView(model: model, data: data)
         case .goals: GoalsView(model: model)
-        case .reports: ReportsView(model: model, data: data, title: title)
+        case .reports:
+            ReportsView(model: model, data: data, title: title + (filter == nil ? "" : " · " + filterLabel))
+                .disabled(loading)
         case .settings: EmptyView()
         }
     }

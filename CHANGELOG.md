@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
+
+- Review filtered usage, focus and time by app before exporting. Save a paginated PDF or stream CSV and JSON with millisecond timestamps without blocking the dashboard.
+- Keep rules, exclusions and preferences when clearing sessions. Validate backup content before replacing data, include workdays and focus settings, and revoke MCP access on restore.
+- Drop stale domain and project results on privacy changes, suppress usage details in protected reminders and wait for fresh input after overlapping sleep and lock events.
+- Limit crash recovery to input-confirmed checkpoints. Handle backward clock changes without double counting.
+- Add accessible control labels, a single dashboard shortcut on the small widget and localized links on the medium widget.
+- Exercise both packaged architectures with synthetic preview data and verify the MCP version and tool list.
 
 - Prevent input during pauses, locks, and excluded periods from being attributed to the next active app. Apply a reduced idle limit immediately when the foreground app stays the same.
 
