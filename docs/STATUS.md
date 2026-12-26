@@ -2,7 +2,20 @@
 
 ## 1.0.0
 
-The local universal package passed archive checks, version, signature and architecture checks for the app, widget and MCP helper. A Swift test run reported 47 tests including the opt-in benchmark skipped by default. The benchmark passed separately. The MCP integration suite covered all four tools, consent, redaction and revocation. Synthetic previews covered narrow dark pt-BR reports, light English reports and an empty pt-BR period. CSV and JSON tests cover subsecond timestamps, quoting, spreadsheet cell escaping, replacing a file and empty output.
+[Published on December 26, 2026](https://github.com/thiagomiranda3/Chrona/releases/tag/v1.0.0) from `9a62c502e2bdc082e217744a362f48da4322d72e` on main. The [tag workflow](https://github.com/thiagomiranda3/Chrona/actions/runs/51944113976) passed both verification and publication. The GitHub latest release endpoint returned v1.0.0 with three assets. Anonymous downloads matched the SHA-256 manifest and GitHub digests. The read-only DMG and ZIP contained identical universal executables for Chrona, its widget and the MCP helper. Both app bundles passed strict ad hoc code signature verification.
+
+| Public asset | SHA-256 |
+| --- | --- |
+| Chrona-1.0.0.dmg | `467e661cc94734360f5a88a09d6b15ee9ed82ab4c8891cecff9d6646b6f8d345` |
+| Chrona-1.0.0.zip | `4babce4aa7cabf8e418377a29d38deb2ddb70fe007e2da200f086602b2deb742` |
+
+The downloaded ZIP passed `scripts/test-runtime.py` on macOS 27.2.1, including synthetic menu and dashboard startup, MCP 1.0.0 initialization and the four-tool listing. After three seconds, the arm64 physical footprint was 20.1 MB for the menu and 52.5 MB for the dashboard. Rosetta measured 27.1 and 61.9 MB. A separate PDFKit check of the report writer with 48 fictional apps verified three readable pages, Portuguese labels and the first and last ranked rows.
+
+For maintenance, review the download-artifact action pin. GitHub reported a Node 20 deprecation warning in the successful publish job. macOS runner capacity can delay main and tag checks independently.
+
+### Pre-release checks
+
+The local universal package passed archive checks, version, signature and architecture checks for the app, widget and MCP helper. The Swift suite passed 46 regular tests. The 47th test, an optional benchmark, passed separately. The MCP integration suite covered all four tools, consent, redaction and revocation. Synthetic previews covered narrow dark pt-BR reports, light English reports and an empty pt-BR period. CSV and JSON tests cover subsecond timestamps, quoting, spreadsheet cell escaping, replacing a file and empty output.
 
 The release comparison benchmark used 1,000,000 synthetic sessions across 2,000 days. Five warm runs gave median SQL comparison times of 0.32 ms for the latest day, 0.36 ms for the oldest, 7.49 ms for 30 days and 649 ms for all dates. The reference calculation took 2.18 s for all dates. These are comparison queries, not full dashboard render times.
 
