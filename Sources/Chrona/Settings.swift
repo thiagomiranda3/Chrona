@@ -39,7 +39,8 @@ struct SettingsView: View {
                 Text(l("Integrations", "Integrações")).tag(3)
                 Text(l("Data", "Dados")).tag(4)
                 Text(l("Review", "Revisão")).tag(5)
-            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 600).padding(.bottom, 6)
+                Text(l("Storage", "Arquivos")).tag(6)
+            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 740).padding(.bottom, 6)
             Form {
                 if tab == 0 {
                     Section(l("Appearance", "Aparência")) {
@@ -206,6 +207,12 @@ struct SettingsView: View {
                         ).font(.caption)
                     }
                 }
+                if tab == 6 {
+                    VaultView(model: model)
+                    ForEach(StorageJob.allCases, id: \.self) { job in
+                        JobView(job: job, model: model, controller: model.storage)
+                    }
+                }
                 if tab == 4 {
                     Section(l("Data", "Dados")) {
                         Picker(l("Keep history", "Manter histórico"), selection: $retention) {
@@ -243,6 +250,15 @@ struct SettingsView: View {
                         destination: URL(string: "https://github.com/thiagomiranda3/Chrona/releases")!)
                 }
             }.formStyle(.grouped).scrollContentBackground(.hidden)
+        }
+        .onAppear {
+            #if DEBUG
+                if model.preview, let raw = ProcessInfo.processInfo.environment["CHRONA_SETTINGS"],
+                    let selected = Int(raw)
+                {
+                    tab = selected
+                }
+            #endif
         }
         .confirmationDialog(
             clearing

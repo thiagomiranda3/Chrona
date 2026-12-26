@@ -279,7 +279,7 @@ public enum HistoryError: LocalizedError {
 }
 
 public enum Backup {
-    private static let magic = Data("ChronaBackup1".utf8)
+    static let magic = Data("ChronaBackup1".utf8)
     private static func key(_ password: String, _ salt: Data) throws -> SymmetricKey {
         let bytes = Array(password.utf8CString)
         var key = [UInt8](repeating: 0, count: 32)

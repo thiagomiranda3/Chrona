@@ -22,6 +22,7 @@ let ownID = "io.github.thiagomiranda3.Chrona"
 final class Monitor: NSObject, ObservableObject {
     static let shared = Monitor()
     let shortcut = PauseShortcut()
+    let storage = StorageController()
     let store: Store
     private var tracker = Tracker()
     private var timer: Timer?
@@ -239,6 +240,7 @@ final class Monitor: NSObject, ObservableObject {
     func replaceHistory(with archive: Archive?) async {
         guard !changingHistory else { return }
         changingHistory = true
+        storage.suspend()
         stop("restore")
         defer {
             changingHistory = false
@@ -260,6 +262,7 @@ final class Monitor: NSObject, ObservableObject {
         guard !preview, !changingHistory else { return }
         let now = Date()
         if gate.isBlocked {
+            storage.suspend()
             stop("locked")
             status = l("Locked", "Bloqueado")
             return
@@ -314,6 +317,7 @@ final class Monitor: NSObject, ObservableObject {
         {
             if closed != nil || oldStatus != status || now.timeIntervalSince(lastNotice) >= 60 { refreshToday() }
         }
+        storage.tick(now, db: store)
         if now.timeIntervalSince(lastPrune) >= 86400 {
             checkForUpdates()
             lastPrune = now

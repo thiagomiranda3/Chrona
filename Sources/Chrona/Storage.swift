@@ -1,0 +1,334 @@
+import ChronaCore
+import Security
+import SwiftUI
+
+enum StorageJob: String, CaseIterable {
+    case backup, sync
+    var label: String {
+        self == .backup
+            ? l("Daily encrypted backup", "Backup diário criptografado")
+            : l("Sync between Macs", "Sincronização entre Macs")
+    }
+    var path: String { rawValue + ".folder" }
+    var last: String { rawValue + ".last" }
+    var interval: Double { self == .backup ? 86400 : 1800 }
+    private var query: [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: ownID + ".storage",
+            kSecAttrAccount as String: rawValue, kSecAttrSynchronizable as String: false,
+        ]
+    }
+    func removeSecret() throws {
+        let code = SecItemDelete(query as CFDictionary)
+        if code != errSecSuccess && code != errSecItemNotFound {
+            throw NSError(domain: NSOSStatusErrorDomain, code: Int(code))
+        }
+    }
+    func save(_ password: String) throws {
+        var fields = query
+        fields[kSecValueData as String] = Data(password.utf8)
+        fields[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        let code = SecItemAdd(fields as CFDictionary, nil)
+        guard code == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(code)) }
+    }
+    func read() throws -> String {
+        var fields = query
+        fields[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        let code = SecItemCopyMatching(fields as CFDictionary, &result)
+        guard code == errSecSuccess, let bytes = result as? Data,
+            let password = String(data: bytes, encoding: .utf8)
+        else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(code)) }
+        return password
+    }
+}
+
+@MainActor final class StorageController: ObservableObject {
+    @Published var summary: DeviceSummary?
+    @Published var state: [StorageJob: String] = [:]
+    @Published var busy = Set<StorageJob>()
+    private var tasks: [StorageJob: Task<Void, Never>] = [:]
+    private var due: [StorageJob: Date] = [:]
+    private let preferences = UserDefaults.standard
+    func folder(_ job: StorageJob) -> URL? { preferences.url(forKey: job.path) }
+    func last(_ job: StorageJob) -> Date? { preferences.object(forKey: job.last) as? Date }
+    var device: UUID {
+        if let id = UUID(uuidString: preferences.string(forKey: "deviceUUID") ?? "") { return id }
+        let id = UUID()
+        preferences.set(id.uuidString, forKey: "deviceUUID")
+        return id
+    }
+    func configure(_ job: StorageJob, folder: URL, secret: String, db: Store) throws {
+        guard secret.count >= 12 else { throw ProtectionError.shortPassword }
+        try job.removeSecret()
+        try job.save(secret)
+        preferences.set(folder, forKey: job.path)
+        run(job, db: db)
+    }
+    func disable(_ job: StorageJob) throws {
+        tasks[job]?.cancel()
+        preferences.removeObject(forKey: job.path)
+        preferences.removeObject(forKey: job.last)
+        due[job] = nil
+        state[job] = nil
+        if job == .sync { summary = nil }
+        try job.removeSecret()
+    }
+    func suspend() {
+        for task in tasks.values { task.cancel() }
+        summary = nil
+    }
+    func tick(_ now: Date, db: Store) {
+        for job in StorageJob.allCases where !busy.contains(job) && now >= due[job, default: .distantPast] {
+            due[job] = now.addingTimeInterval(120)
+            guard folder(job) != nil else { continue }
+            let next = (last(job) ?? .distantPast).addingTimeInterval(job.interval)
+            if next <= now { run(job, db: db) } else { due[job] = next }
+        }
+    }
+    func run(_ job: StorageJob, db: Store) {
+        guard let url = folder(job), !busy.contains(job) else { return }
+        let id = device
+        busy.insert(job)
+        state[job] = nil
+        let work = Task.detached(priority: .utility) { () throws -> DeviceSummary? in
+            let password = try job.read()
+            try Task.checkCancellation()
+            if job == .backup {
+                let file = url.appending(
+                    path: "Chrona-" + Date().formatted(.iso8601).replacingOccurrences(of: ":", with: "-") + "-"
+                        + UUID().uuidString.prefix(6) + ".chrona")
+                try Backup.writeVerified(db.history(), to: file, password: password)
+                return nil
+            }
+            let now = Date()
+            let interval = DateInterval(
+                start: Calendar.current.date(byAdding: .day, value: -30, to: now)!, end: now)
+            return try PrivateSync.share(
+                db.history(interval), folder: url, device: id, password: password, range: interval)
+        }
+        tasks[job] = Task {
+            defer {
+                tasks[job] = nil
+                busy.remove(job)
+            }
+            do {
+                let result = try await withTaskCancellationHandler {
+                    try await work.value
+                } onCancel: {
+                    work.cancel()
+                }
+                guard !Task.isCancelled, self.folder(job) == url else { return }
+                if let result { summary = result }
+                preferences.set(Date(), forKey: job.last)
+                due[job] = Date().addingTimeInterval(job.interval)
+            } catch {
+                guard !Task.isCancelled else { return }
+                state[job] = error.localizedDescription
+                due[job] = Date().addingTimeInterval(1800)
+            }
+        }
+    }
+}
+struct JobView: View {
+    let job: StorageJob
+    @ObservedObject var model: Monitor
+    @ObservedObject var controller: StorageController
+    @State private var password = ""
+    @State private var confirmation = ""
+    var body: some View {
+        Section(job.label) {
+            if job == .sync {
+                Text(
+                    l(
+                        "Choose the same shared folder and password on each Mac. Every 30 minutes, sync 30 days of app names, IDs and times. No projects or domains. Disabling leaves existing files in the folder.",
+                        "Selecione a mesma pasta compartilhada e senha em cada Mac. A cada 30 minutos sincroniza 30 dias de nomes, IDs e horários dos apps. Projetos e domínios ficam de fora. Desativar mantém os arquivos existentes na pasta."
+                    )
+                ).font(.caption)
+            } else {
+                Text(
+                    l(
+                        "One encrypted copy of active history every 24 hours while tracking. Keep your password for Restore in Data. Older files remain until you remove them.",
+                        "Uma cópia criptografada do histórico ativo a cada 24 horas durante o monitoramento. Guarde a senha para restaurar em Dados. As cópias anteriores permanecem até você removê-las."
+                    )
+                ).font(.caption)
+            }
+            if let folder = controller.folder(job) {
+                HStack {
+                    Button(folder.lastPathComponent) { NSWorkspace.shared.open(folder) }
+                    Spacer()
+                    if controller.busy.contains(job) { ProgressView().controlSize(.small) }
+                    Button(l("Run now", "Executar agora")) { controller.run(job, db: model.store) }.disabled(
+                        controller.busy.contains(job))
+                    Button(l("Disable", "Desativar")) { model.attempt { try controller.disable(job) } }
+                }
+                if let date = controller.last(job) {
+                    LabeledContent(l("Last success", "Último sucesso"), value: date.formatted())
+                }
+            } else {
+                SecureField(l("Password · 12+ characters", "Senha · 12 ou mais caracteres"), text: $password)
+                SecureField(l("Confirm password", "Confirmar senha"), text: $confirmation)
+                Button(
+                    l("Choose folder and save password in Keychain…", "Escolher pasta e salvar senha nas Chaves…")
+                ) {
+                    let panel = NSOpenPanel()
+                    panel.canChooseDirectories = true
+                    panel.canChooseFiles = false
+                    guard panel.runModal() == .OK, let url = panel.url else { return }
+                    model.attempt { try controller.configure(job, folder: url, secret: password, db: model.store) }
+                    password = ""
+                    confirmation = ""
+                }.disabled(password.count < 12 || password != confirmation || controller.busy.contains(job))
+            }
+            if let problem = controller.state[job] { Text(problem).foregroundStyle(.red) }
+            if job == .sync, let data = controller.summary {
+                LabeledContent(l("30 days · all Macs", "30 dias · todos os Macs"), value: data.total.elapsed)
+                LabeledContent(
+                    l("Simultaneous time removed", "Tempo simultâneo descontado"), value: data.overlap.elapsed)
+                Text(
+                    l(
+                        "Local activity takes priority. Other devices are read-only and stay outside MCP.",
+                        "Atividade local tem prioridade. Outros dispositivos são somente leitura e ficam fora do MCP."
+                    )
+                ).font(.caption)
+                ForEach(data.devices) { d in
+                    LabeledContent(
+                        (d.id == controller.device.uuidString
+                            ? l("This Mac", "Este Mac") : "Mac " + d.id.prefix(6)) + " · " + d.updated.formatted(),
+                        value: d.total.elapsed)
+                }
+                if data.unreadable > 0 {
+                    Text(l("Unreadable files · ", "Arquivos ilegíveis · ") + String(data.unreadable))
+                        .foregroundStyle(.orange)
+                }
+                ForEach(ranking(data.top).prefix(8), id: \.key) { row in
+                    HStack {
+                        Text(data.names[row.key] ?? row.key).lineLimit(1)
+                        Spacer()
+                        Track(ratio: row.value / max(data.total, 1), color: .sea).frame(width: 110)
+                        Text(row.value.elapsed).monospacedDigit()
+                    }
+                }
+            }
+        }.disabled(model.preview)
+    }
+}
+struct VaultView: View {
+    @ObservedObject var model: Monitor
+    @State private var password = ""
+    @State private var repeatPassword = ""
+    @State private var cutoff = Calendar.current.startOfDay(for: Date())
+    @State private var busy = false
+    @State private var moving = false
+    @State private var importing = false
+    @State private var inspected: URL?
+    @State private var preview: Report?
+    @State private var notice = ""
+    enum Operation { case seal, inspect, restore }
+    func run(_ operation: Operation, _ file: URL) {
+        let secret = password
+        let db = model.store
+        let date = Calendar.current.startOfDay(for: cutoff)
+        let active = model.active?.id
+        password = ""
+        repeatPassword = ""
+        preview = nil
+        inspected = nil
+        notice = ""
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                let result = try await Task.detached(priority: .utility) { () throws -> (Int, Report?) in
+                    switch operation {
+                    case .seal:
+                        return (try db.seal(before: date, to: file, password: secret, excluding: active), nil)
+                    case .inspect: return (0, Report(try Backup.openEncrypted(file, password: secret)))
+                    case .restore: return (try db.unseal(file, password: secret), nil)
+                    }
+                }.value
+                if let report = result.1 {
+                    preview = report
+                    inspected = file
+                } else {
+                    notice = l("Sessions moved · ", "Sessões movidas · ") + String(result.0)
+                    model.revision += 1
+                    model.refreshToday()
+                    if operation == .seal { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+                }
+            } catch { notice = error.localizedDescription }
+        }
+    }
+    var body: some View {
+        Section("Privacy Vault") {
+            Text(
+                l(
+                    "Move completed sessions into a separate encrypted file. Keep a safe copy and remember the password. Active history, app rules and existing backups remain separate.",
+                    "Mova sessões concluídas para um arquivo criptografado separado. Guarde uma cópia e lembre a senha. Histórico ativo, regras de apps e backups existentes ficam separados."
+                )
+            ).font(.caption)
+            SecureField(l("Vault password", "Senha do cofre"), text: $password)
+            if let report = preview {
+                LabeledContent(
+                    l("Locked archive · sessions", "Arquivo protegido · sessões"),
+                    value: String(report.sessions.count))
+                LabeledContent(l("Duration", "Duração"), value: report.total.elapsed)
+                HStack {
+                    Button(l("Lock", "Bloquear")) {
+                        preview = nil
+                        inspected = nil
+                        password = ""
+                    }
+                    Button(l("Restore missing sessions…", "Restaurar sessões ausentes…")) { importing = true }
+                        .disabled(password.isEmpty)
+                }
+                Text(
+                    l(
+                        "Reenter the password to restore. Overlaps cancel the entire import.",
+                        "Digite a senha novamente para restaurar. Sobreposições cancelam a importação inteira.")
+                ).font(.caption)
+            } else {
+                Button(l("Inspect encrypted file…", "Inspecionar arquivo criptografado…")) {
+                    let panel = NSOpenPanel()
+                    if panel.runModal() == .OK, let file = panel.url { run(.inspect, file) }
+                }.disabled(password.isEmpty)
+                DatePicker(
+                    l("Seal sessions ending before", "Proteger sessões encerradas antes de"), selection: $cutoff,
+                    in: ...Date(), displayedComponents: .date)
+                SecureField(l("Repeat password to seal", "Repita a senha para proteger"), text: $repeatPassword)
+                Button(l("Move to vault…", "Mover para o cofre…")) { moving = true }.disabled(
+                    password.count < 12 || password != repeatPassword)
+                Text(
+                    l(
+                        "Use at least 12 characters. The vault password is never saved.",
+                        "Use 12 ou mais caracteres. A senha do cofre nunca é salva.")
+                ).font(.caption)
+            }
+            if busy { ProgressView().controlSize(.small) }
+            if !notice.isEmpty { Text(notice) }
+        }.disabled(busy || model.preview)
+            .confirmationDialog(
+                l(
+                    "Remove these sessions from active history after verifying the file?",
+                    "Remover essas sessões do histórico ativo após verificar o arquivo?"), isPresented: $moving,
+                titleVisibility: .visible
+            ) {
+                Button(l("Choose vault destination…", "Escolher destino do cofre…"), role: .destructive) {
+                    let panel = NSOpenPanel()
+                    panel.canChooseDirectories = true
+                    panel.canChooseFiles = false
+                    if panel.runModal() == .OK, let folder = panel.url {
+                        run(.seal, folder.appending(path: "Chrona-" + UUID().uuidString + ".chronavault"))
+                    }
+                }
+            }
+            .confirmationDialog(
+                l(
+                    "Add sessions back to unencrypted history?",
+                    "Devolver as sessões ao histórico sem criptografia?"), isPresented: $importing,
+                titleVisibility: .visible
+            ) {
+                Button(l("Restore", "Restaurar")) { if let file = inspected { run(.restore, file) } }
+            }
+    }
+}

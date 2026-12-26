@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 1.5 and 2.0 data controls
+
+Added encrypted daily backup jobs, Privacy Vault for completed intervals, and an opt-in encrypted 30-day shared folder with separate files per Mac. Storage shows a combined ranking with simultaneous time removed. See STORAGE.md for privacy boundaries. Tested verified archive movement, failed restore rollback, repeated imports, overlapping devices, empty replacement, invalid remote files and redaction using temporary stores. All 62 registered tests passed or skipped the opt-in benchmark. Reviewed synthetic narrow Portuguese Integrations, Review and Storage screens. Real Keychain and cloud accounts remain untouched.
+
 ## 1.4 tracking and review
 
 Added opt-in front-process playback and possible call heuristics via Core Audio on 14.2+, a bounded default reading allowance with per-app rules taking priority, low-power sampling, IDE document folder mapping and a 30-day review list linking to the interval editor. Added the optional encrypted native browser relay. See BROWSERS.md for consent and distribution limits. The arm64 bundle includes the Safari extension. Swift tests (60 registered) and smoke checks passed, including synthetic private-tab, framing, focus, expiry and workspace cases. Live browser delivery, actual calls, helper-process media and screen reader testing still require hardware checks.

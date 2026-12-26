@@ -844,3 +844,57 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     #expect(throws: HistoryError.self) { try read("example.org", after: stamp) }
     #expect(throws: HistoryError.self) { try read("example.org", now: time(10)) }
 }
+
+@Test func vaultIsVerifiedBeforeRemovalAndConflictsRollBack() throws {
+    try database { db, url in
+        let secret = UUID().uuidString
+        let file = url.appendingPathExtension("chronavault")
+        let one = Session("a", start, time(20), domain: "secret.example")
+        let two = Session("b", time(30), time(80))
+        try db.save(one)
+        try db.save(two)
+        #expect(throws: ProtectionError.self) { try db.seal(before: time(90), to: file, password: "short") }
+        #expect(try db.history().sessions.count == 2)
+        #expect(try db.seal(before: time(90), to: file, password: secret) == 2)
+        #expect(try db.history().sessions.isEmpty)
+        #expect(try Data(contentsOf: file).range(of: Data("secret.example".utf8)) == nil)
+        #expect(throws: (any Error).self) { try db.unseal(file, password: "wrong") }
+        let overlap = Session("a", time(40), time(50))
+        try db.save(overlap)
+        #expect(throws: ProtectionError.self) { try db.unseal(file, password: secret) }
+        #expect(try db.history().sessions == [overlap])
+        try db.clearHistory()
+        #expect(try db.unseal(file, password: secret) == 2)
+        #expect(try db.unseal(file, password: secret) == 0)
+        #expect(throws: (any Error).self) { try db.seal(before: time(90), to: file, password: secret) }
+        #expect(try db.history().sessions == [one, two])
+    }
+}
+@Test func syncRedactsAndCountsSimultaneousActivityOnce() throws {
+    try database { db, url in
+        let folder = url.deletingLastPathComponent()
+        let key = UUID().uuidString
+        let range = DateInterval(start: start, end: time(200))
+        let one = UUID()
+        let two = UUID()
+        let first = Archive(
+            apps: apps, sessions: [Session("a", start, time(90), project: "private", domain: "example.org")])
+        let second = Archive(apps: apps, sessions: [Session("b", time(60), time(120))])
+        _ = try PrivateSync.share(first, folder: folder, device: one, password: key, range: range)
+        let saved = try Backup.openEncrypted(folder.appending(path: one.uuidString + ".chronasync"), password: key)
+        #expect(saved.sessions.first?.domain == "")
+        #expect(saved.sessions.first?.project == "")
+        #expect(saved.apps.count == 1)
+        try JSONEncoder().encode(first).write(to: folder.appending(path: UUID().uuidString + ".chronasync"))
+        let combined = try PrivateSync.share(second, folder: folder, device: two, password: key, range: range)
+        #expect(combined.devices.count == 2)
+        #expect(combined.unreadable == 1)
+        #expect(combined.overlap == 30)
+        #expect(combined.top == ["a": 60, "b": 60])
+        #expect(combined.total == 120)
+        let after = try PrivateSync.share(
+            Archive(apps: [], sessions: []), folder: folder, device: one, password: key, range: range)
+        #expect(after.total == 60)
+        #expect(try db.history().sessions.isEmpty)
+    }
+}
