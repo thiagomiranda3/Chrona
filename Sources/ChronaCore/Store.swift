@@ -121,6 +121,7 @@ public final class Store: Sendable {
                 guard ms > 0, let category = categories[id] else { continue }
                 let duration = Double(ms) / 1000
                 result.total += duration
+                result.apps[id, default: 0] += duration
                 result.categories[category, default: 0] += duration
             }
             return result

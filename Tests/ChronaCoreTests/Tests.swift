@@ -174,6 +174,7 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     let span = DateInterval(start: time(-3), end: time(538))
     let full = Report(archive, in: span)
     let comparison = Report.comparison(archive, in: span)
+    #expect(comparison.apps == full.apps)
     #expect(comparison.categories == full.categories)
     #expect(comparison.total == full.total)
     #expect(comparison.sessions.isEmpty)
@@ -293,6 +294,8 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
         let summary = try store.comparison(in: range)
         #expect(summary.total == full.total)
         #expect(summary.categories == full.categories)
+        #expect(summary.apps == full.apps)
+        #expect(try store.comparison(in: range, filter: .tag("Music")).apps == ["a": 5.875])
         #expect(summary.sessions.isEmpty)
         #expect(try store.comparison(in: range, filter: .app("b")).total == 891)
         #expect(try store.comparison(in: range, filter: .category("Music")).total == 891)
@@ -693,4 +696,40 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     #expect(view.index(at: time(9999)) == nil)
     #expect(view.index(at: time(10000)) == 5000)
     #expect(view.total == 10000)
+}
+
+@Test func inProgressComparisonsRespectBoundariesAndDaylightSaving() throws {
+    let cal = calendar("America/New_York")
+    let midnight = try #require(cal.date(from: DateComponents(year: 2024, month: 3, day: 10)))
+    let spring = try #require(cal.dateInterval(of: .day, for: midnight))
+    let before = try #require(cal.dateInterval(of: .day, for: midnight.addingTimeInterval(-1)))
+    let noon = try #require(cal.date(from: DateComponents(year: 2024, month: 3, day: 10, hour: 12)))
+    let matching = try #require(spring.matchingElapsedTime(in: before, asOf: noon))
+    #expect(matching.duration == 11 * 3600)
+    #expect(matching.start == before.start)
+    #expect(spring.matchingElapsedTime(in: before, asOf: spring.end) == nil)
+    #expect(spring.matchingElapsedTime(in: before, asOf: spring.start) == nil)
+    #expect(spring.matchingElapsedTime(in: spring, asOf: noon) == nil)
+    let march = try #require(cal.dateInterval(of: .month, for: noon))
+    let feb = try #require(cal.dateInterval(of: .month, for: march.start.addingTimeInterval(-1)))
+    #expect(march.matchingElapsedTime(in: feb, asOf: march.end.addingTimeInterval(-100)) == nil)
+}
+
+@Test func appChangesRankAbsoluteMovementAndIncludeDisappearingApps() {
+    var before = Report(Archive(apps: [], sessions: []))
+    before.apps = ["steady": 800, "lost": 120, "down": 80]
+    var now = Report(Archive(apps: [], sessions: []))
+    now.apps = ["steady": 805, "new": 120, "down": 60]
+    let rows = now.changes(since: before, byApp: true)
+    #expect(rows.map(\.id) == ["lost", "new", "down", "steady"])
+    #expect(rows[0].relativeChange == -1)
+    #expect(rows[1].relativeChange == nil)
+    #expect(rows[2].relativeChange == -0.25)
+}
+
+@Test func appDeltaMatchesVisibleSecondsDespiteFractionalEdges() {
+    let delta = CategoryChange(id: "app", baseline: 406.950, current: 1486.002)
+    #expect(delta.displayedDelta == 1080)
+    let reverse = CategoryChange(id: "app", baseline: 1486.002, current: 406.950)
+    #expect(reverse.displayedDelta == -1080)
 }

@@ -1,5 +1,11 @@
 # Implementation ledger
 
+## After 1.1.0
+
+Period comparison now matches elapsed seconds by default for an ongoing period when the prior period is long enough. Both cards show their cutoffs. Users can switch to the full prior period, choose a custom start or rank the absolute changes by app. Comparison aggregates contain app totals without retaining sessions. The baseline still uses one SQL aggregate per app.
+
+Verified partial and complete comparisons, the app selector, and switching to the current week using fictional data. Narrow English and Brazilian Portuguese layouts were reviewed. The local build, 52 regular tests and four-tool MCP smoke suite passed. The optional one-million-session comparison benchmark passed separately. Median aggregate times were 0.35 ms for both the newest and oldest day, 7.50 ms for 30 days and 652 ms for all 2,000 days across five warm runs.
+
 ## 1.1.0
 
 Timeline now draws up to six lanes, including a combined lane when more than six apps were used. Hover lookup uses binary search on the visible sessions. The map is prepared on demand off the main thread, with cancellation. Duration totals and hit testing use the original clipped rows even when adjacent marks merge below drawing resolution. Tests exercise 10,000 short sessions, boundaries, gaps, reversed drags, zoom limits, deterministic ranks and the combined lane. The menu ranking opens a specific profile and the chart passes the selected time to Timeline.

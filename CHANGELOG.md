@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Compare an ongoing day, week, month or year against the same elapsed time in the previous period. Switch back to the full period at any time.
+- Switch between category percentages and the largest per-app time changes. See apps that appeared or disappeared in the selected period.
+
 ## 1.1.0
 
 - See when each app was in front on an interactive timeline with per-app totals. Inspect exact sessions with the pointer or keyboard, drag to zoom and reset to the full period.

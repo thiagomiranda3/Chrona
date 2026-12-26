@@ -281,6 +281,7 @@ extension Report {
             guard length > 0 else { continue }
             value.total += length
             value.categories[key, default: 0] += length
+            value.apps[row.app, default: 0] += length
         }
         return value
     }
@@ -290,19 +291,37 @@ public struct CategoryChange: Identifiable, Sendable {
     public let id: String
     public let baseline: Double
     public let current: Double
+    /// Use the same precision for all three displayed numbers in a comparison row.
+    public var displayedDelta: Double { current.rounded(.down) - baseline.rounded(.down) }
     public var relativeChange: Double? { baseline > 0 ? (current - baseline) / baseline : nil }
     public var maximum: Double { max(baseline, current) }
 }
 
 extension Report {
-    /// Include categories that disappeared, and keep the scale stable when swapping periods.
-    public func changes(since baseline: Report) -> [CategoryChange] {
-        Set(categories.keys).union(baseline.categories.keys).map { key in
-            CategoryChange(
-                id: key, baseline: baseline.categories[key, default: 0], current: categories[key, default: 0])
-        }.sorted {
-            $0.maximum == $1.maximum ? $0.id < $1.id : $0.maximum > $1.maximum
+    /// Include apps and categories present on either side. Use a stable order for ties.
+    public func changes(since baseline: Report, byApp: Bool = false) -> [CategoryChange] {
+        let before = byApp ? baseline.apps : baseline.categories
+        let after = byApp ? apps : categories
+        return Set(after.keys).union(before.keys).map { key in
+            CategoryChange(id: key, baseline: before[key, default: 0], current: after[key, default: 0])
+        }.sorted { a, b in
+            if byApp {
+                let movementA = abs(a.current - a.baseline)
+                let movementB = abs(b.current - b.baseline)
+                if movementA != movementB { return movementA > movementB }
+            }
+            return a.maximum == b.maximum ? a.id < b.id : a.maximum > b.maximum
         }
+    }
+}
+
+extension DateInterval {
+    /// Compare the same elapsed duration, even on 23- or 25-hour days.
+    /// A shorter prior month must never spill into the current one.
+    public func matchingElapsedTime(in previous: DateInterval, asOf now: Date) -> DateInterval? {
+        let length = now.timeIntervalSince(start)
+        guard length > 0, now < end, length < previous.duration, previous.end <= start else { return nil }
+        return DateInterval(start: previous.start, duration: length)
     }
 }
 

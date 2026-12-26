@@ -106,6 +106,10 @@ struct Dashboard: View {
     @State var loading = false
     @State var compareDate = Date()
     @State var customCompare = false
+    @State var matchElapsed = true
+    @State var compareApps = false
+    @State var showAllChanges = false
+    @State var reportDate = Date()
     @State var compact = false
     var range: DateInterval? { period.range(anchor, first, last) }
     var title: String {
@@ -389,6 +393,7 @@ struct Dashboard: View {
         let days = model.workdays
         let minutes = model.focus
         let singleDay = period == .day
+        let snapshot = Date()
         do {
             let work = Task.detached(priority: .userInitiated) {
                 try Task.checkCancellation()
@@ -414,6 +419,7 @@ struct Dashboard: View {
             guard !Task.isCancelled else { return }
             bins = result.1
             data = result.0
+            reportDate = snapshot
             loadedRevision &+= 1
             if model.preview { model.signalPreview("dashboard") }
         } catch is CancellationError { return } catch { model.errorMessage = error.localizedDescription }

@@ -363,7 +363,7 @@ extension Dashboard {
         let filter: UsageFilter?
         let revision: Int
     }
-    private var comparisonRequest: ComparisonRequest? {
+    private var previousRange: DateInterval? {
         guard model.unlocked, let current = range else { return nil }
         let cal = Calendar.current
         let baseline: DateInterval?
@@ -378,8 +378,16 @@ extension Dashboard {
             guard let start, let end = cal.date(byAdding: .day, value: days, to: start) else { return nil }
             baseline = DateInterval(start: start, end: end)
         }
-        guard let baseline else { return nil }
-        return ComparisonRequest(interval: baseline, filter: filter, revision: model.revision)
+        return baseline
+    }
+
+    private var elapsedBaseline: DateInterval? {
+        guard !customCompare, let range, let previousRange else { return nil }
+        return range.matchingElapsedTime(in: previousRange, asOf: reportDate)
+    }
+    private var comparisonRequest: ComparisonRequest? {
+        guard let interval = (matchElapsed ? elapsedBaseline : nil) ?? previousRange else { return nil }
+        return ComparisonRequest(interval: interval, filter: filter, revision: model.revision)
     }
 
     private func loadComparison() async {
@@ -405,6 +413,97 @@ extension Dashboard {
         }
     }
 
+    private func comparisonCard(_ interval: DateInterval, current: Bool, partial: Bool) -> some View {
+        let total = current ? data.total : prior.total
+        let date = comparisonDate(interval)
+        return VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 7) {
+                Circle().fill(current ? Color.sea : Color.quiet).frame(width: 8, height: 8)
+                Text(date).lineLimit(1).minimumScaleFactor(0.78)
+            }.foregroundStyle(Color.quiet)
+            HStack(alignment: .lastTextBaseline) {
+                Text(total.elapsed).font(.system(size: 23, weight: .semibold, design: .rounded)).monospacedDigit()
+                if partial {
+                    Spacer(minLength: 4)
+                    Text(l("Until ", "Até ") + interval.end.formatted(.dateTime.locale(uiLocale).hour().minute()))
+                        .font(.callout).foregroundStyle(Color.quiet)
+                }
+            }.lineLimit(1).minimumScaleFactor(0.78)
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
+            .background(current ? Color.sea.opacity(0.09) : Color.control, in: RoundedRectangle(cornerRadius: 10))
+            .accessibilityElement(children: .combine)
+    }
+
+    private func comparisonTime(_ duration: Double) -> String {
+        guard compareApps, duration >= 3600 else { return duration.elapsed }
+        let seconds = Int(duration)
+        return String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+    }
+
+    private func comparisonRow(_ item: CategoryChange, scale: Double) -> some View {
+        HStack(spacing: 12) {
+            Group {
+                if compareApps { AppBadge(id: item.id, model: model) } else { Text(categoryName(item.id)) }
+            }.lineLimit(1).frame(width: 136, alignment: .leading)
+            VStack(spacing: 4) {
+                Track(ratio: item.baseline / scale, color: .quiet)
+                Track(ratio: item.current / scale, color: .sea)
+            }.accessibilityHidden(true)
+            Text(comparisonTime(item.baseline)).foregroundStyle(Color.quiet).frame(width: 78, alignment: .trailing)
+            Image(systemName: "arrow.right").font(.caption).foregroundStyle(Color.quiet)
+            Text(comparisonTime(item.current)).fontWeight(.medium).frame(width: 78, alignment: .leading)
+            Group {
+                if prior.total == 0 || data.total == 0 {
+                    Text("—")
+                } else if compareApps {
+                    let delta = item.displayedDelta
+                    Text((delta == 0 ? "" : delta < 0 ? "−" : "+") + comparisonTime(abs(delta)))
+                } else if let change = item.relativeChange {
+                    Text(
+                        change.formatted(
+                            .percent.precision(.fractionLength(0...1)).sign(
+                                strategy: .always(includingZero: false)
+                            ).locale(uiLocale)))
+                } else {
+                    Text(l("New", "Nova"))
+                }
+            }.foregroundStyle(Color.sea).frame(width: 86, alignment: .trailing)
+        }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+            .accessibilityElement(children: .combine)
+    }
+
+    private var comparisonRows: some View {
+        let changes = data.changes(since: prior, byApp: compareApps)
+        let scale = max(1, changes.map(\.maximum).max() ?? 1)
+        let limit = showAllChanges ? changes.count : 6
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text(
+                    compareApps
+                        ? l("Largest time changes", "Maiores variações de tempo")
+                        : l("Time by category", "Tempo por categoria")
+                )
+                .font(.headline)
+                Spacer()
+                Picker(l("Compare by", "Comparar por"), selection: $compareApps) {
+                    Text(Page.categories.title).tag(false)
+                    Text("Apps").tag(true)
+                }.labelsHidden().pickerStyle(.segmented).frame(width: 198)
+            }
+            ForEach(changes.prefix(limit)) { item in
+                comparisonRow(item, scale: scale)
+            }
+            if changes.count > 6 {
+                Button(
+                    showAllChanges
+                        ? l("Show less", "Mostrar menos") : l("Show all", "Mostrar tudo") + " (\(changes.count))"
+                ) {
+                    showAllChanges.toggle()
+                }.buttonStyle(.plain).foregroundStyle(Color.sea)
+            }
+        }.onChange(of: compareApps) { showAllChanges = false }
+    }
+
     var comparison: some View {
         panel(l("Period comparison", "Comparar períodos")) {
             if let range {
@@ -417,61 +516,30 @@ extension Dashboard {
                         ).labelsHidden()
                     }
                     Spacer()
-                    if range.end > .now && range.start <= .now {
+                    if elapsedBaseline != nil {
+                        Toggle(l("Equal elapsed time", "Mesmo tempo decorrido"), isOn: $matchElapsed)
+                    } else if range.end > reportDate && range.start <= reportDate {
                         Label(l("Period in progress", "Período em andamento"), systemImage: "clock")
                             .foregroundStyle(Color.quiet)
                     }
-                }
-                if let baselineRange {
+                }.toggleStyle(.switch).controlSize(.small)
+                if let baselineRange, baselineRange == comparisonRequest?.interval, !loading {
+                    let partial = range.start < reportDate && reportDate < range.end
+                    let current = partial ? DateInterval(start: range.start, end: reportDate) : range
                     HStack(spacing: 14) {
-                        ForEach([false, true], id: \.self) { current in
-                            VStack(alignment: .leading, spacing: 5) {
-                                HStack {
-                                    Circle().fill(current ? Color.sea : Color.quiet).frame(width: 8, height: 8)
-                                    Text(comparisonDate(current ? range : baselineRange)).foregroundStyle(
-                                        Color.quiet)
-                                }
-                                Text((current ? data.total : prior.total).elapsed)
-                                    .font(.system(size: 23, weight: .semibold, design: .rounded))
-                            }.frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(13).background(Color.control, in: RoundedRectangle(cornerRadius: 10))
-                                .accessibilityElement(children: .combine)
-                        }
+                        comparisonCard(
+                            baselineRange, current: false, partial: matchElapsed && elapsedBaseline != nil)
+                        comparisonCard(current, current: true, partial: partial)
                     }
-                    let changes = data.changes(since: prior)
                     if prior.total == 0 || data.total == 0 {
                         Text(
                             l("No activity recorded for ", "Sem atividade registrada em ")
-                                + comparisonDate(prior.total == 0 ? baselineRange : range)
-                        )
-                        .foregroundStyle(Color.quiet)
+                                + comparisonDate(prior.total == 0 ? baselineRange : current)
+                        ).foregroundStyle(Color.quiet)
                     }
-                    ForEach(changes) { item in
-                        HStack(spacing: 12) {
-                            Text(categoryName(item.id)).lineLimit(1).frame(width: 132, alignment: .leading)
-                            let scale = max(1, changes.first?.maximum ?? 1)
-                            VStack(spacing: 4) {
-                                Track(ratio: item.baseline / scale, color: .quiet)
-                                Track(ratio: item.current / scale, color: .sea)
-                            }.accessibilityHidden(true)
-                            Text(item.baseline.elapsed).foregroundStyle(Color.quiet).frame(
-                                width: 78, alignment: .trailing)
-                            Image(systemName: "arrow.right").font(.caption).foregroundStyle(Color.quiet)
-                            Text(item.current.elapsed).fontWeight(.medium).frame(width: 78, alignment: .leading)
-                            Group {
-                                if let change = item.relativeChange {
-                                    Text(
-                                        change.formatted(
-                                            .percent.precision(.fractionLength(0...1)).sign(
-                                                strategy: .always(includingZero: false)
-                                            ).locale(uiLocale)))
-                                } else {
-                                    Text(prior.total > 0 ? l("New", "Nova") : "—")
-                                }
-                            }.foregroundStyle(Color.sea).frame(width: 85, alignment: .trailing)
-                        }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
-                            .accessibilityElement(children: .combine)
-                    }
+                    if prior.total > 0 || data.total > 0 { comparisonRows }
+                } else if comparisonRequest != nil && model.errorMessage.isEmpty {
+                    ProgressView().controlSize(.small)
                 }
             } else {
                 Text(l("Choose a shorter range to compare.", "Escolha um intervalo para comparar."))

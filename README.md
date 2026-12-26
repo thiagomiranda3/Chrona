@@ -18,6 +18,8 @@ Choose the system, light or dark theme and English or Brazilian Portuguese under
 
 In Timeline, each row shows when an app was in front. If more than six apps are visible, the five most used have their own rows and the rest share Others. Hover to inspect a time across all apps, click to zoom or drag in either direction to select an interval. With the map focused, use the arrow keys to inspect individual sessions and Return to zoom. Reset restores the full view. A gap means there is no matching session, which can also happen when using filters. Tiny gaps may merge visually at wide zoom levels. Inspection and totals use the underlying times.
 
+In [Period comparison](docs/comparison.png), an ongoing period defaults to the same elapsed duration of the preceding period when available. Switch off Equal elapsed time to see the full previous period. The cutoff uses elapsed seconds, so local end times can differ across daylight saving changes. Custom starts and shorter previous periods use their original bounds. Choose Apps to rank absolute usage changes, including apps that only appear on one side.
+
 Use the sliders beside Overview to show, hide or reorder sections. Drag across the chart to open a time range. With the chart focused, use the left and right arrow keys to inspect bars and Return to open one.
 
 Open Applications and click an app name to see its hourly use, session lengths and direct switches to and from other apps. Select a neighboring app to follow the sequence or choose View sessions to inspect its timeline. You can also right-click a top app on the overview to open its profile.
