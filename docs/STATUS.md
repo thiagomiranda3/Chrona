@@ -1,5 +1,11 @@
 # Implementation ledger
 
+## After 2.0.0 · Review
+
+Added an app and reason filter, recent and longest ordering, review progress and reversible decisions. A local SQLite table holds only session IDs. Edits reset decisions. Deletion, vault moves and history replacement remove markers. Session details explain the reason and use AppKit date controls with seconds. Exact durations include milliseconds. Half-open range labels handle fractional seconds around midnight.
+
+Reviewed dark pt-BR and light English layouts for a narrow queue and a 250 ms session using synthetic data. Tested the 2.0 schema upgrade, reopens, stale rows, edits, removal, vault movement, restoration, aggregate invariance and date boundaries in temporary databases. The 67 standard tests and MCP and browser smoke suites passed. The opt-in benchmark was skipped. A local universal build passed arm64 menu, dashboard and MCP runtime checks. These changes are on main following the 2.0.0 release.
+
 ## 2.0.0 released
 
 [Chrona 2.0.0](https://github.com/thiagomiranda3/Chrona/releases/tag/v2.0.0) shipped on December 26, 2026 at `34f222bb8a687cb6ed912da805e6aaa4174de8ff`. The [main build](https://github.com/thiagomiranda3/Chrona/actions/runs/51957106887) and [release workflow](https://github.com/thiagomiranda3/Chrona/actions/runs/51958347457) passed. A fresh git archive also passed Swift tests, smoke suites, universal packaging and arm64 runtime checks.

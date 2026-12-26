@@ -89,7 +89,7 @@ struct Discover: View {
         } catch is CancellationError {} catch { if !Task.isCancelled { failure = error.localizedDescription } }
     }
     private func label(_ range: DateInterval) -> String {
-        (range.start..<range.end.addingTimeInterval(-1)).formatted(
+        (range.start..<range.displayEnd).formatted(
             .interval.year().month(.abbreviated).day().locale(uiLocale))
     }
     private func clock(_ hour: Int) -> String { String(format: "%02d:00", hour) }

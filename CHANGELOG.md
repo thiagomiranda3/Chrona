@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Filter the 30-day review queue by app and reason, sort by time or duration, and mark or reopen sessions without changing tracked time.
+- Inspect why a session appeared and edit times down to seconds. The editor displays exact millisecond durations for short visits.
+- Keep partial-period date labels inside the selected interval, including the first second after midnight.
+
 ## 2.0.0
 
 - See live menu totals, an updated app ranking and a shortcut to the active timeline. Customize overview chart height and app rows.

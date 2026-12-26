@@ -39,6 +39,18 @@ public final class Store: Sendable {
                     WHERE julianday("end") - julianday(start) >= 1
                     """)
         }
+        migrator.registerMigration("reviewed-sessions") { db in
+            try db.execute(
+                sql: """
+                    CREATE TABLE reviewedSessions (
+                        id TEXT PRIMARY KEY NOT NULL REFERENCES sessions(id) ON DELETE CASCADE
+                    ) WITHOUT ROWID;
+                    CREATE TRIGGER resetSessionReview AFTER UPDATE ON sessions
+                    BEGIN
+                        DELETE FROM reviewedSessions WHERE id = OLD.id;
+                    END;
+                    """)
+        }
         try migrator.migrate(db)
     }
     public func save(_ app: AppInfo) throws { try db.write { try app.save($0) } }
@@ -188,6 +200,39 @@ public final class Store: Sendable {
                     try after.insert(db)
                 }
             }
+        }
+    }
+}
+
+extension Store {
+    /// Pending and confirmed rows share the same snapshot. Keep the original times for editing.
+    public func review(in interval: DateInterval, excluding active: String?) throws -> [ReviewItem] {
+        try db.read { db in
+            let query = """
+                SELECT candidate.*,
+                    EXISTS(SELECT 1 FROM reviewedSessions WHERE id = candidate.id) AS reviewed
+                FROM (\(Self.overlapping)) AS candidate ORDER BY start DESC, id
+                """
+            let cursor = try Row.fetchCursor(db, sql: query, arguments: Self.bounds(interval))
+            var items = [ReviewItem]()
+            while let row = try cursor.next() {
+                try Task.checkCancellation()
+                let session = try Session(row: row)
+                guard let reason = ReviewReason.flag(session, active: active) else { continue }
+                items.append(ReviewItem(session: session, reason: reason, reviewed: row["reviewed"]))
+            }
+            return items
+        }
+    }
+
+    public func setReviewed(_ reviewed: Bool, for item: ReviewItem) throws {
+        try db.write { db in
+            guard try Session.fetchOne(db, key: item.id) == item.session else { throw HistoryError.invalid }
+            let sql =
+                reviewed
+                ? "INSERT OR IGNORE INTO reviewedSessions(id) VALUES (?)"
+                : "DELETE FROM reviewedSessions WHERE id = ?"
+            try db.execute(sql: sql, arguments: [item.id])
         }
     }
 }

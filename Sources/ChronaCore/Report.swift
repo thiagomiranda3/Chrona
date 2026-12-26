@@ -186,6 +186,14 @@ public struct Report: Sendable {
 }
 
 extension Double {
+    public var preciseElapsed: String {
+        let milliseconds = Int((max(0, self) * 1000).rounded())
+        if milliseconds < 1000 { return "\(milliseconds) ms" }
+        let wholeSeconds = milliseconds / 1000
+        let clock = String(
+            format: "%02d:%02d:%02d", wholeSeconds / 3600, (wholeSeconds / 60) % 60, wholeSeconds % 60)
+        return milliseconds % 1000 == 0 ? clock : clock + String(format: ".%03d", milliseconds % 1000)
+    }
     public var elapsed: String {
         let n = Int(max(0, self))
         if n < 60 { return "\(n)s" }
@@ -316,6 +324,13 @@ extension Report {
 }
 
 extension DateInterval {
+    /// The last whole second touched by a half-open interval. A partial first second
+    /// must never put the displayed end before the start, even at midnight.
+    public var displayEnd: Date {
+        let second = end.timeIntervalSinceReferenceDate.rounded(.up) - 1
+        return max(start, Date(timeIntervalSinceReferenceDate: second))
+    }
+
     /// Compare the same elapsed duration, even on 23- or 25-hour days.
     /// A shorter prior month must never spill into the current one.
     public func matchingElapsedTime(in previous: DateInterval, asOf now: Date) -> DateInterval? {

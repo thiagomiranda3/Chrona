@@ -119,7 +119,7 @@ struct Dashboard: View {
         let style = Date.FormatStyle().locale(uiLocale).day().month(.abbreviated).year()
         let start = r.start.formatted(style)
         return period == .day
-            ? start : start + " – " + r.end.addingTimeInterval(-1).formatted(style)
+            ? start : start + " – " + r.displayEnd.formatted(style)
     }
     @State var search = ""
     @State var timelineTarget: DateInterval?
@@ -266,7 +266,7 @@ struct Dashboard: View {
         default:
             guard let r = range else { return title }
             let fmt = Date.FormatStyle().locale(uiLocale).day().month(.abbreviated)
-            return r.start.formatted(fmt) + " – " + r.end.addingTimeInterval(-1).formatted(fmt)
+            return r.start.formatted(fmt) + " – " + r.displayEnd.formatted(fmt)
         }
     }
     func arrow(_ n: Int) -> some View {

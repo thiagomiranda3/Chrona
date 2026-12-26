@@ -388,7 +388,7 @@ extension Dashboard {
                     period = .month
                 } else {
                     first = span.start
-                    last = span.end.addingTimeInterval(-1)
+                    last = span.displayEnd
                     period = .custom
                 }
             }.frame(height: (compact ? 120 : 158) + min(240, max(-32, chartExtraHeight)))

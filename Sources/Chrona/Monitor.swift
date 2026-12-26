@@ -452,6 +452,16 @@ final class Monitor: NSObject, ObservableObject {
             #if DEBUG
                 if preview, let window, let path = ProcessInfo.processInfo.environment["CHRONA_SNAPSHOT"] {
                     try? await Task.sleep(for: .seconds(2))
+                    if ProcessInfo.processInfo.environment["CHRONA_PAGE"] == "reviewEditor" {
+                        let begin = Calendar.current.startOfDay(for: .now).addingTimeInterval(36123)
+                        let previewSession = Session("com.apple.Safari", begin, begin.addingTimeInterval(0.25))
+                        let host = NSHostingView(
+                            rootView: SessionEditor(model: self, session: previewSession, reviewReason: .veryShort)
+                                .environment(\.locale, uiLocale))
+                        window.contentView = host
+                        window.setContentSize(host.fittingSize)
+                        try? await Task.sleep(for: .milliseconds(450))
+                    }
                     if ProcessInfo.processInfo.environment["CHRONA_PAGE"] == "popover" {
                         let host = NSHostingView(rootView: QuickView(model: self))
                         window.contentView = host

@@ -60,21 +60,79 @@ struct AppEditor: View {
     }
 }
 
+/// SwiftUI's macOS DatePicker omits seconds. Use the system AppKit control.
+private struct SessionTime: NSViewRepresentable {
+    let label: String
+    @Binding var value: Date
+    @MainActor final class Coordinator: NSObject {
+        var binding: Binding<Date>
+        init(_ binding: Binding<Date>) { self.binding = binding }
+        @objc func changed(_ picker: NSDatePicker) {
+            binding.wrappedValue = picker.dateValue
+        }
+    }
+    func makeCoordinator() -> Coordinator { Coordinator($value) }
+    func makeNSView(context: Context) -> NSDatePicker {
+        let picker = NSDatePicker()
+        picker.datePickerStyle = .textFieldAndStepper
+        picker.datePickerElements = [.yearMonthDay, .hourMinuteSecond]
+        picker.target = context.coordinator
+        picker.action = #selector(Coordinator.changed(_:))
+        picker.isContinuous = true
+        return picker
+    }
+    func updateNSView(_ picker: NSDatePicker, context: Context) {
+        context.coordinator.binding = $value
+        picker.setAccessibilityLabel(label)
+        if picker.locale != context.environment.locale { picker.locale = context.environment.locale }
+        if picker.dateValue != value { picker.dateValue = value }
+    }
+}
 struct SessionEditor: View {
     @ObservedObject var model: Monitor
     @State var session: Session
+    var reviewReason: ReviewReason? = nil
     @State var confirm = false
     @Environment(\.dismiss) var dismiss
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             AppBadge(id: session.app, model: model)
-            DatePicker(
-                l("Start", "Início"), selection: $session.start, displayedComponents: [.date, .hourAndMinute])
-            DatePicker(l("End", "Fim"), selection: $session.end, displayedComponents: [.date, .hourAndMinute])
-            Picker(l("Project", "Projeto"), selection: $session.project) {
-                Text("—").tag("")
-                ForEach(model.projects) { Text($0.id).tag($0.id) }
+            if let reason = reviewReason {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(reason.label, systemImage: reason.symbol).font(.headline).foregroundStyle(reason.tint)
+                    Text(reason.explanation).font(.callout)
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(12).background(
+                    reason.tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
             }
+            Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 12) {
+                GridRow {
+                    Text(l("Start", "Início")).foregroundStyle(Color.quiet)
+                    SessionTime(label: l("Start", "Início"), value: $session.start).fixedSize()
+                }
+                GridRow {
+                    Text(l("End", "Fim")).foregroundStyle(Color.quiet)
+                    SessionTime(label: l("End", "Fim"), value: $session.end).fixedSize()
+                }
+                GridRow {
+                    Text(l("Duration", "Duração")).foregroundStyle(Color.quiet)
+                    if session.start >= session.end {
+                        Text(l("End must be later than start.", "O fim deve ser posterior ao início."))
+                            .foregroundStyle(Color.rose)
+                    } else {
+                        Text(session.seconds.preciseElapsed).font(
+                            .system(.body, design: .rounded).weight(.semibold)
+                        ).monospacedDigit()
+                    }
+                }
+                GridRow {
+                    Text(l("Project", "Projeto")).foregroundStyle(Color.quiet)
+                    Picker(l("Project", "Projeto"), selection: $session.project) {
+                        Text("—").tag("")
+                        ForEach(model.projects) { Text($0.id).tag($0.id) }
+                    }.labelsHidden()
+                }
+            }
+            Divider()
             HStack {
                 Button(l("Erase interval", "Apagar intervalo"), role: .destructive) { confirm = true }.disabled(
                     session.start >= session.end)
@@ -88,7 +146,7 @@ struct SessionEditor: View {
                 }.keyboardShortcut(.defaultAction).disabled(session.start >= session.end)
             }
             if !model.errorMessage.isEmpty { Text(model.errorMessage).foregroundStyle(.red) }
-        }.padding(24).frame(width: 450)
+        }.padding(24).frame(width: 450).background(Color.page)
             .confirmationDialog(
                 l("Delete all activity within these dates?", "Remover toda atividade neste intervalo?"),
                 isPresented: $confirm

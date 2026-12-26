@@ -47,3 +47,30 @@ public enum ReviewReason: String, CaseIterable, Sendable {
         }
     }
 }
+
+public struct ReviewItem: Identifiable, Sendable {
+    public let session: Session
+    public let reason: ReviewReason
+    public let reviewed: Bool
+    public var id: String { session.id }
+}
+
+public struct ReviewList: Sendable {
+    public let total: Int
+    public let completed: Int
+    public let visible: [ReviewItem]
+    public init(_ items: [ReviewItem], reviewed: Bool, reason: ReviewReason?, app: String?, longestFirst: Bool) {
+        total = items.count
+        completed = items.lazy.filter(\.reviewed).count
+        var matching = items.filter {
+            $0.reviewed == reviewed && (reason == nil || $0.reason == reason)
+                && (app == nil || $0.session.app == app)
+        }
+        if longestFirst { matching.sort { $0.session.seconds > $1.session.seconds } }
+        visible = matching
+    }
+}
+
+extension ReviewItem {
+    public func toggled() -> ReviewItem { ReviewItem(session: session, reason: reason, reviewed: !reviewed) }
+}

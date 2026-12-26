@@ -44,6 +44,13 @@ enum Demo {
                 }
             }
         }
+        #if DEBUG
+            if ProcessInfo.processInfo.environment["CHRONA_REVIEW"] == "1" {
+                for (n, i) in rows.indices.reversed().prefix(8).enumerated() {
+                    rows[i].reason = ["meeting", "checkpoint", "playback", "clock"][n % 4]
+                }
+            }
+        #endif
         try db.restore(Archive(apps: apps, sessions: rows))
     }
 }

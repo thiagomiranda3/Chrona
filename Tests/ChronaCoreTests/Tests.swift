@@ -926,3 +926,106 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     #expect(try example(host: "example.invalid").url == nil)
     #expect(try example(preview: true).url == nil)
 }
+
+@Test func displayedDatesNeverPrecedeTheFirstSecond() {
+    for duration in [0.0, 0.25, 1, 60] {
+        let interval = DateInterval(start: start, duration: duration)
+        #expect(interval.displayEnd >= start)
+        #expect(interval.displayEnd == time(duration == 60 ? 59 : 0))
+    }
+    let midnight = calendar().startOfDay(for: start)
+    let nearMidnight = midnight.addingTimeInterval(-0.125)
+    #expect(DateInterval(start: nearMidnight, end: midnight).displayEnd == nearMidnight)
+    #expect(DateInterval(start: nearMidnight, duration: 0.25).displayEnd == midnight)
+}
+
+@Test func reviewPersistsWithoutChangingUsageOrExports() throws {
+    try database { store, url in
+        let range = DateInterval(start: start, end: time(12000))
+        let older = Session("a", time(-60), time(8000))
+        let recent = Session("b", time(8000), time(8001))
+        let normal = Session("a", time(8100), time(8180))
+        let active = Session("b", time(8300), time(8600), reason: "checkpoint")
+        for row in [older, recent, normal, active] { try store.save(row) }
+        let before = try store.history()
+        let flagged = try store.review(in: range, excluding: active.id)
+        #expect(flagged.map(\.session) == [recent, older])
+        let queue = ReviewList(flagged, reviewed: false, reason: nil, app: nil, longestFirst: true)
+        #expect(queue.visible.map(\.session) == [older, recent])
+        let item = try #require(flagged.first)
+        try store.setReviewed(true, for: item)
+        let reopened = try Store(url: url)
+        let list = try reopened.review(in: range, excluding: active.id)
+        let reviewed = ReviewList(list, reviewed: true, reason: .veryShort, app: "b", longestFirst: false)
+        #expect(reviewed.completed == 1 && reviewed.total == 2)
+        #expect(reviewed.visible.map(\.id) == [recent.id])
+        #expect(try store.history().sessions == before.sessions)
+        #expect(try store.comparison(in: range).total == Report(before, in: range).total)
+        try store.setReviewed(false, for: item)
+        #expect(try store.review(in: range, excluding: nil).allSatisfy { !$0.reviewed })
+    }
+}
+@Test func reviewClearsOnEditEraseAndRestore() throws {
+    try database { db, _ in
+        let range = DateInterval(start: start, end: time(300))
+        var s = Session("a", start, time(1))
+        try db.save(s)
+        func first() throws -> ReviewItem { try #require(db.review(in: range, excluding: nil).first) }
+        let item = try first()
+        try db.setReviewed(true, for: item)
+        s.project = "New"
+        try db.edit(s)
+        #expect(try !first().reviewed)
+        #expect(throws: HistoryError.self) { try db.setReviewed(true, for: item) }
+        try db.setReviewed(true, for: first())
+        try db.remove(range)
+        try db.save(s)
+        #expect(try !first().reviewed)
+        try db.setReviewed(true, for: first())
+        let snapshot = try db.history()
+        try db.restore(snapshot)
+        #expect(try !first().reviewed)
+        try db.setReviewed(true, for: first())
+        try db.clearHistory()
+        #expect(try db.review(in: range, excluding: nil).isEmpty)
+    }
+}
+
+@Test func editorIncludesSecondsAndMilliseconds() {
+    #expect(0.25.preciseElapsed == "250 ms")
+    #expect(1.125.preciseElapsed == "00:00:01.125")
+    #expect(59.9999.preciseElapsed == "00:01:00")
+    #expect(90061.0.preciseElapsed == "25:01:01")
+}
+
+@Test func upgradeFromTwoPreservesHistoryAndAddsPrivateReviewState() throws {
+    try database { store, url in
+        let brief = Session("b", time(5), time(6), domain: "private.example")
+        try store.save(brief)
+        try store.set("mcp", true)
+        try store.db.write { db in
+            try db.execute(
+                sql: """
+                    DROP TRIGGER resetSessionReview;
+                    DROP TABLE reviewedSessions;
+                    DELETE FROM grdb_migrations WHERE identifier='reviewed-sessions';
+                    """)
+        }
+        let before = try store.history()
+        let current = try Store(url: url)
+        #expect(try current.history(mcp: true).sessions == before.sessions)
+        let range = DateInterval(start: start, end: time(120))
+        let item = try #require(current.review(in: range, excluding: nil).first)
+        #expect(!item.reviewed)
+        try current.setReviewed(true, for: item)
+        #expect(try current.history(mcp: true).sessions == before.sessions)
+        let path = url.appendingPathExtension("chronavault")
+        let password = UUID().uuidString
+        #expect(try current.seal(before: time(120), to: path, password: password) == 1)
+        #expect(try current.review(in: range, excluding: nil).isEmpty)
+        #expect(try current.unseal(path, password: password) == 1)
+        let restored = try #require(current.review(in: range, excluding: nil).first)
+        #expect(restored.session == brief)
+        #expect(!restored.reviewed)
+    }
+}

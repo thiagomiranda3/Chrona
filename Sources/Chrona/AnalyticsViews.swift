@@ -350,7 +350,7 @@ extension Dashboard {
         }
     }
     func comparisonDate(_ interval: DateInterval) -> String {
-        let end = interval.end.addingTimeInterval(-1)
+        let end = interval.displayEnd
         let style = Date.FormatStyle(date: .abbreviated, time: .omitted).locale(uiLocale)
         if Calendar.current.isDate(interval.start, inSameDayAs: end) {
             return interval.start.formatted(style)
