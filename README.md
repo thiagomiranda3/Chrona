@@ -36,7 +36,7 @@ macOS 14 or later, Apple Silicon or Intel. Download the DMG from a release, open
 
 When upgrading, make a backup in Settings → Data, quit the running copy from the menu bar and replace the app in Applications. Your local database stays in Application Support. You do not need to restore a backup for a normal upgrade.
 
-After launch, look for the clock in the menu bar. Open Dashboard for full reports. Closing the dashboard keeps tracking active. Quit from the menu to stop entirely. Configure launch at login in Settings.
+On a new installation choose a mode to begin. Look for the clock (Personal) or briefcase (Professional) in the menu bar. Open Dashboard for full reports. Closing the dashboard keeps tracking active. Quit from the menu to stop entirely. Configure launch at login in Settings.
 
 To try a synthetic preview without recording real app usage, run `open -a Chrona --args --preview` while Chrona is closed. The preview uses a temporary database. Quit and launch normally to start tracking.
 
@@ -55,15 +55,15 @@ To try a synthetic preview without recording real app usage, run `open -a Chrona
 
 [Work Patterns](docs/patterns.png) shows 28 completed days of hourly usage, focus peaks and rapid returns, with a baseline from matching weekdays. Review the last completed week or select an earlier one. In Time Machine, compare two windows of 1, 7, 14 or 30 days and swap them. Chrona Wrapped lets you revisit a year in four chapters. All views use recorded history on this Mac.
 
-Settings → Review flags unusual intervals for manual inspection. The [updated review queue](docs/review.png) on main separates pending and reviewed sessions. Filter by app or reason, sort by duration, and open a row to inspect the timing. The checkmark records your decision locally without changing usage. Reopen a row under Reviewed. Editing an interval resets its review status. Review decisions are excluded from exports, backups, sync and MCP. Under Privacy, optionally allow extra reading time or use the foreground process’s audio state to estimate playback and possible calls on macOS 14.2+. Silent playback or audio handled by other processes can be missed. These options are off by default. In General, measure process memory, CPU and daily query latency on demand.
+Settings → Review flags unusual intervals for manual inspection. The [review queue](docs/review.png) separates pending and reviewed sessions. Filter by app or reason, sort by duration, and open a row to inspect the timing. The checkmark records your decision locally without changing usage. Reopen a row under Reviewed. Editing an interval resets its review status. Review decisions are excluded from exports, backups, sync and MCP. Under Privacy, optionally allow extra reading time or use the foreground process’s audio state to estimate playback and possible calls on macOS 14.2+. Silent playback or audio handled by other processes can be missed. These options are off by default. In General, measure process memory, CPU and daily query latency on demand.
 
-Under Settings → Storage, move completed sessions into a Privacy Vault, create encrypted daily backups or compare the last 30 days across Macs using a shared folder. Simultaneous time counts once in the combined ranking. Remote sessions stay out of local history and MCP. Read the [storage and recovery guide](docs/STORAGE.md) before moving sessions.
+Under Settings → Storage, move completed sessions into a Privacy Vault, create encrypted daily backups or compare the last 30 days across Macs using a shared folder. Simultaneous time across Macs counts once in each mode’s ranking. Remote sessions stay out of local history and MCP. Read the [storage and recovery guide](docs/STORAGE.md) before moving sessions.
 
 ## Privacy and measurement
 
 Chrona uses workspace events and time since the last input. It never saves typed content, screenshots, audio, window titles or full URLs. It registers running apps locally, tracks one foreground app and excludes its own process. Pausing or excluding an app prevents new tracked intervals. Existing records stay until deleted. A lock, display sleep, Mac sleep or user switch stops collection. After three minutes without input the session is trimmed to the last interaction. Extend that timeout for reading, video or calls. After wake, tracking waits for fresh input. A periodic checkpoint stores time confirmed by input or the optional playback signal. An unexpected exit can lose the interval since the last checkpoint. Passive attention cannot be identified reliably.
 
-The SQLite database lives under `~/Library/Application Support/Chrona/`. It is not encrypted by Chrona. The optional Touch ID/password prompt protects the dashboard interface. Keep exports private. The program works offline. Update checks are optional and contact GitHub. No telemetry is sent.
+The SQLite databases live under `~/Library/Application Support/Chrona/`. Personal uses `history.sqlite` and Professional uses `Professional/history.sqlite`. Both belong to the same macOS user and store active data unencrypted. The optional Touch ID/password prompt protects the dashboard interface. Keep exports private. The program works offline. Update checks are optional and contact GitHub. No telemetry is sent.
 
 Optional integrations are disabled until requested. Active-domain tracking uses Automation for normal windows of Chrome, Edge and Brave. It samples about every five seconds while the browser is active, reads the tab URL in memory and stores only the host. The experimental [Safari and Firefox integration](docs/BROWSERS.md) uses a paired extension with separate setup and signing requirements. IDE matching uses Accessibility to compare document folders and focused window titles to local project rules. Calendar events are shown on demand in the daily timeline. MCP clients can share results with their providers.
 
@@ -80,7 +80,7 @@ scripts/verify-release.sh 2.2.0
 open dist/Chrona.app --args --preview
 ```
 
-For a runtime smoke test on an Apple Silicon Mac with Rosetta, use `python3 scripts/test-runtime.py dist/Chrona.app`. Append `arm64` or `x86_64` to select one architecture. The script opens the synthetic menu and dashboard with a temporary home, checks the packaged MCP handshake and reports memory snapshots. It requires a graphical session.
+For a runtime smoke test on an Apple Silicon Mac with Rosetta, use `python3 scripts/test-runtime.py dist/Chrona.app`. Append `arm64` or `x86_64` to select one architecture. The script opens synthetic previews for Personal, Professional and both using a temporary home, checks the packaged MCP handshake and reports memory snapshots. It requires a graphical session.
 
 To benchmark previous-period comparisons, run `CHRONA_BENCHMARK=1 swift test -c release --filter comparisonBenchmark`. This creates a temporary database with 182,500 fictional sessions, checks totals against the original implementation, and prints median timings for five warm runs. Set `CHRONA_MILLION=1` alongside `CHRONA_BENCHMARK=1` to exercise 2,000 days with one million sessions.
 
