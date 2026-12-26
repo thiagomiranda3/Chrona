@@ -1029,3 +1029,98 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
         #expect(!restored.reviewed)
     }
 }
+
+@Test func modeSelectionIsExplicitAndLegacyUpgradesStayPersonal() {
+    #expect(ModeChoice.initial(saved: nil, hasPersonal: false, hasProfessional: false) == nil)
+    #expect(ModeChoice.initial(saved: nil, hasPersonal: true, hasProfessional: false) == .personal)
+    #expect(
+        ModeChoice.initial(saved: "professional", hasPersonal: true, hasProfessional: false)?.modes == [
+            .professional
+        ])
+    #expect(
+        ModeChoice.initial(saved: "both", hasPersonal: true, hasProfessional: true)?.modes == [
+            .personal, .professional,
+        ])
+    #expect(ModeChoice.initial(saved: "unknown", hasPersonal: true, hasProfessional: true) == nil)
+}
+@Test func separateHistoriesSurvivePausesDeletionAndWrongArchive() throws {
+    try database { personal, original in
+        let workURL = TrackingMode.professional.location(relativeTo: original)
+        #expect(!FileManager.default.fileExists(atPath: workURL.path))
+        let work = try Store(url: workURL, mode: .professional)
+        var office = Tracker()
+        var home = Tracker()
+        for db in [work, personal] { try db.save(apps[0]) }
+        try personal.set("mcp", true)
+        home.update(at: start, app: "a", idle: 0, threshold: 180)
+        office.update(at: start, app: "a", idle: 0, threshold: 600, project: "Client")
+        let stopWork = office.update(at: time(15), app: nil, idle: 0, threshold: 600, reason: "pause")
+        let first = try #require(stopWork)
+        try work.save(first)
+        let stopHome = home.update(at: time(90), app: nil, idle: 0, threshold: 180)
+        let second = try #require(stopHome)
+        try personal.save(second)
+        #expect(first.id != second.id)
+        #expect(try personal.history(mcp: true).sessions == [second])
+        #expect(throws: HistoryError.self) { try work.history(mcp: true) }
+        #expect(try work.history().sessions == [first])
+        #expect(throws: ModeError.self) { try Store(url: workURL, readOnly: true) }
+        #expect(throws: ModeError.self) { try Store(url: original, mode: .professional) }
+        #expect(throws: ModeError.self) { try personal.restore(work.history()) }
+        #expect(throws: ModeError.self) { try work.restore(personal.history()) }
+        #expect(throws: ModeError.self) { try work.restore(Archive(apps: [], sessions: [])) }
+        let reader = try Store(url: workURL, readOnly: true, mode: .professional)
+        #expect(try reader.history().sessions == [first])
+        try personal.clearHistory()
+        #expect(try work.history().sessions == [first])
+        try personal.restore(Archive(apps: apps, sessions: [second]))
+        try work.clearHistory()
+        #expect(try personal.history().sessions == [second])
+    }
+}
+@Test func sharedFolderAndVaultKeepModesSeparateEvenWithSamePassword() throws {
+    try database { personal, original in
+        let folder = original.deletingLastPathComponent()
+        let work = try Store(url: TrackingMode.professional.location(relativeTo: original), mode: .professional)
+        try work.save(apps[0])
+        try work.save(Session("a", start, time(40)))
+        try personal.save(Session("b", start, time(15)))
+        let range = DateInterval(start: start, end: time(120))
+        let key = UUID().uuidString
+        for db in [work, personal] {
+            let summary = try PrivateSync.share(
+                db.history(), folder: folder, device: UUID(), password: key, range: range)
+            #expect(summary.devices.count == 1)
+            #expect(summary.total == (db.mode == .personal ? 15 : 40))
+        }
+        let vault = folder.appending(path: "work.chronavault")
+        try work.seal(before: time(100), to: vault, password: key)
+        #expect(throws: ModeError.self) { try personal.unseal(vault, password: key) }
+        #expect(try personal.history().sessions.first?.seconds == 15)
+        #expect(try work.unseal(vault, password: key) == 1)
+    }
+}
+@Test func independentScheduleHandlesOvernightAndDST() throws {
+    let overnight = WorkSchedule(workdays: [6], start: 22, end: 6)
+    #expect(overnight.includes(start, calendar: calendar()))
+    #expect(overnight.nextBoundary(after: start, calendar: calendar()) == time(6 * 3600 + 1800))
+    let sunday = WorkSchedule(workdays: [1], start: 1, end: 4)
+    let ny = calendar("America/New_York")
+    let early = try #require(ny.date(from: DateComponents(year: 2024, month: 3, day: 10, hour: 1)))
+    #expect(sunday.nextBoundary(after: early, calendar: ny) == early.addingTimeInterval(7200))
+}
+
+@Test func clientBreakdownCountsEachIntervalOnce() {
+    let totals = ProjectBreakdown(
+        times: ["API": 3600, "Web": 1800, "Imported": 300, "": 600],
+        projects: [
+            Project("API", client: "Studio", rate: 85), Project("Web", client: "Studio", rate: 100),
+            Project("Internal", client: "", rate: 0),
+        ])
+    #expect(totals.estimate == 135)
+    #expect(totals.assigned == 5700)
+    #expect(totals.unassigned == 600)
+    #expect(totals.byClient.map(\.seconds) == [5400, 300])
+    #expect(totals.byClient.first?.count == 2)
+    #expect(totals.byProject.map(\.id) == ["API", "Web", "Imported", "Internal"])
+}

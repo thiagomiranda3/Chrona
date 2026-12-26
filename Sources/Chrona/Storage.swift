@@ -12,27 +12,28 @@ enum StorageJob: String, CaseIterable {
     var path: String { rawValue + ".folder" }
     var last: String { rawValue + ".last" }
     var interval: Double { self == .backup ? 86400 : 1800 }
-    private var query: [String: Any] {
+    private func query(_ mode: TrackingMode) -> [String: Any] {
         [
-            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: ownID + ".storage",
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: ownID + ".storage" + mode.namespace,
             kSecAttrAccount as String: rawValue, kSecAttrSynchronizable as String: false,
         ]
     }
-    func removeSecret() throws {
-        let code = SecItemDelete(query as CFDictionary)
+    func removeSecret(_ mode: TrackingMode) throws {
+        let code = SecItemDelete(query(mode) as CFDictionary)
         if code != errSecSuccess && code != errSecItemNotFound {
             throw NSError(domain: NSOSStatusErrorDomain, code: Int(code))
         }
     }
-    func save(_ password: String) throws {
-        var fields = query
+    func save(_ password: String, mode: TrackingMode) throws {
+        var fields = query(mode)
         fields[kSecValueData as String] = Data(password.utf8)
         fields[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         let code = SecItemAdd(fields as CFDictionary, nil)
         guard code == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(code)) }
     }
-    func read() throws -> String {
-        var fields = query
+    func read(_ mode: TrackingMode) throws -> String {
+        var fields = query(mode)
         fields[kSecReturnData as String] = true
         var result: CFTypeRef?
         let code = SecItemCopyMatching(fields as CFDictionary, &result)
@@ -49,7 +50,12 @@ enum StorageJob: String, CaseIterable {
     @Published var busy = Set<StorageJob>()
     private var tasks: [StorageJob: Task<Void, Never>] = [:]
     private var due: [StorageJob: Date] = [:]
-    private let preferences = UserDefaults.standard
+    private let preferences: UserDefaults
+    private let mode: TrackingMode
+    init(mode: TrackingMode, preferences: UserDefaults) {
+        self.mode = mode
+        self.preferences = preferences
+    }
     func folder(_ job: StorageJob) -> URL? { preferences.url(forKey: job.path) }
     func last(_ job: StorageJob) -> Date? { preferences.object(forKey: job.last) as? Date }
     var device: UUID {
@@ -60,8 +66,8 @@ enum StorageJob: String, CaseIterable {
     }
     func configure(_ job: StorageJob, folder: URL, secret: String, db: Store) throws {
         guard secret.count >= 12 else { throw ProtectionError.shortPassword }
-        try job.removeSecret()
-        try job.save(secret)
+        try job.removeSecret(mode)
+        try job.save(secret, mode: mode)
         preferences.set(folder, forKey: job.path)
         run(job, db: db)
     }
@@ -72,7 +78,7 @@ enum StorageJob: String, CaseIterable {
         due[job] = nil
         state[job] = nil
         if job == .sync { summary = nil }
-        try job.removeSecret()
+        try job.removeSecret(mode)
     }
     func suspend() {
         for task in tasks.values { task.cancel() }
@@ -92,11 +98,12 @@ enum StorageJob: String, CaseIterable {
         busy.insert(job)
         state[job] = nil
         let work = Task.detached(priority: .utility) { () throws -> DeviceSummary? in
-            let password = try job.read()
+            let password = try job.read(db.mode)
             try Task.checkCancellation()
             if job == .backup {
                 let file = url.appending(
-                    path: "Chrona-" + Date().formatted(.iso8601).replacingOccurrences(of: ":", with: "-") + "-"
+                    path: "Chrona-" + db.mode.rawValue + "-"
+                        + Date().formatted(.iso8601).replacingOccurrences(of: ":", with: "-") + "-"
                         + UUID().uuidString.prefix(6) + ".chrona")
                 try Backup.writeVerified(db.history(), to: file, password: password)
                 return nil
@@ -243,7 +250,10 @@ struct VaultView: View {
                     switch operation {
                     case .seal:
                         return (try db.seal(before: date, to: file, password: secret, excluding: active), nil)
-                    case .inspect: return (0, Report(try Backup.openEncrypted(file, password: secret)))
+                    case .inspect:
+                        let archive = try Backup.openEncrypted(file, password: secret)
+                        try db.mode.validate(archive)
+                        return (0, Report(archive))
                     case .restore: return (try db.unseal(file, password: secret), nil)
                     }
                 }.value

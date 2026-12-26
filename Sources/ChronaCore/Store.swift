@@ -6,7 +6,9 @@ public final class Store: Sendable {
     public static var location: URL {
         URL.applicationSupportDirectory.appending(path: "Chrona/history.sqlite")
     }
-    public init(url: URL = Store.location, readOnly: Bool = false) throws {
+    public let mode: TrackingMode
+    public init(url: URL = Store.location, readOnly: Bool = false, mode: TrackingMode = .personal) throws {
+        self.mode = mode
         var configuration = Configuration()
         configuration.readonly = readOnly
         configuration.busyMode = .timeout(3)
@@ -16,7 +18,19 @@ public final class Store: Sendable {
                 attributes: [.posixPermissions: 0o700])
         }
         db = try DatabaseQueue(path: url.path, configuration: configuration)
+        // A separate application ID prevents a copied/symlinked file being opened as the other mode.
+        let isNew = try db.read { db -> Bool in
+            let id = try Int.fetchOne(db, sql: "PRAGMA application_id") ?? 0
+            let fresh = try !db.tableExists("sessions")
+            guard mode == .personal ? id == 0 : (id == 0x4348_5250 || (fresh && id == 0 && !readOnly)) else {
+                throw ModeError.wrongHistory
+            }
+            return fresh
+        }
         guard !readOnly else { return }
+        if isNew && mode == .professional {
+            try db.write { try $0.execute(sql: "PRAGMA application_id = 0x43485250") }
+        }
         var migrator = DatabaseMigrator()
         migrator.registerMigration("history-v1") { db in
             try db.execute(
@@ -104,7 +118,7 @@ public final class Store: Sendable {
                 apps: try AppInfo.fetchAll(db), sessions: try Self.rows(db, interval),
                 projects: try Self.value(db, "projects", []), goals: try Self.value(db, "goals", []),
                 workdays: try Self.value(db, "workdays", Set([2, 3, 4, 5, 6])),
-                focusMinutes: try Self.value(db, "focus", 25))
+                focusMinutes: try Self.value(db, "focus", 25), mode: self.mode)
         }
     }
     /// Sum clipped intervals in SQLite, reading one result per app instead of decoding every session.
@@ -140,6 +154,7 @@ public final class Store: Sendable {
         }
     }
     public func restore(_ archive: Archive) throws {
+        try mode.validate(archive)
         let sorted = archive.sessions.sorted { $0.start < $1.start }
         let ids = Set(archive.apps.map(\.id))
         let latest = Date.now.addingTimeInterval(1)

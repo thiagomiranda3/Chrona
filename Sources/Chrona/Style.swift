@@ -200,12 +200,14 @@ struct Sidebar: View {
             HStack(spacing: 11) {
                 Image(systemName: item.icon).font(.system(size: 14, weight: .medium))
                     .symbolVariant(selected ? .fill : .none).frame(width: 19)
-                    .foregroundStyle(selected ? Color.sea : Color.quiet)
+                    .foregroundStyle(selected ? model.mode.color : Color.quiet)
                 Text(item.title).font(.system(size: 13, weight: selected ? .semibold : .medium)).lineLimit(1)
-                    .minimumScaleFactor(0.86).foregroundStyle(selected ? Color.sea : Color.ink.opacity(0.87))
+                    .minimumScaleFactor(0.86).foregroundStyle(
+                        selected ? model.mode.color : Color.ink.opacity(0.87))
                 Spacer(minLength: 0)
             }.padding(.horizontal, 11).frame(height: compact ? 29 : 34)
-                .background(selected ? Color.sea.opacity(0.125) : .clear, in: RoundedRectangle(cornerRadius: 9))
+                .background(
+                    selected ? model.mode.color.opacity(0.125) : .clear, in: RoundedRectangle(cornerRadius: 9))
         }.buttonStyle(HoverButton()).accessibilityAddTraits(selected ? .isSelected : [])
     }
     var body: some View {
@@ -215,24 +217,34 @@ struct Sidebar: View {
                 Text("Chrona").font(.system(size: 21, weight: .bold, design: .rounded)).tracking(-0.6)
                 Spacer()
             }.padding(.leading, 24).padding(.top, 44).padding(.bottom, compact ? 16 : 27)
+            ModeLink(hub: model.hub, model: model)
             ScrollView {
                 VStack(spacing: compact ? 13 : 23) {
                     group(l("Workspace", "Painel"), [.overview, .timeline, .applications, .categories])
-                    group(l("Analysis", "Análise"), [.discover, .calendar, .focus, .journey, .weekend, .insights])
-                    group(l("Planning", "Organização"), [.projects, .goals, .reports])
+                    if model.professional {
+                        group(l("Work", "Trabalho"), [.projects, .calendar, .focus, .insights])
+                    } else {
+                        group(
+                            l("Analysis", "Análise"),
+                            [.discover, .calendar, .focus, .journey, .weekend, .insights])
+                    }
+                    group(l("Planning", "Organização"), [.goals, .reports])
                 }.padding(.horizontal, 13)
             }.scrollIndicators(.hidden)
             VStack(spacing: 9) {
                 row(.settings)
                 Divider()
                 HStack(spacing: 10) {
-                    let paused = model.pausedUntil != nil
+                    let paused = model.pausedUntil != nil || model.outsideSchedule
                     Circle().fill(paused ? Color.apricot : Color.wave).frame(width: 7, height: 7)
                         .padding(4).background((paused ? Color.apricot : Color.wave).opacity(0.14), in: Circle())
                     Text(
                         model.preview
                             ? l("Preview", "Prévia")
-                            : paused ? l("Paused", "Pausado") : l("Tracking on", "Monitorando")
+                            : model.pausedUntil != nil
+                                ? l("Paused", "Pausado")
+                                : model.outsideSchedule
+                                    ? l("Off hours", "Fora do horário") : l("Tracking on", "Monitorando")
                     )
                     .font(.system(size: 12, weight: .medium))
                     Spacer()
@@ -242,7 +254,7 @@ struct Sidebar: View {
                         Image(systemName: paused ? "play.fill" : "pause.fill").font(.system(size: 11))
                             .frame(width: 26, height: 26).foregroundStyle(Color.quiet)
                     }.buttonStyle(HoverButton()).help(paused ? l("Resume", "Retomar") : l("Pause", "Pausar"))
-                        .disabled(model.preview)
+                        .disabled(model.preview || (model.outsideSchedule && model.pausedUntil == nil))
                 }.padding(.horizontal, 9).frame(height: 31)
             }.padding(.horizontal, 13).padding(.top, 8).padding(.bottom, 13)
         }.frame(width: 208).background(Color.rail)

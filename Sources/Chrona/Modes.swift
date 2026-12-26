@@ -1,0 +1,338 @@
+import AppKit
+import ChronaCore
+import SwiftUI
+
+extension TrackingMode {
+    var title: String { self == .personal ? "Personal" : "Professional" }
+    var symbol: String { self == .personal ? "leaf.fill" : "briefcase.fill" }
+    var color: Color { self == .personal ? .sea : .lilac }
+}
+extension ModeChoice {
+    var title: String { self == .both ? l("Both modes", "Ambos os modos") : modes[0].title }
+}
+
+/// One process watches macOS. Mode-specific rules, clocks, records and context never leave their Monitor.
+@MainActor final class ModeHub: ObservableObject {
+    static let shared = ModeHub()
+    let preview = CommandLine.arguments.contains("--preview")
+    let shortcut = PauseShortcut()
+    private var observers: [NSObjectProtocol] = []
+    private var timer: Timer?
+    private var gate = ActivityGate()
+    private var choiceWindow: NSWindow?
+    private var previewRoot = URL.temporaryDirectory.appending(path: UUID().uuidString).appending(
+        path: "personal.sqlite")
+    @Published private(set) var choice: ModeChoice?
+    @Published private(set) var selected: TrackingMode = .personal
+    @Published private(set) var monitors: [TrackingMode: Monitor] = [:]
+    @Published var failure = ""
+    var current: Monitor? { monitors[selected] }
+    var dual: Bool { choice == .both }
+    var all: [Monitor] { TrackingMode.allCases.compactMap { monitors[$0] } }
+    var locked: Bool { gate.isBlocked }
+    var generation: Int { gate.generation }
+    private var initial: ModeChoice? {
+        if preview {
+            if CommandLine.arguments.contains("--choose-mode") { return nil }
+            return CommandLine.arguments.contains("--both")
+                ? .both : (CommandLine.arguments.contains("--professional") ? .professional : .personal)
+        }
+        let exists = FileManager.default.fileExists(atPath:)
+        return .initial(
+            saved: UserDefaults.standard.string(forKey: "enabledModes"), hasPersonal: exists(Store.location.path),
+            hasProfessional: exists(TrackingMode.professional.location().path))
+    }
+    private init() {
+        if !preview { observe() }
+        if let initial {
+            configure(initial)
+            if preview && !CommandLine.arguments.contains("--menu-only")
+                && !CommandLine.arguments.contains("--check-modes")
+            {
+                Task { self.current?.show() }
+            }
+        }
+        if !preview {
+            do { try shortcut.enable(UserDefaults.standard.bool(forKey: "hotkey")) } catch {
+                failure = error.localizedDescription
+            }
+        }
+    }
+    func cancelChoice() { choiceWindow?.close() }
+    func presentChoice() {
+        guard !locked else { return }
+        choiceWindow?.close()
+        do {
+            let host = NSHostingController(rootView: ModeChooser(hub: self))
+            let panel = NSWindow(contentViewController: host)
+            panel.styleMask = [.titled, .closable, .fullSizeContentView]
+            panel.titlebarAppearsTransparent = true
+            panel.titleVisibility = .hidden
+            panel.isMovableByWindowBackground = true
+            panel.isReleasedWhenClosed = false
+            panel.center()
+            choiceWindow = panel
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        choiceWindow?.makeKeyAndOrderFront(nil)
+        #if DEBUG
+            if preview, let path = ProcessInfo.processInfo.environment["CHRONA_SNAPSHOT"] {
+                Task {
+                    try? await Task.sleep(for: .milliseconds(800))
+                    if let view = choiceWindow?.contentView,
+                        let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)
+                    {
+                        view.cacheDisplay(in: view.bounds, to: image)
+                        try? image.representation(using: .png, properties: [:])?.write(
+                            to: URL(fileURLWithPath: path))
+                    }
+                    NSApp.terminate(nil)
+                }
+            }
+        #endif
+    }
+    func choose(_ next: ModeChoice) {
+        guard !locked else { return }
+        configure(next)
+        if choice == next && failure.isEmpty {
+            choiceWindow?.close()
+            current?.show()
+        }
+    }
+    private func configure(_ next: ModeChoice) {
+        let prefs = UserDefaults.standard
+        let removed = all.filter { !next.modes.contains($0.mode) }
+        guard !removed.contains(where: { $0.changingHistory || !$0.storage.busy.isEmpty }) else {
+            failure = l("Wait for the current data transfer to finish.", "Aguarde a transferência em andamento.")
+            return
+        }
+        do {
+            var ready = [TrackingMode: Monitor]()
+            for mode in next.modes {
+                if let existing = monitors[mode] {
+                    ready[mode] = existing
+                    continue
+                }
+                let url = mode.location(relativeTo: preview ? previewRoot : Store.location)
+                let fresh = !FileManager.default.fileExists(atPath: url.path)
+                let db = try Store(url: url, mode: mode)
+                if preview && fresh { try Demo.seed(db) }
+                let preferences: UserDefaults
+                if preview {
+                    preferences = UserDefaults(
+                        suiteName: ownID + ".preview." + previewRoot.deletingLastPathComponent().lastPathComponent
+                            + mode.namespace)!
+                } else {
+                    preferences = mode == .personal ? .standard : UserDefaults(suiteName: ownID + mode.namespace)!
+                }
+                ready[mode] = Monitor(hub: self, store: db, preferences: preferences)
+            }
+            for old in removed {
+                if old.mcp {
+                    try old.store.set("mcp", false)
+                    old.mcp = false
+                }
+                old.disable()
+            }
+            if choice == nil {
+                selected = TrackingMode(rawValue: prefs.string(forKey: "menuMode") ?? "") ?? .personal
+                if preview && CommandLine.arguments.contains("--professional") { selected = .professional }
+            }
+            if !next.modes.contains(selected) { selected = next.modes[0] }
+            monitors = ready
+            choice = next
+            if !preview {
+                prefs.set(next.rawValue, forKey: "enabledModes")
+                prefs.set(selected.rawValue, forKey: "menuMode")
+            }
+            failure = ""
+            for monitor in all where !monitor.enabled { monitor.start() }
+            sample()
+        } catch { failure = error.localizedDescription }
+    }
+    func select(_ mode: TrackingMode, open: Bool = false) {
+        guard let monitor = monitors[mode], !locked else { return }
+        selected = mode
+        if !preview { UserDefaults.standard.set(mode.rawValue, forKey: "menuMode") }
+        if open { monitor.show() }
+    }
+    func open(_ page: Page? = nil) {
+        guard let current else {
+            presentChoice()
+            return
+        }
+        if let page { current.request(page) }
+        current.show()
+    }
+    func pauseAll(_ until: Date?) {
+        for monitor in all {
+            if let until, let existing = monitor.pausedUntil, existing >= until { continue }
+            monitor.setPause(until)
+        }
+        sample()
+        for monitor in all { monitor.refreshToday() }
+    }
+    func togglePause() {
+        if all.allSatisfy({ $0.pausedUntil != nil }) { pauseAll(nil) } else { pauseAll(.distantFuture) }
+    }
+    func sample() {
+        guard !preview else { return }
+        timer?.invalidate()
+        let now = Date()
+        let idle = CGEventSource.secondsSinceLastEventType(
+            .combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!)
+        let allowed = gate.allowsTracking(at: now, idle: idle)
+        let front = allowed ? NSWorkspace.shared.frontmostApplication : nil
+        let saving =
+            ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.thermalState.rawValue >= 2
+        lazy var audio = front.flatMap { ForegroundAudio.signal($0.processIdentifier) }
+        for monitor in all {
+            monitor.process(now: now, idle: idle, allowed: allowed, front: front, saving: saving, audio: audio)
+        }
+        guard let seconds = all.compactMap(\.wakeAfter).min() else { return }
+        let next = Timer(timeInterval: max(0.25, seconds), repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sample() }
+        }
+        next.tolerance = min(1, seconds * 0.03)
+        RunLoop.main.add(next, forMode: .common)
+        timer = next
+    }
+    private func register(_ app: NSRunningApplication) {
+        guard !gate.isBlocked else { return }
+        for monitor in all where monitor.canRegister { _ = monitor.info(app) }
+    }
+    func observe() {
+        let ws = NSWorkspace.shared.notificationCenter
+        func listen(
+            _ center: NotificationCenter, _ name: Notification.Name, _ action: @MainActor @escaping () -> Void
+        ) {
+            observers.append(
+                center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                    MainActor.assumeIsolated { action() }
+                })
+        }
+        listen(ws, NSWorkspace.didActivateApplicationNotification) { [weak self] in self?.sample() }
+        observers.append(
+            ws.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) {
+                [weak self] event in
+                guard let app = event.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                    app.activationPolicy == .regular
+                else { return }
+                MainActor.assumeIsolated { _ = self?.register(app) }
+            })
+        listen(ws, NSWorkspace.didTerminateApplicationNotification) { [weak self] in self?.sample() }
+        let distributed = DistributedNotificationCenter.default()
+        observers.append(
+            distributed.addObserver(forName: Notification.Name(ownID + ".domain"), object: nil, queue: .main) {
+                [weak self] event in
+                guard let packet = event.object as? String else { return }
+                MainActor.assumeIsolated { self?.all.forEach { $0.receiveDomain(packet) } }
+            })
+        func pair(_ center: NotificationCenter, _ off: Notification.Name, _ on: Notification.Name, _ key: String) {
+            listen(center, off) { [weak self] in
+                guard let self else { return }
+                gate.suspend(key)
+                choiceWindow?.close()
+                all.forEach { $0.hideHistory() }
+                sample()
+            }
+            listen(center, on) { [weak self] in
+                guard let self else { return }
+                gate.resume(key, at: Date())
+                sample()
+            }
+        }
+        pair(ws, NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification, "sleep")
+        pair(ws, NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification, "screen")
+        pair(
+            ws, NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification,
+            "user")
+        pair(
+            distributed, Notification.Name("com.apple.screenIsLocked"),
+            Notification.Name("com.apple.screenIsUnlocked"), "lock")
+        listen(NotificationCenter.default, NSApplication.willTerminateNotification) { [weak self] in
+            self?.all.forEach { $0.stop("quit") }
+            UpdateService.shared.finishUpdate()
+        }
+        listen(NotificationCenter.default, .NSSystemTimeZoneDidChange) { [weak self] in self?.sample() }
+        listen(NotificationCenter.default, .NSSystemClockDidChange) { [weak self] in self?.sample() }
+        listen(NotificationCenter.default, .NSCalendarDayChanged) { [weak self] in
+            self?.all.forEach { $0.refreshToday() }
+            self?.sample()
+        }
+    }
+}
+
+#if DEBUG
+    extension ModeHub {
+        /// Exercise the actual mode lifecycle with synthetic events, isolated preferences and temporary files.
+        func checkIsolation() throws {
+            guard preview, choice == .personal, let home = current else { throw HistoryError.invalid }
+            let workURL = TrackingMode.professional.location(relativeTo: previewRoot)
+            guard !FileManager.default.fileExists(atPath: workURL.path) else { throw HistoryError.invalid }
+            configure(.both)
+            guard let work = monitors[.professional], monitors[.personal] === home else {
+                throw HistoryError.invalid
+            }
+            for monitor in all { try monitor.store.clearHistory() }
+            let app = AppInfo("fiction.app", "Sample")
+            try home.store.save(app)
+            try work.store.save(app)
+            let now = Date().addingTimeInterval(-240)
+            func emit(_ delta: Double) {
+                for monitor in all {
+                    monitor.process(
+                        now: now.addingTimeInterval(delta), idle: 0, allowed: true, front: nil, saving: false,
+                        audio: nil, simulated: app)
+                }
+            }
+            home.defaults.set(11, forKey: "idleMinutes")
+            guard work.idleMinutes == 3 else { throw HistoryError.invalid }
+            work.selectedProject = "Office"
+            emit(0)
+            let original = home.active?.id
+            select(.professional)
+            guard home.active?.id == original, home.active?.project == "", work.active?.project == "Office",
+                original != work.active?.id
+            else { throw HistoryError.invalid }
+            work.setPause(.distantFuture)
+            emit(40)
+            guard work.active == nil, home.active?.id == original else { throw HistoryError.invalid }
+            pauseAll(Date().addingTimeInterval(60))
+            guard work.pausedUntil == .distantFuture else { throw HistoryError.invalid }
+            pauseAll(nil)
+            emit(70)
+            pauseAll(.distantFuture)
+            emit(100)
+            guard try work.store.history().sessions.map(\.seconds) == [40, 30],
+                try home.store.history().sessions.map(\.seconds) == [100]
+            else { throw HistoryError.invalid }
+            // Deliver a late timer callback one second past a scheduled stop.
+            let calendar = Calendar.current
+            let midnight = calendar.startOfDay(for: .now)
+            let edge = calendar.date(byAdding: .day, value: 1, to: midnight)!
+            work.defaults.set(true, forKey: "scheduledTracking")
+            work.defaults.set(0, forKey: "startHour")
+            work.defaults.set(24, forKey: "endHour")
+            work.workdays = [calendar.component(.weekday, from: midnight)]
+            work.setPause(nil)
+            let offset = edge.timeIntervalSince(now)
+            emit(offset - 30)
+            guard work.active != nil, home.active == nil else { throw HistoryError.invalid }
+            emit(offset + 1)
+            guard work.outsideSchedule, work.active == nil, try work.store.history().sessions.last?.seconds == 30,
+                try home.store.history().sessions.count == 1
+            else { throw HistoryError.invalid }
+            work.mcp = true
+            try work.store.set("mcp", true)
+            configure(.personal)
+            guard !work.enabled, monitors[.professional] == nil, current === home,
+                try !work.store.get("mcp", false)
+            else { throw HistoryError.invalid }
+            configure(.professional)
+            guard !home.enabled, let restored = current, restored.mode == .professional,
+                try restored.store.history().sessions.count == 3
+            else { throw HistoryError.invalid }
+        }
+    }
+#endif

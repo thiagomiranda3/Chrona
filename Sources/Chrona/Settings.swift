@@ -7,20 +7,22 @@ import UserNotifications
 
 struct SettingsView: View {
     @ObservedObject var model: Monitor
-    @AppStorage("appearance") var appearance = "auto"
-    @AppStorage("language") var language = "auto"
+    @AppStorage("appearance", store: .standard) var appearance = "auto"
+    @AppStorage("language", store: .standard) var language = "auto"
     @AppStorage("idleMinutes") var idle = 3
     @AppStorage("label") var label = 0
     @AppStorage("retention") var retention = 0
     @AppStorage("notifications") var notices = false
-    @AppStorage("hotkey") var hotkey = false
+    @AppStorage("hotkey", store: .standard) var hotkey = false
     @AppStorage("protect") var protect = false
     @AppStorage("startHour") var startHour = 9
     @AppStorage("endHour") var endHour = 18
+    @AppStorage("scheduledTracking") var scheduledTracking = false
     @AppStorage("weekly") var weekly = false
     @AppStorage("breakMinutes") var breaks = 0
-    @AppStorage("automaticUpdates") var automaticUpdates = false
-    @AppStorage("updates") var updates = false
+    @ObservedObject private var updateService = UpdateService.shared
+    @AppStorage("automaticUpdates", store: .standard) var automaticUpdates = false
+    @AppStorage("updates", store: .standard) var updates = false
     @AppStorage("web") var web = false
     @AppStorage("excludedHosts") var excludedHosts = ""
     @AppStorage("editor") var editor = false
@@ -44,6 +46,7 @@ struct SettingsView: View {
             }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 740).padding(.bottom, 6)
             Form {
                 if tab == 0 {
+                    ModeSettings(hub: model.hub, model: model)
                     Section(l("Appearance", "Aparência")) {
                         Picker(l("Theme", "Tema"), selection: $appearance) {
                             Text(l("System", "Sistema")).tag("auto")
@@ -113,6 +116,13 @@ struct SettingsView: View {
                         }
                     }
                     Section(l("Work schedule", "Expediente")) {
+                        Toggle(
+                            l("Track only during this schedule", "Registrar apenas no expediente"),
+                            isOn: $scheduledTracking
+                        )
+                        .onChange(of: scheduledTracking) { model.sample() }
+                        .onChange(of: startHour) { model.sample() }.onChange(of: endHour) { model.sample() }
+                        .onChange(of: model.workdays) { model.sample() }
                         HStack {
                             ForEach(1...7, id: \.self) { day in
                                 Toggle(
@@ -159,7 +169,7 @@ struct SettingsView: View {
                 if tab == 5 { Review(model: model) }
                 if tab == 3 {
                     BrowserSetup(model: model)
-                    if editor { Workspaces(model: model) }
+                    if editor && (model.professional || !model.projects.isEmpty) { Workspaces(model: model) }
                     Section(l("Optional integrations", "Integrações opcionais")) {
                         Toggle(
                             l(
@@ -185,27 +195,31 @@ struct SettingsView: View {
                                 l("Excluded domains", "Domínios excluídos"), text: $excludedHosts,
                                 prompt: Text("example.org, example.com"))
                         }
-                        Toggle(
-                            l("Match IDE window titles to project names", "Associar títulos da IDE a projetos"),
-                            isOn: $editor
-                        )
-                        .onChange(of: editor) {
-                            model.invalidateContext()
-                            if editor && !AXIsProcessTrusted() {
-                                NSWorkspace.shared.open(
-                                    URL(
-                                        string:
-                                            "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-                                    )!)
-                            }
-                            model.sample()
-                        }
-                        Text(
-                            l(
-                                "Xcode, VS Code, Cursor and JetBrains. Requires Accessibility. Titles are never saved.",
-                                "Xcode, VS Code, Cursor e JetBrains. Requer Acessibilidade. Títulos não são salvos."
+                        if model.professional || !model.projects.isEmpty || editor {
+                            Toggle(
+                                l(
+                                    "Match IDE window titles to project names",
+                                    "Associar títulos da IDE a projetos"),
+                                isOn: $editor
                             )
-                        ).font(.caption)
+                            .onChange(of: editor) {
+                                model.invalidateContext()
+                                if editor && !AXIsProcessTrusted() {
+                                    NSWorkspace.shared.open(
+                                        URL(
+                                            string:
+                                                "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+                                        )!)
+                                }
+                                model.sample()
+                            }
+                            Text(
+                                l(
+                                    "Xcode, VS Code, Cursor and JetBrains. Requires Accessibility. Titles are never saved.",
+                                    "Xcode, VS Code, Cursor e JetBrains. Requer Acessibilidade. Títulos não são salvos."
+                                )
+                            ).font(.caption)
+                        }
                     }
                 }
                 if tab == 6 {
@@ -215,6 +229,17 @@ struct SettingsView: View {
                     }
                 }
                 if tab == 4 {
+                    if !model.professional && !model.projects.isEmpty {
+                        Section(l("Earlier projects", "Projetos anteriores")) {
+                            Text(
+                                l(
+                                    "Existing projects remain in Personal. No time was transferred.",
+                                    "Seus projetos anteriores permanecem no Personal. Nenhum registro foi transferido."
+                                ))
+                            ForEach(model.projects) { project in LabeledContent(project.id, value: project.client)
+                            }
+                        }
+                    }
                     Section(l("Data", "Dados")) {
                         Picker(l("Keep history", "Manter histórico"), selection: $retention) {
                             Text(l("Forever", "Sempre")).tag(0)
@@ -247,14 +272,14 @@ struct SettingsView: View {
                     )
                     .onChange(of: updates) {
                         if !updates { automaticUpdates = false }
-                        model.resetUpdater()
+                        updateService.resetUpdater()
                     }
                     if updates {
                         if Updater.currentTeam != nil {
                             Toggle(
                                 l("Install verified updates on quit", "Instalar atualizações verificadas ao sair"),
                                 isOn: $automaticUpdates
-                            ).onChange(of: automaticUpdates) { model.resetUpdater() }
+                            ).onChange(of: automaticUpdates) { updateService.resetUpdater() }
                         } else {
                             Text(
                                 l(
@@ -263,7 +288,7 @@ struct SettingsView: View {
                                 )
                             ).font(.caption)
                         }
-                        if !model.updateStatus.isEmpty { Text(model.updateStatus).font(.caption) }
+                        if !updateService.updateStatus.isEmpty { Text(updateService.updateStatus).font(.caption) }
                     }
                     Link(
                         l("Project and releases", "Projeto e versões"),
@@ -314,7 +339,7 @@ struct SettingsView: View {
         Section(l("Privacy", "Privacidade")) {
             Toggle(l("Global pause / resume · ⌃⌥⌘P", "Pausar ou retomar · ⌃⌥⌘P"), isOn: $hotkey)
                 .onChange(of: hotkey) {
-                    do { try model.shortcut.enable(hotkey) } catch {
+                    do { try model.hub.shortcut.enable(hotkey) } catch {
                         hotkey = false
                         model.errorMessage = error.localizedDescription
                     }
@@ -344,6 +369,10 @@ struct SettingsView: View {
                 )
             ).font(.caption)
             if model.mcp {
+                if model.professional {
+                    Text(l("Required argument", "Argumento obrigatório") + " · --professional").textSelection(
+                        .enabled)
+                }
                 Text(Bundle.main.bundleURL.appending(path: "Contents/Helpers/chrona-mcp").path).textSelection(
                     .enabled)
             }
@@ -377,9 +406,11 @@ struct SettingsView: View {
             defer { transferring = false }
             do {
                 clearing = false
-                pending = try await Task.detached(priority: .utility) {
+                let restored = try await Task.detached(priority: .utility) {
                     try Backup.decode(Data(contentsOf: url), password: secret)
                 }.value
+                try model.mode.validate(restored)
+                pending = restored
                 confirm = true
             } catch { model.errorMessage = error.localizedDescription }
         }

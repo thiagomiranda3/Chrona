@@ -59,8 +59,12 @@ struct PrecisionSettings: View {
 
 struct Workspaces: View {
     @ObservedObject var model: Monitor
-    @State private var folders =
-        UserDefaults.standard.dictionary(forKey: "workspaceFolders") as? [String: String] ?? [:]
+    @State private var folders: [String: String]
+    init(model: Monitor) {
+        self.model = model
+        _folders = State(
+            initialValue: model.defaults.dictionary(forKey: "workspaceFolders") as? [String: String] ?? [:])
+    }
     func set(_ key: String, _ path: String?) {
         folders[key] = path
         if !model.preview { model.defaults.set(folders, forKey: "workspaceFolders") }

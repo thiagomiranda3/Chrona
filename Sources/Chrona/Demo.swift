@@ -51,6 +51,17 @@ enum Demo {
                 }
             }
         #endif
-        try db.restore(Archive(apps: apps, sessions: rows))
+        var projects = [Project]()
+        if db.mode == .professional {
+            projects = [
+                Project("Atlas", client: "Orbit Studio", rate: 150), Project("Aurora", client: "Lume", rate: 120),
+                Project("Mobile", client: "Orbit Studio", rate: 180),
+            ]
+            rows.removeAll { $0.app == "com.apple.Notes" }
+            for i in rows.indices {
+                rows[i].project = ["Atlas", "Aurora", "Atlas", "Mobile", "Atlas", "Aurora", ""][i % 7]
+            }
+        }
+        try db.restore(Archive(apps: apps, sessions: rows, projects: projects, mode: db.mode))
     }
 }

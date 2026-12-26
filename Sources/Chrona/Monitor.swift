@@ -20,18 +20,42 @@ let ownID = "io.github.thiagomiranda3.Chrona"
 
 @MainActor
 final class Monitor: NSObject, ObservableObject {
-    static let shared = Monitor()
-    let shortcut = PauseShortcut()
-    let storage = StorageController()
+    unowned let hub: ModeHub
+    var mode: TrackingMode { store.mode }
+    var professional: Bool { mode == .professional }
+    let storage: StorageController
+    var enabled = false
+    var wakeAfter: Double?
+    private var boundary: (hours: WorkSchedule, zone: TimeZone, computed: Date, next: Date?)?
+    private func scheduleBoundary(_ hours: WorkSchedule?, at now: Date) -> Date? {
+        guard let hours else {
+            boundary = nil
+            return nil
+        }
+        if let boundary, boundary.hours == hours, boundary.zone == .current, boundary.computed <= now,
+            now < (boundary.next ?? .distantFuture)
+        {
+            return boundary.next
+        }
+        let next = hours.nextBoundary(after: now)
+        boundary = (hours, .current, now, next)
+        return next
+    }
+    @Published var outsideSchedule = false
+    var collectionSchedule: WorkSchedule? {
+        guard defaults.bool(forKey: "scheduledTracking") else { return nil }
+        return WorkSchedule(
+            workdays: workdays, start: defaults.integer(forKey: "startHour"),
+            end: defaults.integer(forKey: "endHour"))
+    }
+    var canRegister: Bool { enabled && pausedUntil == nil && (collectionSchedule?.includes(Date()) ?? true) }
+
     let store: Store
     private var tracker = Tracker()
-    private var timer: Timer?
     private var window: NSWindow?
     private var closeObserver: NSObjectProtocol?
-    private var gate = ActivityGate()
     private var wantsRefresh = false
     private var opening = false
-    private var observers: [NSObjectProtocol] = []
     private var lastCheckpoint = Date.distantPast
     private var lastPrune = Date.distantPast
     private var lastNotice = Date.distantPast
@@ -46,11 +70,7 @@ final class Monitor: NSObject, ObservableObject {
     @Published var pausedUntil: Date?
     @Published var status = ""
     @Published var errorMessage = ""
-    var updateGeneration = 0
-    var pendingUpdate: Updater.Pending?
-    @Published var updateStatus = ""
     var samples = 0
-    @Published var availableVersion = ""
     @Published var requestedPage: Page?
     var requestedProfile: String?
     var requestedTime: DateInterval?
@@ -66,7 +86,7 @@ final class Monitor: NSObject, ObservableObject {
     @Published var unlocked = false
     @Published var refreshing = false
     var menuOpen = false
-    var defaults: UserDefaults { .standard }
+    let defaults: UserDefaults
     var idleMinutes: Int { max(1, defaults.integer(forKey: "idleMinutes")) }
     var needsAuth: Bool { defaults.bool(forKey: "protect") }
     let preview = CommandLine.arguments.contains("--preview")
@@ -79,36 +99,39 @@ final class Monitor: NSObject, ObservableObject {
     var readingContext = false
     var lastContextUpdate = Date.distantPast
 
-    override init() {
-        do {
-            if preview {
-                let temp = URL.temporaryDirectory.appending(path: UUID().uuidString)
-                store = try Store(url: temp.appending(path: "sample.sqlite"))
-                try Demo.seed(store)
-            } else {
-                store = try Store()
-            }
-        } catch {
-            NSAlert(error: error).runModal()
-            exit(1)
-        }
+    init(hub: ModeHub, store: Store, preferences: UserDefaults) {
+        self.hub = hub
+        self.store = store
+        defaults = preferences
+        storage = StorageController(mode: store.mode, preferences: preferences)
         super.init()
         defaults.register(defaults: ["idleMinutes": 3, "startHour": 9, "endHour": 18])
         reload()
+        pausedUntil = defaults.object(forKey: "pause") as? Date
+    }
+    func start() {
+        enabled = true
         if preview {
             status = "Preview"
-            refreshToday()
-            if !CommandLine.arguments.contains("--menu-only") { Task { [self] in show() } }
-            return
+        } else if canRegister && !hub.locked {
+            for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
+                _ = info(app)
+            }
         }
-        pausedUntil = defaults.object(forKey: "pause") as? Date
-        observe()
-        attempt { try shortcut.enable(defaults.bool(forKey: "hotkey")) }
-        for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
-            _ = info(app)
-        }
-        sample()
         refreshToday()
+    }
+    func hideHistory() {
+        requestedProfile = nil
+        requestedTime = nil
+        requestedPage = nil
+        unlocked = false
+        window?.close()
+    }
+    func disable() {
+        enabled = false
+        stop("disabled")
+        storage.suspend()
+        hideHistory()
     }
     func reload() {
         attempt {
@@ -122,64 +145,6 @@ final class Monitor: NSObject, ObservableObject {
     }
     func attempt(_ body: () throws -> Void) {
         do { try body() } catch { errorMessage = error.localizedDescription }
-    }
-    func observe() {
-        let ws = NSWorkspace.shared.notificationCenter
-        func listen(
-            _ center: NotificationCenter, _ name: Notification.Name, _ action: @MainActor @escaping () -> Void
-        ) {
-            observers.append(
-                center.addObserver(forName: name, object: nil, queue: .main) { _ in
-                    MainActor.assumeIsolated { action() }
-                })
-        }
-        listen(ws, NSWorkspace.didActivateApplicationNotification) { [weak self] in self?.sample() }
-        observers.append(
-            ws.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) {
-                [weak self] event in
-                guard let app = event.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-                    app.activationPolicy == .regular
-                else { return }
-                MainActor.assumeIsolated { _ = self?.info(app) }
-            })
-        listen(ws, NSWorkspace.didTerminateApplicationNotification) { [weak self] in self?.sample() }
-        let distributed = DistributedNotificationCenter.default()
-        observers.append(
-            distributed.addObserver(forName: Notification.Name(ownID + ".domain"), object: nil, queue: .main) {
-                [weak self] event in
-                guard let packet = event.object as? String else { return }
-                MainActor.assumeIsolated { self?.receiveDomain(packet) }
-            })
-        func pair(_ center: NotificationCenter, _ off: Notification.Name, _ on: Notification.Name, _ key: String) {
-            listen(center, off) { [weak self] in
-                guard let self else { return }
-                gate.suspend(key)
-                requestedProfile = nil
-                requestedTime = nil
-                requestedPage = nil
-                unlocked = false
-                window?.close()
-                sample()
-            }
-            listen(center, on) { [weak self] in
-                guard let self else { return }
-                gate.resume(key, at: Date())
-                sample()
-            }
-        }
-        pair(ws, NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification, "sleep")
-        pair(ws, NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification, "screen")
-        pair(
-            ws, NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification,
-            "user")
-        pair(
-            distributed, Notification.Name("com.apple.screenIsLocked"),
-            Notification.Name("com.apple.screenIsUnlocked"), "lock")
-        listen(NotificationCenter.default, NSApplication.willTerminateNotification) { [weak self] in
-            self?.stop("quit")
-            self?.finishUpdate()
-        }
-        listen(NotificationCenter.default, .NSCalendarDayChanged) { [weak self] in self?.refreshToday() }
     }
     func info(_ running: NSRunningApplication) -> AppInfo? {
         guard !changingHistory, let name = running.localizedName, !running.isTerminated else { return nil }
@@ -217,30 +182,26 @@ final class Monitor: NSObject, ObservableObject {
         CGEventSource.secondsSinceLastEventType(
             .combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!)
     }
-    func stop(_ reason: String) {
-        timer?.invalidate()
+    func stop(_ reason: String, at now: Date = .now, elapsed: Double? = nil) {
+        wakeAfter = nil
         invalidateContext()
-        if let s = tracker.update(at: Date(), app: nil, idle: idle, threshold: 180, reason: reason) {
+        if let s = tracker.update(at: now, app: nil, idle: elapsed ?? idle, threshold: 180, reason: reason) {
             attempt { try store.save(s) }
         }
         active = nil
         lastCheckpoint = .distantPast
     }
-    func pause(_ until: Date?) {
+    func setPause(_ until: Date?) {
         defaults.set(until, forKey: "pause")
         pausedUntil = until
+    }
+    func pause(_ until: Date?) {
+        setPause(until)
         sample()
         refreshToday()
     }
-    func schedule(_ seconds: Double) {
-        timer?.invalidate()
-        let next = Timer(timeInterval: max(0.25, seconds), repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.sample() }
-        }
-        next.tolerance = min(2, seconds * 0.05)
-        RunLoop.main.add(next, forMode: .common)
-        timer = next
-    }
+    func sample() { if enabled { hub.sample() } }
+    func schedule(_ seconds: Double) { wakeAfter = seconds }
     @Published private(set) var changingHistory = false
     func replaceHistory(with archive: Archive?) async {
         guard !changingHistory else { return }
@@ -263,41 +224,58 @@ final class Monitor: NSObject, ObservableObject {
         } catch { errorMessage = error.localizedDescription }
     }
 
-    func sample() {
-        guard !preview, !changingHistory else { return }
+    func process(
+        now: Date, idle elapsed: Double, allowed: Bool, front: NSRunningApplication?, saving: Bool,
+        audio: @autoclosure () -> Presence?, simulated: AppInfo? = nil
+    ) {
+        wakeAfter = nil
+        guard enabled, !preview || simulated != nil, !changingHistory else { return }
         samples += 1
-        let now = Date()
-        if gate.isBlocked {
+        if hub.locked {
             storage.suspend()
-            stop("locked")
+            stop("locked", at: now, elapsed: elapsed)
             status = l("Locked", "Bloqueado")
             return
         }
         if let until = pausedUntil {
             if until > now {
-                stop("pause")
+                stop("pause", at: now, elapsed: elapsed)
                 status = l("Paused", "Pausado")
                 if until != .distantFuture { schedule(until.timeIntervalSince(now)) }
                 return
             }
-            pausedUntil = nil
-            defaults.removeObject(forKey: "pause")
+            setPause(nil)
         }
-        let elapsed = idle
-        if !gate.allowsTracking(at: now, idle: elapsed) {
+        let hours = collectionSchedule
+        let previous = boundary
+        let next = scheduleBoundary(hours, at: now)
+        let out = hours?.includes(now) == false
+        if outsideSchedule != out { outsideSchedule = out }
+        if out {
+            let cutoff: Date
+            if let previous, previous.hours == hours, previous.zone == .current, let edge = previous.next,
+                edge <= now, active != nil
+            {
+                cutoff = edge
+            } else {
+                cutoff = now
+            }
+            stop("schedule", at: cutoff, elapsed: max(0, elapsed - now.timeIntervalSince(cutoff)))
+            status = l("Outside schedule", "Fora do horário")
+            if let next { schedule(next.timeIntervalSince(now)) }
+            return
+        }
+        guard allowed else {
             schedule(3)
             return
         }
-        let front = NSWorkspace.shared.frontmostApplication
-        let app = front.flatMap(info)
+        let app = simulated ?? front.flatMap(info)
         let eligible = app?.ignored == false ? app : nil
         let threshold = TrackingPolicy.threshold(
             minutes: (eligible?.idleMinutes ?? 0) > 0 ? eligible!.idleMinutes : idleMinutes,
             reader: defaults.bool(forKey: "reading") && (eligible?.idleMinutes ?? 0) == 0, app: eligible?.id)
-        let saving =
-            ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.thermalState.rawValue >= 2
         let probe = eligible != nil && defaults.bool(forKey: "detectMedia") && active?.app == eligible?.id
-        let presence = probe ? front.flatMap { ForegroundAudio.signal($0.processIdentifier) } : nil
+        let presence = probe ? audio() : nil
         let contextual = updateContext(elapsed >= threshold && presence == nil ? nil : eligible, at: now)
         let autoProject = detectedProject.isEmpty ? (eligible?.project ?? "") : detectedProject
         let project = selectedProject.isEmpty ? autoProject : selectedProject
@@ -323,19 +301,20 @@ final class Monitor: NSObject, ObservableObject {
         {
             if closed != nil || oldStatus != status || now.timeIntervalSince(lastNotice) >= 60 { refreshToday() }
         }
+        if preview { return }
         storage.tick(now, db: store)
         if now.timeIntervalSince(lastPrune) >= 86400 {
-            checkForUpdates()
+            UpdateService.shared.checkForUpdates()
             lastPrune = now
             let keep = defaults.integer(forKey: "retention")
             if keep > 0, let cutoff = Calendar.current.date(byAdding: .day, value: -keep, to: now) {
                 attempt { try store.remove(DateInterval(start: Date(timeIntervalSince1970: 0), end: cutoff)) }
             }
         }
-        schedule(
-            TrackingPolicy.interval(
-                away: tracker.isIdle, contextual: contextual, media: probe, saving: saving,
-                remaining: presence == nil && elapsed < threshold ? threshold - elapsed : threshold))
+        let delay = TrackingPolicy.interval(
+            away: tracker.isIdle, contextual: contextual, media: probe, saving: saving,
+            remaining: presence == nil && elapsed < threshold ? threshold - elapsed : threshold)
+        schedule(min(delay, next?.timeIntervalSince(now) ?? delay))
     }
     func refreshToday() {
         guard !refreshing else {
@@ -371,7 +350,7 @@ final class Monitor: NSObject, ObservableObject {
                         Archive(apps: data.apps, sessions: rows), in: interval, workdays: work,
                         focusMinutes: minutes)
                 }.value
-                guard !changingHistory, !wantsRefresh else { return }
+                guard enabled, !changingHistory, !wantsRefresh else { return }
                 today = refreshed
                 if preview && CommandLine.arguments.contains("--menu-only") { signalPreview("menu") }
                 if !preview && defaults.bool(forKey: "notifications") && now.timeIntervalSince(reminderCheck) >= 60
@@ -388,9 +367,9 @@ final class Monitor: NSObject, ObservableObject {
         FileHandle.standardOutput.write(Data("Chrona preview ready: \(surface)\n".utf8))
     }
     func show() {
-        guard !opening, !gate.isBlocked else { return }
+        guard enabled, !opening, !hub.locked else { return }
         opening = true
-        let request = gate.generation
+        let request = hub.generation
         Task { [self] in
             defer { opening = false }
             if !preview && needsAuth && !unlocked {
@@ -410,19 +389,21 @@ final class Monitor: NSObject, ObservableObject {
                     requestedPage = Page(rawValue: raw)
                 }
             #endif
-            guard request == gate.generation, !gate.isBlocked else { return }
+            guard enabled, request == hub.generation, !hub.locked else { return }
             unlocked = true
             if window == nil {
-                let panel = NSWindow(contentViewController: NSHostingController(rootView: Dashboard(model: self)))
+                let panel = NSWindow(
+                    contentViewController: NSHostingController(
+                        rootView: Dashboard(model: self).defaultAppStorage(defaults)))
                 panel.styleMask = [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView]
-                panel.title = "Chrona"
+                panel.title = "Chrona · " + mode.title
                 panel.titlebarAppearsTransparent = true
                 panel.titleVisibility = .hidden
                 panel.isMovableByWindowBackground = true
                 panel.setContentSize(NSSize(width: 1160, height: 798))
                 panel.center()
                 panel.isReleasedWhenClosed = false
-                if !preview { panel.setFrameAutosaveName("ChronaWorkspace") }
+                if !preview { panel.setFrameAutosaveName("ChronaWorkspace" + mode.namespace) }
                 #if DEBUG
                     if preview && ProcessInfo.processInfo.environment["CHRONA_SMALL"] == "1" {
                         panel.setContentSize(NSSize(width: 960, height: 678))
@@ -463,7 +444,7 @@ final class Monitor: NSObject, ObservableObject {
                         try? await Task.sleep(for: .milliseconds(450))
                     }
                     if ProcessInfo.processInfo.environment["CHRONA_PAGE"] == "popover" {
-                        let host = NSHostingView(rootView: QuickView(model: self))
+                        let host = NSHostingView(rootView: QuickView(model: self).defaultAppStorage(defaults))
                         window.contentView = host
                         window.setContentSize(host.fittingSize)
                         try? await Task.sleep(for: .milliseconds(450))

@@ -31,3 +31,7 @@ All tools accept optional `days` (1–3650 local calendar days including today, 
 The `focus_summary` result includes `switches`, `contextChanges`, `returns`, `quickReturns`, `quickReturnSeconds` and `shortSessions`. Returns count a direct A → B → A sequence. Quick returns are the subset with less than ten seconds away from A, including across consecutive project or domain changes within B. Short sessions count all recorded intervals under ten seconds after clipping to the range. A single-app filter removes other apps from the sequence, so omit it for switch analysis.
 
 No raw session export, SQL interface, domain list or modification tools are exposed. Journey includes use timestamps. Access is off by default and checked for every data query. Turning it on allows any local client running as your user to launch the helper. This is a consent switch, not per-client authentication. A remote model provider may receive what your client shares. Revoking access cannot recall previously shared data.
+
+## Mode selection in 2.2 and later
+
+The default command reads Personal only. To use Professional, enable MCP in its own dashboard and add `"args": ["--professional"]` to a separate client server entry. For TOML use `args = ["--professional"]`. Tool calls cannot switch databases. Disabling a mode revokes that mode's authorization. If you give an external client both servers, that client can combine their answers.

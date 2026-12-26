@@ -127,8 +127,8 @@ struct Dashboard: View {
     @State var showUnused = false
     @State var dateOpen = false
     @State var bins: [TimeBin] = []
-    @AppStorage("appearance") private var appearance = "auto"
-    @AppStorage("language") private var language = "auto"
+    @AppStorage("appearance", store: .standard) private var appearance = "auto"
+    @AppStorage("language", store: .standard) private var language = "auto"
     @AppStorage("startHour") var startHour = 9
     @AppStorage("endHour") var endHour = 18
     @AppStorage("overviewSections") var overviewSections = OverviewSection.defaults
@@ -186,7 +186,7 @@ struct Dashboard: View {
             } action: {
                 compact = $0
             }
-            .foregroundStyle(Color.ink).tint(Color.sea)
+            .foregroundStyle(Color.ink).tint(model.mode.color)
             .environment(\.locale, language == "auto" ? Locale.current : Locale(identifier: language))
             .preferredColorScheme(appearance == "auto" ? nil : appearance == "dark" ? .dark : .light)
             .sheet(item: $editing) { AppEditor(model: model, app: $0) }

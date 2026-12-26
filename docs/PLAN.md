@@ -34,10 +34,21 @@ These are development milestones. Release tags require tested deliverables. Keep
 
 ## Later ideas only
 
-Smart Reminders, Pomodoro-style Focus Sessions, grouping app versions, general CLI, natural language queries, Git activity correlation and automation rules remain deferred.
+Smart Reminders, grouping app versions, general CLI, Git activity correlation and automation rules remain deferred.
 
 ## Release verification for 2.0
 
 The roadmap tracks implementation by milestone with one combined 2.0.0 release. Verification includes scripted Swift and browser tests, synthetic preview review, archive comparisons and the four universal executables. Keep real-device evidence separate from simulated tests. Developer ID distribution, notarization and the signed upgrade path require external signing credentials. Permanent Firefox installation and real Safari extension verification have separate prerequisites documented in BROWSERS.md.
 
 The combined 2.0.0 release shipped on December 26, 2026. See [STATUS.md](STATUS.md) for public artifact checks, benchmarks and remaining device and signing checks. Keep later ideas in the backlog until requested.
+
+## Approved direction after 2.0 · Personal and Professional
+
+Chrona remains a free MIT app. Personal stays the default on upgrade. First launch offers Personal, Professional or both. Choosing the visible dashboard must never change collection. Use one macOS event source and independent sessions, privacy, consent, preferences and storage. Never aggregate modes, automatically import personal history into professional records, or upload data by default.
+
+- **2.1 · Isolation.** Preserve the original Personal database and defaults in place. Create Professional only on opt-in. Scope backup, vault, shared-folder sync, MCP, goals and schedule per mode. Verify independent pause, disable, restore and deletion.
+- **2.2 · Experience.** Onboarding, reversible settings, independent windows, menu navigation, clear status, controls for one or both, optional separate icons. Preserve legacy projects for explicit access. Keep business tools out of the everyday Personal interface.
+- **2.3 · Personal.** Focus sessions, breaks, optional well-being checks, habits, late-night usage, changes in routine and work/life trends. Personal dashboards and recurring reports.
+- **2.4–2.6 · Professional.** Task timers, offline entries and a separate work ledger. Projects, clients, priorities, subtasks, timesheets, planning, recurrence, calendar reconciliation, estimates, budgets, rates, billing, invoices, expenses and margins. A task hour overlapping an app hour is never two hours of work.
+- **2.7–2.8 · Intelligence and integrations.** Explainable local suggestions, daily review, natural language queries, personalized dashboards, reports, Shortcuts and optional connectors. Require specific grants for external actions.
+- **2.9–3.0 · Expansion and verification.** Separate professional workspaces, optional cross-device editing and approval-based team sharing. Review access, data portability, migrations, accessibility, performance and distribution. External payment or collaboration services need a distinct opt-in. Test memory goals under 25 MB Personal, 30 MB Professional and 40 MB together in background. Record evidence and gaps in STATUS.md.

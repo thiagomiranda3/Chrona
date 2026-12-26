@@ -248,6 +248,8 @@ public struct Project: Codable, Sendable, Identifiable, Hashable {
 }
 
 public struct Archive: Codable, Sendable {
+    // Archives without a mode predate Professional and can only be Personal.
+    public var mode: TrackingMode?
     public let apps: [AppInfo]
     public let sessions: [Session]
     public var projects: [Project]
@@ -257,8 +259,9 @@ public struct Archive: Codable, Sendable {
     public var focusMinutes: Int?
     public init(
         apps: [AppInfo], sessions: [Session], projects: [Project] = [], goals: [Goal] = [],
-        workdays: Set<Int>? = nil, focusMinutes: Int? = nil
+        workdays: Set<Int>? = nil, focusMinutes: Int? = nil, mode: TrackingMode? = nil
     ) {
+        self.mode = mode
         self.apps = apps
         self.sessions = sessions
         self.projects = projects

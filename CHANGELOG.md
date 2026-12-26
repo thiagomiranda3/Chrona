@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 2.2.0
+
+- Choose Personal, Professional or both. Existing installations keep their Personal database in place.
+- Use independent windows, optional separate menu bar icons, scheduled tracking and individual or shared pause controls.
+- Separate storage, app rules, backup, vault, encrypted sync and MCP consent by mode.
+- Group Professional foreground time by client or project. Edit clients and rates, see estimates and find unassigned time.
 
 - Filter the 30-day review queue by app and reason, sort by time or duration, and mark or reopen sessions without changing tracked time.
 - Inspect why a session appeared and edit times down to seconds. The editor displays exact millisecond durations for short visits.

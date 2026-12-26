@@ -90,7 +90,15 @@ enum Updater {
     }
 }
 
-extension Monitor {
+@MainActor final class UpdateService: ObservableObject {
+    static let shared = UpdateService()
+    let preview = CommandLine.arguments.contains("--preview")
+    let defaults = UserDefaults.standard
+    var updateGeneration = 0
+    var pendingUpdate: Updater.Pending?
+    @Published var updateStatus = ""
+    @Published var availableVersion = ""
+
     func resetUpdater() {
         updateGeneration &+= 1
         if let pendingUpdate { try? FileManager.default.removeItem(at: pendingUpdate.folder) }

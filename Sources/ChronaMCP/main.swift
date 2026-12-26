@@ -32,6 +32,9 @@ func group(_ data: DayGroup) throws -> Object {
 }
 
 func call(_ name: String, _ args: Object) throws -> Object {
+    let flags = Array(CommandLine.arguments.dropFirst())
+    guard flags.isEmpty || flags == ["--professional"] else { throw HistoryError.disabled }
+    let mode: TrackingMode = flags.isEmpty ? .personal : .professional
     #if DEBUG
         let file =
             ProcessInfo.processInfo.environment["CHRONA_TEST_DATABASE"].map { URL(fileURLWithPath: $0) }
@@ -39,7 +42,7 @@ func call(_ name: String, _ args: Object) throws -> Object {
     #else
         let file = Store.location
     #endif
-    let store = try Store(url: file, readOnly: true)
+    let store = try Store(url: mode.location(relativeTo: file), readOnly: true, mode: mode)
     let cal = Calendar.current
     let now = Date()
     let days = args["days"] as? Int ?? 30
@@ -116,7 +119,7 @@ while let line = readLine() {
                 "protocolVersion": versions.contains(requested) ? requested : versions[0],
                 "serverInfo": [
                     "name": "chrona",
-                    "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.0",
+                    "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.2.0",
                 ],
                 "capabilities": ["tools": Object()],
             ])

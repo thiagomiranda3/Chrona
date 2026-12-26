@@ -24,6 +24,7 @@ jobs:
           git merge-base --is-ancestor HEAD refs/remotes/origin/main
       - run: swift test
       - run: scripts/smoke.sh
+      - run: scripts/check-modes.sh
       - name: Build universal macOS app
         env:
           UNIVERSAL: '1'

@@ -54,3 +54,35 @@ with tempfile.TemporaryDirectory() as temp:
     assert app.wait(timeout=5)==0
     conn.close()
     print("All four MCP tools, consent, redaction and revocation passed")
+
+    # Both processes receive the same test root. The client cannot switch modes in tool arguments.
+    work = db.parent / "Professional" / "history.sqlite"
+    work.parent.mkdir()
+    with sqlite3.connect(db) as source, sqlite3.connect(work) as office:
+        source.backup(office)
+        office.execute("PRAGMA application_id = 0x43485250")
+        office.execute("DELETE FROM sessions WHERE id <> '1'")
+        office.execute("UPDATE sessions SET app = 'work.only'")
+        office.execute("UPDATE apps SET id='work.only', name='Office' WHERE id='sample.id'")
+        office.execute("INSERT INTO settings VALUES ('mcp',?)",(b'true',))
+        office.commit()
+        def query(flags):
+            global app
+            app = subprocess.Popen([os.sys.argv[1],*flags],stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                                   text=True,env={**os.environ,'CHRONA_TEST_DATABASE':str(db)})
+            send("initialize",protocolVersion="2025-11-25")
+            result=send("tools/call",name="application_journey",arguments={"days":7})
+            app.stdin.close()
+            assert app.wait(timeout=5)==0
+            return result
+        assert query([])["isError"]
+        result=query(["--professional"])["content"][0]["text"]
+        assert "work.only" in result and "sample.id" not in result
+        assert query(["--unknown"])["isError"]
+        office.execute("DELETE FROM settings")
+        office.commit()
+        source.execute("INSERT INTO settings VALUES ('mcp',?)",(b'true',))
+        source.commit()
+        assert query(["--professional"])["isError"]
+        assert "work.only" not in query([])["content"][0]["text"]
+        print("Personal and Professional MCP isolation passed")

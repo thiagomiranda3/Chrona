@@ -58,7 +58,7 @@ extension Store {
         }
         guard !rows.isEmpty else { throw ProtectionError.empty }
         let ids = Set(rows.map(\.app))
-        let archive = Archive(apps: try apps().filter { ids.contains($0.id) }, sessions: rows)
+        let archive = Archive(apps: try apps().filter { ids.contains($0.id) }, sessions: rows, mode: mode)
         try Backup.writeVerified(archive, to: file, password: password)
         let verified = try Backup.openEncrypted(file, password: password)
         guard verified.sessions == rows else { throw ProtectionError.untrusted }
@@ -74,6 +74,7 @@ extension Store {
     /// Restore missing sessions as one transaction. Never replace a correction or live row.
     @discardableResult public func unseal(_ file: URL, password: String) throws -> Int {
         let data = try Backup.openEncrypted(file, password: password)
+        try mode.validate(data)
         return try db.write { db in
             for app in data.apps where try !AppInfo.exists(db, key: app.id) { try app.insert(db) }
             var added = 0
@@ -151,7 +152,8 @@ public enum PrivateSync {
         throws -> DeviceSummary
     {
         let id = device.uuidString
-        let own = folder.appending(path: id + ".chronasync")
+        let mode = local.mode ?? .personal
+        let own = folder.appending(path: id + "." + mode.syncExtension)
         let rows = local.sessions.compactMap { $0.clipped(to: range) }.map { row in
             var copy = row
             copy.project = ""
@@ -161,20 +163,22 @@ public enum PrivateSync {
         }
         let used = Set(rows.map(\.app))
         let data = Archive(
-            apps: local.apps.filter { used.contains($0.id) }.map { AppInfo($0.id, $0.name) }, sessions: rows)
+            apps: local.apps.filter { used.contains($0.id) }.map { AppInfo($0.id, $0.name) }, sessions: rows,
+            mode: mode)
         try Backup.writeVerified(data, to: own, password: password, replace: true)
         var sources = [(id, Date.now, data)]
         var failures = 0
         let files = try FileManager.default.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: [.contentModificationDateKey])
         for file in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent })
-        where file.pathExtension == "chronasync" {
+        where file.pathExtension == mode.syncExtension {
             try Task.checkCancellation()
             guard let other = UUID(uuidString: file.deletingPathExtension().lastPathComponent)?.uuidString,
                 other != id
             else { continue }
             do {
                 let archive = try Backup.openEncrypted(file, password: password)
+                try mode.validate(archive)
                 let updated =
                     try file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
                     ?? .distantPast

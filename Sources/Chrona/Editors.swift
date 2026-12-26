@@ -38,9 +38,11 @@ struct AppEditor: View {
                         Text(categoryName($0)).tag($0)
                     }
                 }
-                Picker(l("Project", "Projeto"), selection: $app.project) {
-                    Text("—").tag("")
-                    ForEach(model.projects) { Text($0.id).tag($0.id) }
+                if model.professional || !model.projects.isEmpty {
+                    Picker(l("Project", "Projeto"), selection: $app.project) {
+                        Text("—").tag("")
+                        ForEach(model.projects) { Text($0.id).tag($0.id) }
+                    }
                 }
                 Stepper(
                     l("Idle timeout", "Inatividade") + " · "
@@ -124,12 +126,14 @@ struct SessionEditor: View {
                         ).monospacedDigit()
                     }
                 }
-                GridRow {
-                    Text(l("Project", "Projeto")).foregroundStyle(Color.quiet)
-                    Picker(l("Project", "Projeto"), selection: $session.project) {
-                        Text("—").tag("")
-                        ForEach(model.projects) { Text($0.id).tag($0.id) }
-                    }.labelsHidden()
+                if model.professional || !model.projects.isEmpty {
+                    GridRow {
+                        Text(l("Project", "Projeto")).foregroundStyle(Color.quiet)
+                        Picker(l("Project", "Projeto"), selection: $session.project) {
+                            Text("—").tag("")
+                            ForEach(model.projects) { Text($0.id).tag($0.id) }
+                        }.labelsHidden()
+                    }
                 }
             }
             Divider()

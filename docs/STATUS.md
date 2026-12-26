@@ -1,5 +1,13 @@
 # Implementation ledger
 
+## 2.2.0 · Personal and Professional
+
+Combined the 2.1 and 2.2 milestones. See [MODES.md](MODES.md) for upgrade behavior, limits of isolation and synthetic screenshots. One observer and timer feed distinct tracking engines. Settings, stores, pauses, schedules, context policies, consent and backup destinations are independent. Management, menu controls and dashboard windows support either mode or both. Professional includes project and client breakdowns and editable rates. Earlier Personal projects remain available for inspection. The local installation was left on 2.0.0.
+
+72 standard Swift tests passed and the opt-in comparison benchmark was skipped. MCP and browser smoke checks passed. The debug lifecycle exercise covers opt-in creation, foreground session identity, UI selection, individual and shared pauses, MCP revocation, disabling and reopening. A synthetic timer callback one second late originally overcounted a 30-second session. The corrected test now saves exactly 30 seconds. Reviewed synthetic screens in Portuguese and English, light and dark. An initial universal build passed archive verification. On Apple Silicon the menu-only preview measured 20.1M physical footprint for either mode alone and 20.4M with both, three seconds after data readiness. This is a short synthetic measurement without live capture. Check prolonged usage, physical lock and wake, permissions and both menu icons on a real session separately. No Developer ID or notarization was used.
+
+Next milestone is 2.3, Personal focus sessions and well-being. The Professional task ledger, billing workflow, new integrations and optional team features are future milestones. Preserve the two-mode boundary in each one.
+
 ## After 2.0.0 · Review
 
 Added an app and reason filter, recent and longest ordering, review progress and reversible decisions. A local SQLite table holds only session IDs. Edits reset decisions. Deletion, vault moves and history replacement remove markers. Session details explain the reason and use AppKit date controls with seconds. Exact durations include milliseconds. Half-open range labels handle fractional seconds around midnight.

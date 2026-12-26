@@ -5,34 +5,81 @@ import SwiftUI
 
 final class LaunchDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        _ = Monitor.shared
+        let hub = ModeHub.shared
+        #if DEBUG
+            if hub.preview && CommandLine.arguments.contains("--check-modes") {
+                do {
+                    try hub.checkIsolation()
+                    print("Mode isolation checks passed")
+                    exit(0)
+                } catch {
+                    print(error)
+                    exit(1)
+                }
+            }
+        #endif
+        if hub.choice == nil { hub.presentChoice() }
     }
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let url = urls.first, url.scheme == "chrona", let host = url.host,
             ["overview", "timeline", "focus"].contains(host)
         else { return }
         guard let page = Page(rawValue: host) else { return }
-        Monitor.shared.request(page)
-        Monitor.shared.show()
+        ModeHub.shared.open(page)
     }
 }
 @main
 struct Chrona: App {
     @NSApplicationDelegateAdaptor(LaunchDelegate.self) var delegate
-    @StateObject private var model = Monitor.shared
-    @AppStorage("label") var label = 0
-    @AppStorage("protect") var protect = false
+    @StateObject private var hub = ModeHub.shared
+    @AppStorage("splitMenus") var splitMenus = false
+    var mainMode: Monitor? { hub.dual && splitMenus ? hub.monitors[.personal] : hub.current }
     var body: some Scene {
         MenuBarExtra {
-            QuickView(model: model)
+            if let model = mainMode {
+                QuickView(model: model).defaultAppStorage(model.defaults).id(model.mode)
+            } else {
+                VStack(spacing: 12) {
+                    Button(l("Choose a mode…", "Escolher modo…")) { hub.presentChoice() }
+                    Button(l("Quit", "Sair")) { NSApp.terminate(nil) }
+                }.padding()
+            }
         } label: {
-            Image(systemName: model.pausedUntil == nil ? "clock.badge.checkmark" : "pause.circle")
-            if !protect {
-                if label == 1 { Text(model.today.total.elapsed) }
-                if label == 2, let active = model.active { Text(model.status + " · " + active.seconds.elapsed) }
-                if label == 3 { Text("\(Int(100 * model.today.focusSeconds / max(1, model.today.total)))%") }
+            if let model = mainMode {
+                MenuStatus(model: model).defaultAppStorage(model.defaults).id(model.mode)
+            } else {
+                Image(systemName: "clock")
             }
         }.menuBarExtraStyle(.window)
+        MenuBarExtra(
+            isInserted: Binding(
+                get: { hub.dual && splitMenus }, set: { if !$0 && hub.dual { splitMenus = false } })
+        ) {
+            if let model = hub.monitors[.professional] {
+                QuickView(model: model).defaultAppStorage(model.defaults)
+            }
+        } label: {
+            if let model = hub.monitors[.professional] {
+                MenuStatus(model: model).defaultAppStorage(model.defaults)
+            }
+        }.menuBarExtraStyle(.window)
+    }
+}
+struct MenuStatus: View {
+    @ObservedObject var model: Monitor
+    @AppStorage("label") var label = 0
+    @AppStorage("protect") var protect = false
+    var body: some View {
+        Image(
+            systemName: model.pausedUntil != nil
+                ? "pause.circle"
+                : model.outsideSchedule
+                    ? "clock.badge" : model.professional ? "briefcase" : "clock.badge.checkmark")
+        if !protect {
+            if label == 1 { Text(model.today.total.elapsed) }
+            if label == 2, let active = model.active { Text(model.status + " · " + active.seconds.elapsed) }
+            if label == 3 { Text("\(Int(100 * model.today.focusSeconds / max(1,model.today.total)))%") }
+        }
     }
 }
 
@@ -51,8 +98,9 @@ struct QuickView: View {
     @ObservedObject var model: Monitor
     @Environment(\.dismiss) var dismiss
     @AppStorage("protect") var protect = false
-    @AppStorage("appearance") var appearance = "auto"
-    @AppStorage("language") var language = "auto"
+    @ObservedObject private var updates = UpdateService.shared
+    @AppStorage("appearance", store: .standard) var appearance = "auto"
+    @AppStorage("language", store: .standard) var language = "auto"
     @State var bins: [TimeBin] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -66,11 +114,15 @@ struct QuickView: View {
             Brand(size: 21)
             Text("Chrona").font(.system(size: 17, weight: .bold, design: .rounded))
             Spacer()
-            let paused = model.pausedUntil != nil
+            let paused = model.pausedUntil != nil || model.outsideSchedule
             Circle().fill(paused ? Color.apricot : Color.wave).frame(width: 7, height: 7)
             Text(
                 model.preview
-                    ? l("Preview", "Prévia") : paused ? l("Paused", "Pausado") : l("Tracking on", "Monitorando")
+                    ? l("Preview", "Prévia")
+                    : model.pausedUntil != nil
+                        ? l("Paused", "Pausado")
+                        : model.outsideSchedule
+                            ? l("Off hours", "Fora do horário") : l("Tracking on", "Monitorando")
             )
             .font(.system(size: 11, weight: .medium)).foregroundStyle(Color.quiet)
             Button {
@@ -211,7 +263,7 @@ struct QuickView: View {
                         Color.control, in: RoundedRectangle(cornerRadius: 9))
             } else {
                 Menu {
-                    ForEach([15, 30, 60], id: \.self) { n in
+                    ForEach([5, 15, 30, 60], id: \.self) { n in
                         Button("\(n) min") { model.pause(Date().addingTimeInterval(Double(n) * 60)) }
                     }
                     Button(l("Until tomorrow", "Até amanhã")) {
@@ -236,19 +288,20 @@ struct QuickView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
             statusBar
+            MenuModes(hub: model.hub, model: model)
             if !protect {
                 summary
                 if !model.today.apps.isEmpty { appList }
-                if !model.projects.isEmpty {
+                if model.professional && !model.projects.isEmpty {
                     Picker(l("Project", "Projeto"), selection: $model.selectedProject) {
                         Text(l("Automatic", "Automático")).tag("")
                         ForEach(model.projects) { Text($0.id).tag($0.id) }
                     }.onChange(of: model.selectedProject) { model.sample() }
                 }
             }
-            if !model.availableVersion.isEmpty {
+            if !updates.availableVersion.isEmpty {
                 Link(
-                    l("Download ", "Baixar ") + model.availableVersion,
+                    l("Download ", "Baixar ") + updates.availableVersion,
                     destination: URL(string: "https://github.com/thiagomiranda3/Chrona/releases/latest")!)
             }
             if !model.needsAuth && !model.errorMessage.isEmpty {

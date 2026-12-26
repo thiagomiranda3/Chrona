@@ -389,7 +389,7 @@ extension Report {
 }
 
 /// Selected weekdays identify the start of a shift. A Friday night shift may include Saturday morning.
-public struct WorkSchedule: Sendable {
+public struct WorkSchedule: Equatable, Sendable {
     public let workdays: Set<Int>
     public let start: Int
     public let end: Int
@@ -592,5 +592,41 @@ extension Report {
         let delta = liveTotal(at: now, active: active) - total
         if let active, delta > 0 { totals[active.app, default: 0] += delta }
         return totals
+    }
+}
+
+/// Estimate from the period's foreground time and the currently configured hourly rates.
+public struct ProjectBreakdown: Sendable {
+    public struct Row: Identifiable, Sendable {
+        public let id: String
+        public var seconds: Double = 0
+        public var estimate: Double = 0
+        public var count = 0
+    }
+    public let byProject: [Row]
+    public let byClient: [Row]
+    public let unassigned: Double
+    public var assigned: Double { byProject.reduce(0) { $0 + $1.seconds } }
+    public var estimate: Double { byProject.reduce(0) { $0 + $1.estimate } }
+    public init(times: [String: Double], projects: [Project]) {
+        let lookup = Dictionary(projects.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        unassigned = times["", default: 0]
+        var rows = [Row]()
+        var clients = [String: Row]()
+        for id in Set(times.keys).union(lookup.keys) where !id.isEmpty {
+            let project = lookup[id]
+            let seconds = times[id, default: 0]
+            let value = seconds / 3600 * (project?.rate ?? 0)
+            rows.append(Row(id: id, seconds: seconds, estimate: value, count: 1))
+            let client = project?.client ?? ""
+            var group = clients[client] ?? Row(id: client)
+            group.seconds += seconds
+            group.estimate += value
+            group.count += 1
+            clients[client] = group
+        }
+        func sorted(_ a: Row, _ b: Row) -> Bool { a.seconds == b.seconds ? a.id < b.id : a.seconds > b.seconds }
+        byProject = rows.sorted(by: sorted)
+        byClient = clients.values.sorted(by: sorted)
     }
 }

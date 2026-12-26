@@ -29,8 +29,10 @@ def exercise(app, arch, env):
     assert init["serverInfo"]["version"] == version, init
     assert len(tools["tools"]) == 4
     print(arch, "MCP", version, "four tools", flush=True)
-    for page in ["menu", "dashboard"]:
-        args = cmd + [binary, "--preview", "--check-runtime"]
+    for page, mode in [("menu", []), ("menu", ["--professional"]), ("menu", ["--both"]),
+                       ("dashboard", []), ("dashboard", ["--both", "--professional"])]:
+        label = " ".join(mode) or "personal"
+        args = cmd + [binary, "--preview", "--check-runtime", *mode]
         if page == "menu":
             args.append("--menu-only")
         started = time.monotonic()
@@ -48,7 +50,7 @@ def exercise(app, arch, env):
                 summary = subprocess.run(["vmmap", "-summary", str(proc.pid)], capture_output=True, text=True)
                 footprint = next((line.split()[-1] for line in summary.stdout.splitlines()
                                   if line.startswith("Physical footprint:")), "unavailable")
-                print(f"{arch} {page} data ready {elapsed:.2f}s, RSS after 3s {int(rss)/1024:.1f} MiB, "
+                print(f"{arch} {label} {page} data ready {elapsed:.2f}s, RSS after 3s {int(rss)/1024:.1f} MiB, "
                       f"physical footprint {footprint}", flush=True)
             finally:
                 if proc.poll() is None:

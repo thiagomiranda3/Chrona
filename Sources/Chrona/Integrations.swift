@@ -97,7 +97,7 @@ extension Monitor {
                     : ContextReader.project(pid, names: names, folders: folders)
             }.value
             readingContext = false
-            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, contextApp == id,
+            guard enabled, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, contextApp == id,
                 pausedUntil == nil, contextRevision == request, defaults.bool(forKey: web ? "web" : "editor")
             else { return }
             if web {
@@ -148,14 +148,14 @@ struct DashboardIntent: AppIntent {
     static let title: LocalizedStringResource = "Open Chrona Dashboard"
     static let openAppWhenRun = true
     @MainActor func perform() async throws -> some IntentResult {
-        Monitor.shared.show()
+        ModeHub.shared.open()
         return .result()
     }
 }
 struct PauseIntent: AppIntent {
     static let title: LocalizedStringResource = "Pause Chrona for 15 minutes"
     @MainActor func perform() async throws -> some IntentResult {
-        Monitor.shared.pause(Date().addingTimeInterval(900))
+        ModeHub.shared.pauseAll(Date().addingTimeInterval(900))
         return .result()
     }
 }
@@ -193,8 +193,7 @@ struct ChronaShortcuts: AppShortcutsProvider {
                         key.signature == 0x4348_524E
                     else { return OSStatus(eventNotHandledErr) }
                     Task { @MainActor in
-                        let monitor = Monitor.shared
-                        monitor.pause(monitor.pausedUntil == nil ? .distantFuture : nil)
+                        ModeHub.shared.togglePause()
                     }
                     return noErr
                 }, 1, &event, nil, &handler)
