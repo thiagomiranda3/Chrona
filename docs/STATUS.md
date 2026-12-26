@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 1.3 and 2.0 analytics
+
+Explore includes 28-day Work Patterns and a weekday-matched reference, a weekly recap, Time Machine with reversible custom ranges and an interactive annual Chrona Wrapped. Calculations run on demand. Reviewed all four views in a narrow Portuguese preview using only fictional history. Live ranking uses the same snapshot clock as the menu total. The session context menu opens Timeline. Swift tests passed (57 registered, including the optional benchmark).
+
 ## 1.2 interface milestone
 
 The menu shows a live total only while visible, a focus ring, session link, pause end and app ranking. The overview editor changes activity height and the number of app rows, including reset. Animations respect Reduce Motion. Verified synthetic narrow resized pt-BR dashboard and light English quick menu, the matching-session live clock test, regular Swift tests and MCP smoke suite. No new background timer was added.

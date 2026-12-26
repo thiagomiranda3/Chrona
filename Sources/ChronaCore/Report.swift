@@ -572,4 +572,10 @@ extension Report {
         else { return total }
         return total + now.timeIntervalSince(last.end)
     }
+    public func liveApps(at now: Date, active: Session?) -> [String: Double] {
+        var totals = apps
+        let delta = liveTotal(at: now, active: active) - total
+        if let active, delta > 0 { totals[active.app, default: 0] += delta }
+        return totals
+    }
 }

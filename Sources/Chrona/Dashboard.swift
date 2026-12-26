@@ -4,7 +4,7 @@ import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
     case overview, timeline, applications, journey, weekend, categories, calendar, focus, insights, projects,
-        goals, reports, settings
+        goals, reports, settings, discover
     var id: Self { self }
     var title: String {
         switch self {
@@ -19,6 +19,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .insights: l("Insights", "Tendências")
         case .projects: l("Projects", "Projetos")
         case .goals: l("Goals", "Metas")
+        case .discover: l("Explore","Explorar")
         case .reports: l("Reports", "Relatórios")
         case .settings: l("Settings", "Ajustes")
         }
@@ -36,6 +37,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .insights: "chart.line.uptrend.xyaxis"
         case .projects: "folder"
         case .goals: "flag"
+        case .discover: "sparkles"
         case .reports: "doc.text"
         case .settings: "gearshape"
         }
@@ -151,7 +153,7 @@ struct Dashboard: View {
                 } else {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 16) {
-                            if filter != nil {
+                            if filter != nil && page != .discover {
                                 Button {
                                     filter = nil
                                 } label: {
@@ -249,7 +251,7 @@ struct Dashboard: View {
                 }
             }
     }
-    var isDated: Bool { page != .settings && page != .goals }
+    var isDated: Bool { page != .settings && page != .goals && page != .discover }
     var dateTitle: String {
         let cal = Calendar.current
         let date = anchor.formatted(.dateTime.locale(uiLocale).day().month(.abbreviated))
@@ -432,6 +434,13 @@ struct Dashboard: View {
     }
     @ViewBuilder var content: some View {
         switch page ?? .overview {
+        case .discover:
+            Discover(model:model) { day in
+                filter=nil
+                anchor=day
+                period = .day
+                page = .timeline
+            }
         case .overview: overview
         case .applications:
             if let id = profileID, let app = model.apps[id] {

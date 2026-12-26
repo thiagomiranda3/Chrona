@@ -742,3 +742,49 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     #expect(report.liveTotal(at: time(33), active: Session("b", time(22), time(30))) == 20)
     #expect(report.liveTotal(at: time(1900), active: session, calendar: calendar()) == 20)
 }
+
+@Test func patternsSeparateFocusAndAppRatingsAcrossMidnight() throws {
+    var rated = apps[0]
+    rated.rating = "Distracting"
+    let report = Report(Archive(apps: [rated], sessions: [Session("a", start, time(5400))]), calendar: calendar())
+    let patterns = Patterns(report, calendar: calendar())
+    #expect(patterns.activeDays == 2)
+    #expect(patterns.focused[23] == 1800)
+    #expect(patterns.focused[0] == 3600)
+    #expect(patterns.focusPeak == 0)
+    #expect(patterns.cells.count == 168)
+    #expect(patterns.peak?.mean == 3600)
+    #expect(patterns.distracting == 5400)
+    #expect(patterns.returnsPerHour == 0)
+    #expect(Patterns(Report(Archive(apps: [], sessions: []))).peak == nil)
+}
+@Test func historicalBaselineMatchesWeekdaysAndSkipsMissingDays() {
+    let past = Report(
+        Archive(
+            apps: apps,
+            sessions: [
+                Session("a", time(-7 * 86400), time(-7 * 86400 + 100)),
+                Session("b", time(-14 * 86400), time(-14 * 86400 + 300)),
+                Session("a", time(-6 * 86400), time(-6 * 86400 + 800)),
+            ]), calendar: calendar())
+    let current = Report(Archive(apps: apps, sessions: [Session("b", start, time(400))]), calendar: calendar())
+    let result = RoutineBaseline(
+        current: current, history: past, dates: DateInterval(start: time(-28 * 86400), end: start),
+        calendar: calendar())
+    #expect(result.samples == 2)
+    #expect(result.mean == 200)
+    #expect(result.comparableMean == 400)
+    #expect(result.matchedDays == 1)
+}
+@Test func annualStreakHandlesDSTAndGaps() throws {
+    let cal = calendar("America/New_York")
+    let march = try #require(cal.date(from: DateComponents(year: 2024, month: 3, day: 9)))
+    let dates = [0, 1, 2, 5].map { cal.date(byAdding: .day, value: $0, to: march)! }
+    let rows = dates.map { Session("a", $0, $0.addingTimeInterval(120)) }
+    let report = Report(Archive(apps: apps, sessions: rows), calendar: cal)
+    let recap = Recap(report, calendar: cal)
+    #expect(recap.longestStreak == 3)
+    #expect(recap.busiest == march)
+    #expect(recap.mostFrequent == "a")
+    #expect(recap.leadingApp == "a")
+}

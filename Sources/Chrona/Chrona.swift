@@ -100,6 +100,13 @@ struct QuickView: View {
                         Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.quiet)
                     }.padding(11).background(Color.sea.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
                 }.buttonStyle(HoverButton()).help(l("Open app profile", "Abrir perfil do app"))
+                    .contextMenu {
+                        Button(l("Show session in Timeline", "Ver sessão na linha do tempo")) {
+                            let now = Date()
+                            let start = max(session.start, Calendar.current.startOfDay(for: now))
+                            if now > start { open(.timeline, time: DateInterval(start: start, end: now)) }
+                        }
+                    }
             } else {
                 HStack {
                     Image(systemName: model.pausedUntil == nil ? "clock" : "pause.fill")
@@ -167,21 +174,24 @@ struct QuickView: View {
             Heading(title: l("Top apps", "Apps mais usados"), action: l("All apps", "Ver todos")) {
                 open(.applications)
             }
-            let top = ranking(model.today.apps)
-            ForEach(Array(top.prefix(5)), id: \.key) { row in
-                Button {
-                    open(.applications, app: row.key)
-                } label: {
-                    HStack {
-                        AppBadge(id: row.key, model: model).frame(maxWidth: .infinity, alignment: .leading)
-                        Track(
-                            ratio: row.value / max(top.first?.value ?? 1, 0.001),
-                            color: shade(model.apps[row.key]?.category ?? "")
-                        ).frame(width: 86)
-                        Text(row.value.elapsed).font(.system(size: 12, weight: .medium)).monospacedDigit().frame(
-                            width: 64, alignment: .trailing)
-                    }.padding(.horizontal, 3).frame(height: 26)
-                }.buttonStyle(HoverButton())
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let top = ranking(model.today.liveApps(at: context.date, active: model.active))
+                ForEach(Array(top.prefix(5)), id: \.key) { row in
+                    Button {
+                        open(.applications, app: row.key)
+                    } label: {
+                        HStack {
+                            AppBadge(id: row.key, model: model).frame(maxWidth: .infinity, alignment: .leading)
+                            Track(
+                                ratio: row.value / max(top.first?.value ?? 1, 0.001),
+                                color: shade(model.apps[row.key]?.category ?? "")
+                            ).frame(width: 86)
+                            Text(row.value.elapsed).font(.system(size: 12, weight: .medium)).monospacedDigit()
+                                .frame(
+                                    width: 64, alignment: .trailing)
+                        }.padding(.horizontal, 3).frame(height: 26)
+                    }.buttonStyle(HoverButton())
+                }
             }
         }
     }

@@ -218,7 +218,7 @@ struct Sidebar: View {
             ScrollView {
                 VStack(spacing: compact ? 13 : 23) {
                     group(l("Workspace", "Painel"), [.overview, .timeline, .applications, .categories])
-                    group(l("Analysis", "Análise"), [.calendar, .focus, .journey, .weekend, .insights])
+                    group(l("Analysis", "Análise"), [.discover, .calendar, .focus, .journey, .weekend, .insights])
                     group(l("Planning", "Organização"), [.projects, .goals, .reports])
                 }.padding(.horizontal, 13)
             }.scrollIndicators(.hidden)
