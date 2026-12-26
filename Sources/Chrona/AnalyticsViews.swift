@@ -289,6 +289,7 @@ extension Dashboard {
     }
     var focusView: some View {
         Group {
+            FocusControls(model: model, clock: model.clock)
             HStack {
                 stat(l("Focus blocks", "Blocos"), "\(data.focus.count)", "scope")
                 stat(l("Context changes", "Mudanças de contexto"), "\(data.interruptions)", "arrow.triangle.swap")

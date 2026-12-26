@@ -65,6 +65,9 @@ public final class Store: Sendable {
                     END;
                     """)
         }
+        migrator.registerMigration("optional-environment") { db in
+            try db.execute(sql: "ALTER TABLE sessions ADD COLUMN context TEXT")
+        }
         try migrator.migrate(db)
     }
     public func save(_ app: AppInfo) throws { try db.write { try app.save($0) } }
@@ -118,7 +121,11 @@ public final class Store: Sendable {
                 apps: try AppInfo.fetchAll(db), sessions: try Self.rows(db, interval),
                 projects: try Self.value(db, "projects", []), goals: try Self.value(db, "goals", []),
                 workdays: try Self.value(db, "workdays", Set([2, 3, 4, 5, 6])),
-                focusMinutes: try Self.value(db, "focus", 25), mode: self.mode)
+                focusMinutes: try Self.value(db, "focus", 25), mode: self.mode,
+                licenses: interval == nil && !mcp && self.mode == .personal
+                    ? try Self.value(db, "licenses", []) : nil,
+                experiments: interval == nil && !mcp && self.mode == .personal
+                    ? try Self.value(db, "experiments", []) : nil)
         }
     }
     /// Sum clipped intervals in SQLite, reading one result per app instead of decoding every session.
@@ -172,6 +179,17 @@ public final class Store: Sendable {
             archive.goals.allSatisfy({
                 (1...44640).contains($0.minutes) && ["day", "week", "month"].contains($0.period)
             }),
+            mode == .personal || (archive.licenses == nil && archive.experiments == nil),
+            Set((archive.licenses ?? []).map(\.id)).count == (archive.licenses ?? []).count,
+            (archive.licenses ?? []).allSatisfy({
+                !$0.id.isEmpty && (0.01...1e10).contains($0.amount) && $0.start >= Date(timeIntervalSince1970: 0)
+                    && $0.start <= latest
+            }),
+            Set((archive.experiments ?? []).map(\.id)).count == (archive.experiments ?? []).count,
+            (archive.experiments ?? []).allSatisfy({
+                (1...90).contains($0.days) && (1...24).contains($0.hour) && (0...1440).contains($0.limit)
+                    && $0.start >= Date(timeIntervalSince1970: 0) && $0.start <= latest
+            }),
             (archive.workdays ?? []).isSubset(of: Set(1...7)),
             (1...240).contains(archive.focusMinutes ?? 25)
         else { throw HistoryError.invalid }
@@ -181,6 +199,10 @@ public final class Store: Sendable {
             for row in sorted { try row.insert(db) }
             try Self.put(db, "projects", JSONEncoder().encode(archive.projects))
             try Self.put(db, "goals", JSONEncoder().encode(archive.goals))
+            if let licenses = archive.licenses { try Self.put(db, "licenses", JSONEncoder().encode(licenses)) }
+            if let experiments = archive.experiments {
+                try Self.put(db, "experiments", JSONEncoder().encode(experiments))
+            }
             if let days = archive.workdays { try Self.put(db, "workdays", JSONEncoder().encode(days)) }
             if let focus = archive.focusMinutes { try Self.put(db, "focus", JSONEncoder().encode(focus)) }
         }

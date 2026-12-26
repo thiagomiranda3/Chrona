@@ -46,7 +46,7 @@ The combined 2.0.0 release shipped on December 26, 2026. See [STATUS.md](STATUS.
 
 Chrona remains a free MIT app. Personal stays the default on upgrade. First launch offers Personal, Professional or both. Choosing the visible dashboard must never change collection. Use one macOS event source and independent sessions, privacy, consent, preferences and storage. Never aggregate modes, automatically import personal history into professional records, or upload data by default.
 
-Milestones 2.1 and 2.2 shipped together in [2.2.0](https://github.com/thiagomiranda3/Chrona/releases/tag/v2.2.0). Continue from 2.3.
+Milestones 2.1 and 2.2 shipped together in [2.2.0](https://github.com/thiagomiranda3/Chrona/releases/tag/v2.2.0). The 2.3 release combines the Personal milestone with the additional Studio work below. Track the remaining Professional roadmap separately.
 
 - **2.1 · Isolation.** Preserve the original Personal database and defaults in place. Create Professional only on opt-in. Scope backup, vault, shared-folder sync, MCP, goals and schedule per mode. Verify independent pause, disable, restore and deletion.
 - **2.2 · Experience.** Onboarding, reversible settings, independent windows, menu navigation, clear status, controls for one or both, optional separate icons. Preserve legacy projects for explicit access. Keep business tools out of the everyday Personal interface.
@@ -54,3 +54,7 @@ Milestones 2.1 and 2.2 shipped together in [2.2.0](https://github.com/thiagomira
 - **2.4–2.6 · Professional.** Task timers, offline entries and a separate work ledger. Projects, clients, priorities, subtasks, timesheets, planning, recurrence, calendar reconciliation, estimates, budgets, rates, billing, invoices, expenses and margins. A task hour overlapping an app hour is never two hours of work.
 - **2.7–2.8 · Intelligence and integrations.** Explainable local suggestions, daily review, natural language queries, personalized dashboards, reports, Shortcuts and optional connectors. Require specific grants for external actions.
 - **2.9–3.0 · Expansion and verification.** Separate professional workspaces, optional cross-device editing and approval-based team sharing. Review access, data portability, migrations, accessibility, performance and distribution. External payment or collaboration services need a distinct opt-in. Test memory goals under 25 MB Personal, 30 MB Professional and 40 MB together in background. Record evidence and gaps in STATUS.md.
+
+## Approved expansion after 2.2
+
+Build a shared local intelligence layer scoped to the selected history. Deliver behavioral associations and recovery, ten visual explorations, life history and milestones, subscription economics, self-experiments, forecasts, optional achievements, developer and Mac context, personalization, selective privacy, widgets and companion clients. Keep the app free, native and offline. Never infer a medical condition or causation. Prefer time-based goals and rest over long working hours. Never read source bodies or capture keystrokes. Opt-in integrations and optional external device transport require separate consent. Keep local commits until verification, then push main and publish one tested version. Track real device and signing gaps separately.

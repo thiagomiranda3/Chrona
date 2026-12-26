@@ -49,7 +49,8 @@ func displayDate(_ value: Date) -> String {
 func categoryName(_ name: String) -> String {
     let names = [
         "Neutral": "Neutro", "Productive": "Produtivo", "Distracting": "Distração",
-        "Development": "Desenvolvimento", "Browsing": "Navegação", "Communication": "Comunicação",
+        "Private": "Privado", "Development": "Desenvolvimento", "Browsing": "Navegação",
+        "Communication": "Comunicação",
         "Meetings": "Reuniões", "System": "Sistema", "Utilities": "Utilitários",
         "Infrastructure": "Infraestrutura",
         "AI": "IA", "Music": "Música", "Entertainment": "Entretenimento", "Productivity": "Produtividade",
@@ -184,6 +185,8 @@ struct Heading: View {
 struct Sidebar: View {
     @ObservedObject var model: Monitor
     @Binding var page: Page?
+    @AppStorage("boardCompact") var dense = false
+    @AppStorage("boardTint") var accent = -1
     @State private var compact = false
     func group(_ title: String, _ pages: [Page]) -> some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -200,14 +203,15 @@ struct Sidebar: View {
             HStack(spacing: 11) {
                 Image(systemName: item.icon).font(.system(size: 14, weight: .medium))
                     .symbolVariant(selected ? .fill : .none).frame(width: 19)
-                    .foregroundStyle(selected ? model.mode.color : Color.quiet)
+                    .foregroundStyle(selected ? boardColor(accent, model.mode.color) : Color.quiet)
                 Text(item.title).font(.system(size: 13, weight: selected ? .semibold : .medium)).lineLimit(1)
                     .minimumScaleFactor(0.86).foregroundStyle(
-                        selected ? model.mode.color : Color.ink.opacity(0.87))
+                        selected ? boardColor(accent, model.mode.color) : Color.ink.opacity(0.87))
                 Spacer(minLength: 0)
-            }.padding(.horizontal, 11).frame(height: compact ? 29 : 34)
+            }.padding(.horizontal, 11).frame(height: dense ? 24 : compact ? 29 : 34)
                 .background(
-                    selected ? model.mode.color.opacity(0.125) : .clear, in: RoundedRectangle(cornerRadius: 9))
+                    selected ? boardColor(accent, model.mode.color).opacity(0.125) : .clear,
+                    in: RoundedRectangle(cornerRadius: 9))
         }.buttonStyle(HoverButton()).accessibilityAddTraits(selected ? .isSelected : [])
     }
     var body: some View {
@@ -221,12 +225,13 @@ struct Sidebar: View {
             ScrollView {
                 VStack(spacing: compact ? 13 : 23) {
                     group(l("Workspace", "Painel"), [.overview, .timeline, .applications, .categories])
+                    group(l("Studio", "Estúdio"), [.atlas, .intelligence, .context, .records])
                     if model.professional {
                         group(l("Work", "Trabalho"), [.projects, .calendar, .focus, .insights])
                     } else {
                         group(
                             l("Analysis", "Análise"),
-                            [.discover, .calendar, .focus, .journey, .weekend, .insights])
+                            [.discover, .lab, .memories, .calendar, .focus, .journey, .weekend, .insights])
                     }
                     group(l("Planning", "Organização"), [.goals, .reports])
                 }.padding(.horizontal, 13)

@@ -25,6 +25,13 @@ jobs:
       - run: swift test
       - run: scripts/smoke.sh
       - run: scripts/check-modes.sh
+      - name: Check unsigned iPhone and watchOS companions when SDKs are installed
+        run: |
+          if xcrun --sdk watchos --show-sdk-path >/dev/null && xcrun --sdk iphoneos --show-sdk-path >/dev/null; then
+            scripts/check-companions.sh
+          else
+            echo "::warning::Mobile SDKs unavailable on this runner"
+          fi
       - name: Build universal macOS app
         env:
           UNIVERSAL: '1'

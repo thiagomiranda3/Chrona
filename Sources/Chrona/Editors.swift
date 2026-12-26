@@ -4,6 +4,7 @@ import SwiftUI
 struct AppEditor: View {
     @ObservedObject var model: Monitor
     @State var app: AppInfo
+    @State private var mask = false
     @Environment(\.dismiss) var dismiss
     var body: some View {
         VStack {
@@ -48,17 +49,31 @@ struct AppEditor: View {
                     l("Idle timeout", "Inatividade") + " · "
                         + (app.idleMinutes == 0 ? l("Default", "Padrão") : "\(app.idleMinutes) min"),
                     value: $app.idleMinutes, in: 0...240)
+                if app.id != Confidential.id {
+                    Toggle(l("Group future use under Private", "Agrupar uso futuro em Privado"), isOn: $mask)
+                        .disabled(app.ignored)
+                    hint(
+                        l(
+                            "Keeps the local rule. Future sessions omit app identity, project, domain and context.",
+                            "Mantém a regra local. Sessões futuras omitem a identidade do app, projeto, domínio e contexto."
+                        ))
+                }
                 Toggle(l("Ignore future activity", "Ignorar atividade futura"), isOn: $app.ignored)
             }.formStyle(.grouped)
             HStack {
                 Button(l("Cancel", "Cancelar")) { dismiss() }
                 Spacer()
                 Button(l("Save", "Salvar")) {
+                    var ids = Set(model.defaults.stringArray(forKey: "privateApps") ?? [])
+                    if mask { ids.insert(app.id) } else { ids.remove(app.id) }
+                    model.defaults.set(Array(ids), forKey: "privateApps")
                     model.update(app)
                     dismiss()
                 }.keyboardShortcut(.defaultAction).disabled(app.category.isEmpty)
             }.padding()
-        }.frame(width: 490, height: 540)
+        }.frame(width: 510, height: 610).onAppear {
+            mask = model.defaults.stringArray(forKey: "privateApps")?.contains(app.id) == true
+        }
     }
 }
 

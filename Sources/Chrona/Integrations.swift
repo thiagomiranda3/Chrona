@@ -50,6 +50,7 @@ enum ContextReader {
 extension Monitor {
     func invalidateContext() {
         contextRevision &+= 1
+        developer = ActivityContext()
         contextApp = ""
         browserSignal = nil
         currentDomain = ""
@@ -69,8 +70,10 @@ extension Monitor {
             return !currentDomain.isEmpty
         }
         let web = defaults.bool(forKey: "web") && ContextReader.browsers.contains(id)
+        let dev = defaults.bool(forKey: "devInsights")
+        let projectsEnabled = defaults.bool(forKey: "editor")
         let editor =
-            defaults.bool(forKey: "editor")
+            (projectsEnabled || dev)
             && (id.hasPrefix("com.jetbrains.")
                 || ["com.apple.dt.Xcode", "com.microsoft.VSCode", "com.todesktop.230313mzl4w4u92"].contains(id))
         guard web || editor, let front = NSWorkspace.shared.frontmostApplication, front.bundleIdentifier == id
@@ -88,22 +91,27 @@ extension Monitor {
         let folders = defaults.dictionary(forKey: "workspaceFolders") as? [String: String] ?? [:]
         let names = projects.map(\.id)
         let pid = front.processIdentifier
+        let roots = repositories
         let request = contextRevision
         let exclusions = defaults.string(forKey: "excludedHosts") ?? ""
         Task {
-            let result = await Task.detached(priority: .utility) {
-                web
+            let (result, details) = await Task.detached(priority: .utility) {
+                let value =
+                    web
                     ? ContextReader.domain(id, exclusions: exclusions)
-                    : ContextReader.project(pid, names: names, folders: folders)
+                    : projectsEnabled ? ContextReader.project(pid, names: names, folders: folders) : ""
+                return (value, dev && editor ? DeveloperReader.read(pid, folders: roots) : ActivityContext())
             }.value
             readingContext = false
             guard enabled, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, contextApp == id,
-                pausedUntil == nil, contextRevision == request, defaults.bool(forKey: web ? "web" : "editor")
+                pausedUntil == nil, contextRevision == request, canRegister,
+                web ? defaults.bool(forKey: "web") : (projectsEnabled || dev)
             else { return }
             if web {
                 guard (defaults.string(forKey: "excludedHosts") ?? "") == exclusions else { return }
                 currentDomain = result
             } else {
+                developer = details
                 detectedProject = projects.contains(where: { $0.id == result }) ? result : ""
             }
             sample()
@@ -161,6 +169,9 @@ struct PauseIntent: AppIntent {
 }
 struct ChronaShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: UsageIntent(), phrases: ["Today's time in \(.applicationName)"], shortTitle: "Time today",
+            systemImageName: "timer")
         AppShortcut(
             intent: DashboardIntent(), phrases: ["Open \(.applicationName) dashboard"], shortTitle: "Dashboard",
             systemImageName: "clock")

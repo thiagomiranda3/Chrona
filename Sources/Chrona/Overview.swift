@@ -483,6 +483,15 @@ extension Dashboard {
             summary
             ForEach(OverviewSection.visible(overviewSections), id: \.self) { section in
                 switch section {
+                case .rhythm:
+                    HStack {
+                        stat(l("Active days", "Dias ativos"), String(data.daily.count), "calendar")
+                        stat(l("Switches", "Trocas"), String(data.switches), "arrow.triangle.swap")
+                        stat(
+                            l("After midnight", "Madrugada"),
+                            (0..<6).reduce(0.0) { $0 + data.hourly[$1, default: 0] }.elapsed, "moon")
+                    }
+                case .timer: FocusControls(model: model, clock: model.clock)
                 case .activity: chartPanel
                 case .breakdown:
                     HStack(spacing: 16) {
@@ -510,8 +519,8 @@ extension Dashboard {
 }
 
 enum OverviewSection: String, CaseIterable {
-    case activity, breakdown, sessions, comparison
-    static let defaults = allCases.map(\.rawValue).joined(separator: ",")
+    case activity, breakdown, sessions, comparison, rhythm, timer
+    static let defaults = allCases.prefix(4).map(\.rawValue).joined(separator: ",")
     static func visible(_ saved: String) -> [Self] {
         var seen = Set<Self>()
         let values = saved.split(separator: ",").compactMap { Self(rawValue: String($0)) }
@@ -520,6 +529,8 @@ enum OverviewSection: String, CaseIterable {
     }
     var title: String {
         switch self {
+        case .timer: l("Focus timer", "Temporizador de foco")
+        case .rhythm: l("Daily rhythm", "Ritmo diário")
         case .activity: l("Activity chart", "Gráfico de atividade")
         case .breakdown: l("Apps and categories", "Apps e categorias")
         case .sessions: l("Session statistics", "Estatísticas das sessões")
@@ -567,6 +578,15 @@ private struct OverviewEditorContent: View {
                 Spacer()
                 reorder(row, by: -1)
                 reorder(row, by: 1)
+                Image(systemName: "line.3.horizontal").foregroundStyle(Color.quiet).draggable(row.rawValue)
+            }.dropDestination(for: String.self) { values, _ in
+                guard let value = values.first, let source = OverviewSection(rawValue: value), source != row else {
+                    return false
+                }
+                var next = visible.filter { $0 != source }
+                next.insert(source, at: next.firstIndex(of: row) ?? next.count)
+                save(next)
+                return true
             }
         }
     }
@@ -582,6 +602,8 @@ struct OverviewEditor: View {
             Text(l("Customize overview", "Personalizar visão geral")).sectionTitle()
             Text(l("The summary stays at the top.", "O resumo fica sempre no topo."))
                 .font(.callout).foregroundStyle(Color.quiet)
+            BoardOptions(sections: $saved)
+            Divider()
             OverviewEditorContent(saved: $saved)
             Divider()
             HStack {
@@ -601,6 +623,6 @@ struct OverviewEditor: View {
                 Spacer()
                 Button(l("Done", "Concluir")) { dismiss() }.keyboardShortcut(.defaultAction)
             }
-        }.frame(width: 292).padding(18)
+        }.frame(width: 325).padding(18)
     }
 }

@@ -6,13 +6,15 @@ enum Demo {
         #if DEBUG
             if ProcessInfo.processInfo.environment["CHRONA_EMPTY"] == "1" { return }
         #endif
-        let apps = [
+        var apps = [
             AppInfo("com.apple.dt.Xcode", "Xcode"), AppInfo("com.apple.Safari", "Safari"),
             AppInfo("com.apple.Terminal", "Terminal"),
             AppInfo("com.apple.Notes", "Notes", category: "Productivity"),
             AppInfo("com.tinyspeck.slackmacgap", "Slack"),
             AppInfo("com.apple.Preview", "Preview", category: "Design"),
         ]
+        apps[0].rating = "Productive"
+        apps[4].rating = "Distracting"
         let cal = Calendar.current
         var rows = [Session]()
         for offset in -56...0 {
@@ -63,5 +65,17 @@ enum Demo {
             }
         }
         try db.restore(Archive(apps: apps, sessions: rows, projects: projects, mode: db.mode))
+        if db.mode == .personal {
+            let first = cal.date(byAdding: .day, value: -40, to: cal.startOfDay(for: Date()))!
+            try db.set(
+                "licenses",
+                [
+                    LicenseCost(app: apps[0].id, amount: 34, cycle: .monthly, start: first),
+                    LicenseCost(app: apps[5].id, amount: 99, cycle: .lifetime, start: first),
+                ])
+            try db.set(
+                "experiments",
+                [Experiment("Morning", app: apps[4].id, start: first, days: 14, hour: 12, limit: 10)])
+        }
     }
 }

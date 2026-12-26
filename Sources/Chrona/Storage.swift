@@ -224,6 +224,7 @@ struct VaultView: View {
     @ObservedObject var model: Monitor
     @State private var password = ""
     @State private var repeatPassword = ""
+    @State private var selectedApp = ""
     @State private var cutoff = Calendar.current.startOfDay(for: Date())
     @State private var busy = false
     @State private var moving = false
@@ -236,6 +237,7 @@ struct VaultView: View {
         let secret = password
         let db = model.store
         let date = Calendar.current.startOfDay(for: cutoff)
+        let app = selectedApp.isEmpty ? nil : selectedApp
         let active = model.active?.id
         password = ""
         repeatPassword = ""
@@ -249,7 +251,9 @@ struct VaultView: View {
                 let result = try await Task.detached(priority: .utility) { () throws -> (Int, Report?) in
                     switch operation {
                     case .seal:
-                        return (try db.seal(before: date, to: file, password: secret, excluding: active), nil)
+                        return (
+                            try db.seal(before: date, to: file, password: secret, excluding: active, app: app), nil
+                        )
                     case .inspect:
                         let archive = try Backup.openEncrypted(file, password: secret)
                         try db.mode.validate(archive)
@@ -302,6 +306,10 @@ struct VaultView: View {
                     let panel = NSOpenPanel()
                     if panel.runModal() == .OK, let file = panel.url { run(.inspect, file) }
                 }.disabled(password.isEmpty)
+                Picker(l("Protect", "Proteger"), selection: $selectedApp) {
+                    Text(l("All apps", "Todos os apps")).tag("")
+                    ForEach(model.apps.values.sorted { $0.name < $1.name }) { app in Text(app.name).tag(app.id) }
+                }
                 DatePicker(
                     l("Seal sessions ending before", "Proteger sessões encerradas antes de"), selection: $cutoff,
                     in: ...Date(), displayedComponents: .date)

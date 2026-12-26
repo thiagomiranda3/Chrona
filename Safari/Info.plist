@@ -7,7 +7,7 @@
 <key>CFBundleExecutable</key><string>ChronaDomains</string>
 <key>CFBundlePackageType</key><string>XPC!</string>
 <key>CFBundleVersion</key><string>1</string>
-<key>CFBundleShortVersionString</key><string>2.2.0</string>
+<key>CFBundleShortVersionString</key><string>2.3.0</string>
 <key>NSExtension</key><dict>
 <key>NSExtensionPointIdentifier</key><string>com.apple.Safari.web-extension</string><key>NSExtensionPrincipalClass</key><string>$(PRODUCT_MODULE_NAME).SafariWebExtensionHandler</string>
 </dict></dict></plist>

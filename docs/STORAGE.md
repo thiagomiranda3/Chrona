@@ -8,7 +8,7 @@ Open Storage from the dashboard whose history you want to manage. Each mode has 
 
 ## Privacy Vault
 
-Move sessions completed before a selected local date to a new .chronavault file in a folder you control. The active session stays in place. Chrona rereads and authenticates the encrypted file and checks the original rows inside a transaction before removing them. A conflict preserves the original history. A verified file may remain after an interrupted move.
+Choose all apps or a single app. Move sessions completed before a selected local date to a new .chronavault file in a folder you control. The active session stays in place. Chrona rereads and authenticates the encrypted file and checks the original rows inside a transaction before removing them. A conflict preserves the original history. A verified file may remain after an interrupted move.
 
 Inspect an archive in Storage. Restore adds missing sessions, leaves matching rows alone and cancels the transaction on conflicting edits or overlap. Returning sessions to ordinary history makes them available to enabled integrations again. The encrypted file remains yours. Back it up separately and keep the password safe. It is never stored by Chrona.
 
@@ -16,7 +16,7 @@ This protects archived intervals. The live SQLite database, app registry, projec
 
 ## Daily backups
 
-Choose a destination and authorize Keychain storage on this Mac. Each successful run writes a new verified .chrona file containing the active history and its settings. Restore with Settings → Data. Keep enough free space and manage old files yourself. Previously sealed files are independent. Automatic jobs run while Chrona tracks and resume after a pause or unlock. Errors are visible under Storage.
+Choose a destination and authorize Keychain storage on this Mac. Each successful run writes a new verified .chrona file containing the active history and its settings. Full backups include local session context, Personal experiments and licenses. They omit consent, local folder paths and dashboard layouts. Restore with Settings → Data. Keep enough free space and manage old files yourself. Previously sealed files are independent. Automatic jobs run while Chrona tracks and resume after a pause or unlock. Errors are visible under Storage.
 
 ## Optional shared folder
 

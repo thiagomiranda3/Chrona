@@ -472,7 +472,9 @@ extension Report {
                     chunk.append(10)
                 } else {
                     if index > 0 { chunk.append(44) }
-                    chunk.append(try encoder.encode(item))
+                    var exported = item
+                    exported.context = nil
+                    chunk.append(try encoder.encode(exported))
                 }
                 if chunk.count >= 65536 {
                     try handle.write(contentsOf: chunk)

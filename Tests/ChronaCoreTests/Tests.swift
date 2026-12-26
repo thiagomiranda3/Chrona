@@ -1124,3 +1124,208 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     #expect(totals.byClient.first?.count == 2)
     #expect(totals.byProject.map(\.id) == ["API", "Web", "Imported", "Internal"])
 }
+
+@Test func behaviorMeasuresMultiAppRecoveryAndDiscardsGaps() {
+    var list = apps + [AppInfo("c", "Chat")]
+    list[1].rating = "Distracting"
+    list[2].rating = "Distracting"
+    let report = Report(
+        Archive(
+            apps: list,
+            sessions: [
+                Session("a", time(0), time(10)), Session("b", time(10), time(80)),
+                Session("c", time(80), time(610)),
+                Session("a", time(610), time(690)), Session("b", time(710), time(740)),
+                Session("a", time(750), time(760)),
+            ]))
+    let p = Behavior(report, apps: Dictionary(uniqueKeysWithValues: list.map { ($0.id, $0) }))
+    #expect(p.returns.count == 1)
+    #expect(p.returns.first?.id == "b")
+    #expect(p.returns.first?.mean == 600)
+    #expect(p.detours == 1 && p.detourSeconds == 600)
+    #expect(p.preceding == ["a": 1])
+    #expect(p.visits == 6 && p.shortVisits == 3)
+}
+@Test func contextBoundariesDoNotCountSwitchesOrDuplicatedTime() throws {
+    try database { db, url in
+        var tracker = Tracker()
+        var c = ActivityContext()
+        c.branch = "sensitive-branch"
+        c.workspace = "Workspace"
+        c.language = "Swift"
+        tracker.update(at: start, app: "a", idle: 0, threshold: 180, context: c)
+        let after = c
+        c.branch = "next"
+        let initial = tracker.update(at: time(10), app: "a", idle: 0, threshold: 180, context: c)
+        let closed = try #require(initial)
+        #expect(closed.context == after)
+        try db.save(closed)
+        let final = tracker.update(at: time(25), app: nil, idle: 0, threshold: 180)
+        try db.save(#require(final))
+        let archive = try db.history()
+        let report = Report(archive)
+        #expect(report.total == 25 && report.switches == 0)
+        #expect(ContextTotals(report).branch == ["Workspace / sensitive-branch": 10, "Workspace / next": 15])
+        let folder = url.deletingLastPathComponent()
+        let export = folder.appending(path: "normal.json")
+        try report.writeSessions(to: export, asCSV: false)
+        #expect(try !String(contentsOf: export, encoding: .utf8).contains("sensitive-branch"))
+        let device = UUID()
+        let key = UUID().uuidString
+        _ = try PrivateSync.share(
+            archive, folder: folder, device: device, password: key,
+            range: DateInterval(start: start, end: time(50)))
+        let sync = try Backup.openEncrypted(
+            folder.appending(path: device.uuidString + ".chronasync"), password: key)
+        #expect(sync.sessions.allSatisfy { $0.context == nil })
+        try db.restore(archive)
+        #expect(try db.history().sessions.first?.context == after)
+    }
+}
+@Test func privateMaskKeepsExclusionAndStripsIdentifiers() {
+    var a = apps[0]
+    a.tags = "secret"
+    a.project = "secret"
+    a.idleMinutes = 7
+    let privateApp = Confidential.anonymized(a, hidden: ["a"])
+    #expect(privateApp.id == Confidential.id && privateApp.project.isEmpty && privateApp.tags.isEmpty)
+    #expect(privateApp.idleMinutes == 7)
+    a.ignored = true
+    #expect(Confidential.anonymized(a, hidden: ["a"]).ignored)
+    #expect(ActivityContext.language(for: "file:///private/project/test.SWIFT") == "Swift")
+    #expect(ActivityContext.language(for: "https://example.org/test.swift").isEmpty)
+}
+@Test func selectiveVaultProtectsOnlyRequestedApplication() throws {
+    try database { db, url in
+        let file = url.deletingLastPathComponent().appending(path: "vault")
+        let key = UUID().uuidString
+        try db.save(Session("a", start, time(60)))
+        try db.save(Session("b", time(60), time(120)))
+        #expect(try db.seal(before: time(200), to: file, password: key, app: "a") == 1)
+        #expect(try db.history().sessions.map(\.app) == ["b"])
+        #expect(try db.unseal(file, password: key) == 1)
+        #expect(try db.history().sessions.count == 2)
+    }
+}
+@Test func redactionAndCompanionOmitAllIdentities() throws {
+    let rows = [Session("SecretApp", start, time(3600), project: "Client", domain: "test.private")]
+    let report = Report(Archive(apps: [AppInfo("SecretApp", "Client")], sessions: rows), calendar: calendar())
+    let summary = report.summary(mode: .professional, now: time(7200), calendar: calendar())
+    let data = try JSONEncoder().encode(summary)
+    #expect(try Portable.read(data) == summary)
+    #expect(summary.total == 3600 && summary.days.count == 2 && summary.mode == "professional")
+    let redacted = report.redacted()
+    #expect(redacted.total == 3600 && redacted.sessions.first?.id != rows.first?.id)
+    for secret in ["SecretApp", "Client", "test.private"] {
+        #expect(!String(decoding: data, as: UTF8.self).contains(secret))
+        #expect(try !String(decoding: JSONEncoder().encode(redacted.sessions), as: UTF8.self).contains(secret))
+    }
+    #expect(throws: (any Error).self) { try Portable.read(Data("[]".utf8)) }
+    let malformed = Portable(mode: "both", generated: start, days: [], focus: 0, switches: 0)
+    #expect(throws: (any Error).self) { try Portable.read(JSONEncoder().encode(malformed)) }
+}
+@Test func renewalUsesOriginalAnchorAcrossLeapFebruary() throws {
+    let cal = calendar()
+    let jan = cal.date(from: DateComponents(year: 2024, month: 1, day: 31))!
+    let feb = cal.date(from: DateComponents(year: 2024, month: 2, day: 29))!
+    let mar = cal.date(from: DateComponents(year: 2024, month: 3, day: 31))!
+    var plan = LicenseCost(app: "a", amount: 120, cycle: .monthly, start: jan)
+    #expect(plan.annual == 1440 && plan.hourly(seconds: 7200) == 60)
+    #expect(plan.hourly(seconds: 0) == nil)
+    #expect(plan.period(now: feb, calendar: cal) == DateInterval(start: feb, end: mar))
+    plan.cycle = .lifetime
+    #expect(plan.annual == 0 && plan.period(now: mar, calendar: cal)?.start == jan)
+}
+@Test func experimentsCompareElapsedDaysAndIgnoreMissingDays() throws {
+    let cal = calendar()
+    let experiment = Experiment("Test", app: "a", start: start, days: 14, hour: 12, limit: 0)
+    let (a, b) = try #require(experiment.intervals(now: time(2 * 86400), calendar: cal))
+    #expect(a.duration == b.duration && a.end <= b.start)
+    let r = Report(
+        Archive(apps: apps, sessions: [Session("a", start, time(100)), Session("a", time(3600), time(4000))]),
+        calendar: cal)
+    let score = experiment.adherence(r, through: b.end, calendar: cal)
+    #expect(score.0 == 1 && score.1 == 2)
+}
+@Test func forecastsUseObservedDaysAndHandleZero() {
+    let forecast = Projection([start: 100], observed: [start: 400, time(86400): 100])
+    #expect(forecast.mean == 50 && forecast.expected(days: 14) == 700 && forecast.daysUntil(seconds: 201) == 5)
+    #expect(forecast.band(days: 14).contains(700))
+    #expect(Projection([:], observed: [:]).daysUntil(seconds: 100) == nil)
+}
+@Test func memoryGroupsConsecutiveMonthsAndSplitsAnniversary() throws {
+    let cal = calendar()
+    let now = cal.date(byAdding: .year, value: 1, to: start)!
+    let later = cal.date(byAdding: .day, value: 35, to: start)!
+    let r = Report(
+        Archive(
+            apps: apps,
+            sessions: [Session("a", start, time(3600)), Session("a", later, later.addingTimeInterval(90))]),
+        calendar: cal)
+    let m = MemoryBook(r, now: now, calendar: cal)
+    #expect(m.anniversaries[cal.startOfDay(for: start)]?["a"] == 1800)
+    #expect(m.rediscovered["a"] == later && m.dormant == ["a"])
+    #expect(m.eras.count == 1 && m.eras.first?.seconds == 3690)
+}
+
+@Test func personalSettingsRoundTripAndInvalidImportIsAtomic() throws {
+    try database { db, url in
+        let plan = LicenseCost(app: "a", amount: 40, cycle: .monthly, start: start)
+        let experiment = Experiment("Morning", app: "b", start: start, days: 14, hour: 12, limit: 10)
+        try db.set("licenses", [plan])
+        try db.set("experiments", [experiment])
+        let pass = UUID().uuidString
+        let file = url.deletingLastPathComponent().appending(path: "backup.chrona")
+        try Backup.writeVerified(db.history(), to: file, password: pass)
+        let backup = try Backup.openEncrypted(file, password: pass)
+        #expect(backup.licenses == [plan])
+        #expect(backup.experiments == [experiment])
+        try db.restore(backup)
+        var invalid = backup
+        invalid.licenses = [plan, plan]
+        #expect(throws: HistoryError.self) { try db.restore(invalid) }
+        #expect(try db.get("licenses", [LicenseCost]()) == [plan])
+        #expect(try db.get("experiments", [Experiment]()) == [experiment])
+        #expect(try db.history(DateInterval(start: start, end: time(200))).licenses == nil)
+        try db.set("mcp", true)
+        #expect(try db.history(mcp: true).experiments == nil)
+        let office = try Store(url: TrackingMode.professional.location(relativeTo: url), mode: .professional)
+        var mismatch = backup
+        mismatch.mode = .professional
+        #expect(throws: HistoryError.self) { try office.restore(mismatch) }
+    }
+}
+@Test func migrationPreservesLegacySessionsWithoutContext() throws {
+    try database { db, url in
+        let original = Session("a", start, time(23), project: "Legacy")
+        try db.save(original)
+        try db.db.write { sql in
+            try sql.execute(
+                sql:
+                    "ALTER TABLE sessions DROP COLUMN context; DELETE FROM grdb_migrations WHERE identifier='optional-environment';"
+            )
+        }
+        let migrated = try Store(url: url)
+        #expect(try migrated.history().sessions == [original])
+        var c = ActivityContext()
+        c.power = "Battery Power"
+        var updated = original
+        updated.context = c
+        try migrated.save(updated)
+        #expect(try migrated.history().sessions.first?.context == c)
+        try migrated.save(original)
+        #expect(try migrated.history().sessions == [original])
+    }
+}
+
+@Test func handoffOnlyAcceptsFutureBoundedTimersForOneMode() {
+    var payload: [AnyHashable: Any] = ["mode": "personal", "end": time(25 * 60), "rest": false]
+    #expect(TimerHandoff(payload: payload, now: start)?.until == time(1500))
+    #expect(TimerHandoff(payload: payload, now: time(1600)) == nil)
+    payload["mode"] = "both"
+    #expect(TimerHandoff(payload: payload, now: start) == nil)
+    payload["mode"] = "professional"
+    payload["end"] = time(14401)
+    #expect(TimerHandoff(payload: payload, now: start) == nil)
+    #expect(TimerHandoff(payload: nil, now: start) == nil)
+}

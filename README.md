@@ -5,7 +5,7 @@
 
 **Where did your time go?** Chrona lives in the macOS menu bar and counts the app in front. See what you used today, when you returned to a tool after weeks away, or how weekends compare with workdays. Free and open source, with no accounts, ads, subscriptions or paid features.
 
-[Download for macOS](https://github.com/thiagomiranda3/Chrona/releases/latest) · [Personal and Professional](docs/MODES.md) · [MCP guide](docs/MCP.md) · [Roadmap](docs/PLAN.md) · [Status](docs/STATUS.md)
+[Download for macOS](https://github.com/thiagomiranda3/Chrona/releases/latest) · [Studio](docs/STUDIO.md) · [Personal and Professional](docs/MODES.md) · [MCP guide](docs/MCP.md) · [Roadmap](docs/PLAN.md) · [Status](docs/STATUS.md)
 
 Choose Personal for habits and app insights, Professional for projects, client estimates and scheduled tracking, or use both at once. Each keeps its own history, preferences and permissions. Updating an existing installation keeps Personal active. Enable Professional under Settings → General → Manage modes.
 
@@ -40,6 +40,12 @@ On a new installation choose a mode to begin. Look for the clock (Personal) or b
 
 To try a synthetic preview without recording real app usage, run `open -a Chrona --args --preview` while Chrona is closed. The preview uses a temporary database. Quit and launch normally to start tracking.
 
+## New in 2.3
+
+Explore ten visualizations in [Atlas](docs/STUDIO.md), including an app galaxy, a transition flow and a day replay. See return times and focus patterns in Intelligence. Try a change in your routine, review subscriptions or revisit earlier activity in Personal lab and Memories. Customize dashboards, run focus timers and export share cards. Mac & code adds optional local editor and hardware context. Records makes individual sessions searchable.
+
+[Native iPhone and Watch companions](Companions/README.md) build separately from source. The public download is for macOS. Save a mobile summary in Reports to transfer selected daily aggregates. Mobile signing, Apple Handoff and physical pairing require additional setup.
+
 ## What you can do
 
 - Compare days, weeks, months, years, custom date ranges and all recorded history. Explore activity by hour, annual calendar, category, tag, app, project and focus group.
@@ -47,7 +53,7 @@ To try a synthetic preview without recording real app usage, run `open -a Chrona
 - Open **Weekend Analysis** to see totals, shares, app mix and averages per active day. Change workdays in Settings. Days with no recorded activity are excluded from averages.
 - Use the timeline to edit an original session, assign a project or erase a time range. An edit from a clipped date view opens the full original session. Deleting an interval removes every overlapping portion.
 - Set daily, weekly or monthly goals and limits. Enable reminders or weekly recaps if wanted. Focus blocks group uninterrupted sessions in the same app or a shared focus group. These are estimates.
-- Export filtered sessions as CSV or JSON with UTC timestamps and milliseconds, or save a PDF summary of time by app. CSV and JSON files can include project names and domains.
+- Export filtered sessions as CSV or JSON with UTC timestamps and milliseconds, or save a PDF summary of time by app. Masking defaults to on. CSV and JSON retain session timestamps and can include project names and domains if masking is turned off.
 - Back up history, app rules, projects, goals, workdays and focus threshold in Settings → Data. A password encrypts the backup. Without one, the file is plain JSON. Restore replaces these records and switches off MCP. Clearing history removes recorded sessions and keeps rules, exclusions, goals and preferences.
 - Use Shortcuts, the launch widget or an [opt-in local MCP client](docs/MCP.md).
 
@@ -61,7 +67,7 @@ Under Settings → Storage, move completed sessions into a Privacy Vault, create
 
 ## Privacy and measurement
 
-Chrona uses workspace events and time since the last input. It never saves typed content, screenshots, audio, window titles or full URLs. It registers running apps locally, tracks one foreground app and excludes its own process. Pausing or excluding an app prevents new tracked intervals. Existing records stay until deleted. A lock, display sleep, Mac sleep or user switch stops collection. After three minutes without input the session is trimmed to the last interaction. Extend that timeout for reading, video or calls. After wake, tracking waits for fresh input. A periodic checkpoint stores time confirmed by input or the optional playback signal. An unexpected exit can lose the interval since the last checkpoint. Passive attention cannot be identified reliably.
+Chrona uses workspace events and time since the last input. It never captures keystrokes, screenshots, audio, window titles or full URLs. It registers running apps locally, tracks one foreground app and excludes its own process. Pausing or excluding an app prevents new tracked intervals. Existing records stay until deleted. A lock, display sleep, Mac sleep or user switch stops collection. After three minutes without input the session is trimmed to the last interaction. Extend that timeout for reading, video or calls. After wake, tracking waits for fresh input. A periodic checkpoint stores time confirmed by input or the optional playback signal. An unexpected exit can lose the interval since the last checkpoint. Passive attention cannot be identified reliably.
 
 The SQLite databases live under `~/Library/Application Support/Chrona/`. Personal uses `history.sqlite` and Professional uses `Professional/history.sqlite`. Both belong to the same macOS user and store active data unencrypted. The optional Touch ID/password prompt protects the dashboard interface. Keep exports private. The program works offline. Update checks are optional and contact GitHub. No telemetry is sent.
 
@@ -75,8 +81,10 @@ Use Xcode 26.3 or a compatible newer toolchain and Node 20+ for the extension sm
 swift test
 scripts/smoke.sh
 scripts/check-modes.sh
-UNIVERSAL=1 scripts/package.sh 2.2.0
-scripts/verify-release.sh 2.2.0
+# Optional with iOS and watchOS SDKs
+scripts/check-companions.sh
+UNIVERSAL=1 scripts/package.sh 2.3.0
+scripts/verify-release.sh 2.3.0
 open dist/Chrona.app --args --preview
 ```
 
@@ -88,9 +96,9 @@ The Xcode project is checked in. When targets or source paths change, regenerate
 
 ## Release process
 
-Push changes to main, then push a version tag such as `v2.2.0` pointing to that commit. Pull requests and pushes to main run tests and build a downloadable Actions artifact. A tag push also checks that the tagged commit is reachable from main, rebuilds the universal binaries and publishes the DMG, ZIP and checksums to GitHub Releases. Other branches cannot publish through the normal release path.
+Push changes to main, then push a version tag such as `v2.3.0` pointing to that commit. Pull requests and pushes to main run tests and build a downloadable Actions artifact. A tag push also checks that the tagged commit is reachable from main, rebuilds the universal binaries and publishes the DMG, ZIP and checksums to GitHub Releases. Other branches cannot publish through the normal release path.
 
-To check a downloaded release without launching the app, place both archives and SHA256SUMS in one directory and run `scripts/verify-release.sh 2.2.0 /path/to/downloads` on macOS. The script checks the manifest, mounts the disk image read-only, verifies both app bundles, and compares the universal app, widget, Safari extension and MCP helper byte for byte.
+To check a downloaded release without launching the app, place both archives and SHA256SUMS in one directory and run `scripts/verify-release.sh 2.3.0 /path/to/downloads` on macOS. The script checks the manifest, mounts the disk image read-only, verifies both app bundles, and compares the universal app, widget, Safari extension and MCP helper byte for byte.
 
 Local maintainers with Developer ID can set `SIGN_IDENTITY` and an existing Keychain `NOTARY_PROFILE` to notarize and staple the app before packaging both archives, then notarize and staple the disk image. Public CI uses ad hoc signing. Automatic installation is unavailable in ad hoc builds. On eligible Developer ID builds you can enable installation on quit. Chrona checks the GitHub release version, origin, size and digest, requires the matching app identifier and Developer ID team, verifies the code and notarization, and checks Gatekeeper approval. It rechecks signatures before an atomic swap in a writable installation directory and keeps the previous bundle for rollback. Never commit certificates, personal databases or credentials.
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.3.0
+
+- Explore the app galaxy, network, Sankey diagram, day replay, racing ranks, time river, daily clock, calendar, year in pixels and period comparison in Atlas.
+- Measure returns after interruptions, short visits, long runs, late-night use and unusual days. Model effort and savings in Simulations.
+- Revisit earlier years, dominant categories, dormant apps and milestones. Try optional balance challenges, software license comparisons and personal experiments.
+- Start focus rounds and breaks, show a floating session or menu sparkline, save named dashboards, select an accent, enter presentation mode and export high-resolution cards.
+- Add an opt-in local editor, repository, power, display and focus context. Inspect each session in Records. Add private hours, private app grouping, dashboard lock, selective vault moves and masked exports.
+- Add interactive widget rounds, Shortcuts, portable summaries and separately built iPhone and Apple Watch clients. Pairing and Handoff require compatible signed devices.
+- Retain old histories through an additive SQLite migration. Include personal licenses and experiments in full backups. Keep optional context out of standard exports, sync and MCP.
+
 ## 2.2.0
 
 - Choose Personal, Professional or both. Existing installations keep their Personal database in place.

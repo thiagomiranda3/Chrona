@@ -28,6 +28,7 @@ extension Monitor {
         Task {
             do {
                 try await checkReminders()
+                try await renewals()
                 guard !goals.isEmpty else { return }
                 let values = try await goalValues()
                 guard enabled else { return }

@@ -48,12 +48,12 @@ extension Backup {
 extension Store {
     /// Only move completed days. Archival and retention share no deletion path.
     @discardableResult public func seal(
-        before cutoff: Date, to file: URL, password: String, excluding active: String? = nil
+        before cutoff: Date, to file: URL, password: String, excluding active: String? = nil, app: String? = nil
     ) throws -> Int {
         guard cutoff <= Calendar.current.startOfDay(for: Date()) else { throw HistoryError.invalid }
         let rows = try db.read { db in
             try Session.filter(Column("end") <= cutoff).order(Column("start")).fetchAll(db).filter {
-                $0.id != active
+                $0.id != active && (app == nil || $0.app == app)
             }
         }
         guard !rows.isEmpty else { throw ProtectionError.empty }
@@ -158,6 +158,7 @@ public enum PrivateSync {
             var copy = row
             copy.project = ""
             copy.domain = ""
+            copy.context = nil
             copy.reason = "sync"
             return copy
         }

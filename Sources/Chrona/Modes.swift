@@ -323,6 +323,23 @@ extension ModeChoice {
             guard work.outsideSchedule, work.active == nil, try work.store.history().sessions.last?.seconds == 30,
                 try home.store.history().sessions.count == 1
             else { throw HistoryError.invalid }
+            // A private app must not leak even an explicit project or activity label.
+            work.defaults.set(false, forKey: "scheduledTracking")
+            work.defaults.set([app.id], forKey: "privateApps")
+            work.defaults.set(true, forKey: "focusLabels")
+            work.defaults.set("Confidential", forKey: "focusLabel")
+            emit(offset + 2)
+            guard work.active?.app == Confidential.id, work.active?.project == "", work.active?.domain == "",
+                work.active?.context == nil
+            else { throw HistoryError.invalid }
+            work.clock.start(work, seconds: 1500)
+            work.defaults.set(true, forKey: "privateHours")
+            work.defaults.set(0, forKey: "privateFrom")
+            work.defaults.set(8, forKey: "privateTo")
+            emit(offset + 12)
+            guard work.outsideSchedule, work.active == nil, work.clock.held != nil, home.clock.held == nil else {
+                throw HistoryError.invalid
+            }
             work.mcp = true
             try work.store.set("mcp", true)
             configure(.personal)
@@ -331,7 +348,7 @@ extension ModeChoice {
             else { throw HistoryError.invalid }
             configure(.professional)
             guard !home.enabled, let restored = current, restored.mode == .professional,
-                try restored.store.history().sessions.count == 3
+                try restored.store.history().sessions.count == 4
             else { throw HistoryError.invalid }
         }
     }

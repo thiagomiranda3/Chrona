@@ -26,6 +26,7 @@ final class Monitor: NSObject, ObservableObject {
     let storage: StorageController
     var enabled = false
     var wakeAfter: Double?
+    private var previousZone: WorkSchedule?
     private var boundary: (hours: WorkSchedule, zone: TimeZone, computed: Date, next: Date?)?
     private func scheduleBoundary(_ hours: WorkSchedule?, at now: Date) -> Date? {
         guard let hours else {
@@ -48,7 +49,10 @@ final class Monitor: NSObject, ObservableObject {
             workdays: workdays, start: defaults.integer(forKey: "startHour"),
             end: defaults.integer(forKey: "endHour"))
     }
-    var canRegister: Bool { enabled && pausedUntil == nil && (collectionSchedule?.includes(Date()) ?? true) }
+    var canRegister: Bool {
+        enabled && pausedUntil == nil && zone?.includes(Date()) != true
+            && (collectionSchedule?.includes(Date()) ?? true)
+    }
 
     let store: Store
     private var tracker = Tracker()
@@ -85,6 +89,8 @@ final class Monitor: NSObject, ObservableObject {
     @Published var icons: [String: NSImage] = [:]
     @Published var unlocked = false
     @Published var refreshing = false
+    let clock = FocusClock()
+    var floating: NSPanel?
     var menuOpen = false
     let defaults: UserDefaults
     var idleMinutes: Int { max(1, defaults.integer(forKey: "idleMinutes")) }
@@ -95,6 +101,7 @@ final class Monitor: NSObject, ObservableObject {
     var currentDomain = ""
     var detectedProject = ""
     var contextRevision: UInt64 = 0
+    var developer = ActivityContext()
     var contextApp = ""
     var readingContext = false
     var lastContextUpdate = Date.distantPast
@@ -125,10 +132,14 @@ final class Monitor: NSObject, ObservableObject {
         requestedTime = nil
         requestedPage = nil
         unlocked = false
+        floating?.close()
+        floating = nil
+        if let sheet = window?.attachedSheet { window?.endSheet(sheet) }
         window?.close()
     }
     func disable() {
         enabled = false
+        clock.stop()
         stop("disabled")
         storage.suspend()
         hideHistory()
@@ -183,6 +194,7 @@ final class Monitor: NSObject, ObservableObject {
             .combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!)
     }
     func stop(_ reason: String, at now: Date = .now, elapsed: Double? = nil) {
+        if clock.until != nil { clock.toggle() }
         wakeAfter = nil
         invalidateContext()
         if let s = tracker.update(at: now, app: nil, idle: elapsed ?? idle, threshold: 180, reason: reason) {
@@ -248,7 +260,21 @@ final class Monitor: NSObject, ObservableObject {
         }
         let hours = collectionSchedule
         let previous = boundary
-        let next = scheduleBoundary(hours, at: now)
+        let edge = scheduleBoundary(hours, at: now)
+        let quiet = zone
+        let wasQuiet = previousZone
+        previousZone = quiet
+        let zoneBoundary = quiet == nil ? nil : Calendar.current.dateInterval(of: .hour, for: now)?.end
+        let next = [edge, zoneBoundary].compactMap { $0 }.min()
+        if let quiet, quiet.includes(now) {
+            let hour = Calendar.current.dateInterval(of: .hour, for: now)?.start ?? now
+            let finish = wasQuiet == quiet ? (active.map { max($0.end, hour) } ?? now) : now
+            stop("private", at: finish, elapsed: max(0, elapsed - now.timeIntervalSince(finish)))
+            if !outsideSchedule { outsideSchedule = true }
+            status = l("Private hours", "Horário privado")
+            if let next { schedule(next.timeIntervalSince(now)) }
+            return
+        }
         let out = hours?.includes(now) == false
         if outsideSchedule != out { outsideSchedule = out }
         if out {
@@ -270,7 +296,7 @@ final class Monitor: NSObject, ObservableObject {
             return
         }
         let app = simulated ?? front.flatMap(info)
-        let eligible = app?.ignored == false ? app : nil
+        let eligible = privateApp(app?.ignored == false ? app : nil)
         let threshold = TrackingPolicy.threshold(
             minutes: (eligible?.idleMinutes ?? 0) > 0 ? eligible!.idleMinutes : idleMinutes,
             reader: defaults.bool(forKey: "reading") && (eligible?.idleMinutes ?? 0) == 0, app: eligible?.id)
@@ -278,11 +304,12 @@ final class Monitor: NSObject, ObservableObject {
         let presence = probe ? audio() : nil
         let contextual = updateContext(elapsed >= threshold && presence == nil ? nil : eligible, at: now)
         let autoProject = detectedProject.isEmpty ? (eligible?.project ?? "") : detectedProject
-        let project = selectedProject.isEmpty ? autoProject : selectedProject
+        let project =
+            eligible?.id == Confidential.id ? "" : (selectedProject.isEmpty ? autoProject : selectedProject)
         let closed = tracker.update(
             at: now, app: eligible?.id, idle: elapsed, threshold: threshold,
             project: project, domain: currentDomain, reason: app?.ignored == true ? "ignored" : "switch",
-            presence: presence)
+            presence: presence, context: environment(eligible))
         if let closed {
             attempt { try store.save(closed) }
             if window?.isKeyWindow == true { revision += 1 }

@@ -72,6 +72,7 @@ struct SettingsView: View {
                         Picker(l("Menu bar", "Barra de menu"), selection: $label) {
                             Text(l("Icon", "Ícone")).tag(0)
                             Text("Total").tag(1)
+                            Text(l("Six-hour sparkline", "Gráfico das últimas seis horas")).tag(4)
                             Text(l("Session", "Sessão")).tag(2)
                             Text(l("Focus share", "Foco (%)")).tag(3)
                         }
@@ -90,7 +91,9 @@ struct SettingsView: View {
                             }
                         }
                         Toggle(
-                            l("Notify when a goal or limit is reached", "Avisar ao atingir meta ou limite"),
+                            l(
+                                "Enable notifications for goals, timers and reminders",
+                                "Notificações de metas, temporizadores e lembretes"),
                             isOn: $notices
                         ).onChange(of: notices) {
                             if notices {
@@ -165,6 +168,7 @@ struct SettingsView: View {
                 if tab == 2 {
                     privacy
                     PrecisionSettings(model: model)
+                    PrivacyControls(model: model)
                 }
                 if tab == 5 { Review(model: model) }
                 if tab == 3 {
@@ -247,8 +251,8 @@ struct SettingsView: View {
                         }
                         Text(
                             l(
-                                "Daily cleanup deletes older sessions. Enter a password to encrypt or restore a backup. Blank creates a plain JSON file.",
-                                "A limpeza diária apaga sessões antigas. Use uma senha para criptografar ou restaurar o backup. Em branco gera JSON sem criptografia."
+                                "Daily cleanup deletes older sessions. Enter a password to encrypt or restore a backup. Blank creates a plain JSON file including optional context and personal experiments.",
+                                "A limpeza diária apaga sessões antigas. Use uma senha para criptografar ou restaurar o backup. Em branco gera JSON sem criptografia, incluindo contexto opcional e experimentos pessoais."
                             )
                         ).font(.caption)
                         SecureField(l("Backup password", "Senha do backup"), text: $password)
@@ -422,6 +426,7 @@ struct ReportsView: View {
     let data: Report
     let title: String
     @State private var exporting = false
+    @AppStorage("hideExport") var hideExport = true
     @State private var saved: URL?
 
     var body: some View {
@@ -463,15 +468,47 @@ struct ReportsView: View {
                     formatButton("csv", "tablecells", l("Spreadsheet", "Planilha"), .sky)
                     formatButton("json", "curlybraces", l("Session data", "Dados das sessões"), .lilac)
                 }.disabled(exporting)
-                Label(
+                Toggle(
                     l(
-                        "CSV and JSON include session times, projects and recorded domains.",
-                        "CSV e JSON incluem horários das sessões, projetos e domínios registrados."),
-                    systemImage: "lock.open"
-                )
-                .font(.callout).foregroundStyle(Color.quiet)
+                        "Replace app identities and omit domains and projects",
+                        "Ocultar identidade dos apps, domínios e projetos"), isOn: $hideExport)
+                if hideExport {
+                    hint(
+                        l(
+                            "Session times remain visible. Applies to these three exports only.",
+                            "Os horários continuam visíveis. Vale apenas para estas três exportações."))
+                } else {
+                    Label(
+                        l(
+                            "CSV and JSON include session times, projects and recorded domains.",
+                            "CSV e JSON incluem horários das sessões, projetos e domínios registrados."),
+                        systemImage: "lock.open"
+                    )
+                    .font(.callout).foregroundStyle(Color.quiet)
+                }
             }.padding(20).surface().onChange(of: title) { saved = nil }
 
+            panel(l("iPhone and Apple Watch", "iPhone e Apple Watch")) {
+                hint(
+                    l(
+                        "Export the selected days, total focus and switch count. No names, projects or domains. Import this JSON file in Chrona for iPhone.",
+                        "Exporte dias, foco total e número de trocas da seleção. Sem nomes, projetos ou domínios. Importe o arquivo JSON no Chrona para iPhone."
+                    ))
+                Button(l("Save mobile summary…", "Salvar resumo móvel…")) {
+                    let dialog = NSSavePanel()
+                    dialog.allowedContentTypes = [.json]
+                    dialog.nameFieldStringValue = "Chrona-\(model.mode.rawValue).json"
+                    if dialog.runModal() == .OK, let url = dialog.url {
+                        model.attempt {
+                            let bytes = try JSONEncoder().encode(data.summary(mode: model.mode))
+                            _ = try Portable.read(bytes)
+                            try bytes.write(to: url, options: .atomic)
+                            saved = url
+                        }
+                    }
+                }
+            }
+            ReportDesigner(model: model, data: data, title: title, masked: hideExport)
             panel(l("Time by app", "Tempo por aplicativo")) {
                 ForEach(ranking(data.apps), id: \.key) { item in
                     let ratio = item.value / max(data.total, 0.001)
@@ -510,14 +547,14 @@ struct ReportsView: View {
         panel.nameFieldStringValue = "Chrona." + ext
         if let type = UTType(filenameExtension: ext) { panel.allowedContentTypes = [type] }
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        let snapshot = data
+        let snapshot = hideExport ? data.redacted() : data
         saved = nil
         exporting = true
         Task {
             defer { exporting = false }
             do {
                 if ext == "pdf" {
-                    try writePDF(to: url)
+                    try writePDF(to: url, data: snapshot)
                 } else {
                     try await Task.detached(priority: .userInitiated) {
                         try snapshot.writeSessions(to: url, asCSV: ext == "csv")
@@ -528,7 +565,7 @@ struct ReportsView: View {
         }
     }
 
-    func writePDF(to url: URL) throws {
+    func writePDF(to url: URL, data: Report) throws {
         let buffer = NSMutableData()
         var box = CGRect(x: 0, y: 0, width: 595, height: 842)
         guard let consumer = CGDataConsumer(data: buffer),
@@ -550,14 +587,14 @@ struct ReportsView: View {
             context.beginPDFPage(nil)
             label("Chrona", 42, 775, size: 25, bold: true)
             label("\(offset/23 + 1) / \((items.count + 22)/23)", 493, 778)
-            label(title, 42, 744, size: 15, bold: true)
+            label(hideExport ? "Chrona" : title, 42, 744, size: 15, bold: true)
             label(
                 "Total   " + data.total.elapsed + "       " + Page.focus.title + "   " + data.focusSeconds.elapsed
                     + "       Apps   \(items.count)", 42, 714)
             for (index, item) in items.dropFirst(offset).prefix(23).enumerated() {
                 let y = CGFloat(665 - index * 27)
                 let share = item.value / max(data.total, 0.001)
-                label(model.apps[item.key]?.name ?? item.key, 42, y, width: 200)
+                label(hideExport ? item.key : model.apps[item.key]?.name ?? item.key, 42, y, width: 200)
                 context.setFillColor(CGColor(srgbRed: 0.04, green: 0.55, blue: 0.48, alpha: 1))
                 context.fill(CGRect(x: 253, y: y + 2, width: 150 * share, height: 6))
                 label(share.formatted(.percent.precision(.fractionLength(1)).locale(uiLocale)), 415, y)

@@ -3,11 +3,23 @@ import ChronaCore
 import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
+    case intelligence
+    case memories
+    case atlas
+    case lab
+    case context
+    case records
     case overview, timeline, applications, journey, weekend, categories, calendar, focus, insights, projects,
         goals, reports, settings, discover
     var id: Self { self }
     var title: String {
         switch self {
+        case .intelligence: l("Intelligence", "Inteligência")
+        case .memories: l("Memories", "Memórias")
+        case .atlas: l("Atlas", "Atlas")
+        case .lab: l("Personal lab", "Laboratório")
+        case .context: l("Mac & code", "Mac e código")
+        case .records: l("Records", "Registros")
         case .overview: l("Overview", "Visão geral")
         case .timeline: l("Timeline", "Linha do tempo")
         case .applications: l("Applications", "Aplicativos")
@@ -26,6 +38,12 @@ enum Page: String, CaseIterable, Identifiable {
     }
     var icon: String {
         switch self {
+        case .intelligence: "brain"
+        case .memories: "clock.arrow.circlepath"
+        case .atlas: "globe.americas"
+        case .lab: "flask"
+        case .context: "macbook"
+        case .records: "list.bullet.rectangle"
         case .overview: "square.grid.2x2"
         case .timeline: "list.bullet.below.rectangle"
         case .applications: "square.grid.3x3"
@@ -132,6 +150,9 @@ struct Dashboard: View {
     @AppStorage("startHour") var startHour = 9
     @AppStorage("endHour") var endHour = 18
     @AppStorage("overviewSections") var overviewSections = OverviewSection.defaults
+    @AppStorage("boardCompact") var dense = false
+    @AppStorage("boardTint") var accent = -1
+    @State var presenting = false
     @State private var layoutOpen = false
     @AppStorage("stack") var stack = true
     @AppStorage("chartExtraHeight") var chartExtraHeight = 0.0
@@ -139,7 +160,7 @@ struct Dashboard: View {
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     var body: some View {
         HStack(spacing: 0) {
-            Sidebar(model: model, page: $page)
+            if !presenting { Sidebar(model: model, page: $page) }
             VStack(alignment: .leading, spacing: 0) {
                 header
                 if !model.errorMessage.isEmpty {
@@ -152,8 +173,8 @@ struct Dashboard: View {
                     SettingsView(model: model).scrollContentBackground(.hidden)
                 } else {
                     ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 16) {
-                            if filter != nil && page != .discover {
+                        LazyVStack(alignment: .leading, spacing: dense ? 8 : 16) {
+                            if filter != nil && isDated {
                                 Button {
                                     filter = nil
                                 } label: {
@@ -167,12 +188,14 @@ struct Dashboard: View {
                                 }.buttonStyle(.plain)
                             }
                             content
-                        }.padding(.horizontal, 26).padding(.bottom, 26)
+                        }.padding(.horizontal, dense ? 14 : 26).padding(.bottom, 26)
                     }.id(page).scrollIndicators(.automatic)
                         .transition(.opacity)
                         .animation(reducedMotion ? nil : .easeInOut(duration: 0.18), value: overviewSections)
                 }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(Color.page)
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(
+                boardColor(accent, .clear).opacity(0.065)
+            ).background(Color.page)
         }.frame(minWidth: 960, minHeight: 650).ignoresSafeArea()
             .disabled(model.changingHistory)
             .overlay {
@@ -186,7 +209,7 @@ struct Dashboard: View {
             } action: {
                 compact = $0
             }
-            .foregroundStyle(Color.ink).tint(model.mode.color)
+            .foregroundStyle(Color.ink).tint(boardColor(accent, model.mode.color))
             .environment(\.locale, language == "auto" ? Locale.current : Locale(identifier: language))
             .preferredColorScheme(appearance == "auto" ? nil : appearance == "dark" ? .dark : .light)
             .sheet(item: $editing) { AppEditor(model: model, app: $0) }
@@ -230,6 +253,10 @@ struct Dashboard: View {
                 }
                 timelineTarget = nil
             }
+            .background {
+                Button("") { model.hub.lockDashboards() }.keyboardShortcut("l", modifiers: [.command, .shift])
+                    .hidden()
+            }
             .onChange(of: page) {
                 if page != .timeline { timelineTarget = nil }
                 if page != .applications { profileID = nil }
@@ -251,7 +278,9 @@ struct Dashboard: View {
                 }
             }
     }
-    var isDated: Bool { page != .settings && page != .goals && page != .discover }
+    var isDated: Bool {
+        page != .lab && page != .memories && page != .settings && page != .goals && page != .discover
+    }
     var dateTitle: String {
         let cal = Calendar.current
         let date = anchor.formatted(.dateTime.locale(uiLocale).day().month(.abbreviated))
@@ -366,6 +395,20 @@ struct Dashboard: View {
                         OverviewEditor(saved: $overviewSections)
                     }
             }
+            Button {
+                presenting.toggle()
+                NSApp.keyWindow?.toggleFullScreen(nil)
+            } label: {
+                Image(
+                    systemName: presenting
+                        ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+                ).frame(width: 24, height: 24).foregroundStyle(Color.quiet)
+            }.buttonStyle(HoverButton()).help(l("Presentation", "Apresentação")).accessibilityLabel(
+                l("Presentation", "Apresentação")
+            )
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in
+                presenting = false
+            }
             Spacer(minLength: 0)
             if isDated {
                 if period != .all { dateControl.layoutPriority(1) }
@@ -434,6 +477,15 @@ struct Dashboard: View {
     }
     @ViewBuilder var content: some View {
         switch page ?? .overview {
+        case .intelligence: IntelligenceView(model: model, data: data, revision: loadedRevision)
+        case .memories: Memories(model: model, revision: loadedRevision)
+        case .atlas:
+            AtlasView(
+                model: model, data: data, revision: loadedRevision, anchor: anchor, range: range, filter: filter,
+                period: $period)
+        case .lab: LabView(model: model)
+        case .context: ContextView(model: model, data: data, revision: loadedRevision)
+        case .records: DataExplorer(model: model, data: data, editing: $editingSession, revision: loadedRevision)
         case .discover:
             Discover(model: model) { day in
                 filter = nil

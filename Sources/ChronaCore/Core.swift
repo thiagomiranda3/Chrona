@@ -72,6 +72,7 @@ public struct Session: Codable, FetchableRecord, PersistableRecord, Identifiable
     public var end: Date
     public var project: String
     public var domain: String
+    public var context: ActivityContext?
     public var reason: String
     public var seconds: Double { max(0, end.timeIntervalSince(start)) }
     public init(
@@ -163,7 +164,8 @@ public struct Tracker: Sendable {
     // Feed both activation events and idle samples through a single transition.
     @discardableResult public mutating func update(
         at now: Date, app: String?, idle: Double, threshold: Double,
-        project: String = "", domain: String = "", reason: String = "switch", presence: Presence? = nil
+        project: String = "", domain: String = "", reason: String = "switch", presence: Presence? = nil,
+        context: ActivityContext? = nil
     ) -> Session? {
         // A backward wall-clock jump must not create overlapping sessions or erase a saved checkpoint.
         if now < observed {
@@ -190,7 +192,9 @@ public struct Tracker: Sendable {
                 && (presence == nil || old.app != app || now.timeIntervalSince(observed) > limit)
             // A shorter limit applies immediately, but only to the same foreground app.
             let inactive = silent >= limit || gap || (old.app == app && silent >= threshold)
-            if !inactive && old.app == app && old.project == project && old.domain == domain && now >= observed {
+            if !inactive && old.app == app && old.project == project && old.domain == domain
+                && old.context == context && now >= observed
+            {
                 lastInput = input
                 limit = threshold
                 observed = now
@@ -214,6 +218,7 @@ public struct Tracker: Sendable {
         if let app, !isIdle {
             let start = resumed ? min(now, max(observed, input)) : now
             current = Session(app, start, now, project: project, domain: domain, reason: "checkpoint")
+            current?.context = context
         }
         observed = now
         limit = threshold
@@ -254,13 +259,18 @@ public struct Archive: Codable, Sendable {
     public let sessions: [Session]
     public var projects: [Project]
     public var goals: [Goal]
+    public var licenses: [LicenseCost]?
+    public var experiments: [Experiment]?
     // Optional fields keep old JSON and encrypted backups readable. Consent stays on this Mac.
     public var workdays: Set<Int>?
     public var focusMinutes: Int?
     public init(
         apps: [AppInfo], sessions: [Session], projects: [Project] = [], goals: [Goal] = [],
-        workdays: Set<Int>? = nil, focusMinutes: Int? = nil, mode: TrackingMode? = nil
+        workdays: Set<Int>? = nil, focusMinutes: Int? = nil, mode: TrackingMode? = nil,
+        licenses: [LicenseCost]? = nil, experiments: [Experiment]? = nil
     ) {
+        self.licenses = licenses
+        self.experiments = experiments
         self.mode = mode
         self.apps = apps
         self.sessions = sessions

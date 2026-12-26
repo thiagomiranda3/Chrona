@@ -20,6 +20,21 @@ final class LaunchDelegate: NSObject, NSApplicationDelegate {
         #endif
         if hub.choice == nil { hub.presentChoice() }
     }
+    func application(
+        _ application: NSApplication, continue activity: NSUserActivity,
+        restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void
+    ) -> Bool {
+        let hub = ModeHub.shared
+        guard !hub.locked, !hub.preview, activity.activityType == TimerHandoff.activity,
+            let incoming = TimerHandoff(payload: activity.userInfo),
+            let mode = TrackingMode(rawValue: incoming.mode),
+            let m = hub.monitors[mode], m.defaults.bool(forKey: "handoffClock"), m.canRegister, !m.clock.running
+        else { return false }
+        m.clock.start(m, seconds: incoming.until.timeIntervalSinceNow, rest: incoming.rest)
+        hub.select(mode)
+        hub.open(.focus)
+        return true
+    }
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let url = urls.first, url.scheme == "chrona", let host = url.host,
             ["overview", "timeline", "focus"].contains(host)
@@ -76,6 +91,15 @@ struct MenuStatus: View {
                 : model.outsideSchedule
                     ? "clock.badge" : model.professional ? "briefcase" : "clock.badge.checkmark")
         if !protect {
+            if label == 4 {
+                let peak = model.today.hourly.values.max() ?? 0
+                let hour = Calendar.current.component(.hour, from: Date())
+                Text(
+                    (max(0, hour - 5)...hour).map { n in
+                        let i = Int(model.today.hourly[n, default: 0] * 7 / max(1, peak))
+                        return ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"][min(7, max(0, i))]
+                    }.joined())
+            }
             if label == 1 { Text(model.today.total.elapsed) }
             if label == 2, let active = model.active { Text(model.status + " · " + active.seconds.elapsed) }
             if label == 3 { Text("\(Int(100 * model.today.focusSeconds / max(1,model.today.total)))%") }
@@ -125,6 +149,12 @@ struct QuickView: View {
                             ? l("Off hours", "Fora do horário") : l("Tracking on", "Monitorando")
             )
             .font(.system(size: 11, weight: .medium)).foregroundStyle(Color.quiet)
+            Button {
+                dismiss()
+                model.float()
+            } label: {
+                Image(systemName: "pip").frame(width: 24, height: 24)
+            }.buttonStyle(HoverButton()).help(l("Floating timer", "Painel flutuante"))
             Button {
                 open(.settings)
             } label: {
@@ -257,12 +287,21 @@ struct QuickView: View {
                     .frame(maxWidth: .infinity).frame(height: 34)
                     .background(Color.sea, in: RoundedRectangle(cornerRadius: 10))
             }.buttonStyle(.plain).keyboardShortcut("d")
+            Button {
+                model.hub.lockDashboards()
+                dismiss()
+            } label: {
+                Image(systemName: "lock").frame(width: 24, height: 30)
+            }
+            .buttonStyle(HoverButton()).keyboardShortcut("l", modifiers: [.command, .shift]).help(
+                l("Lock dashboards", "Bloquear painéis"))
             if model.pausedUntil != nil {
                 Button(l("Resume", "Retomar"), systemImage: "play.fill") { model.pause(nil) }
                     .buttonStyle(.plain).padding(.horizontal, 8).frame(height: 34).background(
                         Color.control, in: RoundedRectangle(cornerRadius: 9))
             } else {
                 Menu {
+                    Button(l("Incognito until resumed", "Incógnito até retomar")) { model.pause(.distantFuture) }
                     ForEach([5, 15, 30, 60], id: \.self) { n in
                         Button("\(n) min") { model.pause(Date().addingTimeInterval(Double(n) * 60)) }
                     }
@@ -291,6 +330,7 @@ struct QuickView: View {
             MenuModes(hub: model.hub, model: model)
             if !protect {
                 summary
+                FocusControls(model: model, clock: model.clock, compact: true)
                 if !model.today.apps.isEmpty { appList }
                 if model.professional && !model.projects.isEmpty {
                     Picker(l("Project", "Projeto"), selection: $model.selectedProject) {
