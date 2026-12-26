@@ -563,3 +563,13 @@ public struct TimelineSlice: Sendable {
         return DateInterval(start: range.start.addingTimeInterval(offset), duration: length)
     }
 }
+
+extension Report {
+    /// Only advance the open row included in this snapshot. Never count the same checkpoint twice.
+    public func liveTotal(at now: Date, active: Session?, calendar: Calendar = .current) -> Double {
+        guard let active, let last = sessions.last, active.id == last.id, now >= last.end,
+            calendar.isDate(now, inSameDayAs: last.end)
+        else { return total }
+        return total + now.timeIntervalSince(last.end)
+    }
+}

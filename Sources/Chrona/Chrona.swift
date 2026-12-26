@@ -54,6 +54,7 @@ struct QuickView: View {
     @AppStorage("appearance") var appearance = "auto"
     @AppStorage("language") var language = "auto"
     @State var bins: [TimeBin] = []
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func open(_ page: Page, app: String? = nil, time: DateInterval? = nil) {
         model.request(page, app: app, time: time)
@@ -80,44 +81,92 @@ struct QuickView: View {
                 .keyboardShortcut(",")
         }
     }
+    private var liveSession: some View {
+        Group {
+            if let session = model.active {
+                Button {
+                    open(.applications, app: session.app)
+                } label: {
+                    HStack(spacing: 10) {
+                        AppGlyph(id: session.app, model: model, size: 31)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(l("In front", "Em primeiro plano")).font(.caption).foregroundStyle(Color.quiet)
+                            Text(model.apps[session.app]?.name ?? session.app).fontWeight(.semibold).lineLimit(1)
+                        }
+                        Spacer()
+                        Text(session.start, style: .timer).font(
+                            .system(size: 17, weight: .semibold, design: .rounded)
+                        ).monospacedDigit().fixedSize().foregroundStyle(Color.sea)
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.quiet)
+                    }.padding(11).background(Color.sea.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
+                }.buttonStyle(HoverButton()).help(l("Open app profile", "Abrir perfil do app"))
+            } else {
+                HStack {
+                    Image(systemName: model.pausedUntil == nil ? "clock" : "pause.fill")
+                    if let until = model.pausedUntil, until != .distantFuture {
+                        Text(
+                            l("Resumes at ", "Retoma às ")
+                                + until.formatted(.dateTime.locale(uiLocale).hour().minute()))
+                    } else {
+                        Text(model.preview ? l("Sample history", "Histórico de exemplo") : model.status)
+                    }
+                    Spacer()
+                    Button(l("Timeline", "Linha do tempo")) { open(.timeline) }.buttonStyle(.plain)
+                        .foregroundStyle(Color.sea)
+                }.font(.callout).foregroundStyle(Color.quiet)
+            }
+        }.animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: model.active?.id)
+    }
+
     var summary: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(l("Active today", "Ativo hoje")).font(.system(size: 12, weight: .medium)).foregroundStyle(
-                        Color.quiet)
-                    Text(model.today.total.elapsed).font(.system(size: 30, weight: .semibold, design: .rounded))
-                        .tracking(-0.7)
+                    Text(l("Active today", "Tempo ativo hoje")).font(.callout).foregroundStyle(Color.quiet)
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        let total = model.today.liveTotal(at: context.date, active: model.active)
+                        let seconds = Int(total)
+                        Text(String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)).font(
+                            .system(size: 29, weight: .bold, design: .rounded)
+                        ).monospacedDigit()
+                            .accessibilityLabel(total.elapsed)
+                            .contentTransition(reduceMotion ? .identity : .numericText(value: total))
+                    }
                 }
                 Spacer()
                 Button {
                     open(.focus)
                 } label: {
-                    VStack(alignment: .trailing, spacing: 6) {
-                        Label(l("Focus", "Foco"), systemImage: "scope").font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(Color.lilac)
-                        Text(model.today.focusSeconds.elapsed).font(
-                            .system(size: 17, weight: .medium, design: .rounded))
-                    }
-                }.buttonStyle(.plain)
+                    HStack(spacing: 9) {
+                        ZStack {
+                            Circle().stroke(Color.lilac.opacity(0.15), lineWidth: 4)
+                            Circle().trim(
+                                from: 0, to: min(1, model.today.focusSeconds / max(1, model.today.total))
+                            ).stroke(Color.lilac, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                            Image(systemName: "scope").foregroundStyle(Color.lilac)
+                        }.frame(width: 33, height: 33)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(l("Focus", "Foco")).font(.caption).foregroundStyle(Color.quiet)
+                            Text(model.today.focusSeconds.elapsed).font(
+                                .system(size: 15, weight: .semibold, design: .rounded)
+                            ).monospacedDigit()
+                        }
+                    }.padding(5)
+                }.buttonStyle(HoverButton())
             }
             if !bins.isEmpty {
                 UsagePlot(bins: bins, stacked: true, compact: true) { span in open(.timeline, time: span) }.frame(
-                    height: 87)
+                    height: 80)
             }
-            if let s = model.active {
-                HStack {
-                    AppBadge(id: s.app, model: model)
-                    Spacer()
-                    Text(s.start, style: .timer).font(.system(size: 13, weight: .medium)).monospacedDigit()
-                        .fixedSize().foregroundStyle(Color.sea)
-                }.padding(.horizontal, 10).frame(height: 39).background(
-                    Color.sea.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
-            }
+            liveSession
         }.padding(15).surface()
     }
     var appList: some View {
         VStack(alignment: .leading, spacing: 9) {
+            Heading(title: l("Top apps", "Apps mais usados"), action: l("All apps", "Ver todos")) {
+                open(.applications)
+            }
             let top = ranking(model.today.apps)
             ForEach(Array(top.prefix(5)), id: \.key) { row in
                 Button {
@@ -197,7 +246,7 @@ struct QuickView: View {
             }
             Divider()
             actions
-        }.padding(16).frame(width: 350).foregroundStyle(Color.ink)
+        }.padding(16).frame(width: 366).foregroundStyle(Color.ink)
             .background(Color.page.ignoresSafeArea())
             .preferredColorScheme(appearance == "auto" ? nil : appearance == "dark" ? .dark : .light)
             .environment(\.locale, language == "auto" ? Locale.current : Locale(identifier: language))

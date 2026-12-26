@@ -132,6 +132,9 @@ struct Dashboard: View {
     @AppStorage("overviewSections") var overviewSections = OverviewSection.defaults
     @State private var layoutOpen = false
     @AppStorage("stack") var stack = true
+    @AppStorage("chartExtraHeight") var chartExtraHeight = 0.0
+    @AppStorage("breakdownExtraRows") var breakdownExtraRows = 0
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
     var body: some View {
         HStack(spacing: 0) {
             Sidebar(model: model, page: $page)
@@ -164,6 +167,8 @@ struct Dashboard: View {
                             content
                         }.padding(.horizontal, 26).padding(.bottom, 26)
                     }.id(page).scrollIndicators(.automatic)
+                        .transition(.opacity)
+                        .animation(reducedMotion ? nil : .easeInOut(duration: 0.18), value: overviewSections)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(Color.page)
         }.frame(minWidth: 960, minHeight: 650).ignoresSafeArea()

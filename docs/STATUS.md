@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 1.2 interface milestone
+
+The menu shows a live total only while visible, a focus ring, session link, pause end and app ranking. The overview editor changes activity height and the number of app rows, including reset. Animations respect Reduce Motion. Verified synthetic narrow resized pt-BR dashboard and light English quick menu, the matching-session live clock test, regular Swift tests and MCP smoke suite. No new background timer was added.
+
 ## After 1.1.0
 
 Release verification now mounts the DMG read-only, checks the installation shortcut, verifies signatures and versions in both archives, and compares each executable byte for byte. The public 1.0.0 files and a clean local 1.1.0 package passed. A deliberately mismatched 1.0.0 DMG and 1.1.0 ZIP with a valid combined manifest failed version verification.

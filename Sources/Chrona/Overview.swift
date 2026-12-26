@@ -391,12 +391,15 @@ extension Dashboard {
                     last = span.end.addingTimeInterval(-1)
                     period = .custom
                 }
-            }.frame(height: compact ? 120 : 158)
+            }.frame(height: (compact ? 120 : 158) + min(240, max(-32, chartExtraHeight)))
                 .help(
                     l(
                         "Click a bar or drag across the chart to explore a range.",
                         "Clique em uma barra ou arraste sobre o gráfico para explorar um intervalo."))
         }.padding(20).surface()
+    }
+    var breakdownHeight: CGFloat {
+        CGFloat(compact ? 239 : 266) + CGFloat(min(5, max(0, breakdownExtraRows))) * CGFloat(compact ? 34 : 40)
     }
     var topApps: some View {
         VStack(spacing: compact ? 6 : 12) {
@@ -404,7 +407,7 @@ extension Dashboard {
                 page = .applications
             }
             let rows = ranking(data.apps)
-            ForEach(Array(rows.prefix(5)), id: \.key) { row in
+            ForEach(Array(rows.prefix(5 + min(5, max(0, breakdownExtraRows)))), id: \.key) { row in
                 Button {
                     filter = filter == .app(row.key) ? nil : .app(row.key)
                 } label: {
@@ -431,7 +434,7 @@ extension Dashboard {
                     }
             }
             Spacer(minLength: 0)
-        }.padding(20).frame(height: compact ? 239 : 266).surface()
+        }.padding(20).frame(height: breakdownHeight).surface()
     }
     private var emptyOverview: some View {
         let filtered = filter != nil
@@ -489,7 +492,7 @@ extension Dashboard {
                                 page = .categories
                             }
                             CategoryRing(report: data, filter: $filter).frame(maxHeight: .infinity)
-                        }.padding(20).frame(height: compact ? 239 : 266).surface()
+                        }.padding(20).frame(height: breakdownHeight).surface()
                     }
                 case .sessions:
                     HStack {
@@ -570,6 +573,8 @@ private struct OverviewEditorContent: View {
 }
 
 struct OverviewEditor: View {
+    @AppStorage("chartExtraHeight") var extra = 0.0
+    @AppStorage("breakdownExtraRows") var rows = 0
     @Binding var saved: String
     @Environment(\.dismiss) private var dismiss
     var body: some View {
@@ -580,8 +585,19 @@ struct OverviewEditor: View {
             OverviewEditorContent(saved: $saved)
             Divider()
             HStack {
-                Button(l("Restore defaults", "Restaurar padrão")) { saved = OverviewSection.defaults }
-                    .disabled(saved == OverviewSection.defaults)
+                Label(l("Chart height", "Altura do gráfico"), systemImage: "arrow.up.and.down")
+                Slider(value: $extra, in: -32...240, step: 8).accessibilityLabel(
+                    l("Chart height", "Altura do gráfico"))
+            }
+            Stepper(l("App rows", "Linhas de apps") + " · " + String(5 + rows), value: $rows, in: 0...5)
+            Divider()
+            HStack {
+                Button(l("Restore defaults", "Restaurar padrão")) {
+                    saved = OverviewSection.defaults
+                    extra = 0
+                    rows = 0
+                }
+                .disabled(saved == OverviewSection.defaults && extra == 0 && rows == 0)
                 Spacer()
                 Button(l("Done", "Concluir")) { dismiss() }.keyboardShortcut(.defaultAction)
             }

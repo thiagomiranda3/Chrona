@@ -733,3 +733,12 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     let reverse = CategoryChange(id: "app", baseline: 1486.002, current: 406.950)
     #expect(reverse.displayedDelta == -1080)
 }
+
+@Test func liveTotalOnlyExtendsMatchingSnapshot() {
+    let session = Session("a", start, time(20))
+    let report = Report(Archive(apps: apps, sessions: [session]))
+    #expect(report.liveTotal(at: time(33), active: session, calendar: calendar()) == 33)
+    #expect(report.liveTotal(at: time(33), active: nil) == 20)
+    #expect(report.liveTotal(at: time(33), active: Session("b", time(22), time(30))) == 20)
+    #expect(report.liveTotal(at: time(1900), active: session, calendar: calendar()) == 20)
+}
