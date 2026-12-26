@@ -8,7 +8,18 @@ Period comparison now matches elapsed seconds by default for an ongoing period w
 
 Verified partial and complete comparisons, the app selector, and switching to the current week using fictional data. Narrow English and Brazilian Portuguese layouts were reviewed. The local build, 52 regular tests and four-tool MCP smoke suite passed. The optional one-million-session comparison benchmark passed separately. Median aggregate times were 0.35 ms for both the newest and oldest day, 7.50 ms for 30 days and 652 ms for all 2,000 days across five warm runs.
 
+The [post-release main build](https://github.com/thiagomiranda3/Chrona/actions/runs/51949039572) at `5768113` passed. Downloaded its Actions artifact, verified both archives and ran the synthetic app and MCP handshake on both architectures. These comparison changes are in main, outside the 1.1.0 release.
+
 ## 1.1.0
+
+[Released on December 26, 2026](https://github.com/thiagomiranda3/Chrona/releases/tag/v1.1.0) from `ba0ac33ef1b3ec19aead7154c5948d191de80617`. The [tag workflow](https://github.com/thiagomiranda3/Chrona/actions/runs/51948335780) verified and published the binaries. The separate push job for that same commit timed out waiting for a hosted runner before any step started. The latest release API returned 1.1.0. All three anonymous downloads matched their GitHub SHA-256 digests. The read-only DMG and ZIP passed signature and version checks and contained identical universal app, widget and helper binaries.
+
+| Public asset | SHA-256 |
+| --- | --- |
+| Chrona-1.1.0.dmg | `6a0dfc0b8770d0b3daa363e85cc124b813237dd581e278340cdefef52d0416cb` |
+| Chrona-1.1.0.zip | `1b6dd3ee2347b6d4ebcf48fc797df6fcc3ae0b375fdf3c4c80568540d0c46c39` |
+
+The public ZIP passed the synthetic runtime checks on Apple Silicon and Intel via Rosetta, including the four-tool MCP handshake. After three seconds the preview used 20.7 MB physical footprint in menu mode and 53.3 MB with the dashboard on arm64. The x86_64 preview measured 26.4 and 62.9 MB. These samples exclude live monitoring. Signing remains ad hoc without Apple notarization.
 
 Timeline now draws up to six lanes, including a combined lane when more than six apps were used. Hover lookup uses binary search on the visible sessions. The map is prepared on demand off the main thread, with cancellation. Duration totals and hit testing use the original clipped rows even when adjacent marks merge below drawing resolution. Tests exercise 10,000 short sessions, boundaries, gaps, reversed drags, zoom limits, deterministic ranks and the combined lane. The menu ranking opens a specific profile and the chart passes the selected time to Timeline.
 
