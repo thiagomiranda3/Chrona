@@ -42,6 +42,9 @@ public struct Report: Sendable {
     public var transitions: [String: Int] = [:]
     public var switches = 0
     public var returns = 0
+    public private(set) var quickReturns = 0
+    public private(set) var quickReturnSeconds: Double = 0
+    public private(set) var quickReturnsByApp: [String: Int] = [:]
     public var interruptions = 0
     public var focus: [DateInterval] = []
     public var histogram = [0, 0, 0, 0, 0]
@@ -51,7 +54,9 @@ public struct Report: Sendable {
         guard let first = sessions.first, let last = sessions.last else { return 0 }
         return last.end.timeIntervalSince(first.start)
     }
-    public var peak: Int? { hourly.max { $0.value < $1.value }?.key }
+    public var peak: Int? {
+        hourly.max { $0.value == $1.value ? $0.key > $1.key : $0.value < $1.value }?.key
+    }
 
     public init(
         _ archive: Archive, in interval: DateInterval? = nil, calendar cal: Calendar = .current,
@@ -71,6 +76,8 @@ public struct Report: Sendable {
         var hour = 0
         var working = false
         var context = ""
+        // A project or domain change can split one foreground visit into multiple sessions.
+        var departure: (app: String, end: Date)?
         var block: DateInterval?
         func saveBlock(_ block: DateInterval?, _ focus: inout [DateInterval]) {
             if let block, block.duration >= Double(focusMinutes) * 60 { focus.append(block) }
@@ -97,13 +104,20 @@ public struct Report: Sendable {
                     switches += 1
                     edges[previous.app, default: [:]][s.app, default: 0] += 1
                     transitions[(info[previous.app]?.name ?? previous.app) + " → " + app.name, default: 0] += 1
-                    if sessions.count >= 2 && sessions[sessions.count - 2].app == s.app
-                        && previous.start.timeIntervalSince(sessions[sessions.count - 2].end) < 1
-                    {
+                    if let departure, departure.app == s.app {
                         returns += 1
+                        let elapsed = s.start.timeIntervalSince(departure.end)
+                        if elapsed > 0 && elapsed < 10 {
+                            quickReturns += 1
+                            quickReturnSeconds += elapsed
+                            quickReturnsByApp[previous.app, default: 0] += 1
+                        }
                     }
+                    departure = (previous.app, previous.end)
                 }
                 if group != context { interruptions += 1 }
+            } else {
+                departure = nil
             }
             if let prior = block, group == context, s.start.timeIntervalSince(prior.end) < 1 {
                 block = DateInterval(start: prior.start, end: s.end)
@@ -323,13 +337,16 @@ public struct AppProfile: Sendable {
 }
 
 extension Report {
+    private func ranked(_ values: [String: Int]) -> [AppProfile.SwitchCount] {
+        values.map { AppProfile.SwitchCount(id: $0.key, count: $0.value) }.sorted {
+            $0.count == $1.count ? $0.id < $1.id : $0.count > $1.count
+        }
+    }
+
+    public var quickReturnApps: [AppProfile.SwitchCount] { ranked(quickReturnsByApp) }
+
     public func profile(for id: String) -> AppProfile? {
         guard let journey = journeys[id], total > 0 else { return nil }
-        func ranked(_ values: [String: Int]) -> [AppProfile.SwitchCount] {
-            values.map { AppProfile.SwitchCount(id: $0.key, count: $0.value) }.sorted {
-                $0.count == $1.count ? $0.id < $1.id : $0.count > $1.count
-            }
-        }
         let incoming = edges.compactMapValues { $0[id] }
         return AppProfile(
             journey: journey, share: journey.seconds / total, hourly: appHours[id] ?? [:],

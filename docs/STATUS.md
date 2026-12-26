@@ -1,12 +1,14 @@
 # Implementation ledger
 
-## In development after 0.3.0
+## 0.4.0
+
+Insights separates context changes, quick returns and short sessions. A quick return requires an immediate A → B → A sequence with less than ten seconds away. Switching projects in B does not reset the clock. The profile links show which other apps were visited. Checked synthetic day, 30-day and first-use previews in narrow dark Portuguese and standard light English layouts. New tests cover gaps, group membership, split sessions, the ten-second threshold, deterministic peak hours and the aggregate MCP fields.
 
 Insights now shows averages by weekday for ranges with multiple active days. Missing days are omitted from the average and the number of contributing days is shown beside each weekday. Work hours and break reminder eligibility use the same rule for overnight shifts. Synthetic previews covered a 30-day window in pt-BR and an incomplete week in English. Verified weekend rollover, split sessions and missing days in unit tests. Check overnight reminders with permissions on a dedicated test system.
 
 Historical reads now bound the end-date scan and use a sparse index for sessions lasting 24 hours or more. A synthetic upgrade test preserves history and consent. The MCP smoke test also exercises read-only access without the new index. An isolated release build with one million fictional sessions took 1.9 ms for a full report on the oldest day versus 103 ms before. The full 2,000-day report still took roughly 3 seconds and the all-history summary rose from 0.59 to 0.65 seconds in that single comparison. These are observations from a local test, not guaranteed performance. Continue profiling memory and latency for large ranges.
 
-Next, improve explanations of interruptions and short visits. Verify first-launch guidance and sparse reports. Keep testing chart selection with keyboard and VoiceOver.
+Verified the local universal 0.4.0 archives, all four MCP tools and 35 regular Swift tests. Next, prioritize tracking accuracy around long idle periods, lock and wake. Measure background resource use, then profile long-report memory. Continue testing chart selection with keyboard and VoiceOver.
 
 ## 0.3.0
 

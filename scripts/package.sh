@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version="${1:-0.3.0}"
+version="${1:-0.4.0}"
 scripts/build.sh "$version"
 cd dist
 base="Chrona-$version"

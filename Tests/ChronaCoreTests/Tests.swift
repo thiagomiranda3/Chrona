@@ -411,3 +411,56 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
         #expect(indexNames.contains("sessionsLong"))
     }
 }
+
+@Test func quickReturnsMeasureTheEntireVisitAcrossProjectChanges() {
+    let rows = [
+        Session("a", start, time(30)),
+        Session("b", time(30), time(34), project: "One"),
+        Session("b", time(34), time(39), project: "Two"),
+        Session("a", time(39), time(65)),
+        Session("b", time(65), time(69)),
+        Session("b", time(69), time(75)),
+        Session("a", time(75), time(120)),
+    ]
+    let r = Report(Archive(apps: apps, sessions: rows))
+    #expect(r.returns == 3)
+    #expect(r.quickReturns == 1)
+    #expect(r.quickReturnSeconds == 9)
+    #expect(r.quickReturnsByApp == ["b": 1])
+    #expect(r.histogram[0] == 4)
+    #expect(r.interruptions == 4)
+}
+
+@Test func gapsAndRangeBoundariesDoNotCreateQuickReturns() {
+    let rows = [
+        Session("a", start, time(10)), Session("b", time(11), time(15)), Session("a", time(15), time(20)),
+        Session("b", time(21), time(25)), Session("a", time(26), time(30)),
+    ]
+    let r = Report(Archive(apps: apps, sessions: rows))
+    #expect(r.returns == 0)
+    #expect(r.quickReturns == 0)
+    let interval = DateInterval(start: time(2), end: time(40))
+    let clipped = Report(
+        Archive(
+            apps: apps,
+            sessions: [
+                Session("a", start, time(2)), Session("b", time(2), time(6)), Session("a", time(6), time(45)),
+            ]), in: interval)
+    #expect(clipped.quickReturnsByApp.isEmpty)
+}
+
+@Test func switchesWithinAGroupCanStillBeQuickReturns() {
+    var group = apps
+    group[0].groupName = "Code"
+    group[1].groupName = "Code"
+    let rows = [Session("a", start, time(60)), Session("b", time(60), time(65)), Session("a", time(65), time(90))]
+    let report = Report(Archive(apps: group, sessions: rows))
+    #expect(report.quickReturns == 1)
+    #expect(report.interruptions == 0)
+    #expect(report.switches == 2)
+}
+
+@Test func tiedPeakHoursSelectTheEarlierHour() {
+    let report = Report(Archive(apps: apps, sessions: [Session("a", start, time(3600))]), calendar: calendar())
+    #expect(report.peak == 0)
+}

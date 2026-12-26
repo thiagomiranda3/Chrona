@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- Explore quick returns, context changes, short sessions and common app switches in Insights. Open an app profile from the list of brief visits.
+- Compare average active days by weekday and see usage inside and outside scheduled hours, including overnight shifts.
+- Guide new users to their first recorded session and provide relevant actions for paused tracking, empty dates and filters.
+- Count returns across project and domain changes within a single foreground visit. Expose aggregate counts and durations through the opt-in MCP focus summary.
+- Speed up older date queries using a sparse index for long sessions. Test upgrades with fictional history and make the million-session benchmark reproducible.
+
 ## 0.3.0
 
 - Open an app profile to inspect session lengths, usage by hour, and direct switches to other apps.

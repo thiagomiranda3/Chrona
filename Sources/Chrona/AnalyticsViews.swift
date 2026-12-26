@@ -292,7 +292,7 @@ extension Dashboard {
             HStack {
                 stat(l("Focus blocks", "Blocos"), "\(data.focus.count)", "scope")
                 stat(l("Context changes", "Mudanças de contexto"), "\(data.interruptions)", "arrow.triangle.swap")
-                stat(l("Quick returns", "Retornos"), "\(data.returns)", "arrow.uturn.backward")
+                stat(l("App returns", "Retornos ao app"), "\(data.returns)", "arrow.uturn.backward")
             }
             panel(l("Uninterrupted blocks", "Blocos contínuos")) {
                 Text(
@@ -480,37 +480,65 @@ extension Dashboard {
     }
     var insights: some View {
         Group {
+            if !data.sessions.isEmpty {
+                SwitchPatterns(report: data, model: model, showFocus: { page = .focus }) { id in
+                    profileID = id
+                    page = .applications
+                }
+            } else if !loading {
+                ContentUnavailableView(
+                    l("No activity in this period", "Sem atividade neste período"),
+                    systemImage: "chart.bar.xaxis",
+                    description: Text(
+                        l(
+                            "Select another period or clear the filter to see patterns.",
+                            "Escolha outro período ou remova o filtro para ver tendências."))
+                )
+                .frame(minHeight: 160).surface()
+            }
             if data.daily.count > 1 {
                 let schedule = WorkSchedule(workdays: model.workdays, start: startHour, end: endHour)
                 WeeklyPattern(rows: data.weekdayUsage(schedule: schedule), schedule: schedule)
             }
             comparison
-            panel(l("Patterns in this period", "Padrões neste período")) {
-                if let hour = data.peak {
-                    Text(
-                        l("Peak activity", "Pico de uso") + " · \(hour)h · "
-                            + data.hourly[hour, default: 0].elapsed)
-                }
-                if let day = data.daily.max(by: { $0.value < $1.value }) {
-                    Text(
-                        l("Most active day", "Dia mais ativo") + " · "
-                            + day.key.formatted(
-                                Date.FormatStyle(date: .abbreviated, time: .omitted).locale(uiLocale)) + " · "
-                            + day.value.elapsed)
-                }
-                Text(l("Visits under 10 seconds", "Visitas abaixo de 10 segundos") + " · \(data.histogram[0])")
-                Text(
-                    l("Average per active day", "Média por dia ativo") + " · "
-                        + (data.total / Double(max(1, data.daily.count))).elapsed)
-                if let s = data.sessions.first, let e = data.sessions.last {
-                    Text(s.start.formatted() + " → " + e.end.formatted())
-                    Text(
-                        l("Time without tracked sessions", "Tempo sem sessões registradas") + " · "
-                            + (data.span - data.total).elapsed)
+            if let first = data.sessions.first, let last = data.sessions.last {
+                panel(l("Activity summary", "Resumo de atividade")) {
+                    HStack(spacing: 18) {
+                        if let hour = data.peak {
+                            let span = String(format: "%02d:00 – %02d:00", hour, hour + 1)
+                            fact(l("Peak hour", "Horário de pico"), span)
+                            fact(
+                                l("Time in peak hour", "Tempo no horário de pico"),
+                                data.hourly[hour, default: 0].elapsed)
+                        }
+                        fact(
+                            l("Average per active day", "Média por dia ativo"),
+                            (data.total / Double(max(1, data.daily.count))).elapsed)
+                    }
+                    Divider()
+                    if let day = data.daily.max(by: {
+                        $0.value == $1.value ? $0.key > $1.key : $0.value < $1.value
+                    }) {
+                        let date = day.key.formatted(
+                            Date.FormatStyle(date: .abbreviated, time: .omitted).locale(uiLocale))
+                        HStack {
+                            Text(l("Most active day", "Dia mais ativo")).foregroundStyle(Color.quiet)
+                            Spacer()
+                            Text(date + " · " + day.value.elapsed).fontWeight(.medium)
+                        }
+                    }
+                    HStack {
+                        Text(l("Between sessions", "Entre sessões")).foregroundStyle(Color.quiet)
+                        Spacer()
+                        Text((data.span - data.total).elapsed).fontWeight(.medium)
+                    }
+                    Text(displayDate(first.start) + " → " + displayDate(last.end)).font(.callout).foregroundStyle(
+                        Color.quiet)
                 }
             }
         }
     }
+
 }
 
 struct Tiles: View {
@@ -747,5 +775,77 @@ private struct WeeklyPattern: View {
             Text(short + " (\(row.days))").font(.system(size: 12)).foregroundStyle(Color.quiet)
         }.frame(maxWidth: .infinity)
             .accessibilityElement(children: .ignore).accessibilityLabel(detail).help(detail)
+    }
+}
+
+private struct SwitchPatterns: View {
+    let report: Report
+    @ObservedObject var model: Monitor
+    let showFocus: () -> Void
+    let open: (String) -> Void
+
+    private var shortShare: String {
+        let share = Double(report.histogram[0]) / Double(max(report.sessions.count, 1))
+        return share.formatted(.percent.precision(.fractionLength(0...1)).locale(uiLocale))
+    }
+    private var caption: String {
+        if report.switches == 0 {
+            return l("No direct app switches in this selection.", "Nenhuma troca direta de app nesta seleção.")
+        }
+        return l(
+            "A quick return means switching to another app and back in under 10 seconds.",
+            "Um retorno rápido acontece quando você troca de app e volta ao anterior em menos de 10 segundos.")
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Heading(
+                title: l("App switching", "Trocas de aplicativo"),
+                action: l("Explore focus", "Ver concentração"), open: showFocus)
+            HStack(spacing: 14) {
+                Metric(
+                    title: l("Context changes", "Mudanças de contexto"), value: String(report.interruptions),
+                    detail: report.switches == 1
+                        ? l("1 app switch", "1 troca de app")
+                        : String(report.switches) + l(" app switches", " trocas de app"),
+                    icon: "arrow.triangle.swap", hue: .sky)
+                Color.rule.frame(width: 1, height: 46)
+                Metric(
+                    title: l("Quick returns", "Retornos rápidos"), value: String(report.quickReturns),
+                    detail: report.quickReturnSeconds.elapsed + l(" away", " fora do app"),
+                    icon: "arrow.uturn.backward", hue: .lilac)
+                Color.rule.frame(width: 1, height: 46)
+                Metric(
+                    title: l("Sessions under 10s", "Sessões abaixo de 10s"), value: shortShare,
+                    detail: "\(report.histogram[0])" + l(" of ", " de ") + String(report.sessions.count)
+                        + (report.sessions.count == 1 ? l(" session", " sessão") : l(" sessions", " sessões")),
+                    icon: "timer", hue: .sea)
+            }
+            Divider()
+            if report.quickReturns > 0 {
+                Text(l("Apps visited before returning", "Apps visitados antes de voltar")).fontWeight(.medium)
+                let visits = report.quickReturnApps
+                ForEach(visits.prefix(3)) { entry in
+                    Button {
+                        open(entry.id)
+                    } label: {
+                        HStack(spacing: 10) {
+                            AppGlyph(id: entry.id, model: model, size: 24)
+                            Text(model.apps[entry.id]?.name ?? entry.id).lineLimit(1)
+                                .frame(width: 150, alignment: .leading)
+                            Track(ratio: Double(entry.count) / Double(report.quickReturns), color: .lilac)
+                            Text("\(entry.count)×").monospacedDigit().frame(width: 64, alignment: .trailing)
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.faint)
+                        }.padding(.horizontal, 5).frame(height: 30)
+                    }.buttonStyle(HoverButton()).help(l("Open app profile", "Abrir perfil do app"))
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(caption)
+                Text(
+                    l(
+                        "Switches within a focus group keep the same context.",
+                        "Trocas entre apps do mesmo grupo de foco mantêm o contexto."))
+            }.font(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
+        }.padding(20).surface()
     }
 }

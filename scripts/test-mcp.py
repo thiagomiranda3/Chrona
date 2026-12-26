@@ -36,6 +36,17 @@ with tempfile.TemporaryDirectory() as temp:
     assert results["application_journey"]["journeys"]["sample.id"]["visits"]==1
     assert results["focus_summary"]["focusSeconds"]==1800
     assert sum(x["seconds"] for x in results["weekend_analysis"].values())==1800
+    conn.execute("INSERT INTO apps VALUES ('demo.second','Demo','Communication','','','','Neutral',0,0,'')")
+    at = now - timedelta(minutes=5)
+    for i, bundle, begin, end in [('2', 'demo.second', 0, 6), ('3', 'sample.id', 6, 25)]:
+        conn.execute("INSERT INTO sessions VALUES (?,?,?,?,'','','switch')",
+                     (i, bundle, str(at + timedelta(seconds=begin)), str(at + timedelta(seconds=end))))
+    conn.commit()
+    stats = send("tools/call", name="focus_summary", arguments={"days":7})
+    focus = json.loads(stats["content"][0]["text"])
+    assert focus["returns"] == focus["quickReturns"] == focus["shortSessions"] == 1
+    assert focus["quickReturnSeconds"] == 6 and focus["contextChanges"] == 2
+    assert "demo.second" not in stats["content"][0]["text"]
     conn.execute("DELETE FROM settings")
     conn.commit()
     assert send("tools/call",name="usage_summary")["isError"]

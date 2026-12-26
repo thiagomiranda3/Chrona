@@ -12,13 +12,15 @@
   <img alt="Chrona dashboard with fictional activity" src="docs/dashboard.png">
 </picture>
 
-[Menu bar preview](docs/menu.png) · [Timeline preview](docs/timeline.png)
+[Menu bar preview](docs/menu.png) · [Timeline preview](docs/timeline.png) · [Insights preview in Portuguese](docs/insights.png)
 
 Choose the system, light or dark theme and English or Brazilian Portuguese under Settings → General. On the overview, hover over a column for the category breakdown or click it to explore the corresponding time. Click an app or category to filter, then clear the filter using the chip under the title. In the timeline, click the time strip to zoom, use the arrows to step through adjacent intervals and reset to return to the complete period.
 
 Use the sliders beside Overview to show, hide or reorder sections. Drag across the chart to open a time range. With the chart focused, use the left and right arrow keys to inspect bars and Return to open one.
 
 Open Applications and click an app name to see its hourly use, session lengths and direct switches to and from other apps. Select a neighboring app to follow the sequence or choose View sessions to inspect its timeline. You can also right-click a top app on the overview to open its profile.
+
+In Insights, a quick return means switching to another app and directly back in under ten seconds. Select one of the three most frequently visited apps to open its profile. Switching between apps in the same focus group keeps the same context. The short-session percentage includes every recorded session under ten seconds within the selected period.
 
 In Insights, select a week or longer to see average use by weekday. Each average includes days with recorded activity. The chart separates time inside and outside the hours set in Settings → Schedule. Overnight shifts belong to the day they start, so a Friday shift from 22:00 to 06:00 includes early Saturday morning.
 
@@ -55,8 +57,8 @@ Use Xcode 26.3 or a compatible newer toolchain. Open `Chrona.xcodeproj` or run f
 ```sh
 swift test
 scripts/smoke.sh
-UNIVERSAL=1 scripts/package.sh 0.3.0
-scripts/verify-release.sh 0.3.0
+UNIVERSAL=1 scripts/package.sh 0.4.0
+scripts/verify-release.sh 0.4.0
 open dist/Chrona.app --args --preview
 ```
 
@@ -66,9 +68,9 @@ The Xcode project is checked in. When targets or source paths change, regenerate
 
 ## Release process
 
-Push changes to main, then push a version tag such as `v0.3.0` pointing to that commit. Pull requests and pushes to main run tests and build a downloadable Actions artifact. A tag push also checks that the tagged commit is reachable from main, rebuilds the universal binaries and publishes the DMG, ZIP and checksums to GitHub Releases. Other branches cannot publish through the normal release path.
+Push changes to main, then push a version tag such as `v0.4.0` pointing to that commit. Pull requests and pushes to main run tests and build a downloadable Actions artifact. A tag push also checks that the tagged commit is reachable from main, rebuilds the universal binaries and publishes the DMG, ZIP and checksums to GitHub Releases. Other branches cannot publish through the normal release path.
 
-To check a downloaded release without launching the app, place both archives and SHA256SUMS in one directory and run `scripts/verify-release.sh 0.3.0 /path/to/downloads` on macOS. The script checks the manifest, disk image integrity, ZIP bundle signatures, versions and architecture support.
+To check a downloaded release without launching the app, place both archives and SHA256SUMS in one directory and run `scripts/verify-release.sh 0.4.0 /path/to/downloads` on macOS. The script checks the manifest, disk image integrity, ZIP bundle signatures, versions and architecture support.
 
 Local maintainers with Developer ID can set `SIGN_IDENTITY` and an existing Keychain `NOTARY_PROFILE` for DMG notarization. Public CI uses ad hoc signing. Never commit certificates, personal databases or credentials.
 

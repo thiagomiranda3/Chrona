@@ -3,6 +3,9 @@ import Foundation
 
 enum Demo {
     static func seed(_ db: Store) throws {
+        #if DEBUG
+            if ProcessInfo.processInfo.environment["CHRONA_EMPTY"] == "1" { return }
+        #endif
         let apps = [
             AppInfo("com.apple.dt.Xcode", "Xcode"), AppInfo("com.apple.Safari", "Safari"),
             AppInfo("com.apple.Terminal", "Terminal"),
@@ -29,7 +32,15 @@ enum Demo {
                     rows.append(Session(apps[(app + 2) % 6].id, start, mid))
                     rows.append(Session(apps[app].id, mid, end))
                 } else {
-                    rows.append(Session(apps[app].id, start, end))
+                    if i.isMultiple(of: 2), start.addingTimeInterval(125) < end {
+                        let exit = start.addingTimeInterval(100)
+                        let back = exit.addingTimeInterval(Double(3 + n % 6))
+                        rows.append(Session(apps[app].id, start, exit))
+                        rows.append(Session(apps[(app + 1) % apps.count].id, exit, back))
+                        rows.append(Session(apps[app].id, back, end))
+                    } else {
+                        rows.append(Session(apps[app].id, start, end))
+                    }
                 }
             }
         }

@@ -7,7 +7,7 @@ let descriptions = [
     "usage_summary": "Active seconds grouped by app, category and local date.",
     "application_journey": "First and last use, active days, return dates and gaps by bundle identifier.",
     "weekend_analysis": "Workdays versus days off, totals, per-active-day averages and app mix.",
-    "focus_summary": "Focus seconds, longest uninterrupted block, switches and returns.",
+    "focus_summary": "Focus seconds, longest block, switches, context changes and returns under ten seconds.",
 ]
 
 func respond(_ id: Any, result: Object? = nil, error: Int = -32600, message: String = "Invalid request") {
@@ -60,6 +60,8 @@ func call(_ name: String, _ args: Object) throws -> Object {
         return [
             "focusSeconds": report.focusSeconds, "longestBlock": report.focus.map(\.duration).max() ?? 0,
             "switches": report.switches, "returns": report.returns,
+            "contextChanges": report.interruptions, "quickReturns": report.quickReturns,
+            "quickReturnSeconds": report.quickReturnSeconds, "shortSessions": report.histogram[0],
         ]
     default:
         let formatter = DateFormatter()
@@ -96,7 +98,7 @@ while let line = readLine() {
                 "protocolVersion": versions.contains(requested) ? requested : versions[0],
                 "serverInfo": [
                     "name": "chrona",
-                    "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.0",
+                    "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.4.0",
                 ],
                 "capabilities": ["tools": Object()],
             ])

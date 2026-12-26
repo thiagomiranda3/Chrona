@@ -433,21 +433,51 @@ extension Dashboard {
             Spacer(minLength: 0)
         }.padding(20).frame(height: compact ? 239 : 266).surface()
     }
-    @ViewBuilder var overview: some View {
-        summary
-        if data.sessions.isEmpty {
-            if !loading {
-                ContentUnavailableView(
-                    l("No activity yet", "Sem atividade neste período"), systemImage: "clock.badge.questionmark",
-                    description: Text(
-                        l(
-                            "Chrona counts time in other apps. Try another date or return after using an app.",
-                            "O Chrona mede o tempo nos outros apps. Escolha outro período ou volte após usar um aplicativo."
-                        ))
+    private var emptyOverview: some View {
+        let filtered = filter != nil
+        let today = range?.contains(.now) ?? true
+        let paused = model.pausedUntil.map { $0 > Date.now } ?? false
+        return VStack(spacing: 16) {
+            if filtered {
+                Image(systemName: "line.3.horizontal.decrease.circle").font(.largeTitle).foregroundStyle(Color.sea)
+                Text(l("No activity matches this filter", "Sem atividade para este filtro")).sectionTitle()
+                Button(l("Clear filter", "Limpar filtro")) { filter = nil }
+            } else if !today {
+                Image(systemName: "calendar").font(.largeTitle).foregroundStyle(Color.sea)
+                Text(l("No activity in this period", "Sem atividade neste período")).sectionTitle()
+                Button(l("Go to today", "Ir para hoje")) {
+                    anchor = Date()
+                    period = .day
+                }
+            } else if paused {
+                Image(systemName: "pause.circle").font(.largeTitle).foregroundStyle(Color.lilac)
+                Text(l("Tracking paused", "Registro pausado")).sectionTitle()
+                Button(l("Resume tracking", "Retomar registro")) { model.pause(nil) }
+            } else {
+                Brand(size: 54)
+                Text(l("Use an app to start your timeline", "Use um app para iniciar sua linha do tempo"))
+                    .font(.system(size: 19, weight: .semibold))
+                Text(
+                    l(
+                        "Switch to another app, use it for a moment, then come back to see your first session.",
+                        "Abra outro aplicativo, use-o por alguns instantes e volte aqui para ver sua primeira sessão."
+                    )
                 )
-                .frame(height: 264).surface()
+                .foregroundStyle(Color.quiet).multilineTextAlignment(.center).frame(maxWidth: 420)
+                HStack(spacing: 24) {
+                    Label(l("Foreground only", "Só o app em primeiro plano"), systemImage: "macwindow")
+                    Label(l("Stored on this Mac", "Dados neste Mac"), systemImage: "internaldrive")
+                }.font(.callout).foregroundStyle(Color.sea)
+                Button(l("Open settings", "Abrir ajustes")) { page = .settings }
             }
+        }.frame(maxWidth: .infinity, minHeight: 286).padding(18).surface()
+    }
+
+    @ViewBuilder var overview: some View {
+        if data.sessions.isEmpty {
+            if !loading { emptyOverview }
         } else {
+            summary
             ForEach(OverviewSection.visible(overviewSections), id: \.self) { section in
                 switch section {
                 case .activity: chartPanel
