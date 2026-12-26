@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- See when each app was in front on an interactive timeline with per-app totals. Inspect exact sessions with the pointer or keyboard, drag to zoom and reset to the full period.
+- Open a specific app profile or time range directly from the menu bar.
+- Keep Cancel available when editing an invalid time range. Add localized accessibility labels to timeline controls.
+
 ## 1.0.0
 
 - Review filtered usage, focus and time by app before exporting. Save a paginated PDF or stream CSV and JSON with millisecond timestamps without blocking the dashboard.

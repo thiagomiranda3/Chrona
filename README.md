@@ -14,7 +14,9 @@
 
 [Menu bar preview](docs/menu.png) · [Timeline preview](docs/timeline.png) · [Insights preview in Portuguese](docs/insights.png) · [Reports preview](docs/reports.png)
 
-Choose the system, light or dark theme and English or Brazilian Portuguese under Settings → General. On the overview, hover over a column for the category breakdown or click it to explore the corresponding time. Click an app or category to filter, then clear the filter using the chip under the title. In the timeline, click the time strip to zoom, use the arrows to step through adjacent intervals and reset to return to the complete period.
+Choose the system, light or dark theme and English or Brazilian Portuguese under Settings → General. On the overview, hover over a column for the category breakdown or click it to explore the corresponding time. Click an app or category to filter, then clear the filter using the chip under the title. Select an app in the menu bar ranking to open its profile for today, or click a chart bar to open that time interval.
+
+In Timeline, each row shows when an app was in front. If more than six apps are visible, the five most used have their own rows and the rest share Others. Hover to inspect a time across all apps, click to zoom or drag in either direction to select an interval. With the map focused, use the arrow keys to inspect individual sessions and Return to zoom. Reset restores the full view. A gap means there is no matching session, which can also happen when using filters. Tiny gaps may merge visually at wide zoom levels. Inspection and totals use the underlying times.
 
 Use the sliders beside Overview to show, hide or reorder sections. Drag across the chart to open a time range. With the chart focused, use the left and right arrow keys to inspect bars and Return to open one.
 
@@ -60,8 +62,8 @@ Use Xcode 26.3 or a compatible newer toolchain. Open `Chrona.xcodeproj` or run f
 ```sh
 swift test
 scripts/smoke.sh
-UNIVERSAL=1 scripts/package.sh 1.0.0
-scripts/verify-release.sh 1.0.0
+UNIVERSAL=1 scripts/package.sh 1.1.0
+scripts/verify-release.sh 1.1.0
 open dist/Chrona.app --args --preview
 ```
 
@@ -73,9 +75,9 @@ The Xcode project is checked in. When targets or source paths change, regenerate
 
 ## Release process
 
-Push changes to main, then push a version tag such as `v1.0.0` pointing to that commit. Pull requests and pushes to main run tests and build a downloadable Actions artifact. A tag push also checks that the tagged commit is reachable from main, rebuilds the universal binaries and publishes the DMG, ZIP and checksums to GitHub Releases. Other branches cannot publish through the normal release path.
+Push changes to main, then push a version tag such as `v1.1.0` pointing to that commit. Pull requests and pushes to main run tests and build a downloadable Actions artifact. A tag push also checks that the tagged commit is reachable from main, rebuilds the universal binaries and publishes the DMG, ZIP and checksums to GitHub Releases. Other branches cannot publish through the normal release path.
 
-To check a downloaded release without launching the app, place both archives and SHA256SUMS in one directory and run `scripts/verify-release.sh 1.0.0 /path/to/downloads` on macOS. The script checks the manifest, disk image integrity, ZIP bundle signatures, versions and architecture support.
+To check a downloaded release without launching the app, place both archives and SHA256SUMS in one directory and run `scripts/verify-release.sh 1.1.0 /path/to/downloads` on macOS. The script checks the manifest, disk image integrity, ZIP bundle signatures, versions and architecture support.
 
 Local maintainers with Developer ID can set `SIGN_IDENTITY` and an existing Keychain `NOTARY_PROFILE` for DMG notarization. Public CI uses ad hoc signing. Never commit certificates, personal databases or credentials.
 

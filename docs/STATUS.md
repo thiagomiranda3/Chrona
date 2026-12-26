@@ -1,5 +1,11 @@
 # Implementation ledger
 
+## 1.1.0
+
+Timeline now draws up to six lanes, including a combined lane when more than six apps were used. Hover lookup uses binary search on the visible sessions. The map is prepared on demand off the main thread, with cancellation. Duration totals and hit testing use the original clipped rows even when adjacent marks merge below drawing resolution. Tests exercise 10,000 short sessions, boundaries, gaps, reversed drags, zoom limits, deterministic ranks and the combined lane. The menu ranking opens a specific profile and the chart passes the selected time to Timeline.
+
+Verified narrow dark pt-BR daily and empty previews, narrow light English weekly preview, 49 regular tests, the four-tool MCP smoke suite, universal packaging and packaged preview startup on arm64 and x86_64 via Rosetta. In isolated preview windows, forward and reverse drags narrowed six sessions to two, Reset restored all six and the accessibility increment action advanced from Notes to Safari. Synthetic navigation requests opened the matching app profile and 08:00–09:00 interval. Native Intel, spoken VoiceOver and sustained energy use remain to be checked.
+
 ## 1.0.0
 
 [Published on December 26, 2026](https://github.com/thiagomiranda3/Chrona/releases/tag/v1.0.0) from `9a62c502e2bdc082e217744a362f48da4322d72e` on main. The [tag workflow](https://github.com/thiagomiranda3/Chrona/actions/runs/51944113976) passed both verification and publication. The GitHub latest release endpoint returned v1.0.0 with three assets. Anonymous downloads matched the SHA-256 manifest and GitHub digests. The read-only DMG and ZIP contained identical universal executables for Chrona, its widget and the MCP helper. Both app bundles passed strict ad hoc code signature verification.

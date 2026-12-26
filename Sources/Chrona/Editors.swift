@@ -76,16 +76,17 @@ struct SessionEditor: View {
                 ForEach(model.projects) { Text($0.id).tag($0.id) }
             }
             HStack {
-                Button(l("Erase interval", "Apagar intervalo"), role: .destructive) { confirm = true }
+                Button(l("Erase interval", "Apagar intervalo"), role: .destructive) { confirm = true }.disabled(
+                    session.start >= session.end)
                 Spacer()
-                Button(l("Cancel", "Cancelar")) { dismiss() }
+                Button(l("Cancel", "Cancelar")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(l("Save", "Salvar")) {
                     model.attempt {
                         try model.store.edit(session)
                         finish()
                     }
-                }.keyboardShortcut(.defaultAction)
-            }.disabled(session.start >= session.end)
+                }.keyboardShortcut(.defaultAction).disabled(session.start >= session.end)
+            }
             if !model.errorMessage.isEmpty { Text(model.errorMessage).foregroundStyle(.red) }
         }.padding(24).frame(width: 450)
             .confirmationDialog(
@@ -110,6 +111,14 @@ struct SessionEditor: View {
 struct Timeline: View {
     @ObservedObject var model: Monitor
     let data: Report
+    let revision: Int
+    private struct Request: Equatable {
+        let revision: Int
+        let selection: DateInterval?
+        let hideShort: Bool
+    }
+    @State private var loaded: Request?
+    @State private var slice: TimelineSlice?
     @Binding var editing: Session?
     @Binding var selection: DateInterval?
     @State private var hideShort = false
@@ -164,58 +173,30 @@ struct Timeline: View {
                 } label: {
                     Image(systemName: "chevron.left").frame(width: 25, height: 26)
                 }
-                .help(l("Previous interval", "Intervalo anterior"))
+                .help(l("Previous interval", "Intervalo anterior")).accessibilityLabel(
+                    l("Previous interval", "Intervalo anterior"))
                 Button {
                     move(1)
                 } label: {
                     Image(systemName: "chevron.right").frame(width: 25, height: 26)
                 }
-                .help(l("Next interval", "Próximo intervalo"))
+                .help(l("Next interval", "Próximo intervalo")).accessibilityLabel(
+                    l("Next interval", "Próximo intervalo"))
             }
             Button {
                 zoom(2)
             } label: {
                 Image(systemName: "minus.magnifyingglass").frame(width: 25, height: 26)
             }
-            .disabled(selection == nil).help(l("Zoom out", "Afastar"))
+            .disabled(selection == nil).help(l("Zoom out", "Afastar")).accessibilityLabel(l("Zoom out", "Afastar"))
             Button {
                 zoom(0.5)
             } label: {
                 Image(systemName: "plus.magnifyingglass").frame(width: 25, height: 26)
             }
-            .disabled((selection?.duration ?? data.span) <= 60).help(l("Zoom in", "Ampliar"))
+            .disabled((selection?.duration ?? data.span) <= 60).help(l("Zoom in", "Ampliar")).accessibilityLabel(
+                l("Zoom in", "Ampliar"))
         }.toggleStyle(.switch).controlSize(.small).buttonStyle(HoverButton())
-    }
-    func ribbon(_ rows: [Session], _ range: DateInterval) -> some View {
-        VStack(spacing: 8) {
-            GeometryReader { geo in
-                let width = geo.size.width
-                Canvas { context, size in
-                    for row in rows {
-                        let x = width * row.start.timeIntervalSince(range.start) / range.duration
-                        let w = width * row.seconds / range.duration
-                        let color = shade(data.appCategories[row.app] ?? "")
-                        let rect = CGRect(x: x, y: 0, width: max(1, w - 1), height: size.height)
-                        context.fill(Path(roundedRect: rect, cornerRadius: min(4, w / 3)), with: .color(color))
-                    }
-                }.background(Color.control).clipShape(RoundedRectangle(cornerRadius: 6))
-                    .contentShape(Rectangle()).onTapGesture { point in
-                        let time = range.start.addingTimeInterval(range.duration * (point.x / width))
-                        let span = min(range.duration, max(60, range.duration / 4))
-                        let start = min(
-                            range.end.addingTimeInterval(-span),
-                            max(range.start, time.addingTimeInterval(-span / 2)))
-                        selection = DateInterval(start: start, duration: span)
-                    }.help(l("Click a time to zoom in", "Clique em um horário para ampliar"))
-            }.frame(height: 32)
-            HStack {
-                Text(displayDate(range.start))
-                Spacer()
-                Text("\(rows.count) " + l("sessions", "sessões"))
-                Spacer()
-                Text(displayDate(range.end))
-            }.font(.system(size: 11, weight: .medium)).foregroundStyle(Color.quiet)
-        }
     }
     func breakLabel(_ gap: TimeInterval) -> some View {
         Label(gap.elapsed + l(" between sessions", " entre sessões"), systemImage: "pause.circle")
@@ -229,31 +210,55 @@ struct Timeline: View {
             HStack(spacing: 14) {
                 Text(clock(row.start, seconds: true)).font(.system(size: 12, design: .monospaced)).foregroundStyle(
                     Color.quiet)
-                Capsule().fill(shade(data.appCategories[row.app] ?? "")).frame(width: 3, height: 24)
+                Capsule().fill(slice?.lanes.firstIndex { $0.app == row.app }.map { palette[$0] } ?? .quiet).frame(
+                    width: 3, height: 24)
                 AppBadge(id: row.app, model: model)
                 if !row.domain.isEmpty { Text(row.domain).foregroundStyle(Color.faint).lineLimit(1) }
                 Spacer()
-                Text(row.project).foregroundStyle(Color.quiet)
+                Text(row.project).foregroundStyle(Color.quiet).lineLimit(1)
                 Text(row.seconds.elapsed).monospacedDigit().fontWeight(.medium)
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.faint)
             }.padding(.horizontal, 14).frame(height: 42)
         }.buttonStyle(HoverButton()).help(l("Edit original session", "Editar sessão original"))
     }
     var body: some View {
-        let range = selection ?? data.sessions.first.map { DateInterval(start: $0.start, duration: data.span) }
-        let rows = data.sessions.compactMap { row -> Session? in
-            if hideShort && row.seconds < 10 { return nil }
-            if let selection { return row.clipped(to: selection) }
-            return row
-        }
-        VStack(spacing: 18) {
+        let request = Request(revision: revision, selection: selection, hideShort: hideShort)
+        VStack(spacing: 14) {
             controls
-            if let range, range.duration > 0 { ribbon(rows, range) }
-        }.padding(18).surface().onChange(of: selection) {
-            collapsed = []
-            visible = 80
+            if loaded == request, let slice {
+                if !slice.rows.isEmpty {
+                    ActivityMap(model: model, slice: slice, selection: $selection).id(selection)
+                } else {
+                    ContentUnavailableView(
+                        l("No sessions in this interval", "Sem sessões neste intervalo"), systemImage: "clock")
+                }
+            } else {
+                ProgressView().frame(height: 100)
+            }
+        }.padding(18).surface().task(id: request) {
+            guard loaded != request else { return }
+            let source = data.sessions
+            let work = Task.detached(priority: .userInitiated) {
+                try TimelineSlice(source, selection: request.selection, hideShort: request.hideShort)
+            }
+            do {
+                let result = try await withTaskCancellationHandler {
+                    try await work.value
+                } onCancel: {
+                    work.cancel()
+                }
+                try Task.checkCancellation()
+                if loaded?.selection != selection || loaded?.hideShort != hideShort {
+                    collapsed = []
+                    visible = 80
+                }
+                slice = result
+                loaded = request
+            } catch is CancellationError {} catch { model.errorMessage = error.localizedDescription }
         }
-        if rows.isEmpty { ContentUnavailableView(l("No sessions", "Sem sessões"), systemImage: "clock") }
+        if loaded == request, let slice { list(slice.rows) }
+    }
+    @ViewBuilder func list(_ rows: [Session]) -> some View {
         let groups = Dictionary(grouping: rows.prefix(visible)) { row in
             grouped ? Calendar.current.dateInterval(of: .hour, for: row.start)!.start : Date.distantPast
         }
@@ -274,7 +279,10 @@ struct Timeline: View {
                                 width: 12)
                             Text(displayDate(hour)).fontWeight(.semibold)
                             Spacer()
-                            Text("\(block.count) " + l("sessions", "sessões")).foregroundStyle(Color.faint)
+                            Text(
+                                "\(block.count) "
+                                    + (block.count == 1 ? l("session", "sessão") : l("sessions", "sessões"))
+                            ).foregroundStyle(Color.faint)
                         }.padding(.horizontal, 14).frame(height: 35)
                     }.buttonStyle(HoverButton())
                     Divider()
@@ -295,5 +303,235 @@ struct Timeline: View {
         if rows.count > visible {
             Button(l("Show more", "Mostrar mais")) { visible += 80 }
         }
+    }
+}
+
+private struct ActivityMap: View {
+    let model: Monitor
+    let slice: TimelineSlice
+    @Binding var selection: DateInterval?
+    @State private var hover: Double?
+    @State private var cursor: Int?
+    @GestureState private var drag: ClosedRange<Double>?
+    @FocusState private var focused: Bool
+
+    private let pitch: CGFloat = 33
+    private let nameWidth: CGFloat = 142
+    private let timeWidth: CGFloat = 72
+
+    private func timestamp(_ date: Date, in range: DateInterval, detail: Bool = false) -> String {
+        let cal = Calendar.current
+        let day = cal.isDate(range.start, inSameDayAs: range.end)
+        let stamp = date.formatted(.dateTime.locale(uiLocale).day().month(.abbreviated))
+        if range.duration >= 172800 && !detail { return stamp }
+        let pieces = cal.dateComponents([.hour, .minute, .second], from: date)
+        let time = String(format: "%02d:%02d", pieces.hour ?? 0, pieces.minute ?? 0)
+        let seconds = detail || range.duration < 300 ? String(format: ":%02d", pieces.second ?? 0) : ""
+        let offset =
+            detail && cal.timeZone.secondsFromGMT(for: range.start) != cal.timeZone.secondsFromGMT(for: range.end)
+            ? " " + (cal.timeZone.abbreviation(for: date) ?? "") : ""
+        return (day ? "" : stamp + " ") + time + seconds + offset
+    }
+
+    private func selected(_ range: DateInterval) -> Int? {
+        if let hover { return slice.index(at: range.start.addingTimeInterval(hover * range.duration)) }
+        if let cursor, slice.rows.indices.contains(cursor) { return cursor }
+        return nil
+    }
+
+    private func inspect(_ index: Int, range: DateInterval) -> String {
+        let row = slice.rows[index]
+        return (model.apps[row.app]?.name ?? row.app) + "   ·   " + timestamp(row.start, in: range, detail: true)
+            + " – " + timestamp(row.end, in: range, detail: true) + "   ·   " + row.seconds.elapsed
+    }
+    private func step(_ direction: Int, in range: DateInterval) {
+        let position = selected(range) ?? 0
+        hover = nil
+        cursor = max(0, min(slice.rows.count - 1, position + direction))
+    }
+    private func activate(_ range: DateInterval) {
+        guard !slice.rows.isEmpty else { return }
+        let index = selected(range) ?? 0
+        let row = slice.rows[index]
+        let middle = row.start.timeIntervalSince(range.start) + row.seconds / 2
+        if let zoom = slice.zoom(from: middle / range.duration) { selection = zoom }
+    }
+
+    private func laneColor(_ index: Int) -> Color {
+        slice.lanes[index].app == nil ? Color.quiet : palette[index]
+    }
+
+    var body: some View {
+        if let range = slice.range, range.duration > 0, !slice.rows.isEmpty {
+            VStack(spacing: 12) {
+                HStack {
+                    Text(l("Activity by app", "Atividade por app")).sectionTitle().accessibilityAddTraits(
+                        .isHeader)
+                    Spacer()
+                    Text(
+                        "\(slice.rows.count) "
+                            + (slice.rows.count == 1 ? l("session", "sessão") : l("sessions", "sessões"))
+                    ).foregroundStyle(Color.quiet)
+                    Text(slice.total.elapsed).fontWeight(.semibold).monospacedDigit().foregroundStyle(Color.sea)
+                        .padding(.horizontal, 9).padding(.vertical, 4).background(
+                            Color.sea.opacity(0.10), in: Capsule())
+                }
+                HStack(alignment: .top, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(slice.lanes.indices, id: \.self) { i in
+                            HStack(spacing: 7) {
+                                if let app = slice.lanes[i].app {
+                                    AppGlyph(id: app, model: model, size: 20)
+                                    Text(model.apps[app]?.name ?? app).lineLimit(1)
+                                } else {
+                                    Image(systemName: "square.grid.2x2.fill").foregroundStyle(Color.quiet).frame(
+                                        width: 20)
+                                    Text(l("Others", "Outros"))
+                                }
+                            }.frame(height: pitch)
+                        }
+                    }.frame(width: nameWidth, alignment: .leading)
+                    plot(range)
+                    VStack(alignment: .trailing, spacing: 0) {
+                        ForEach(slice.lanes.indices, id: \.self) { i in
+                            Text(slice.lanes[i].seconds.elapsed).monospacedDigit().frame(height: pitch)
+                        }
+                    }.frame(width: timeWidth, alignment: .trailing)
+                }
+                Divider()
+                footer(range)
+            }.font(.system(size: 12, weight: .medium))
+        }
+    }
+
+    @ViewBuilder private func footer(_ range: DateInterval) -> some View {
+        HStack(spacing: 7) {
+            if let drag {
+                Image(systemName: "arrow.left.and.right")
+                if let zoom = slice.zoom(from: drag.lowerBound, to: drag.upperBound) {
+                    Text(
+                        timestamp(zoom.start, in: range, detail: true) + " – "
+                            + timestamp(zoom.end, in: range, detail: true) + "   ·   " + zoom.duration.elapsed)
+                }
+            } else if let index = selected(range) {
+                Image(systemName: "clock").foregroundStyle(Color.sea)
+                Text(inspect(index, range: range)).foregroundStyle(Color.ink)
+            } else if let hover {
+                Image(systemName: "minus.circle")
+                Text(
+                    timestamp(range.start.addingTimeInterval(hover * range.duration), in: range, detail: true)
+                        + "   ·   " + l("No recorded session", "Sem sessão registrada"))
+            } else {
+                Image(systemName: "cursorarrow.motionlines")
+                Text(
+                    range.duration > 60
+                        ? l(
+                            "Hover to inspect · Drag to zoom · ← → to step through sessions",
+                            "Passe o cursor para explorar · Arraste para ampliar · ← → para navegar")
+                        : l(
+                            "Hover or use ← → to inspect sessions",
+                            "Passe o cursor ou use ← → para explorar as sessões"))
+            }
+            Spacer(minLength: 0)
+        }.lineLimit(1).minimumScaleFactor(0.72).monospacedDigit().foregroundStyle(Color.quiet).frame(height: 18)
+    }
+
+    private func plot(_ range: DateInterval) -> some View {
+        let height = pitch * CGFloat(slice.lanes.count)
+        let selectedIndex = selected(range)
+        return chart(range, height: height, selectedIndex: selectedIndex)
+            .focusable(true).focused($focused)
+            .onChange(of: focused) { cursor = focused ? 0 : nil }
+            .onKeyPress(.leftArrow) {
+                step(-1, in: range)
+                return .handled
+            }
+            .onKeyPress(.rightArrow) {
+                step(1, in: range)
+                return .handled
+            }
+            .onKeyPress(.return) {
+                activate(range)
+                return .handled
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(l("Activity by app", "Atividade por app"))
+            .accessibilityValue(inspect(selectedIndex ?? 0, range: range))
+            .accessibilityAdjustableAction { direction in
+                step(direction == .increment ? 1 : -1, in: range)
+            }
+            .accessibilityAction { activate(range) }
+    }
+    private func chart(_ range: DateInterval, height: CGFloat, selectedIndex: Int?) -> some View {
+        return GeometryReader { box in
+            let w = max(1, box.size.width)
+            let crossing = !Calendar.current.isDate(range.start, inSameDayAs: range.end)
+            let ticks = crossing ? (range.duration < 172800 ? 2 : 3) : (range.duration < 300 ? 3 : 4)
+            ZStack(alignment: .topLeading) {
+                Canvas { context, size in
+                    for i in slice.lanes.indices {
+                        let y = CGFloat(i) * pitch + 7
+                        let track = CGRect(x: 0, y: y, width: w, height: pitch - 14)
+                        context.fill(
+                            Path(roundedRect: track, cornerRadius: 5), with: .color(Color.control.opacity(0.65)))
+                        let hue = laneColor(i)
+                        let fill = GraphicsContext.Shading.linearGradient(
+                            Gradient(colors: [hue, hue.opacity(0.76)]), startPoint: CGPoint(x: 0, y: y),
+                            endPoint: CGPoint(x: 0, y: y + pitch - 14))
+                        for run in slice.lanes[i].runs {
+                            let x = w * run.start.timeIntervalSince(range.start) / range.duration
+                            let length = max(1.1, w * run.duration / range.duration)
+                            let rect = CGRect(x: min(w - length, x), y: y, width: length, height: track.height)
+                            context.fill(Path(roundedRect: rect, cornerRadius: min(5, length / 3)), with: fill)
+                        }
+                    }
+                    for i in 1..<ticks {
+                        let x = w * Double(i) / Double(ticks)
+                        var path = Path()
+                        path.move(to: CGPoint(x: x, y: 0))
+                        path.addLine(to: CGPoint(x: x, y: height))
+                        context.stroke(
+                            path, with: .color(Color.quiet.opacity(0.32)),
+                            style: StrokeStyle(lineWidth: 0.7, dash: [2, 3]))
+                    }
+                }
+                if let drag {
+                    Rectangle().fill(Color.sea.opacity(0.14)).overlay(Rectangle().strokeBorder(Color.sea))
+                        .frame(width: w * (drag.upperBound - drag.lowerBound), height: height)
+                        .offset(x: w * drag.lowerBound)
+                } else if let selectedIndex {
+                    let row = slice.rows[selectedIndex]
+                    let lane = slice.lanes.firstIndex { $0.app == row.app } ?? slice.lanes.count - 1
+                    let x = w * row.start.timeIntervalSince(range.start) / range.duration
+                    let length = max(3, w * row.seconds / range.duration)
+                    RoundedRectangle(cornerRadius: 4).strokeBorder(Color.ink, lineWidth: 1.5)
+                        .frame(width: length, height: pitch - 10).offset(
+                            x: min(x, w - length), y: Double(lane) * pitch + 5)
+                }
+                if let hover, drag == nil {
+                    Rectangle().fill(Color.ink.opacity(0.8)).frame(width: 1, height: height).offset(x: w * hover)
+                }
+                ForEach(0...ticks, id: \.self) { i in
+                    let fraction = Double(i) / Double(ticks)
+                    Text(timestamp(range.start.addingTimeInterval(range.duration * fraction), in: range))
+                        .font(.system(size: 10, weight: .medium)).monospacedDigit().foregroundStyle(Color.quiet)
+                        .fixedSize().position(x: min(w - 20, max(20, w * fraction)), y: height + 11)
+                }
+            }.frame(width: w, height: height).contentShape(Rectangle())
+                .onContinuousHover { phase in
+                    if case .active(let point) = phase { hover = min(1, max(0, point.x / w)) } else { hover = nil }
+                }
+                .gesture(
+                    DragGesture(minimumDistance: 0).updating($drag) { value, state, _ in
+                        guard abs(value.translation.width) >= 4, range.duration > 60 else { return }
+                        let a = min(1.0, max(0.0, Double(value.startLocation.x / w)))
+                        let b = min(1.0, max(0.0, Double(value.location.x / w)))
+                        state = min(a, b)...max(a, b)
+                    }.onEnded { value in
+                        let end: Double? = abs(value.translation.width) >= 4 ? Double(value.location.x / w) : nil
+                        if let zoom = slice.zoom(from: value.startLocation.x / w, to: end) { selection = zoom }
+                    })
+        }.frame(height: height + 20)
+
     }
 }

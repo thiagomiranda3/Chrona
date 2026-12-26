@@ -641,3 +641,56 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
         #expect(try String(contentsOf: output, encoding: .utf8) == "[]")
     }
 }
+
+@Test func timelineClipsEdgesAndIdentifiesExactForegroundAndGaps() throws {
+    let sessions = [
+        Session("a", start, time(20)), Session("b", time(20), time(28)), Session("a", time(35), time(55)),
+    ]
+    let view = try TimelineSlice(sessions, selection: DateInterval(start: time(18), end: time(37)))
+    #expect(view.rows.map(\.seconds) == [2, 8, 2])
+    #expect(view.total == 12)
+    #expect(view.index(at: time(20)) == 1)
+    #expect(view.index(at: time(28)) == nil)
+    #expect(view.index(at: time(34)) == nil)
+    #expect(view.index(at: time(37)) == nil)
+    #expect(view.index(at: time(17)) == nil)
+    let hidden = try TimelineSlice(sessions, selection: view.range, hideShort: true)
+    #expect(hidden.total == 4)
+    #expect(hidden.lanes.first?.runs.count == 2)
+    #expect(hidden.index(at: time(20)) == nil)
+    #expect(hidden.zoom(from: 0.5) == nil)
+}
+
+@Test func timelineRanksDeterministicallyAndKeepsOtherAppsInspectable() throws {
+    var sessions = [Session]()
+    for index in 0..<9 {
+        sessions.append(Session("demo.\(index)", time(index * 100), time((index + 1) * 100)))
+    }
+    let view = try TimelineSlice(sessions)
+    #expect(view.lanes.count == 6)
+    #expect(view.lanes[0].app == "demo.0")
+    #expect(view.lanes[5].app == nil)
+    #expect(view.lanes[5].seconds == 400)
+    #expect(view.lanes[5].runs.count == 1)
+    #expect(view.index(at: time(839)) == 8)
+    #expect(view.lanes.reduce(0.0) { $0 + $1.seconds } == view.total)
+    #expect(view.zoom(from: 0.8, to: 0.2) == view.zoom(from: 0.2, to: 0.8))
+    #expect(view.zoom(from: 0.999, to: 1)?.end == time(900))
+    #expect(view.zoom(from: -1)?.duration == 225)
+    #expect(view.zoom(from: 0.5, to: 0.501)?.duration == 60)
+    let gap = try TimelineSlice(sessions, selection: DateInterval(start: time(1000), duration: 120))
+    #expect(gap.rows.isEmpty && gap.range?.duration == 120)
+    #expect(gap.zoom(from: 0.5)?.duration == 60)
+}
+
+@Test func timelineVisualCompactionPreservesBriefGaps() throws {
+    var sessions = [Session]()
+    for index in 0..<10000 {
+        sessions.append(Session("a", time(index * 2), time(index * 2 + 1)))
+    }
+    let view = try TimelineSlice(sessions)
+    #expect(view.lanes.first?.runs.count == 1)
+    #expect(view.index(at: time(9999)) == nil)
+    #expect(view.index(at: time(10000)) == 5000)
+    #expect(view.total == 10000)
+}

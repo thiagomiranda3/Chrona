@@ -11,7 +11,8 @@ final class LaunchDelegate: NSObject, NSApplicationDelegate {
         guard let url = urls.first, url.scheme == "chrona", let host = url.host,
             ["overview", "timeline", "focus"].contains(host)
         else { return }
-        Monitor.shared.requestedPage = Page(rawValue: host)
+        guard let page = Page(rawValue: host) else { return }
+        Monitor.shared.request(page)
         Monitor.shared.show()
     }
 }
@@ -54,8 +55,8 @@ struct QuickView: View {
     @AppStorage("language") var language = "auto"
     @State var bins: [TimeBin] = []
 
-    func open(_ page: Page) {
-        model.requestedPage = page
+    func open(_ page: Page, app: String? = nil, time: DateInterval? = nil) {
+        model.request(page, app: app, time: time)
         dismiss()
         model.show()
     }
@@ -101,7 +102,8 @@ struct QuickView: View {
                 }.buttonStyle(.plain)
             }
             if !bins.isEmpty {
-                UsagePlot(bins: bins, stacked: true, compact: true) { _ in open(.timeline) }.frame(height: 87)
+                UsagePlot(bins: bins, stacked: true, compact: true) { span in open(.timeline, time: span) }.frame(
+                    height: 87)
             }
             if let s = model.active {
                 HStack {
@@ -119,7 +121,7 @@ struct QuickView: View {
             let top = ranking(model.today.apps)
             ForEach(Array(top.prefix(5)), id: \.key) { row in
                 Button {
-                    open(.applications)
+                    open(.applications, app: row.key)
                 } label: {
                     HStack {
                         AppBadge(id: row.key, model: model).frame(maxWidth: .infinity, alignment: .leading)

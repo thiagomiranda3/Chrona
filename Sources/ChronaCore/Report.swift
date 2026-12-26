@@ -459,3 +459,88 @@ extension Report {
         }
     }
 }
+
+/// A timeline uses the same ordered, disjoint, half-open sessions as Report.
+/// Drawing may merge subpixel gaps, but inspection and totals always use the source times.
+public struct TimelineSlice: Sendable {
+    public struct Lane: Sendable {
+        public let app: String?
+        public let seconds: Double
+        public fileprivate(set) var runs: [DateInterval] = []
+    }
+    public let rows: [Session]
+    public let range: DateInterval?
+    public let lanes: [Lane]
+    public let total: Double
+
+    public init(_ sessions: [Session], selection: DateInterval? = nil, hideShort: Bool = false) throws {
+        let bounds =
+            selection
+            ?? sessions.first.flatMap { first in
+                sessions.last.map { DateInterval(start: first.start, end: $0.end) }
+            }
+        range = bounds
+        var kept = [Session]()
+        var totals = [String: Double]()
+        var sum = 0.0
+        for (i, row) in sessions.enumerated() {
+            if i.isMultiple(of: 4096) { try Task.checkCancellation() }
+            if let selection, row.start >= selection.end { break }
+            if hideShort && row.seconds < 10 { continue }
+            let clipped: Session
+            if let selection {
+                guard let part = row.clipped(to: selection) else { continue }
+                clipped = part
+            } else {
+                clipped = row
+            }
+            if hideShort || selection != nil { kept.append(clipped) }
+            totals[clipped.app, default: 0] += clipped.seconds
+            sum += clipped.seconds
+        }
+        total = sum
+        let visible = hideShort || selection != nil ? kept : sessions
+        rows = visible
+        let ranked = totals.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }
+        let top = ranked.prefix(ranked.count > 6 ? 5 : 6)
+        let index = Dictionary(uniqueKeysWithValues: top.enumerated().map { ($0.element.key, $0.offset) })
+        var tracks = top.map { Lane(app: $0.key, seconds: $0.value) }
+        if top.count < ranked.count {
+            tracks.append(Lane(app: nil, seconds: ranked.dropFirst(top.count).reduce(0) { $0 + $1.value }))
+        }
+        let resolution = (bounds?.duration ?? 0) / 4096
+        for (i, row) in visible.enumerated() {
+            if i.isMultiple(of: 4096) { try Task.checkCancellation() }
+            let lane = index[row.app] ?? top.count
+            if let end = tracks[lane].runs.last?.end, row.start.timeIntervalSince(end) < resolution {
+                let last = tracks[lane].runs.count - 1
+                tracks[lane].runs[last].end = row.end
+            } else {
+                tracks[lane].runs.append(DateInterval(start: row.start, end: row.end))
+            }
+        }
+        lanes = tracks
+    }
+
+    public func index(at instant: Date) -> Int? {
+        var low = 0
+        var high = rows.count
+        while low < high {
+            let mid = low + (high - low) / 2
+            if rows[mid].end <= instant { low = mid + 1 } else { high = mid }
+        }
+        guard low < rows.count, rows[low].start <= instant else { return nil }
+        return low
+    }
+
+    /// A click centers a quarter-width zoom. Dragging selects either direction.
+    public func zoom(from first: Double, to last: Double? = nil) -> DateInterval? {
+        guard let range, range.duration > 60, first.isFinite, (last ?? first).isFinite else { return nil }
+        let a = min(1, max(0, first))
+        let b = min(1, max(0, last ?? first))
+        let length = max(60, range.duration * (last == nil ? 0.25 : abs(a - b)))
+        let center = range.duration * (a + b) / 2
+        let offset = max(0, min(range.duration - length, center - length / 2))
+        return DateInterval(start: range.start.addingTimeInterval(offset), duration: length)
+    }
+}

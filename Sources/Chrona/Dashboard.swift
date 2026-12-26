@@ -117,6 +117,7 @@ struct Dashboard: View {
     }
     @State var search = ""
     @State var timelineTarget: DateInterval?
+    @State private var loadedRevision = 0
     @State var showUnused = false
     @State var dateOpen = false
     @State var bins: [TimeBin] = []
@@ -187,6 +188,15 @@ struct Dashboard: View {
             }
             .onChange(of: model.revision, initial: true) {
                 if let target = model.requestedPage {
+                    if model.requestedProfile != nil || model.requestedTime != nil {
+                        filter = nil
+                        period = .day
+                        anchor = model.requestedTime?.start ?? Date()
+                        profileID = model.requestedProfile
+                        timelineTarget = model.requestedTime
+                    }
+                    model.requestedProfile = nil
+                    model.requestedTime = nil
                     page = target
                     #if DEBUG
                         if model.preview, let raw = ProcessInfo.processInfo.environment["CHRONA_PERIOD"],
@@ -194,14 +204,21 @@ struct Dashboard: View {
                         {
                             period = choice
                         }
-                        if model.preview && target == .applications {
+                        if model.preview && target == .applications && profileID == nil {
                             profileID = ProcessInfo.processInfo.environment["CHRONA_PROFILE"]
                         }
                     #endif
                     model.requestedPage = nil
                 }
             }
-            .onChange(of: range) { timelineTarget = nil }
+            .onChange(of: range) {
+                if let target = timelineTarget, let range, period == .day, target.start >= range.start,
+                    target.end <= range.end
+                {
+                    return
+                }
+                timelineTarget = nil
+            }
             .onChange(of: page) {
                 if page != .timeline { timelineTarget = nil }
                 if page != .applications { profileID = nil }
@@ -397,6 +414,7 @@ struct Dashboard: View {
             guard !Task.isCancelled else { return }
             bins = result.1
             data = result.0
+            loadedRevision &+= 1
             if model.preview { model.signalPreview("dashboard") }
         } catch is CancellationError { return } catch { model.errorMessage = error.localizedDescription }
         loading = false
@@ -425,7 +443,9 @@ struct Dashboard: View {
         case .weekend: weekend
         case .timeline:
             if period == .day { CalendarEvents(day: anchor).id(anchor) }
-            Timeline(model: model, data: data, editing: $editingSession, selection: $timelineTarget)
+            Timeline(
+                model: model, data: data, revision: loadedRevision, editing: $editingSession,
+                selection: $timelineTarget)
         case .categories: categories
         case .calendar: activity
         case .focus: focusView

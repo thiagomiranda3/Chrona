@@ -47,6 +47,13 @@ final class Monitor: NSObject, ObservableObject {
     @Published var errorMessage = ""
     @Published var availableVersion = ""
     @Published var requestedPage: Page?
+    var requestedProfile: String?
+    var requestedTime: DateInterval?
+    func request(_ page: Page, app: String? = nil, time: DateInterval? = nil) {
+        requestedProfile = app
+        requestedTime = time
+        requestedPage = page
+    }
     @Published var revision = 0
     @Published var today = Report(Archive(apps: [], sessions: []))
     @Published var selectedProject = ""
@@ -134,6 +141,9 @@ final class Monitor: NSObject, ObservableObject {
             listen(center, off) { [weak self] in
                 guard let self else { return }
                 gate.suspend(key)
+                requestedProfile = nil
+                requestedTime = nil
+                requestedPage = nil
                 unlocked = false
                 window?.close()
                 sample()
