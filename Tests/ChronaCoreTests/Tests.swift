@@ -464,3 +464,40 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     let report = Report(Archive(apps: apps, sessions: [Session("a", start, time(3600))]), calendar: calendar())
     #expect(report.peak == 0)
 }
+
+@Test func inputDuringPauseCannotBackdateTheNextSession() {
+    for reason in ["pause", "locked", "ignored"] {
+        var tracker = Tracker()
+        tracker.update(at: start, app: "a", idle: 0, threshold: 180)
+        tracker.update(at: time(200), app: nil, idle: 195, threshold: 180, reason: reason)
+        tracker.update(at: time(600), app: "a", idle: 30, threshold: 180)
+        #expect(tracker.current?.start == time(600))
+    }
+}
+
+@Test func changingAppsAfterIdleStartsAtActivation() {
+    var tracker = Tracker()
+    tracker.update(at: start, app: "a", idle: 0, threshold: 180)
+    tracker.update(at: time(181), app: "a", idle: 181, threshold: 180)
+    tracker.update(at: time(200), app: "b", idle: 3, threshold: 180)
+    #expect(tracker.current?.start == time(200))
+}
+
+@Test func shorteningIdleLimitAppliesToCurrentAppImmediately() {
+    var tracker = Tracker()
+    tracker.update(at: start, app: "a", idle: 0, threshold: 180)
+    tracker.update(at: time(40), app: "a", idle: 5, threshold: 180)
+    let closed = tracker.update(at: time(100), app: "a", idle: 65, threshold: 60)
+    #expect(closed?.end == time(35))
+    #expect(closed?.reason == "idle")
+    #expect(tracker.isIdle)
+    #expect(tracker.current == nil)
+}
+
+@Test func newAppIdleLimitDoesNotTrimThePreviousApp() {
+    var tracker = Tracker()
+    tracker.update(at: start, app: "a", idle: 0, threshold: 300)
+    let closed = tracker.update(at: time(90), app: "b", idle: 70, threshold: 60)
+    #expect(closed?.end == time(90))
+    #expect(tracker.current == nil)
+}

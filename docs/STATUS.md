@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## In development after 0.4.0
+
+Idle recovery now backdates to the last input only if the same eligible app stayed in front. Resuming after a pause, lock or exclusion starts a new interval at observation time. A shortened idle limit takes effect immediately on the current app and does not trim a different app when switching. Regression tests reproduced all three failures on the earlier implementation. Verify actual sleep and unlock behavior on a separate Mac and check the accuracy of checkpoint recovery.
+
 ## 0.4.0
 
 Insights separates context changes, quick returns and short sessions. A quick return requires an immediate A → B → A sequence with less than ten seconds away. Switching projects in B does not reset the clock. The profile links show which other apps were visited. Checked synthetic day, 30-day and first-use previews in narrow dark Portuguese and standard light English layouts. New tests cover gaps, group membership, split sessions, the ten-second threshold, deterministic peak hours and the aggregate MCP fields.

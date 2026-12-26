@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Prevent input during pauses, locks, and excluded periods from being attributed to the next active app. Apply a reduced idle limit immediately when the foreground app stays the same.
+
 ## 0.4.0
 
 - Explore quick returns, context changes, short sessions and common app switches in Insights. Open an app profile from the list of brief visits.

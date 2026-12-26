@@ -96,6 +96,7 @@ public struct Session: Codable, FetchableRecord, PersistableRecord, Identifiable
 public struct Tracker: Sendable {
     public private(set) var current: Session?
     public private(set) var isIdle = false
+    private var idleApp: String?
     private var limit: Double = 180
     private var lastInput = Date.distantPast
     private var observed = Date.distantPast
@@ -111,7 +112,8 @@ public struct Tracker: Sendable {
         if var old = current {
             // If the user returned between polls, recover the gap from the last sample.
             let gap = input > observed.addingTimeInterval(0.25) && input.timeIntervalSince(lastInput) >= limit
-            let inactive = idle >= limit || gap
+            // A shorter limit applies immediately, but only to the same foreground app.
+            let inactive = idle >= limit || gap || (old.app == app && idle >= threshold)
             if !inactive && old.app == app && old.project == project && old.domain == domain && now >= observed {
                 lastInput = input
                 limit = threshold
@@ -124,8 +126,11 @@ public struct Tracker: Sendable {
             closed = old
             current = nil
         }
-        let resumed = isIdle || closed?.reason == "idle"
+        // Only recover input time while the same eligible app stayed in front.
+        // Paused, locked and excluded periods have no eligible app.
+        let resumed = (isIdle && idleApp == app) || (closed?.reason == "idle" && closed?.app == app)
         isIdle = idle >= threshold || (closed?.reason == "idle" && input <= observed && app == nil)
+        idleApp = isIdle ? app : nil
         if let app, !isIdle {
             let start = resumed ? min(now, max(observed, input)) : now
             current = Session(app, start, now, project: project, domain: domain, reason: "checkpoint")
