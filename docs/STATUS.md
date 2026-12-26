@@ -1,10 +1,25 @@
 # Implementation ledger
 
-## 2.0.0 candidate
+## 2.0.0 released
 
-Added on-demand process and query diagnostics, release metadata verification, a Developer ID update path on quit and optional app and DMG notarization. Ad hoc releases retain manual installation. The local 63-test run and both smoke suites passed. Verified that the update signature requirement rejects the local ad hoc build and that notarization without a signing identity fails before packaging. No Developer ID identity is available to validate a signed upgrade.
+[Chrona 2.0.0](https://github.com/thiagomiranda3/Chrona/releases/tag/v2.0.0) shipped on December 26, 2026 at `34f222bb8a687cb6ed912da805e6aaa4174de8ff`. The [main build](https://github.com/thiagomiranda3/Chrona/actions/runs/51957106887) and [release workflow](https://github.com/thiagomiranda3/Chrona/actions/runs/51958347457) passed. A fresh git archive also passed Swift tests, smoke suites, universal packaging and arm64 runtime checks.
 
-A first macOS 15 runner with Xcode 26.3 timed out type-checking the routine summary even though local Xcode built it. Split the view, simplified the strings and checked local compiler timings. Pending CI and release validation.
+Downloaded all three public assets anonymously. GitHub's latest release API reported v2.0.0 and all SHA-256 digests matched. Verified the read-only mounted DMG, application shortcut, ZIP, signatures, versions and exact matching arm64 and x86_64 binaries for the app, widget, Safari extension and helper.
+
+| Public asset | SHA-256 |
+| --- | --- |
+| Chrona-2.0.0.dmg | `ff378108cdca94ebd9bfa0dc3f386cc4555db2921c99cfa28fe4e4e8a842f289` |
+| Chrona-2.0.0.zip | `4e05590ad0b46c0d36b88634ee97c322f919a5c70137a05b0a20d28145bb5fb0` |
+
+The public ZIP passed the arm64 synthetic menu, dashboard and four-tool MCP checks. Physical footprint after three seconds measured 20.3 MB and 54.3 MB for the two surfaces. These are preview samples, excluding monitoring. The one-million-session comparison benchmark passed with five-run median aggregate times of 0.345 ms for the latest day, 0.366 ms for the oldest day, 7.62 ms for 30 days and 683 ms for all 2,000 days.
+
+Public signing is ad hoc. Follow up on Developer ID, notarization and the signed upgrade path when credentials are available. Live browser and audio signals, Keychain scheduling, cross-Mac cloud delivery, native Intel execution, VoiceOver and sustained energy remain device checks. No private browser, Keychain, cloud or signing permission was enabled for these tests.
+
+## 2.0.0 verification notes
+
+Added on-demand process and query diagnostics, release metadata verification, a Developer ID update path on quit and optional app and DMG notarization. Ad hoc releases retain manual installation. All 62 standard tests and both smoke suites passed. The optional benchmark passed separately. Verified that the update signature requirement rejects the local ad hoc build and that notarization without a signing identity fails before packaging. No Developer ID identity is available to validate a signed upgrade.
+
+A first macOS 15 runner with Xcode 26.3 timed out type-checking the routine summary even though local Xcode built it. Split the view, simplified the strings and checked local compiler timings. Both the main and tag jobs then passed with Xcode 26.3.
 
 ## 1.5 and 2.0 data controls
 

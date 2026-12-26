@@ -39,3 +39,5 @@ Smart Reminders, Pomodoro-style Focus Sessions, grouping app versions, general C
 ## Release verification for 2.0
 
 The roadmap tracks implementation by milestone with one combined 2.0.0 release. Verification includes scripted Swift and browser tests, synthetic preview review, archive comparisons and the four universal executables. Keep real-device evidence separate from simulated tests. Developer ID distribution, notarization and the signed upgrade path require external signing credentials. Permanent Firefox installation and real Safari extension verification have separate prerequisites documented in BROWSERS.md.
+
+The combined 2.0.0 release shipped on December 26, 2026. See [STATUS.md](STATUS.md) for public artifact checks, benchmarks and remaining device and signing checks. Keep later ideas in the backlog until requested.
