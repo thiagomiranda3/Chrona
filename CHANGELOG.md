@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-- Identify more apps automatically using an expanded offline catalog and local macOS category metadata.
+- Give macOS categories priority, revisit older uncategorized apps automatically, and keep manual rules per mode.
+- Time a Professional task or enter it afterwards. Review and edit entries and see the total with overlapping app time removed.
+- Compare each day with similar weekdays, check daily goals and resolve flagged sessions in Daily review.
+- Find dashboard pages with ⌘K. Navigate the results with the arrow keys and Return.
+- Reduce background menu calculations, discard closed app icons and sample less frequently while idle.
 - Review suggestions for uncategorized apps together in Applications. Preview how many apps and how much time your selection covers before applying it to the current mode.
 
 ## 2.3.0

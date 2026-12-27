@@ -255,6 +255,12 @@ struct SettingsView: View {
                                 "A limpeza diária apaga sessões antigas. Use uma senha para criptografar ou restaurar o backup. Em branco gera JSON sem criptografia, incluindo contexto opcional e experimentos pessoais."
                             )
                         ).font(.caption)
+                        if model.professional {
+                            hint(
+                                l(
+                                    "Backups, restore, retention and clearing history include task entries.",
+                                    "Backup, restauração, retenção e limpeza do histórico incluem as tarefas."))
+                        }
                         SecureField(l("Backup password", "Senha do backup"), text: $password)
                         HStack {
                             Button("Backup") { backup() }.disabled(transferring)
@@ -312,10 +318,16 @@ struct SettingsView: View {
         }
         .confirmationDialog(
             clearing
-                ? l("Delete all recorded sessions?", "Apagar todas as sessões registradas?")
-                : l(
-                    "Replace history, rules, goals and projects?",
-                    "Substituir histórico, regras, metas e projetos?"),
+                ? (model.professional
+                    ? l("Delete all activity and task entries?", "Apagar todas as atividades e tarefas?")
+                    : l("Delete all recorded sessions?", "Apagar todas as sessões registradas?"))
+                : (model.professional
+                    ? l(
+                        "Replace all history, tasks, rules, goals and projects?",
+                        "Substituir histórico, tarefas, regras, metas e projetos?")
+                    : l(
+                        "Replace history, rules, goals and projects?",
+                        "Substituir histórico, regras, metas e projetos?")),
             isPresented: $confirm, titleVisibility: .visible
         ) {
             Button(

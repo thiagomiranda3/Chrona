@@ -220,7 +220,27 @@ extension ModeChoice {
                 else { return }
                 MainActor.assumeIsolated { _ = self?.register(app) }
             })
-        listen(ws, NSWorkspace.didTerminateApplicationNotification) { [weak self] in self?.sample() }
+        observers.append(
+            ws.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) {
+                [weak self] event in
+                guard let app = event.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else {
+                    return
+                }
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    let id = app.bundleIdentifier ?? app.bundleURL?.lastPathComponent ?? app.localizedName
+                    if let id {
+                        for monitor in self.all where monitor.icons[id] != nil {
+                            monitor.icons.removeValue(forKey: id)
+                        }
+                    }
+                    if id == nil
+                        || self.all.contains(where: { $0.active?.app == id || $0.active?.app == Confidential.id })
+                    {
+                        self.sample()
+                    }
+                }
+            })
         let distributed = DistributedNotificationCenter.default()
         observers.append(
             distributed.addObserver(forName: Notification.Name(ownID + ".domain"), object: nil, queue: .main) {
@@ -288,6 +308,12 @@ extension ModeChoice {
             }
             home.defaults.set(11, forKey: "idleMinutes")
             guard work.idleMinutes == 3 else { throw HistoryError.invalid }
+            home.beginWork("Hidden", project: "", at: now)
+            work.beginWork("Review draft", project: "Office", at: now)
+            work.beginWork("Duplicate", project: "", at: now)
+            guard home.workTimer == nil, work.workTimer?.title == "Review draft" else {
+                throw HistoryError.invalid
+            }
             work.selectedProject = "Office"
             emit(0)
             let original = home.active?.id
@@ -297,7 +323,9 @@ extension ModeChoice {
             else { throw HistoryError.invalid }
             work.setPause(.distantFuture)
             emit(40)
-            guard work.active == nil, home.active?.id == original else { throw HistoryError.invalid }
+            guard work.workTimer == nil, try work.store.workEntries().map(\.seconds) == [40],
+                work.active == nil, home.active?.id == original
+            else { throw HistoryError.invalid }
             pauseAll(Date().addingTimeInterval(60))
             guard work.pausedUntil == .distantFuture else { throw HistoryError.invalid }
             pauseAll(nil)
@@ -307,6 +335,11 @@ extension ModeChoice {
             guard try work.store.history().sessions.map(\.seconds) == [40, 30],
                 try home.store.history().sessions.map(\.seconds) == [100]
             else { throw HistoryError.invalid }
+            work.setPause(nil)
+            work.beginWork("Checkpoint", project: "", at: now.addingTimeInterval(105))
+            work.saveTimer(at: now.addingTimeInterval(170), finish: false)
+            work.saveTimer(at: now.addingTimeInterval(195))
+            guard try work.store.workEntries().map(\.seconds) == [40, 90] else { throw HistoryError.invalid }
             // Deliver a late timer callback one second past a scheduled stop.
             let calendar = Calendar.current
             let midnight = calendar.startOfDay(for: .now)

@@ -54,7 +54,8 @@ func categoryName(_ name: String) -> String {
         "Meetings": "Reuniões", "System": "Sistema", "Utilities": "Utilitários",
         "Infrastructure": "Infraestrutura",
         "AI": "IA", "Music": "Música", "Entertainment": "Entretenimento", "Productivity": "Produtividade",
-        "Games": "Jogos", "Uncategorized": "Sem categoria", "Databases": "Bancos de dados",
+        "Games": "Jogos", "Uncategorized": "Sem categoria", "Other Apps": "Outros apps",
+        "Databases": "Bancos de dados",
         "Education": "Educação", "Finance": "Finanças", "News": "Notícias", "Reference": "Referência",
         "Photo Video": "Foto e vídeo", "Video": "Vídeo", "Weather": "Clima", "Travel": "Viagens",
         "Healthcare Fitness": "Saúde e boa forma", "Food And Drink": "Comida e bebida",
@@ -188,14 +189,16 @@ struct Heading: View {
 struct Sidebar: View {
     @ObservedObject var model: Monitor
     @Binding var page: Page?
+    @Binding var jump: Bool
     @AppStorage("boardCompact") var dense = false
     @AppStorage("boardTint") var accent = -1
     @State private var compact = false
     func group(_ title: String, _ pages: [Page]) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title.uppercased()).font(.system(size: 10, weight: .semibold)).tracking(1.1)
+            Text(title.uppercased()).accessibilityAddTraits(.isHeader).font(.system(size: 10, weight: .semibold))
+                .tracking(1.1)
                 .foregroundStyle(Color.faint).padding(.leading, 12).padding(.bottom, 5)
-            ForEach(pages) { item in row(item) }
+            ForEach(pages) { item in row(item).id(item) }
         }
     }
     func row(_ item: Page) -> some View {
@@ -211,6 +214,10 @@ struct Sidebar: View {
                     .minimumScaleFactor(0.86).foregroundStyle(
                         selected ? boardColor(accent, model.mode.color) : Color.ink.opacity(0.87))
                 Spacer(minLength: 0)
+                if selected { Image(systemName: "checkmark").font(.caption.bold()).accessibilityHidden(true) }
+                if item == .tasks && model.workTimer != nil {
+                    Image(systemName: "timer").accessibilityLabel(l("Timer running", "Cronômetro ativo"))
+                }
             }.padding(.horizontal, 11).frame(height: dense ? 24 : compact ? 29 : 34)
                 .background(
                     selected ? boardColor(accent, model.mode.color).opacity(0.125) : .clear,
@@ -223,22 +230,27 @@ struct Sidebar: View {
                 Brand(size: 27)
                 Text("Chrona").font(.system(size: 21, weight: .bold, design: .rounded)).tracking(-0.6)
                 Spacer()
-            }.padding(.leading, 24).padding(.top, 44).padding(.bottom, compact ? 16 : 27)
+                Button {
+                    jump = true
+                } label: {
+                    Image(systemName: "magnifyingglass").frame(width: 28, height: 28)
+                }.buttonStyle(HoverButton()).keyboardShortcut("k")
+                    .accessibilityLabel(l("Find a page", "Buscar uma página"))
+                    .help(l("Find a page", "Buscar uma página") + " (⌘K)")
+            }.padding(.leading, 24).padding(.trailing, 15).padding(.top, 38).padding(.bottom, compact ? 12 : 20)
             ModeLink(hub: model.hub, model: model)
-            ScrollView {
-                VStack(spacing: compact ? 13 : 23) {
-                    group(l("Workspace", "Painel"), [.overview, .timeline, .applications, .categories])
-                    group(l("Studio", "Estúdio"), [.atlas, .intelligence, .context, .records])
-                    if model.professional {
-                        group(l("Work", "Trabalho"), [.projects, .calendar, .focus, .insights])
-                    } else {
-                        group(
-                            l("Analysis", "Análise"),
-                            [.discover, .lab, .memories, .calendar, .focus, .journey, .weekend, .insights])
+            ScrollViewReader { reader in
+                ScrollView {
+                    VStack(spacing: compact ? 13 : 21) {
+                        ForEach(Page.groups(professional: model.professional), id: \.title) { item in
+                            group(item.title, item.pages)
+                        }
+                    }.padding(.horizontal, 13)
+                }.scrollIndicators(.automatic)
+                    .onChange(of: page, initial: true) {
+                        if let page, page != .settings { reader.scrollTo(page) }
                     }
-                    group(l("Planning", "Organização"), [.goals, .reports])
-                }.padding(.horizontal, 13)
-            }.scrollIndicators(.hidden)
+            }
             VStack(spacing: 9) {
                 row(.settings)
                 Divider()
@@ -262,6 +274,7 @@ struct Sidebar: View {
                         Image(systemName: paused ? "play.fill" : "pause.fill").font(.system(size: 11))
                             .frame(width: 26, height: 26).foregroundStyle(Color.quiet)
                     }.buttonStyle(HoverButton()).help(paused ? l("Resume", "Retomar") : l("Pause", "Pausar"))
+                        .accessibilityLabel(paused ? l("Resume", "Retomar") : l("Pause", "Pausar"))
                         .disabled(model.preview || (model.outsideSchedule && model.pausedUntil == nil))
                 }.padding(.horizontal, 9).frame(height: 31)
             }.padding(.horizontal, 13).padding(.top, 8).padding(.bottom, 13)

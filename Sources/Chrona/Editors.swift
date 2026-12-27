@@ -10,7 +10,27 @@ struct AppEditor: View {
         VStack {
             Form {
                 LabeledContent(app.name, value: app.id)
-                TextField(Page.categories.title, text: $app.category)
+                HStack {
+                    TextField(
+                        l("Category", "Categoria"),
+                        text: Binding(
+                            get: { app.category },
+                            set: {
+                                app.category = $0
+                                app.automaticCategory = false
+                            }))
+                    if app.id != Confidential.id {
+                        Button(l("Automatic", "Automática")) {
+                            let url =
+                                model.preview
+                                ? nil : NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.id)
+                            app.category =
+                                CategorySuggestion.lookup(app.id, app.name, url: url)?.category
+                                ?? AppInfo.otherApps
+                            app.automaticCategory = true
+                        }.help(l("Use macOS or the local catalog", "Usar o macOS ou o catálogo local"))
+                    }
+                }
                 HStack {
                     Text(l("Tile color", "Cor do bloco"))
                     ForEach(palette.indices, id: \.self) { i in
@@ -67,9 +87,16 @@ struct AppEditor: View {
                     var ids = Set(model.defaults.stringArray(forKey: "privateApps") ?? [])
                     if mask { ids.insert(app.id) } else { ids.remove(app.id) }
                     model.defaults.set(Array(ids), forKey: "privateApps")
+                    app.category = app.category.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if app.automaticCategory != false, let current = model.apps[app.id], app.needsCategory,
+                        !current.needsCategory
+                    {
+                        app.category = current.category
+                    }
                     model.update(app)
                     dismiss()
-                }.keyboardShortcut(.defaultAction).disabled(app.category.isEmpty)
+                }.keyboardShortcut(.defaultAction).disabled(
+                    app.category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }.padding()
         }.frame(width: 510, height: 610).onAppear {
             mask = model.defaults.stringArray(forKey: "privateApps")?.contains(app.id) == true
@@ -78,7 +105,7 @@ struct AppEditor: View {
 }
 
 /// SwiftUI's macOS DatePicker omits seconds. Use the system AppKit control.
-private struct SessionTime: NSViewRepresentable {
+struct SessionTime: NSViewRepresentable {
     let label: String
     @Binding var value: Date
     @MainActor final class Coordinator: NSObject {

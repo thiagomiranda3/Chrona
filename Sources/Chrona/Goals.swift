@@ -12,7 +12,11 @@ extension Monitor {
             for period in Set(tasks.map(\.period)) {
                 let interval = Calendar.current.dateInterval(
                     of: Period(rawValue: period)?.unit ?? .day, for: Date())!
-                let report = Report(try db.history(interval), in: interval, focusMinutes: minutes)
+                let needsFocus = tasks.contains { $0.period == period && $0.target == "Focus" }
+                let report =
+                    try needsFocus
+                    ? Report(db.history(interval), in: interval, focusMinutes: minutes)
+                    : db.comparison(in: interval)
                 for goal in tasks where goal.period == period {
                     switch goal.target {
                     case "Total": values[goal.id] = report.total
@@ -145,13 +149,8 @@ extension Monitor {
             workdays: workdays, start: defaults.integer(forKey: "startHour"),
             end: defaults.integer(forKey: "endHour"))
         if enabled, minutes > 0, schedule.contains(weekday: cal.component(.weekday, from: now), hour: hour),
-            let end = today.sessions.last?.end, now.timeIntervalSince(end) < 65
+            let end = today.end, let from = today.runStart, now.timeIntervalSince(end) < 65
         {
-            var from = end
-            for row in today.sessions.reversed() {
-                if from.timeIntervalSince(row.end) >= Double(idleMinutes) * 60 { break }
-                from = row.start
-            }
             if now.timeIntervalSince(max(last, from)) >= Double(minutes) * 60 {
                 let content = UNMutableNotificationContent()
                 if hub.dual { content.subtitle = mode.title }

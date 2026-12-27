@@ -26,9 +26,13 @@ Use the sliders beside Overview to show, hide or reorder sections. Drag across t
 
 Open Applications and click an app name to see its hourly use, session lengths and direct switches to and from other apps. Select a neighboring app to follow the sequence or choose View sessions to inspect its timeline. You can also right-click a top app on the overview to open its profile.
 
-Applications shows how many listed apps have a category and what share of their time they account for. To review older entries, clear the search and filters, choose All time and open [Review categories](docs/category-review.png). Turn on Include unused to see apps without recorded time. Check the source and projected coverage, deselect any suggestions you want to skip, then click Apply. A category applies to the app’s full history in the current mode. Use Edit rules to assign a custom category.
+Press **⌘K** to search the pages available in the current mode. Use the arrow keys and Return to open a result, or Escape to cancel. In [Daily review](docs/daily-review.png), compare today with the same weekday over the past four weeks through the current time. Chrona skips dates without activity and waits for two matching dates. Select a change to inspect the app, or check and correct flagged sessions without leaving the review.
 
-Chrona classifies new apps locally using bundle identifiers, the app’s declared category, Spotlight category metadata and exact name matches, in that order. Older records do not distinguish a deliberate Uncategorized choice from an automatic one, so Chrona waits for your approval before changing them. Apps without a reliable match stay open for manual review.
+In Professional, open [Tasks](docs/tasks.png) to time a task or record earlier work. Select an entry to correct or delete it. The combined total counts overlapping app and task seconds once. [How timers and backups work](docs/MODES.md#professional-tasks).
+
+Applications shows how many listed apps have a specific category and what share of their time they account for. Automatic classification uses the macOS app category first, then Spotlight category identifiers, local bundle and name matches, and supported URL schemes and document types. On startup and after restore, Chrona revisits automatic categories and legacy Uncategorized rows. Other Apps remains open for review and does not increase the coverage figures. Legacy named categories stay in place because older versions did not record which were custom. In Edit rules, type your own category or choose Automatic to return to local detection.
+
+To review apps with no specific match, clear the search and filters, choose All time and open [Review categories](docs/category-review.png). Include unused also shows apps without recorded time. A category applies to the app’s full history in the current mode.
 
 In Insights, a quick return means switching to another app and directly back in under ten seconds. Select one of the three most frequently visited apps to open its profile. Switching between apps in the same focus group keeps the same context. The short-session percentage includes every recorded session under ten seconds within the selected period.
 
@@ -58,7 +62,7 @@ Explore ten visualizations in [Atlas](docs/STUDIO.md), including an app galaxy, 
 - Use the timeline to edit an original session, assign a project or erase a time range. An edit from a clipped date view opens the full original session. Deleting an interval removes every overlapping portion.
 - Set daily, weekly or monthly goals and limits. Enable reminders or weekly recaps if wanted. Focus blocks group uninterrupted sessions in the same app or a shared focus group. These are estimates.
 - Export filtered sessions as CSV or JSON with UTC timestamps and milliseconds, or save a PDF summary of time by app. Masking defaults to on. CSV and JSON retain session timestamps and can include project names and domains if masking is turned off.
-- Back up history, app rules, projects, goals, workdays and focus threshold in Settings → Data. A password encrypts the backup. Without one, the file is plain JSON. Restore replaces these records and switches off MCP. Clearing history removes recorded sessions and keeps rules, exclusions, goals and preferences.
+- Back up history, app rules, projects, goals, workdays and focus threshold in Settings → Data. A password encrypts the backup. Without one, the file is plain JSON. Restore replaces these records and switches off MCP. Clearing history removes recorded sessions and Professional task entries and keeps rules, exclusions, goals and preferences.
 - Use Shortcuts, the launch widget or an [opt-in local MCP client](docs/MCP.md).
 
 ## Explore your history
@@ -93,6 +97,8 @@ open dist/Chrona.app --args --preview
 ```
 
 For a runtime smoke test on an Apple Silicon Mac with Rosetta, use `python3 scripts/test-runtime.py dist/Chrona.app`. Append `arm64` or `x86_64` to select one architecture. The script opens synthetic previews for Personal, Professional and both using a temporary home, checks the packaged MCP handshake and reports memory snapshots. It requires a graphical session.
+
+To compare the menu snapshot and full report on 5,000 synthetic intervals, run `CHRONA_BENCHMARK=1 swift test -c release --filter menuBenchmark`.
 
 To benchmark previous-period comparisons, run `CHRONA_BENCHMARK=1 swift test -c release --filter comparisonBenchmark`. This creates a temporary database with 182,500 fictional sessions, checks totals against the original implementation, and prints median timings for five warm runs. Set `CHRONA_MILLION=1` alongside `CHRONA_BENCHMARK=1` to exercise 2,000 days with one million sessions.
 

@@ -3,29 +3,70 @@ import Foundation
 
 extension AppInfo {
     public static let uncategorized = "Uncategorized"
+    public static let otherApps = "Other Apps"
+    public var needsCategory: Bool { category == Self.uncategorized || category == Self.otherApps }
+    public var usesAutomaticCategory: Bool {
+        id != Confidential.id && (automaticCategory ?? (category == Self.uncategorized))
+    }
 
     public static func classify(_ id: String, _ name: String, declared: String? = nil) -> String {
-        CategorySuggestion.resolve(id, name, declared: declared)?.category ?? uncategorized
+        CategorySuggestion.resolve(id, name, declared: declared)?.category ?? otherApps
     }
 }
 
 public struct CategorySuggestion: Sendable, Equatable {
-    public enum Source: Sendable { case catalog, declaration, spotlight, name }
+    public enum Source: Sendable { case catalog, declaration, spotlight, name, capabilities, fallback }
     public let category: String
     public let source: Source
 
-    // Resolve exact identifiers before consulting the bundle or the local Spotlight index.
-    public static func lookup(_ id: String, _ name: String, url: @autoclosure () -> URL?) -> Self? {
-        if let match = known(id) { return match }
-        guard let url = url(), url.isFileURL, let bundle = Bundle(url: url),
+    public static func lookup(_ id: String, _ name: String, url: URL?) -> Self? {
+        guard let url, url.isFileURL, let bundle = Bundle(url: url),
             bundle.bundleIdentifier?.caseInsensitiveCompare(id) == .orderedSame
-        else { return hint(name) }
+        else { return resolve(id, name) }
         let declared = bundle.object(forInfoDictionaryKey: "LSApplicationCategoryType") as? String
-        return metadata(declared, indexed: indexedCategories(url), name: name)
+        if let category = declared.flatMap(categoryType) {
+            return Self(category: category, source: .declaration)
+        }
+        let indexed = indexedCategories(url)
+        if let match = resolve(id, name, indexed: indexed) { return match }
+        let types = bundle.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]] ?? []
+        let schemes = Set(types.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }.map { $0.lowercased() })
+        if schemes.isSuperset(of: ["http", "https"]) {
+            return Self(category: "Browsing", source: .capabilities)
+        }
+        let docs = bundle.object(forInfoDictionaryKey: "CFBundleDocumentTypes") as? [[String: Any]] ?? []
+        let supported = docs.filter { ($0["CFBundleTypeRole"] as? String) == "Editor" }
+            .flatMap { $0["LSItemContentTypes"] as? [String] ?? [] }
+        let groups = Set(
+            supported.compactMap { type -> String? in
+                switch type {
+                case "public.source-code", "public.swift-source", "public.c-source", "public.python-script":
+                    "Development"
+                case "public.image", "public.svg-image", "com.adobe.photoshop-image": "Design"
+                case "public.audio", "public.midi-audio": "Music"
+                case "public.movie", "public.video": "Video"
+                case "public.spreadsheet", "public.presentation", "com.adobe.pdf": "Productivity"
+                default: nil
+                }
+            })
+        guard groups.count == 1, let match = groups.first else { return nil }
+        return Self(category: match, source: .capabilities)
+    }
+
+    public static func automatic(_ app: AppInfo, url: URL?) -> Self? {
+        guard app.usesAutomaticCategory else { return nil }
+        if let match = lookup(app.id, app.name, url: url) {
+            if !app.needsCategory && match.source != .declaration && match.source != .spotlight { return nil }
+            return match.category == app.category ? nil : match
+        }
+        return app.category == AppInfo.uncategorized ? Self(category: AppInfo.otherApps, source: .fallback) : nil
     }
 
     static func resolve(_ id: String, _ name: String, declared: String? = nil, indexed: [String] = []) -> Self? {
-        known(id) ?? metadata(declared, indexed: indexed, name: name)
+        if let category = declared.flatMap(categoryType) { return Self(category: category, source: .declaration) }
+        let matches = Set(indexed.compactMap(categoryType))
+        if matches.count == 1, let category = matches.first { return Self(category: category, source: .spotlight) }
+        return known(id) ?? (matches.isEmpty ? hint(name) : nil)
     }
 
     private static func indexedCategories(_ url: URL) -> [String] {
@@ -35,18 +76,6 @@ public struct CategorySuggestion: Sendable, Equatable {
             types.append(type)
         }
         return types
-    }
-
-    private static func metadata(_ declared: String?, indexed: @autoclosure () -> [String], name: String) -> Self?
-    {
-        if let category = declared.flatMap(categoryType) {
-            return Self(category: category, source: .declaration)
-        }
-        let matches = Set(indexed().compactMap(categoryType))
-        // Conflicting indexed values need a decision, even when the display name looks familiar.
-        guard let category = matches.first else { return hint(name) }
-        guard matches.count == 1 else { return nil }
-        return Self(category: category, source: .spotlight)
     }
 
     private static func categoryType(_ raw: String) -> String? {
@@ -75,6 +104,28 @@ public struct CategorySuggestion: Sendable, Equatable {
     private static func hint(_ name: String) -> Self? {
         let category: String
         switch name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "chatgpt", "claude", "codex", "perplexity", "ollama", "lm studio", "gemini", "copilot",
+            "microsoft copilot":
+            category = "AI"
+        case "slack", "discord", "whatsapp", "telegram", "signal", "messenger", "spark mail", "airmail":
+            category = "Communication"
+        case "firefox", "safari", "vivaldi", "opera", "opera gx", "zen browser", "brave", "duckduckgo":
+            category = "Browsing"
+        case "youtube", "netflix", "prime video", "disney+", "twitch", "apple tv": category = "Entertainment"
+        case "spotify", "apple music", "deezer", "tidal", "youtube music", "garageband": category = "Music"
+        case "docker desktop", "orbstack", "tailscale", "openvpn connect", "wireguard", "teamviewer", "anydesk":
+            category = "Infrastructure"
+        case "github", "gitlab", "postman", "insomnia", "cursor", "windsurf", "xcode", "iterm2", "intellij idea",
+            "pycharm", "webstorm", "sublime merge", "gitkraken", "xcode-beta":
+            category = "Development"
+        case "dbeaver", "tableplus", "datagrip", "pgadmin 4", "mongodb compass": category = "Databases"
+        case "figma", "figjam", "canva", "blender", "inkscape", "pixelmator pro": category = "Design"
+        case "1password", "bitwarden", "raycast", "alfred", "dropbox", "onedrive", "google drive",
+            "bettertouchtool":
+            category = "Utilities"
+        case "notion", "obsidian", "todoist", "asana", "trello", "google docs", "google sheets", "google slides",
+            "google calendar", "google agenda", "microsoft onenote", "clickup", "evernote", "libreoffice":
+            category = "Productivity"
         case "visual studio code", "android studio", "sublime text", "github desktop": category = "Development"
         case "google chrome", "mozilla firefox", "microsoft edge", "brave browser", "tor browser", "web browser":
             category = "Browsing"
@@ -91,6 +142,11 @@ public struct CategorySuggestion: Sendable, Equatable {
     private static func known(_ id: String) -> Self? {
         let key = id.lowercased()
         if let category = catalog[key] { return Self(category: category, source: .catalog) }
+        if key.hasPrefix("com.google.chrome.app.") || key.hasPrefix("com.apple.safari.webapp.")
+            || key.hasPrefix("com.microsoft.edgemac.app.")
+        {
+            return nil
+        }
         if let match = families.first(where: { key.hasPrefix($0.prefix) && key.count > $0.prefix.count }) {
             return Self(category: match.category, source: .catalog)
         }
@@ -104,12 +160,21 @@ public struct CategorySuggestion: Sendable, Equatable {
         ("com.apple.dt.", "Development"), ("com.microsoft.vscode.", "Development"),
         ("com.adobe.photoshop.", "Design"), ("com.adobe.illustrator.", "Design"),
         ("com.adobe.premierepro.", "Video"), ("com.adobe.aftereffects.", "Video"),
-        ("com.valvesoftware.steam.", "Games"),
+        ("com.valvesoftware.steam.", "Games"), ("com.unity3d.", "Development"),
+        ("com.parallels.", "Infrastructure"), ("com.vmware.", "Infrastructure"),
+        ("com.ableton.live.", "Music"), ("com.adobe.lightroom.", "Photo Video"),
+        ("org.libreoffice.", "Productivity"), ("com.apple.iwork.", "Productivity"),
+        ("com.microsoft.vscodeinsiders.", "Development"),
     ]
 
     private static let catalog: [String: String] = {
         let groups: [String: [String]] = [
             "Development": [
+                "com.exafunction.windsurf", "com.github.atom", "com.apple.swiftplaygrounds",
+                "com.apple.dt.instruments",
+                "com.sublimemerge", "com.unity3d.unityhub", "com.barebones.bbedit",
+                "com.panic.coda2", "com.microsoft.visual-studio-code", "com.jetbrains.toolbox",
+                "com.googlecode.iterm",
                 "com.apple.dt.xcode", "com.apple.terminal", "com.apple.iphonesimulator", "com.apple.scripteditor2",
                 "com.microsoft.vscode", "com.microsoft.vscodeinsiders", "com.vscodium", "com.googlecode.iterm2",
                 "com.todesktop.230313mzl4w4u92", "com.google.android.studio", "com.sublimetext.3",
@@ -185,6 +250,9 @@ public struct CategorySuggestion: Sendable, Equatable {
                 "org.postgresql.pgadmin4",
             ],
             "Productivity": [
+                "com.trello.mac", "com.asana.app", "com.clickup.desktop-app", "com.readdle.calendar",
+                "com.microsoft.office.outlook", "com.flexibits.fantastical2.mac.helper",
+                "com.agiletortoise.drafts-osx",
                 "com.apple.notes", "com.apple.reminders", "com.apple.ical", "com.apple.iwork.pages",
                 "com.apple.iwork.numbers", "com.apple.iwork.keynote", "com.apple.freeform", "com.apple.textedit",
                 "com.apple.addressbook", "com.apple.stickies", "com.apple.preview", "com.apple.shortcuts",
@@ -198,6 +266,11 @@ public struct CategorySuggestion: Sendable, Equatable {
                 "com.omnigroup.omnifocus4", "com.logseq.logseq", "com.readdle.pdfexpert-mac",
             ],
             "Utilities": [
+                "com.bjango.istatmenus", "com.macpaw.cleanmymac4", "com.bresink.system-toolkit",
+                "com.objective-see.lulu",
+                "com.apptorium.sideNotes", "com.runningwithcrayons.alfred-preferences",
+                "com.contextsformac.contexts",
+                "com.binarynights.forklift", "org.filezilla-project.filezilla", "com.wireshark.wireshark",
                 "com.apple.calculator", "com.apple.tips", "com.apple.clock", "com.apple.helpviewer",
                 "com.apple.grapher",
                 "com.apple.image_capture", "com.apple.automator", "com.apple.digitalcolormeter",
@@ -247,7 +320,7 @@ public struct CategoryReview: Sendable, Identifiable {
     public let apps: [AppInfo]
     public let seconds: [String: Double]
     public var candidates: [AppInfo] {
-        apps.filter { $0.category == AppInfo.uncategorized && $0.id != Confidential.id }
+        apps.filter { $0.needsCategory && $0.usesAutomaticCategory }
     }
 
     public init(mode: TrackingMode, apps: [AppInfo], seconds: [String: Double]) {
@@ -268,7 +341,7 @@ public struct CategoryReview: Sendable, Identifiable {
         for app in apps {
             let duration = seconds[app.id, default: 0]
             total += duration
-            if app.category != AppInfo.uncategorized || selected.contains(app.id) {
+            if !app.needsCategory || selected.contains(app.id) {
                 count += 1
                 covered += duration
             }

@@ -47,3 +47,43 @@ func comparisonBenchmark() throws {
         )
     }
 }
+
+@Test(.enabled(if: ProcessInfo.processInfo.environment["CHRONA_BENCHMARK"] == "1"))
+func menuBenchmark() throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = try Store(url: folder.appending(path: "menu.sqlite"))
+    let apps = (0..<30).map { AppInfo("demo.\($0)", "Demo \($0)", category: "Group \($0 % 5)") }
+    let info = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0) })
+    let start = Calendar.current.startOfDay(for: Date(timeIntervalSince1970: 1_730_000_000))
+    var sessions = [Session]()
+    for n in 0..<5000 {
+        let a = start.addingTimeInterval(Double(n * 12))
+        sessions.append(Session(apps[n % apps.count].id, a, a.addingTimeInterval(12)))
+    }
+    try store.restore(Archive(apps: apps, sessions: sessions))
+    let range = DateInterval(start: start, duration: 60000)
+    let clock = ContinuousClock()
+    var reference = [Duration]()
+    var compact = [Duration]()
+    var plotted = [Duration]()
+    for _ in 0..<9 {
+        var full = Report(Archive(apps: [], sessions: []))
+        var small = MenuSnapshot()
+        reference.append(try clock.measure { full = Report(try store.history(range), in: range) })
+        compact.append(
+            try clock.measure {
+                small = try store.menu(at: range.end, current: nil, apps: info, focus: 25, idle: 3, chart: false)
+            })
+        #expect(
+            small.total == full.total && small.focusSeconds == full.focusSeconds && small.hourly == full.hourly)
+        plotted.append(
+            try clock.measure {
+                small = try store.menu(at: range.end, current: nil, apps: info, focus: 25, idle: 3, chart: true)
+            })
+        #expect(small.bins.map(\.values) == TimeBin.series(full, interval: nil, isDay: true).map(\.values))
+    }
+    print(
+        "5000 sessions, median full=\(reference.sorted()[4]) compact=\(compact.sorted()[4]) chart=\(plotted.sorted()[4])"
+    )
+}

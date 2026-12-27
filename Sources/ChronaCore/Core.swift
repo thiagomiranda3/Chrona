@@ -8,6 +8,7 @@ public struct AppInfo: Codable, FetchableRecord, PersistableRecord, Sendable, Id
     public var id: String
     public var name: String
     public var category: String
+    public var automaticCategory: Bool?
     public var tags = ""
     public var groupName = ""
     public var color = ""
@@ -220,14 +221,16 @@ public struct Archive: Codable, Sendable {
     public var goals: [Goal]
     public var licenses: [LicenseCost]?
     public var experiments: [Experiment]?
+    public var workEntries: [WorkEntry]?
     // Optional fields keep old JSON and encrypted backups readable. Consent stays on this Mac.
     public var workdays: Set<Int>?
     public var focusMinutes: Int?
     public init(
         apps: [AppInfo], sessions: [Session], projects: [Project] = [], goals: [Goal] = [],
         workdays: Set<Int>? = nil, focusMinutes: Int? = nil, mode: TrackingMode? = nil,
-        licenses: [LicenseCost]? = nil, experiments: [Experiment]? = nil
+        licenses: [LicenseCost]? = nil, experiments: [Experiment]? = nil, workEntries: [WorkEntry]? = nil
     ) {
+        self.workEntries = workEntries
         self.licenses = licenses
         self.experiments = experiments
         self.mode = mode

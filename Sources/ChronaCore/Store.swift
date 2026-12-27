@@ -68,6 +68,20 @@ public final class Store: Sendable {
         migrator.registerMigration("optional-environment") { db in
             try db.execute(sql: "ALTER TABLE sessions ADD COLUMN context TEXT")
         }
+        migrator.registerMigration("automatic-categories") { db in
+            try db.execute(sql: "ALTER TABLE apps ADD COLUMN automaticCategory BOOLEAN")
+        }
+        if mode == .professional {
+            migrator.registerMigration("professional-work") { db in
+                try db.execute(
+                    sql: """
+                        CREATE TABLE workEntries(id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL,
+                            project TEXT NOT NULL, start DATETIME NOT NULL, end DATETIME NOT NULL,
+                            timed BOOLEAN NOT NULL, CHECK(end > start));
+                        CREATE INDEX workEnd ON workEntries(end);
+                        """)
+            }
+        }
         try migrator.migrate(db)
     }
     public func save(_ app: AppInfo) throws { try db.write { try app.save($0) } }
@@ -110,6 +124,19 @@ public final class Store: Sendable {
         return [interval.start, cutoff, interval.end, cutoff, interval.end]
     }
 
+    public func menu(
+        at now: Date, current: Session?, apps: [String: AppInfo], focus: Int, idle: Int,
+        chart: Bool, calendar: Calendar = .current
+    ) throws -> MenuSnapshot {
+        let interval = DateInterval(start: calendar.startOfDay(for: now), end: now)
+        return try db.read { db in
+            try MenuSnapshot(
+                db: db, sql: "SELECT id, app, start, end FROM (\(Self.overlapping)) ORDER BY start",
+                arguments: Self.bounds(interval), interval: interval, current: current, apps: apps,
+                focus: focus, idle: idle, chart: chart, calendar: calendar)
+        }
+    }
+
     private static func rows(_ db: Database, _ interval: DateInterval?) throws -> [Session] {
         guard let interval else { return try Session.order(Column("start")).fetchAll(db) }
         return try Session.fetchAll(db, sql: overlapping + " ORDER BY start", arguments: bounds(interval))
@@ -125,7 +152,10 @@ public final class Store: Sendable {
                 licenses: interval == nil && !mcp && self.mode == .personal
                     ? try Self.value(db, "licenses", []) : nil,
                 experiments: interval == nil && !mcp && self.mode == .personal
-                    ? try Self.value(db, "experiments", []) : nil)
+                    ? try Self.value(db, "experiments", []) : nil,
+                workEntries: try interval == nil && !mcp && self.mode == .professional
+                    && (try db.tableExists("workEntries"))
+                    ? WorkEntry.order(Column("start")).fetchAll(db) : nil)
         }
     }
     /// Sum clipped intervals in SQLite, reading one result per app instead of decoding every session.
@@ -165,7 +195,11 @@ public final class Store: Sendable {
         let sorted = archive.sessions.sorted { $0.start < $1.start }
         let ids = Set(archive.apps.map(\.id))
         let latest = Date.now.addingTimeInterval(1)
-        guard ids.count == archive.apps.count, !ids.contains(""),
+        let entries = (archive.workEntries ?? []).sorted { $0.start < $1.start }
+        guard mode == .professional || archive.workEntries == nil,
+            Set(entries.map(\.id)).count == entries.count, entries.allSatisfy({ $0.valid(at: latest) }),
+            zip(entries, entries.dropFirst()).allSatisfy({ $0.end <= $1.start }),
+            ids.count == archive.apps.count, !ids.contains(""),
             archive.apps.allSatisfy({ (0...240).contains($0.idleMinutes) }),
             Set(sorted.map(\.id)).count == sorted.count,
             sorted.allSatisfy({
@@ -195,6 +229,10 @@ public final class Store: Sendable {
         else { throw HistoryError.invalid }
         try db.write { db in
             try db.execute(sql: "DELETE FROM sessions; DELETE FROM apps; DELETE FROM settings")
+            if self.mode == .professional {
+                try db.execute(sql: "DELETE FROM workEntries")
+                for row in entries { try row.insert(db) }
+            }
             for app in archive.apps { try app.insert(db) }
             for row in sorted { try row.insert(db) }
             try Self.put(db, "projects", JSONEncoder().encode(archive.projects))
@@ -209,7 +247,10 @@ public final class Store: Sendable {
     }
     /// Deleting time records must preserve app exclusions, rules and user preferences.
     public func clearHistory() throws {
-        try db.write { db in try db.execute(sql: "DELETE FROM sessions") }
+        try db.write { db in
+            try db.execute(sql: "DELETE FROM sessions")
+            if self.mode == .professional { try db.execute(sql: "DELETE FROM workEntries") }
+        }
     }
     public func edit(_ row: Session) throws {
         try db.write { db in
@@ -278,13 +319,15 @@ extension Store {
     /// Recheck each category inside one transaction. Never save an old copy of the other app rules.
     public func applyCategories(_ changes: [String: CategorySuggestion], review: CategoryReview) throws {
         guard mode == review.mode else { throw ModeError.wrongHistory }
-        let eligible = Set(review.candidates.map(\.id))
-        guard eligible.isSuperset(of: changes.keys) else { throw HistoryError.invalid }
+        let eligible = Dictionary(
+            uniqueKeysWithValues: review.apps.filter(\.usesAutomaticCategory).map { ($0.id, $0) })
         try db.write { db in
             for (id, suggestion) in changes {
+                guard let old = eligible[id] else { throw HistoryError.invalid }
                 try db.execute(
-                    sql: "UPDATE apps SET category = ? WHERE id = ? AND category = ?",
-                    arguments: [suggestion.category, id, AppInfo.uncategorized])
+                    sql:
+                        "UPDATE apps SET category = ?, automaticCategory = 1 WHERE id = ? AND category = ? AND automaticCategory IS ?",
+                    arguments: [suggestion.category, id, old.category, old.automaticCategory])
                 guard db.changesCount == 1 else { throw HistoryError.invalid }
             }
         }

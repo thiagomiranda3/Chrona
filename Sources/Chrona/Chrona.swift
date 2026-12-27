@@ -125,7 +125,7 @@ struct QuickView: View {
     @ObservedObject private var updates = UpdateService.shared
     @AppStorage("appearance", store: .standard) var appearance = "auto"
     @AppStorage("language", store: .standard) var language = "auto"
-    @State var bins: [TimeBin] = []
+    var bins: [TimeBin] { model.today.bins }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func open(_ page: Page, app: String? = nil, time: DateInterval? = nil) {
@@ -332,6 +332,18 @@ struct QuickView: View {
                 summary
                 FocusControls(model: model, clock: model.clock, compact: true)
                 if !model.today.apps.isEmpty { appList }
+                if model.professional {
+                    Button {
+                        open(.tasks)
+                    } label: {
+                        HStack {
+                            Label(model.workTimer?.title ?? Page.tasks.title, systemImage: "timer").lineLimit(1)
+                            Spacer()
+                            if let entry = model.workTimer { Text(entry.start, style: .timer).monospacedDigit() }
+                            Image(systemName: "chevron.right")
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(HoverButton()).accessibilityHint(l("Open tasks", "Abrir tarefas"))
+                }
                 if model.professional && !model.projects.isEmpty {
                     Picker(l("Project", "Projeto"), selection: $model.selectedProject) {
                         Text(l("Automatic", "Automático")).tag("")
@@ -359,8 +371,6 @@ struct QuickView: View {
                 model.refreshToday()
             }
             .onDisappear { model.menuOpen = false }
-            .onReceive(model.$today) { report in
-                bins = TimeBin.series(report, interval: nil, isDay: true)
-            }
+
     }
 }

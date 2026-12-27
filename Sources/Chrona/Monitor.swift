@@ -58,6 +58,7 @@ final class Monitor: NSObject, ObservableObject {
     private var tracker = Tracker()
     private var window: NSWindow?
     private var closeObserver: NSObjectProtocol?
+    private var categoryScan: Task<Void, Never>?
     private var wantsRefresh = false
     private var opening = false
     private var lastCheckpoint = Date.distantPast
@@ -71,6 +72,26 @@ final class Monitor: NSObject, ObservableObject {
     @Published var workdays: Set<Int> = [2, 3, 4, 5, 6]
     @Published var focus = 25
     @Published var active: Session?
+    @Published private(set) var workTimer: WorkEntry?
+    func beginWork(_ title: String, project: String, at now: Date = .now) {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard professional, workTimer == nil, canRegister, !hub.locked, !changingHistory,
+            !name.isEmpty, name.count <= 200
+        else { return }
+        workTimer = WorkEntry(title: name, project: project, start: now, end: now, timed: true)
+    }
+    func saveTimer(at now: Date = .now, finish: Bool = true) {
+        guard var row = workTimer else { return }
+        let previous = row.seconds > 0 ? row : nil
+        if !finish && now.timeIntervalSince(row.end) < 60 { return }
+        if finish { workTimer = nil }
+        guard now > row.end, now.timeIntervalSince(row.start) >= 0.001 else { return }
+        row.end = now
+        do {
+            let saved = try store.saveWork(row, replacing: previous, now: now)
+            if finish { revision += 1 } else { workTimer = saved }
+        } catch { errorMessage = workMessage(error) }
+    }
     @Published var pausedUntil: Date?
     @Published var status = ""
     @Published var errorMessage = ""
@@ -84,7 +105,7 @@ final class Monitor: NSObject, ObservableObject {
         requestedPage = page
     }
     @Published var revision = 0
-    @Published var today = Report(Archive(apps: [], sessions: []))
+    @Published var today = MenuSnapshot()
     @Published var selectedProject = ""
     @Published var icons: [String: NSImage] = [:]
     @Published var unlocked = false
@@ -118,6 +139,7 @@ final class Monitor: NSObject, ObservableObject {
     }
     func start() {
         enabled = true
+        refreshCategories()
         if preview {
             status = "Preview"
         } else if canRegister && !hub.locked {
@@ -139,6 +161,7 @@ final class Monitor: NSObject, ObservableObject {
     }
     func disable() {
         enabled = false
+        categoryScan?.cancel()
         clock.stop()
         stop("disabled")
         storage.suspend()
@@ -172,10 +195,45 @@ final class Monitor: NSObject, ObservableObject {
         }
         if let app = apps[id] { return app }
         let suggestion = CategorySuggestion.lookup(id, name, url: running.bundleURL)
-        let app = AppInfo(id, name, category: suggestion?.category ?? AppInfo.uncategorized)
+        var app = AppInfo(id, name, category: suggestion?.category ?? AppInfo.otherApps)
+        app.automaticCategory = true
         update(app, resample: false)
         return app
     }
+    private func refreshCategories() {
+        guard !preview else { return }
+        categoryScan?.cancel()
+        let candidates = apps.values.filter(\.usesAutomaticCategory)
+        guard !candidates.isEmpty else { return }
+        let scan = Task.detached(priority: .utility) {
+            var changes = [String: CategorySuggestion]()
+            for app in candidates {
+                if Task.isCancelled { break }
+                let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.id)
+                changes[app.id] = CategorySuggestion.automatic(app, url: url)
+            }
+            return changes
+        }
+        categoryScan = Task { [weak self] in
+            let results = await withTaskCancellationHandler {
+                await scan.value
+            } onCancel: {
+                scan.cancel()
+            }
+            guard let self, !Task.isCancelled, enabled, !changingHistory else { return }
+            let current = candidates.filter { results[$0.id] != nil && apps[$0.id] == $0 }
+            guard !current.isEmpty else { return }
+            let review = CategoryReview(mode: mode, apps: current, seconds: [:])
+            attempt {
+                let ids = Set(current.map(\.id))
+                try store.applyCategories(results.filter { ids.contains($0.key) }, review: review)
+                reload()
+                revision += 1
+                refreshToday()
+            }
+        }
+    }
+
     func update(_ app: AppInfo, resample: Bool = true) {
         attempt {
             try store.save(app)
@@ -192,6 +250,7 @@ final class Monitor: NSObject, ObservableObject {
             .combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!)
     }
     func stop(_ reason: String, at now: Date = .now, elapsed: Double? = nil) {
+        saveTimer(at: now)
         if clock.until != nil { clock.toggle() }
         wakeAfter = nil
         invalidateContext()
@@ -216,10 +275,12 @@ final class Monitor: NSObject, ObservableObject {
     func replaceHistory(with archive: Archive?) async {
         guard !changingHistory else { return }
         changingHistory = true
+        categoryScan?.cancel()
         storage.suspend()
         stop("restore")
         defer {
             changingHistory = false
+            refreshCategories()
             revision += 1
             sample()
             refreshToday()
@@ -266,7 +327,8 @@ final class Monitor: NSObject, ObservableObject {
         let next = [edge, zoneBoundary].compactMap { $0 }.min()
         if let quiet, quiet.includes(now) {
             let hour = Calendar.current.dateInterval(of: .hour, for: now)?.start ?? now
-            let finish = wasQuiet == quiet ? (active.map { max($0.end, hour) } ?? now) : now
+            let observed = active?.end ?? workTimer?.end
+            let finish = wasQuiet == quiet ? (observed.map { max($0, hour) } ?? now) : now
             stop("private", at: finish, elapsed: max(0, elapsed - now.timeIntervalSince(finish)))
             if !outsideSchedule { outsideSchedule = true }
             status = l("Private hours", "Horário privado")
@@ -278,7 +340,7 @@ final class Monitor: NSObject, ObservableObject {
         if out {
             let cutoff: Date
             if let previous, previous.hours == hours, previous.zone == .current, let edge = previous.next,
-                edge <= now, active != nil
+                edge <= now, active != nil || workTimer != nil
             {
                 cutoff = edge
             } else {
@@ -288,6 +350,9 @@ final class Monitor: NSObject, ObservableObject {
             status = l("Outside schedule", "Fora do horário")
             if let next { schedule(next.timeIntervalSince(now)) }
             return
+        }
+        if let running = workTimer {
+            saveTimer(at: now, finish: now < running.end)
         }
         guard allowed else {
             schedule(3)
@@ -321,10 +386,13 @@ final class Monitor: NSObject, ObservableObject {
                 lastCheckpoint = now
             }
         }
-        if menuOpen || window?.isVisible == true || defaults.integer(forKey: "label") > 0
-            || defaults.bool(forKey: "notifications")
+        let label = defaults.integer(forKey: "label")
+        let display = !needsAuth && (menuOpen || label == 1 || label == 3 || label == 4)
+        let due = now.timeIntervalSince(lastNotice) >= 60
+        if (display && (closed != nil || oldStatus != status || due))
+            || (due && defaults.bool(forKey: "notifications"))
         {
-            if closed != nil || oldStatus != status || now.timeIntervalSince(lastNotice) >= 60 { refreshToday() }
+            refreshToday()
         }
         if preview { return }
         storage.tick(now, db: store)
@@ -333,7 +401,10 @@ final class Monitor: NSObject, ObservableObject {
             lastPrune = now
             let keep = defaults.integer(forKey: "retention")
             if keep > 0, let cutoff = Calendar.current.date(byAdding: .day, value: -keep, to: now) {
-                attempt { try store.remove(DateInterval(start: Date(timeIntervalSince1970: 0), end: cutoff)) }
+                attempt {
+                    try store.remove(DateInterval(start: Date(timeIntervalSince1970: 0), end: cutoff))
+                    if professional { try store.pruneWork(before: cutoff) }
+                }
             }
         }
         let delay = TrackingPolicy.interval(
@@ -349,11 +420,12 @@ final class Monitor: NSObject, ObservableObject {
         refreshing = true
         lastNotice = Date()
         let db = store
-        let work = workdays
+        let info = apps
+        let idle = idleMinutes
+        let chart = menuOpen && !needsAuth
         let minutes = focus
         let now = Date()
         let current = active
-        let interval = DateInterval(start: Calendar.current.startOfDay(for: now), end: now)
         Task {
             defer {
                 refreshing = false
@@ -364,16 +436,7 @@ final class Monitor: NSObject, ObservableObject {
             }
             do {
                 let refreshed = try await Task.detached(priority: .utility) {
-                    let data = try db.history(interval)
-                    var rows = data.sessions
-                    if var s = current {
-                        rows.removeAll { $0.id == s.id }
-                        s.end = now
-                        rows.append(s)
-                    }
-                    return Report(
-                        Archive(apps: data.apps, sessions: rows), in: interval, workdays: work,
-                        focusMinutes: minutes)
+                    try db.menu(at: now, current: current, apps: info, focus: minutes, idle: idle, chart: chart)
                 }.value
                 guard enabled, !changingHistory, !wantsRefresh else { return }
                 today = refreshed

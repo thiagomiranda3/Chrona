@@ -145,12 +145,14 @@ extension Dashboard {
                 } label: {
                     Image(systemName: "chart.bar").frame(width: 29, height: 29)
                 }
+                .accessibilityLabel(l("Explore usage", "Explorar uso") + " · " + app.name)
                 .help(l("Explore usage", "Explorar uso"))
                 Button {
                     editing = app
                 } label: {
                     Image(systemName: "slider.horizontal.3").frame(width: 29, height: 29)
                 }
+                .accessibilityLabel(l("Edit rules", "Editar regras") + " · " + app.name)
                 .help(l("Edit rules", "Editar regras"))
             }.frame(width: 68).buttonStyle(HoverButton()).foregroundStyle(Color.quiet)
         }.padding(.horizontal, 10).help(app.id)

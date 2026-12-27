@@ -1,5 +1,19 @@
 # Implementation ledger
 
+## Unreleased · Professional tasks and daily review
+
+[Tasks](tasks.png) adds a Professional-only SQLite ledger for timers and manual entries. It validates conflicts, corrects and deletes entries, clips durations by period and counts the intersection with saved app intervals once. Running tasks use the existing monitor cycle for checkpoints. See [Professional tasks](MODES.md#professional-tasks) for idle behavior, crash recovery, retention and backup boundaries. Timesheets, task-based billing, invoices and expenses remain on the roadmap.
+
+[Daily review](daily-review.png) compares up to four active occurrences of the same weekday through the same local time, with at least two samples. It shows per-app changes, focus, short returns, goals and reversible review decisions. Search visible pages with ⌘K. The sidebar scrolls to the selected page, marks it with a check and exposes selection to accessibility clients.
+
+Automatic classification now prefers the macOS declaration and Spotlight category identifiers, followed by 276 catalog identifiers, 18 namespaces, exact app names and supported formats. Startup and restore revisit legacy Uncategorized entries and automatically managed apps. Existing named categories are kept unless explicitly returned to automatic mode. Other Apps remains eligible for review and is excluded from specific coverage. The new optional field records manual overrides, including an explicit Uncategorized choice.
+
+The menu reads only IDs, app identifiers and timestamps. The snapshot retains hourly totals, focus, break boundaries and up to six app totals. Chart points are built only on demand. Closing apps evicts icons. The idle polling interval changed from 4 to 8 seconds and from 10 to 15 seconds under power or thermal pressure. Foreground changes still trigger immediate sampling. Resuming in the same app can take longer to display, with the start backdated to interaction.
+
+In an isolated Release benchmark with 5,000 synthetic sessions, nine runs gave median preparation times of 16.19 ms for the full report, 5.81 ms for the compact snapshot and 6.26 ms with chart data. Totals, focus, hourly values and chart bins matched. These are preparation times, excluding UI rendering.
+
+Verification on December 27, 2026 used temporary stores. All 96 regular Swift tests and both opt-in benchmarks passed. The million-session aggregate matched its reference, with medians of 0.696 s and 2.434 s respectively. Mode lifecycle checks covered timer exclusivity, pause and checkpoint replacement. MCP, browser and universal build checks passed. Checked narrow English light and pt-BR dark previews. The arm64 and Rosetta app passed menu, dashboard and MCP startup checks. The three-second arm64 menu footprints were 21.0M Personal, 20.6M Professional and 21.5M dual. These synthetic previews omit live collection. Sustained energy, CPU, physical Intel and spoken VoiceOver remain unverified. The existing installation was untouched.
+
 ## After 2.3.0 · App categories
 
 Expanded the catalog to 248 exact bundle identifiers and 10 product namespaces. New apps use the catalog, validated `LSApplicationCategoryType`, local Spotlight category identifiers and conservative name matches. Conflicting indexed categories stay unresolved. The [review sheet](category-review.png) offers changes for existing Uncategorized entries because older stores cannot distinguish explicit and automatic choices. Only the selected mode’s category column changes. A concurrent category change cancels the entire batch. No schema change or network service is required.

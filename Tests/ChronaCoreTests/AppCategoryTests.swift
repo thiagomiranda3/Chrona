@@ -8,12 +8,14 @@ import Testing
     let tools = "public.app-category.developer-tools"
     let name = "Microsoft Word"
     let exact = CategorySuggestion.resolve("COM.JetBrains.DataGrip", name, declared: game, indexed: [tools])
-    #expect(exact?.category == "Databases")
-    #expect(exact?.source == .catalog)
+    #expect(exact?.category == "Games")
+    #expect(exact?.source == .declaration)
+    #expect(CategorySuggestion.resolve("com.jetbrains.DataGrip", name)?.category == "Databases")
+    #expect(CategorySuggestion.resolve("com.apple.Notes", name, indexed: [tools])?.category == "Development")
     #expect(AppInfo.classify("com.JetBrains.PyCharm", "Editor") == "Development")
     #expect(AppInfo.classify("com.adobe.Photoshop.2026", "App") == "Design")
-    #expect(AppInfo.classify("com.adobe.Photoshopper", "App") == AppInfo.uncategorized)
-    #expect(AppInfo.classify("com.google.Chrome.app.website", "Shopping") == AppInfo.uncategorized)
+    #expect(AppInfo.classify("com.adobe.Photoshopper", "App") == AppInfo.otherApps)
+    #expect(AppInfo.classify("com.google.Chrome.app.website", "Shopping") == AppInfo.otherApps)
     let declared = CategorySuggestion.resolve("test", name, declared: game, indexed: [tools])
     #expect(declared?.category == "Games")
     #expect(declared?.source == .declaration)
@@ -27,7 +29,7 @@ import Testing
     #expect(CategorySuggestion.resolve("test", "Browser Helper", declared: "private.value.music") == nil)
 }
 
-@Test func categoryLookupUsesMatchingBundleAndSkipsKnownURLs() throws {
+@Test func categoryLookupUsesMatchingBundleAndChecksKnownURLs() throws {
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: folder) }
     let url = folder.appending(path: "Fiction.app")
@@ -43,11 +45,7 @@ import Testing
     #expect(result?.source == .declaration)
     #expect(CategorySuggestion.lookup("wrong", "Fiction", url: url) == nil)
     #expect(CategorySuggestion.lookup("unknown", "Fiction", url: nil) == nil)
-    func unnecessaryLookup() -> URL? {
-        Issue.record("Known apps should not need any metadata lookup")
-        return nil
-    }
-    #expect(CategorySuggestion.lookup("com.apple.Notes", "Notes", url: unnecessaryLookup())?.source == .catalog)
+    #expect(CategorySuggestion.lookup("com.apple.Notes", "Notes", url: nil)?.source == .catalog)
 }
 
 @Test func categoryCoverageAndModeIsolation() throws {
@@ -115,6 +113,7 @@ import Testing
     #expect(final.coverage().timeShare == forecast.timeShare)
     #expect(reopened.sessions == archive.sessions)
     updated.category = "Productivity"
+    updated.automaticCategory = true
     #expect(reopened.apps.contains(updated))
     #expect(reopened.apps.first { $0.id == "com.apple.Music" }?.category == "Practice")
     #expect(final.candidates.count == 2)

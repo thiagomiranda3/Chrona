@@ -218,7 +218,16 @@ public struct TimeBin: Sendable, Identifiable {
     public static func series(
         _ data: Report, interval: DateInterval?, isDay: Bool, calendar cal: Calendar = .current
     ) -> [TimeBin] {
-        guard let first = data.sessions.first, let last = data.sessions.last else { return [] }
+        series(data.sessions, interval: interval, isDay: isDay, calendar: cal) {
+            ($0.start, $0.end, data.appCategories[$0.app] ?? AppInfo.otherApps)
+        }
+    }
+
+    static func series<Row>(
+        _ rows: [Row], interval: DateInterval?, isDay: Bool, calendar cal: Calendar,
+        point: (Row) -> (start: Date, end: Date, category: String)
+    ) -> [TimeBin] {
+        guard let first = rows.first.map(point), let last = rows.last.map(point) else { return [] }
         let start: Date
         let end: Date
         var stride: Double = 0
@@ -258,13 +267,14 @@ public struct TimeBin: Sendable, Identifiable {
             cursor = stop
         }
         var index = 0
-        for row in data.sessions {
+        for element in rows {
+            let row = point(element)
             while index < bins.count && bins[index].end <= row.start { index += 1 }
             var n = index
             while n < bins.count && bins[n].start < row.end {
                 let overlap = min(row.end, bins[n].end).timeIntervalSince(max(row.start, bins[n].start))
                 if overlap > 0 {
-                    bins[n].values[data.appCategories[row.app] ?? "Uncategorized", default: 0] += overlap
+                    bins[n].values[row.category, default: 0] += overlap
                 }
                 n += 1
             }

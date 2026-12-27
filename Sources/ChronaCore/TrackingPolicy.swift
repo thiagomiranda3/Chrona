@@ -16,7 +16,8 @@ public enum TrackingPolicy {
     public static func interval(away: Bool, contextual: Bool, media: Bool, saving: Bool, remaining: Double)
         -> Double
     {
-        if away { return saving ? 10 : 4 }
+        // Foreground changes still arrive immediately. The tracker backdates input in the same app.
+        if away { return saving ? 15 : 8 }
         let cap: Double = contextual ? (saving ? 10 : 5) : media ? (saving ? 30 : 15) : 60
         return max(1, min(cap, remaining))
     }

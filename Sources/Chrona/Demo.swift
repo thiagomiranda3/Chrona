@@ -73,6 +73,18 @@ enum Demo {
             }
         }
         try db.restore(Archive(apps: apps, sessions: rows, projects: projects, mode: db.mode))
+        #if DEBUG
+            if db.mode == .professional && ProcessInfo.processInfo.environment["CHRONA_PAGE"] == "tasks" {
+                let now = Date()
+                for (i, name) in ["Interface audit", "Accessibility review", "Prototype"].enumerated() {
+                    let begin = now.addingTimeInterval(-Double(3 - i) * 3600)
+                    try db.saveWork(
+                        WorkEntry(
+                            title: name, project: projects[i % projects.count].id, start: begin,
+                            end: begin.addingTimeInterval(1800), timed: i != 1))
+                }
+            }
+        #endif
         if db.mode == .personal {
             let first = cal.date(byAdding: .day, value: -40, to: cal.startOfDay(for: Date()))!
             try db.set(

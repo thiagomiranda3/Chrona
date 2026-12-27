@@ -21,3 +21,11 @@ Before testing development builds, use a synthetic preview. Run `scripts/check-m
 Create a project in Projects, then select it in the menu bar or assign apps under Applications. Automatic uses the assignment for the current app or an explicitly enabled workspace rule. Switching projects splits a running session. The selected date range and filters apply to the breakdown. The Clients tab groups projects by client and counts each session once. Unassigned time stays separate. Editing a rate recalculates the estimate for the entire period in the Mac’s local currency. These are estimates from app activity. Task timesheets and invoicing are planned separately.
 
 ![Professional dashboard with fictional projects](professional.png)
+
+## Professional tasks
+
+In Tasks, enter a title and an optional project. Start begins a timer now, even while viewing a past period. The timer continues with the dashboard closed and includes idle time so it can cover work away from the Mac. Stop and save finishes it. Pausing tracking, disabling Professional, locking or sleeping the Mac, private hours, the end of a tracking shift and quitting also stop it. The timer uses the existing sampling cycle to save checkpoints. After a crash, only the last saved interval is kept. A short task can be lost before its first checkpoint. Timers never restart automatically.
+
+Use Add time for earlier work, including time outside tracking hours. Choose the start and end with dates and seconds. Select an entry to edit or delete it. Task entries cannot overlap each other. They may overlap foreground app activity. The Tasks summary counts each second once across both sources within the selected date range. Tasks in progress enter that summary when stopped. App reports, goals, project estimates and the session timeline still use app time only.
+
+Full Professional backups include saved task titles, projects, times and timer origin. An unencrypted backup exposes those details. Restoring a full backup replaces the ledger, including when an older backup has no tasks. Clearing Professional history also clears task entries. Retention trims them at the same cutoff as app activity. Deleting a particular app session or moving it to the Privacy Vault leaves separately entered work intact. Tasks are excluded from MCP, app exports and shared-folder sync.

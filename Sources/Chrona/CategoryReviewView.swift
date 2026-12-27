@@ -14,6 +14,8 @@ extension CategoryReview {
 extension CategorySuggestion.Source {
     fileprivate var title: String {
         switch self {
+        case .capabilities: l("Supported formats", "Formatos aceitos")
+        case .fallback: l("Other apps", "Outros apps")
         case .catalog: l("Chrona catalog", "Catálogo do Chrona")
         case .declaration: l("App metadata", "Metadados do app")
         case .spotlight: "Spotlight"
@@ -36,8 +38,8 @@ struct CategoryReviewView: View {
             Text(l("Review categories", "Revisar categorias") + " · " + review.mode.title).font(.title2.bold())
             Text(
                 l(
-                    "Review uncategorized apps from the list. Changes apply to their entire history in this mode.",
-                    "Revise os apps sem categoria da lista. As mudanças valem para todo o histórico deles neste modo."
+                    "Review apps without a specific category. Changes apply to their entire history in this mode.",
+                    "Revise os apps sem categoria específica. As mudanças valem para todo o histórico deles neste modo."
                 )
             ).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 20) {
@@ -143,7 +145,10 @@ struct CategoryReviewView: View {
         do {
             try model.store.applyCategories(choices, review: review)
             var apps = model.apps
-            for (id, match) in choices { apps[id]?.category = match.category }
+            for (id, match) in choices {
+                apps[id]?.category = match.category
+                apps[id]?.automaticCategory = true
+            }
             model.apps = apps
             model.revision += 1
             model.refreshToday()

@@ -3,6 +3,7 @@ import ChronaCore
 import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
+    case daily, tasks
     case intelligence
     case memories
     case atlas
@@ -14,6 +15,8 @@ enum Page: String, CaseIterable, Identifiable {
     var id: Self { self }
     var title: String {
         switch self {
+        case .daily: l("Daily review", "Revisão diária")
+        case .tasks: l("Tasks", "Tarefas")
         case .intelligence: l("Intelligence", "Inteligência")
         case .memories: l("Memories", "Memórias")
         case .atlas: l("Atlas", "Atlas")
@@ -38,6 +41,8 @@ enum Page: String, CaseIterable, Identifiable {
     }
     var icon: String {
         switch self {
+        case .daily: "calendar.badge.checkmark"
+        case .tasks: "checklist"
         case .intelligence: "brain"
         case .memories: "clock.arrow.circlepath"
         case .atlas: "globe.americas"
@@ -142,8 +147,10 @@ struct Dashboard: View {
     @State var search = ""
     @State var timelineTarget: DateInterval?
     @State private var loadedRevision = 0
+    @State private var loadedRange: DateInterval?
     @State var showUnused = false
     @State var categoryReview: CategoryReview?
+    @State private var jump = false
     @State var dateOpen = false
     @State var bins: [TimeBin] = []
     @AppStorage("appearance", store: .standard) private var appearance = "auto"
@@ -161,7 +168,7 @@ struct Dashboard: View {
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     var body: some View {
         HStack(spacing: 0) {
-            if !presenting { Sidebar(model: model, page: $page) }
+            if !presenting { Sidebar(model: model, page: $page, jump: $jump) }
             VStack(alignment: .leading, spacing: 0) {
                 header
                 if !model.errorMessage.isEmpty {
@@ -213,6 +220,12 @@ struct Dashboard: View {
             .foregroundStyle(Color.ink).tint(boardColor(accent, model.mode.color))
             .environment(\.locale, language == "auto" ? Locale.current : Locale(identifier: language))
             .preferredColorScheme(appearance == "auto" ? nil : appearance == "dark" ? .dark : .light)
+            .sheet(isPresented: $jump) {
+                PageSearch(professional: model.professional) { target in
+                    profileID = nil
+                    page = target
+                }
+            }
             .sheet(item: $editing) { AppEditor(model: model, app: $0) }
             .sheet(item: $editingSession) { SessionEditor(model: model, session: $0) }
             .task(
@@ -261,6 +274,12 @@ struct Dashboard: View {
             .onChange(of: page) {
                 if page != .timeline { timelineTarget = nil }
                 if page != .applications { profileID = nil }
+                if page == .daily {
+                    if period != .day { anchor = .now }
+                    period = .day
+                    filter = nil
+                }
+                if page == .tasks { filter = nil }
                 if page == .journey {
                     period = .all
                     filter = nil
@@ -328,8 +347,11 @@ struct Dashboard: View {
                         DatePicker(l("From", "De"), selection: $first, in: ...Date(), displayedComponents: .date)
                         DatePicker(l("To", "Até"), selection: $last, in: ...Date(), displayedComponents: .date)
                     } else {
-                        DatePicker("", selection: $anchor, in: ...Date(), displayedComponents: .date)
-                            .labelsHidden().datePickerStyle(.graphical)
+                        DatePicker(
+                            l("Choose date", "Escolher data"), selection: $anchor, in: ...Date(),
+                            displayedComponents: .date
+                        )
+                        .labelsHidden().datePickerStyle(.graphical)
                     }
                     HStack {
                         Button(l("Today", "Hoje")) {
@@ -413,7 +435,7 @@ struct Dashboard: View {
             Spacer(minLength: 0)
             if isDated {
                 if period != .all { dateControl.layoutPriority(1) }
-                periodPicker.fixedSize()
+                if page != .daily { periodPicker.fixedSize() }
                 Button {
                     model.revision += 1
                 } label: {
@@ -471,6 +493,7 @@ struct Dashboard: View {
             bins = result.1
             data = result.0
             reportDate = snapshot
+            loadedRange = current
             loadedRevision &+= 1
             #if DEBUG
                 if model.preview, page == .applications, loadedRevision == 1,
@@ -485,6 +508,20 @@ struct Dashboard: View {
     }
     @ViewBuilder var content: some View {
         switch page ?? .overview {
+        case .daily:
+            if loadedRange == range && period == .day && filter == nil {
+                DailyReviewView(
+                    model: model, report: data, day: anchor, revision: loadedRevision,
+                    showApp: { id in
+                        profileID = id
+                        page = .applications
+                    },
+                    showTimeline: { page = .timeline })
+            }
+        case .tasks:
+            if model.professional {
+                TasksView(model: model, report: data, range: range, revision: loadedRevision)
+            }
         case .intelligence: IntelligenceView(model: model, data: data, revision: loadedRevision)
         case .memories: Memories(model: model, revision: loadedRevision)
         case .atlas:

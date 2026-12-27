@@ -102,7 +102,7 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     #expect(data.switches == 2 && data.returns == 1 && data.interruptions == 0)
 }
 @Test func classifications() {
-    #expect(AppInfo.classify("com.apple.dt.Xcode", "Test", declared: "public.app-category.games") == "Development")
+    #expect(AppInfo.classify("com.apple.dt.Xcode", "Test", declared: "public.app-category.games") == "Games")
     #expect(AppInfo.classify("unknown", "App", declared: "public.app-category.photo-video") == "Photo Video")
 }
 @Test func checkpointSurvivesReopen() throws {
