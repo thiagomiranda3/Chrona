@@ -9,7 +9,14 @@ public struct WorkEntry: Identifiable, Codable, FetchableRecord, PersistableReco
     public var start: Date
     public var end: Date
     public let timed: Bool
-    public init(title: String, project: String, start: Date, end: Date, timed: Bool = false) {
+    public var billable: Bool?
+    public var planID: String?
+    public init(
+        title: String, project: String, start: Date, end: Date, timed: Bool = false, billable: Bool? = nil,
+        planID: String? = nil
+    ) {
+        self.billable = billable
+        self.planID = planID
         self.id = UUID().uuidString
         self.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         self.project = project
@@ -19,7 +26,8 @@ public struct WorkEntry: Identifiable, Codable, FetchableRecord, PersistableReco
     }
     public var seconds: Double { end.timeIntervalSince(start) }
     func valid(at now: Date) -> Bool {
-        !id.isEmpty && !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && title.count <= 200
+        !id.isEmpty && (planID == nil || UUID(uuidString: planID ?? "") != nil)
+            && !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && title.count <= 200
             && start.timeIntervalSince1970 >= 0 && seconds >= 0.001 && end <= now
     }
     public func clipped(to range: DateInterval?) -> Self? {
@@ -50,6 +58,7 @@ extension Store {
         guard mode == .professional else { throw ModeError.wrongHistory }
         guard row.valid(at: now) else { throw WorkError.invalid }
         return try db.write { db in
+            if previous != nil { try Self.checkUnbilled(db, row.id) }
             guard try WorkEntry.fetchOne(db, key: row.id) == previous else { throw WorkError.stale }
             guard
                 try WorkEntry.filter(
@@ -66,6 +75,7 @@ extension Store {
     public func deleteWork(_ row: WorkEntry) throws {
         guard mode == .professional else { throw ModeError.wrongHistory }
         try db.write { db in
+            try Self.checkUnbilled(db, row.id)
             guard try WorkEntry.fetchOne(db, key: row.id) == row else { throw WorkError.stale }
             _ = try row.delete(db)
         }

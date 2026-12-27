@@ -1,8 +1,22 @@
 # Implementation ledger
 
+## Unreleased · Professional planning and reporting
+
+[Planner](planner.png) and [Timesheet](timesheet.png) build on the Professional work ledger. See [Planning and billing](MODES.md#planning-and-billing) for task estimates, priorities, subtasks, recurrence, Calendar reconciliation, workspace and client filters, expenses, budgets, margins, invoices and file-based review. Timesheets use saved work only. The migration leaves previous entries non-billable. Creating an invoice rechecks entries and rates inside the write transaction. Full backups include the new records. Retention and clearing history keep plans and financial documents.
+
+Workspaces group projects within one Professional store. They share access and settings. Reviewers can exchange daily totals and decisions in JSON, with no identity verification, automatic delivery or changes to local time. Separate workspace databases, authenticated team sharing, concurrent cross-device editing and external payments remain outside this implementation.
+
+Both modes offer Ask Chrona with a bounded set of local questions in English and Brazilian Portuguese. Queries use SQLite aggregates. Review categories can suggest a manual correction from another version of the same product and bundle namespace after normal metadata and catalog lookup. Conflicting choices, ignored apps and web apps are excluded. The user reviews the result. Planner, Timesheet and Ask Chrona skip full app-session report generation. Diagnostics samples process CPU, physical footprint, tracker activity, daily query latency and Mac battery status on demand for 3, 60 or 300 seconds.
+
+Verification on December 27, 2026 used temporary databases. All 108 regular tests passed, including migration with existing timed work, calendar clipping, daylight saving, recurrence, invoice conflicts, backup validation, local questions and category learning. Both optional Release benchmarks passed. The one-million-session aggregate matched its reference, with five-run medians of 0.715 s and 2.405 s respectively. Menu preparation medians for 5,000 synthetic sessions were 5.98 ms for the compact snapshot and 25.68 ms for the full report. The lifecycle check also rendered and opened a multipage PDF in memory. Browser and MCP checks passed.
+
+Local universal builds passed the menu, dashboard and MCP checks on arm64 and x86_64 via Rosetta. The DMG and ZIP passed signature, binary and checksum verification. Synthetic arm64 menu previews measured physical footprints of 21.2M Personal, 20.8M Professional and 21.4M dual three seconds after readiness. These exclude live collection. Xcode warned about an outdated CoreSimulator component while building for macOS.
+
+Reviewed narrow English light and Portuguese dark previews and inspected native accessibility roles and values for workspace, client and project pickers and segmented controls. Spoken VoiceOver navigation, real Calendar grants, sustained unplugged energy use and physical Intel execution still need hardware checks. No live database, installed app, tag or release was changed.
+
 ## Unreleased · Professional tasks and daily review
 
-[Tasks](tasks.png) adds a Professional-only SQLite ledger for timers and manual entries. It validates conflicts, corrects and deletes entries, clips durations by period and counts the intersection with saved app intervals once. Running tasks use the existing monitor cycle for checkpoints. See [Professional tasks](MODES.md#professional-tasks) for idle behavior, crash recovery, retention and backup boundaries. Timesheets, task-based billing, invoices and expenses remain on the roadmap.
+[Tasks](tasks.png) adds a Professional-only SQLite ledger for timers and manual entries. It validates conflicts, corrects and deletes entries, clips durations by period and counts the intersection with saved app intervals once. Running tasks use the existing monitor cycle for checkpoints. See [Professional tasks](MODES.md#professional-tasks) for idle behavior, crash recovery, retention and backup boundaries.
 
 [Daily review](daily-review.png) compares up to four active occurrences of the same weekday through the same local time, with at least two samples. It shows per-app changes, focus, short returns, goals and reversible review decisions. Search visible pages with ⌘K. The sidebar scrolls to the selected page, marks it with a check and exposes selection to accessibility clients.
 

@@ -64,8 +64,9 @@ enum Demo {
         var projects = [Project]()
         if db.mode == .professional {
             projects = [
-                Project("Atlas", client: "Orbit Studio", rate: 150), Project("Aurora", client: "Lume", rate: 120),
-                Project("Mobile", client: "Orbit Studio", rate: 180),
+                Project("Atlas", client: "Orbit Studio", rate: 150, workspace: "Studio", budget: 500),
+                Project("Aurora", client: "Lume", rate: 120),
+                Project("Mobile", client: "Orbit Studio", rate: 180, workspace: "Studio"),
             ]
             rows.removeAll { $0.app == "com.apple.Notes" }
             for i in rows.indices {
@@ -74,14 +75,25 @@ enum Demo {
         }
         try db.restore(Archive(apps: apps, sessions: rows, projects: projects, mode: db.mode))
         #if DEBUG
-            if db.mode == .professional && ProcessInfo.processInfo.environment["CHRONA_PAGE"] == "tasks" {
+            if db.mode == .professional
+                && ["tasks", "planning", "timesheet"].contains(
+                    ProcessInfo.processInfo.environment["CHRONA_PAGE"] ?? "")
+            {
                 let now = Date()
+                var book = BusinessBook()
+                var plan = WorkPlan("Interface audit", project: "Atlas", due: now, minutes: 90)
+                plan.steps = ["Navigation", "Keyboard", "Contrast"]
+                plan.checked = [0]
+                book.plans = [plan, WorkPlan("Prototype", project: "Mobile", due: now, minutes: 45)]
+                book.expenses = [Expense("Materials", project: "Atlas", date: now, amount: 12)]
+                try db.saveBusiness(book, replacing: BusinessBook())
                 for (i, name) in ["Interface audit", "Accessibility review", "Prototype"].enumerated() {
                     let begin = now.addingTimeInterval(-Double(3 - i) * 3600)
                     try db.saveWork(
                         WorkEntry(
                             title: name, project: projects[i % projects.count].id, start: begin,
-                            end: begin.addingTimeInterval(1800), timed: i != 1))
+                            end: begin.addingTimeInterval(1800), timed: i != 1, billable: i != 1,
+                            planID: i == 0 ? plan.id : nil))
                 }
             }
         #endif

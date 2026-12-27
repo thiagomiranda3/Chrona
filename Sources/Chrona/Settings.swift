@@ -258,8 +258,9 @@ struct SettingsView: View {
                         if model.professional {
                             hint(
                                 l(
-                                    "Backups, restore, retention and clearing history include task entries.",
-                                    "Backup, restauração, retenção e limpeza do histórico incluem as tarefas."))
+                                    "Backups include tasks, plans, invoices and expenses. History cleanup removes time entries and keeps plans and financial records.",
+                                    "O backup inclui tarefas, planos, faturas e despesas. A limpeza do histórico apaga lançamentos de horas e mantém planos e dados financeiros."
+                                ))
                         }
                         SecureField(l("Backup password", "Senha do backup"), text: $password)
                         HStack {
@@ -323,8 +324,8 @@ struct SettingsView: View {
                     : l("Delete all recorded sessions?", "Apagar todas as sessões registradas?"))
                 : (model.professional
                     ? l(
-                        "Replace all history, tasks, rules, goals and projects?",
-                        "Substituir histórico, tarefas, regras, metas e projetos?")
+                        "Replace history, tasks, plans, invoices, expenses, rules, goals and projects?",
+                        "Substituir histórico, tarefas, planos, faturas, despesas, regras, metas e projetos?")
                     : l(
                         "Replace history, rules, goals and projects?",
                         "Substituir histórico, regras, metas e projetos?")),
@@ -343,9 +344,14 @@ struct SettingsView: View {
         } message: {
             Text(
                 clearing
-                    ? l(
-                        "This cannot be undone. Exclusions, projects, goals and preferences will be kept.",
-                        "Esta ação é irreversível. Exclusões, projetos, metas e preferências serão mantidos.")
+                    ? model.professional
+                        ? l(
+                            "Plans, expenses, invoices, rules and projects will be kept. Deletion cannot be undone.",
+                            "Planos, despesas, faturas, regras e projetos serão mantidos. A exclusão é irreversível."
+                        )
+                        : l(
+                            "This cannot be undone. Exclusions, projects, goals and preferences will be kept.",
+                            "Esta ação é irreversível. Exclusões, projetos, metas e preferências serão mantidos.")
                     : l(
                         "This cannot be undone. MCP access will be disabled.",
                         "Esta ação é irreversível. O acesso MCP será desativado."))

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Plan recurring tasks with subtasks and compare estimates to saved time. Review gaps between Calendar events and logged tasks on request.
+- Filter timesheets by project, client and workspace. Track budgets, expenses, margin and local invoices. Export PDF and CSV or review daily totals by file.
+- Ask local questions about app time in English or Brazilian Portuguese. Review category suggestions based on manual choices for other editions of the same product.
+- Inspect CPU, physical memory and system battery charge for up to five minutes. Navigate headings and read grouped statistics with accessibility clients.
+
 - Recognize more Mac apps by bundle identifier, versioned name and editor formats. Correct a suggestion or assign a missing category directly in Review categories. Manual choices stay fixed in the selected mode.
 - Give macOS categories priority, revisit older uncategorized apps automatically, and keep manual rules per mode.
 - Time a Professional task or enter it afterwards. Review and edit entries and see the total with overlapping app time removed.

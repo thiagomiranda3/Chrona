@@ -1,0 +1,137 @@
+import Foundation
+import GRDB
+
+public struct WorkPlan: Identifiable, Codable, Sendable, Equatable {
+    public enum Repeat: String, Codable, Sendable, CaseIterable { case never, daily, weekly, monthly }
+    public let id: String
+    public var title: String
+    public var project: String
+    public var due: Date
+    public var minutes: Int
+    public var priority = 1
+    public var recurrence = Repeat.never
+    public var steps = [String]()
+    public var checked = Set<Int>()
+    public var done = false
+    public init(_ title: String, project: String, due: Date, minutes: Int) {
+        id = UUID().uuidString
+        self.title = title
+        self.project = project
+        self.due = due
+        self.minutes = minutes
+    }
+    var valid: Bool {
+        UUID(uuidString: id) != nil && title.isWorkLabel && (1...600000).contains(minutes)
+            && (0...2).contains(priority)
+            && steps.count <= 100 && steps.allSatisfy(\.isWorkLabel) && checked.isSubset(of: steps.indices)
+    }
+}
+
+extension String {
+    var isWorkLabel: Bool { count <= 200 && !trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+}
+
+public struct Expense: Codable, Identifiable, Sendable, Equatable {
+    public let id: UUID
+    public let date: Date
+    public let project: String
+    public let title: String
+    public let amount: Decimal
+    public init(_ title: String, project: String, date: Date, amount: Decimal) {
+        id = UUID()
+        self.title = title
+        self.project = project
+        self.date = date
+        self.amount = amount
+    }
+}
+
+public enum BillingError: Error { case locked, invalid, stale }
+
+public struct BusinessBook: Codable, Sendable, Equatable {
+    public var plans = [WorkPlan]()
+    public var expenses = [Expense]()
+    public private(set) var invoices = [Invoice]()
+    public init() {}
+    public var billed: Set<String> { Set(invoices.flatMap { $0.lines.flatMap(\.entries) }) }
+    var valid: Bool {
+        let ids = invoices.flatMap { $0.lines.flatMap(\.entries) }
+        return Set(plans.map(\.id)).count == plans.count && plans.allSatisfy(\.valid)
+            && Set(expenses.map(\.id)).count == expenses.count
+            && expenses.allSatisfy {
+                $0.title.isWorkLabel && !$0.project.isEmpty && $0.amount > 0 && $0.amount <= 1_000_000_000_000
+            }
+            && Set(invoices.map(\.id)).count == invoices.count && invoices.allSatisfy(\.valid)
+            && Set(ids).count == ids.count
+    }
+
+    public mutating func finish(_ id: String, calendar: Calendar = .current) throws {
+        guard
+            let index = plans.firstIndex(where: { $0.id == id && !$0.done && $0.steps.count == $0.checked.count })
+        else { throw WorkError.stale }
+        let plan = plans[index]
+        plans[index].done = true
+        let unit: Calendar.Component
+        switch plan.recurrence {
+        case .never: return
+        case .daily: unit = .day
+        case .weekly: unit = .weekOfYear
+        case .monthly: unit = .month
+        }
+        guard let due = calendar.date(byAdding: unit, value: 1, to: plan.due) else { throw WorkError.invalid }
+        var next = WorkPlan(plan.title, project: plan.project, due: due, minutes: plan.minutes)
+        next.steps = plan.steps
+        next.priority = plan.priority
+        next.recurrence = plan.recurrence
+        plans.append(next)
+    }
+
+    public mutating func markPaid(_ id: UUID) {
+        if let i = invoices.firstIndex(where: { $0.id == id }) { invoices[i].paid = true }
+    }
+    public mutating func voidInvoice(_ id: UUID) { invoices.removeAll { $0.id == id } }
+    public mutating func issue(_ invoice: Invoice) throws {
+        guard invoice.valid, billed.isDisjoint(with: invoice.lines.flatMap(\.entries)) else {
+            throw BillingError.invalid
+        }
+        invoices.append(invoice)
+    }
+}
+
+extension Store {
+    public func business() throws -> BusinessBook {
+        guard mode == .professional else { throw ModeError.wrongHistory }
+        return try get("business", BusinessBook())
+    }
+    static func checkUnbilled(_ db: Database, _ id: String) throws {
+        guard try !value(db, "business", BusinessBook()).billed.contains(id) else { throw BillingError.locked }
+    }
+    public func saveBusiness(_ book: BusinessBook, replacing old: BusinessBook) throws {
+        guard mode == .professional else { throw ModeError.wrongHistory }
+        guard book.valid else { throw BillingError.invalid }
+        try db.write { db in
+            guard try Self.value(db, "business", BusinessBook()) == old else { throw BillingError.stale }
+            for invoice in book.invoices where !old.invoices.contains(where: { $0.id == invoice.id }) {
+                let projects: [Project] = try Self.value(db, "projects", [])
+                let entries = try WorkEntry.fetchAll(db, keys: invoice.lines.flatMap(\.entries))
+                let current = try Invoice(entries: entries, projects: projects, currency: invoice.currency)
+                guard current.lines == invoice.lines, current.client == invoice.client,
+                    current.workspace == invoice.workspace
+                else { throw BillingError.stale }
+            }
+            try Self.put(db, "business", JSONEncoder().encode(book))
+        }
+    }
+    public func plannedSeconds(excluding running: String?) throws -> [String: Double] {
+        guard mode == .professional else { throw ModeError.wrongHistory }
+        return try db.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT planID, SUM(ROUND((julianday(end)-julianday(start))*86400000))/1000.0 AS duration
+                    FROM workEntries WHERE planID IS NOT NULL AND id IS NOT ? GROUP BY planID
+                    """, arguments: [running])
+            return Dictionary(uniqueKeysWithValues: rows.map { ($0["planID"], $0["duration"]) })
+        }
+    }
+}

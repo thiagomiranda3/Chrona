@@ -67,7 +67,8 @@ struct ProjectView: View {
                         clients
                         ? (row.count == 1
                             ? l("1 project", "1 projeto") : "\(row.count) " + l("projects", "projetos"))
-                        : project?.client ?? ""
+                        : [project?.workspace, project?.client].compactMap { $0 }.filter { !$0.isEmpty }.joined(
+                            separator: " · ")
                     HStack(spacing: 15) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(row.id.isEmpty ? l("No client", "Sem cliente") : row.id).fontWeight(.semibold)
@@ -113,6 +114,12 @@ private struct ProjectForm: View {
     @State private var name = ""
     @State private var client = ""
     @State private var rate = ""
+    @State private var workspace = ""
+    @State private var budget = ""
+    var budgetValue: Double? {
+        budget.isEmpty ? 0 : try? Double(budget, format: .number.locale(uiLocale), lenient: false)
+    }
+    var validBudget: Bool { budgetValue?.isFinite == true && (budgetValue ?? 0) >= 0 }
     @State private var failure = ""
     var id: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     var amount: Double? { rate.isEmpty ? 0 : try? Double(rate, format: .number.locale(uiLocale), lenient: false) }
@@ -138,12 +145,22 @@ private struct ProjectForm: View {
                     )
                     TextField("0", text: $rate)
                 }
+                if model.professional {
+                    GridRow {
+                        Text(l("Workspace", "Espaço de trabalho"))
+                        TextField(l("Default", "Padrão"), text: $workspace)
+                    }
+                    GridRow {
+                        Text(l("Billing budget", "Orçamento"))
+                        TextField(l("Optional", "Opcional"), text: $budget)
+                    }
+                }
             }.textFieldStyle(.roundedBorder)
             if duplicate {
                 Text(l("This project already exists.", "Este projeto já existe.")).foregroundStyle(Color.rose)
             }
-            if amount?.isFinite != true || (amount ?? 0) < 0 {
-                Text(l("Use a positive rate or zero.", "Use um valor positivo ou zero.")).foregroundStyle(
+            if !validBudget || amount?.isFinite != true || (amount ?? 0) < 0 {
+                Text(l("Use positive values or zero.", "Use valores positivos ou zero.")).foregroundStyle(
                     Color.rose)
             }
             if !failure.isEmpty { Text(failure).foregroundStyle(Color.rose) }
@@ -151,13 +168,18 @@ private struct ProjectForm: View {
                 Spacer()
                 Button(l("Cancel", "Cancelar")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(l("Save", "Salvar")) {
-                    guard let amount, amount.isFinite, amount >= 0, model.enabled, !model.changingHistory else {
+                    guard let amount, amount.isFinite, amount >= 0, validBudget, model.enabled, model.unlocked,
+                        !model.changingHistory
+                    else {
                         return
                     }
                     let next =
                         model.projects.filter { $0.id != id } + [
                             Project(
-                                id, client: client.trimmingCharacters(in: .whitespacesAndNewlines), rate: amount)
+                                id, client: client.trimmingCharacters(in: .whitespacesAndNewlines), rate: amount,
+                                workspace: workspace.isEmpty
+                                    ? nil : workspace.trimmingCharacters(in: .whitespacesAndNewlines),
+                                budget: budgetValue == 0 ? nil : budgetValue)
                         ]
                     do {
                         try model.store.set("projects", next)
@@ -166,12 +188,14 @@ private struct ProjectForm: View {
                         dismiss()
                     } catch { failure = error.localizedDescription }
                 }.keyboardShortcut(.defaultAction).disabled(
-                    id.isEmpty || duplicate || amount?.isFinite != true || (amount ?? 0) < 0
+                    !validBudget || id.isEmpty || duplicate || amount?.isFinite != true || (amount ?? 0) < 0
                         || model.changingHistory)
             }
         }.padding(25).frame(width: 430).onAppear {
             name = original.id
             client = original.client
+            workspace = original.workspace ?? ""
+            budget = original.budget?.formatted(.number.locale(uiLocale).grouping(.never)) ?? ""
             rate =
                 original.rate == 0
                 ? ""

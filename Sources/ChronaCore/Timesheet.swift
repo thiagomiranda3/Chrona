@@ -1,0 +1,224 @@
+import Foundation
+
+public struct Invoice: Codable, Sendable, Equatable, Identifiable {
+    public struct Line: Codable, Sendable, Equatable {
+        public let project: String
+        public let entries: [String]
+        public let milliseconds: Int64
+        public let rate: Decimal
+        public var seconds: Double { Double(milliseconds) / 1000 }
+        public var amount: Decimal { Timesheet.value(seconds: seconds, rate: rate) }
+    }
+    public let id: UUID
+    public let date: Date
+    public let client: String
+    public let currency: String
+    public let workspace: String
+    public let lines: [Line]
+    public internal(set) var paid = false
+    public var total: Decimal { lines.reduce(0) { $0 + $1.amount } }
+    var valid: Bool {
+        !lines.isEmpty && Set(lines.map(\.project)).count == lines.count && !client.isEmpty && currency.count == 3
+            && lines.allSatisfy {
+                !$0.project.isEmpty && !$0.entries.isEmpty && $0.rate > 0 && $0.rate <= 1_000_000_000
+                    && (1...253_402_300_799_999).contains($0.milliseconds)
+            } && total > 0
+    }
+    public init(entries: [WorkEntry], projects: [Project], currency: String) throws {
+        let groups = Dictionary(grouping: entries, by: \.project)
+        guard let first = projects.first(where: { groups[$0.id] != nil }),
+            entries.allSatisfy({ $0.billable == true && $0.seconds > 0 })
+        else { throw BillingError.invalid }
+        id = UUID()
+        date = Date()
+        client = first.client
+        workspace = first.workspace ?? ""
+        self.currency = currency
+        lines = try groups.keys.sorted().map { key in
+            guard let project = projects.first(where: { $0.id == key }), project.client == first.client,
+                project.workspace ?? "" == first.workspace ?? "", let rows = groups[key],
+                project.rate > 0, project.rate <= 1_000_000_000
+            else { throw BillingError.invalid }
+            return Line(
+                project: key, entries: rows.map(\.id).sorted(),
+                milliseconds: rows.reduce(0) { $0 + Int64(($1.seconds * 1000).rounded()) },
+                rate: Decimal(project.rate))
+        }
+        guard valid else { throw BillingError.invalid }
+    }
+}
+
+public struct Timesheet: Sendable {
+    public struct Day: Identifiable, Sendable {
+        public let id: Date
+        public var seconds = 0.0
+        public var billable = 0.0
+    }
+    public struct Balance: Sendable, Identifiable {
+        public let id: String
+        public let client: String
+        public let budget: Double?
+        public let rate: Double
+        public var seconds = 0.0
+        public var billable = 0.0
+        public var cost: Decimal = 0
+        public var value: Decimal { Timesheet.value(seconds: billable, rate: Decimal(rate)) }
+        public var margin: Decimal { value - cost }
+    }
+    public let days: [Day]
+    public let balances: [Balance]
+    public let rows: [WorkEntry]
+    public let expenses: [Expense]
+    public let pending: [WorkEntry]
+    public let partial: Bool
+    public var seconds: Double { days.reduce(0) { $0 + $1.seconds } }
+    public var billable: Double { days.reduce(0) { $0 + $1.billable } }
+    public var value: Decimal { balances.reduce(0) { $0 + $1.value } }
+    public var cost: Decimal { balances.reduce(0) { $0 + $1.cost } }
+
+    static func value(seconds: Double, rate: Decimal) -> Decimal {
+        var amount = Decimal((seconds * 1000).rounded()) * rate / 3_600_000
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &amount, 2, .plain)
+        return rounded
+    }
+
+    public init(
+        entries: [WorkEntry], projects: [Project], book: BusinessBook, range: DateInterval?,
+        workspace: String? = nil, client: String? = nil, project: String? = nil, calendar: Calendar = .current
+    ) {
+        var totals = [String: Balance]()
+        let known = Dictionary(projects.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        func includes(_ id: String) -> Bool {
+            (project == nil || project == id) && (client == nil || client == (known[id]?.client ?? ""))
+                && (workspace == nil || workspace == (known[id]?.workspace ?? ""))
+        }
+        func balance(_ id: String) -> Balance {
+            Balance(id: id, client: known[id]?.client ?? "", budget: known[id]?.budget, rate: known[id]?.rate ?? 0)
+        }
+        var grouped = [Date: Day]()
+        var clipped = [WorkEntry]()
+        var ready = [WorkEntry]()
+        var crossing = false
+        let billed = book.billed
+        for entry in entries where includes(entry.project) {
+            guard let row = entry.clipped(to: range) else { continue }
+            clipped.append(row)
+            totals[row.project, default: balance(row.project)].seconds += row.seconds
+            if row.billable == true {
+                totals[row.project, default: balance(row.project)].billable += row.seconds
+                if !billed.contains(row.id) {
+                    if entry == row { ready.append(entry) } else { crossing = true }
+                }
+            }
+            var cursor = row.start
+            while cursor < row.end, let day = calendar.dateInterval(of: .day, for: cursor), day.end > cursor {
+                let stop = min(day.end, row.end)
+                let length = stop.timeIntervalSince(cursor)
+                grouped[day.start, default: Day(id: day.start)].seconds += length
+                if row.billable == true { grouped[day.start]?.billable += length }
+                cursor = stop
+            }
+        }
+        expenses = book.expenses.filter { expense in
+            includes(expense.project) && (range.map { expense.date >= $0.start && expense.date < $0.end } ?? true)
+        }
+        for expense in expenses {
+            totals[expense.project, default: balance(expense.project)].cost += expense.amount
+        }
+        rows = clipped
+        pending = ready
+        partial = crossing
+        balances = totals.values.sorted { $0.id < $1.id }
+        days = grouped.values.sorted { $0.id < $1.id }
+    }
+
+    public func csv(includeTitles: Bool) -> String {
+        func cell(_ text: String) -> String {
+            let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let prefix = clean.first.map { "=+-@".contains($0) } == true ? "'" : ""
+            return "\"" + prefix + text.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions.insert(.withFractionalSeconds)
+        var lines = ["project,task,start_utc,end_utc,seconds,billable,timed"]
+        for row in rows {
+            lines.append(
+                [
+                    cell(row.project), cell(includeTitles ? row.title : ""), formatter.string(from: row.start),
+                    formatter.string(from: row.end), String((row.seconds * 1000).rounded() / 1000),
+                    String(row.billable == true), String(row.timed),
+                ].joined(separator: ","))
+        }
+        return lines.joined(separator: "\r\n") + "\r\n"
+    }
+}
+
+/// Subtract already logged work and future time before the user chooses a Calendar suggestion.
+public func availableWork(event: DateInterval, day: DateInterval, entries: [WorkEntry], until: Date)
+    -> [DateInterval]
+{
+    var cursor = max(day.start, event.start)
+    let stop = min(day.end, event.end, until)
+    var gaps = [DateInterval]()
+    for row in entries.sorted(by: { $0.start < $1.start }) where row.end > cursor && row.start < stop {
+        if row.start > cursor { gaps.append(DateInterval(start: cursor, end: row.start)) }
+        cursor = max(cursor, row.end)
+    }
+    if stop > cursor { gaps.append(DateInterval(start: cursor, end: stop)) }
+    return gaps
+}
+
+/// Deliberately small interchange format. Files express a reviewer's decision, without identity verification.
+public struct SheetReview: Codable, Equatable, Sendable {
+    public enum Decision: String, Codable, Sendable { case pending, approved, changes }
+    public struct Day: Equatable, Codable, Sendable {
+        public let date: String
+        public let milliseconds: Int64
+        public let billable: Int64
+    }
+    public let version: Int
+    public let title: String
+    public let days: [Day]
+    public var decision: Decision
+    public init(_ sheet: Timesheet, title: String, zone: TimeZone = .current) throws {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = zone
+        formatter.dateFormat = "yyyy-MM-dd"
+        version = 1
+        decision = .pending
+        self.title = title
+        days = sheet.days.map {
+            Day(
+                date: formatter.string(from: $0.id), milliseconds: Int64(($0.seconds * 1000).rounded()),
+                billable: Int64(($0.billable * 1000).rounded()))
+        }
+        try validate()
+    }
+    public static func read(_ data: Data) throws -> SheetReview {
+        guard data.count <= 1_000_000 else { throw BillingError.invalid }
+        let review = try JSONDecoder().decode(Self.self, from: data)
+        try review.validate()
+        return review
+    }
+    private func validate() throws {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd"
+        guard version == 1, title.isWorkLabel,
+            !title.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains),
+            (1...3660).contains(days.count), zip(days, days.dropFirst()).allSatisfy({ $0.date < $1.date }),
+            days.allSatisfy({ day in
+                day.date.count == 10
+                    && formatter.date(from: day.date).map { formatter.string(from: $0) == day.date } == true
+                    && (1...172_800_000).contains(day.milliseconds)
+                    && (0...day.milliseconds).contains(day.billable)
+            })
+        else { throw BillingError.invalid }
+    }
+    public func matches(_ other: SheetReview) -> Bool { days == other.days && title == other.title }
+}

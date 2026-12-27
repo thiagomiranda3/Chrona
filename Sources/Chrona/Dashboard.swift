@@ -3,7 +3,7 @@ import ChronaCore
 import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
-    case daily, tasks
+    case daily, tasks, timesheet, planning, ask
     case intelligence
     case memories
     case atlas
@@ -16,6 +16,9 @@ enum Page: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .daily: l("Daily review", "Revisão diária")
+        case .planning: l("Planner", "Planejamento")
+        case .timesheet: l("Timesheet", "Folha de horas")
+        case .ask: l("Ask Chrona", "Pergunte ao Chrona")
         case .tasks: l("Tasks", "Tarefas")
         case .intelligence: l("Intelligence", "Inteligência")
         case .memories: l("Memories", "Memórias")
@@ -42,6 +45,9 @@ enum Page: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .daily: "calendar.badge.checkmark"
+        case .planning: "list.bullet.clipboard"
+        case .timesheet: "tablecells"
+        case .ask: "text.bubble"
         case .tasks: "checklist"
         case .intelligence: "brain"
         case .memories: "clock.arrow.circlepath"
@@ -230,7 +236,7 @@ struct Dashboard: View {
             .sheet(item: $editingSession) { SessionEditor(model: model, session: $0) }
             .task(
                 id:
-                    "\(model.revision)\(range.debugDescription)\(String(describing: filter))\(period.rawValue)\(model.unlocked)\(language)"
+                    "\(model.revision)\(range.debugDescription)\(String(describing: filter))\(period.rawValue)\(model.unlocked)\(language)\(needsAppReport)"
             ) {
                 await load()
             }
@@ -279,7 +285,8 @@ struct Dashboard: View {
                     period = .day
                     filter = nil
                 }
-                if page == .tasks { filter = nil }
+                if page == .tasks || page == .timesheet { filter = nil }
+                if page == .timesheet && period != .month { period = .week }
                 if page == .journey {
                     period = .all
                     filter = nil
@@ -299,7 +306,8 @@ struct Dashboard: View {
             }
     }
     var isDated: Bool {
-        page != .lab && page != .memories && page != .settings && page != .goals && page != .discover
+        page != .planning && page != .ask && page != .lab && page != .memories && page != .settings
+            && page != .goals && page != .discover
     }
     var dateTitle: String {
         let cal = Calendar.current
@@ -457,8 +465,17 @@ struct Dashboard: View {
         let base = period == .seven || period == .thirty ? anchor : (range?.start ?? anchor)
         anchor = min(Date(), cal.date(byAdding: period.unit, value: n * multiplier, to: base) ?? anchor)
     }
+    private var needsAppReport: Bool { page != .planning && page != .timesheet && page != .ask }
     func load() async {
         guard model.unlocked else { return }
+        guard needsAppReport else {
+            loading = false
+            loadedRange = nil
+            data = Report(Archive(apps: [], sessions: []))
+            bins = []
+            if model.preview { model.signalPreview("dashboard") }
+            return
+        }
         loading = true
         let db = model.store
         let current = range
@@ -518,6 +535,11 @@ struct Dashboard: View {
                     },
                     showTimeline: { page = .timeline })
             }
+        case .planning:
+            if model.professional { PlanningView(model: model) { page = .tasks } }
+        case .timesheet:
+            if model.professional { TimesheetView(model: model, range: range, dateTitle: dateTitle) }
+        case .ask: AskView(model: model)
         case .tasks:
             if model.professional {
                 TasksView(model: model, report: data, range: range, revision: loadedRevision)

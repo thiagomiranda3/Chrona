@@ -14,6 +14,7 @@ extension CategoryReview {
 extension CategorySuggestion.Source {
     fileprivate var title: String {
         switch self {
+        case .learned: l("Your past choices", "Suas escolhas anteriores")
         case .manual: l("Manual choice", "Escolha manual")
         case .capabilities: l("Supported formats", "Formatos aceitos")
         case .fallback: l("Other apps", "Outros apps")
@@ -148,14 +149,18 @@ struct CategoryReviewView: View {
 
     private func lookup() async {
         let apps = review.candidates
+        let known = Array(model.apps.values)
         let preview = model.preview
         let work = Task.detached(priority: .userInitiated) {
             var matches = [String: CategorySuggestion]()
+            let learned = CategorySuggestion.learnedSuggestions(for: apps, from: known)
             for app in apps {
                 if Task.isCancelled { break }
-                matches[app.id] = CategorySuggestion.lookup(
-                    app.id, app.name,
-                    url: preview ? nil : NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.id))
+                matches[app.id] =
+                    CategorySuggestion.lookup(
+                        app.id, app.name,
+                        url: preview ? nil : NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.id))
+                    ?? learned[app.id]
             }
             return matches
         }

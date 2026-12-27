@@ -81,6 +81,14 @@ public final class Store: Sendable {
                         CREATE INDEX workEnd ON workEntries(end);
                         """)
             }
+            migrator.registerMigration("work-planning") { db in
+                try db.execute(
+                    sql: """
+                        ALTER TABLE workEntries ADD COLUMN billable BOOLEAN;
+                        ALTER TABLE workEntries ADD COLUMN planID TEXT;
+                        CREATE INDEX workPlan ON workEntries(planID);
+                        """)
+            }
         }
         try migrator.migrate(db)
     }
@@ -97,10 +105,10 @@ public final class Store: Sendable {
         let data = try JSONEncoder().encode(value)
         try db.write { try Self.put($0, key, data) }
     }
-    private static func put(_ db: Database, _ key: String, _ data: Data) throws {
+    static func put(_ db: Database, _ key: String, _ data: Data) throws {
         try db.execute(sql: "INSERT OR REPLACE INTO settings VALUES (?,?)", arguments: [key, data])
     }
-    private static func value<T: Decodable>(_ db: Database, _ key: String, _ fallback: T) throws -> T {
+    static func value<T: Decodable>(_ db: Database, _ key: String, _ fallback: T) throws -> T {
         guard let data = try Data.fetchOne(db, sql: "SELECT value FROM settings WHERE key=?", arguments: [key])
         else { return fallback }
         return try JSONDecoder().decode(T.self, from: data)
@@ -144,9 +152,11 @@ public final class Store: Sendable {
     public func history(_ interval: DateInterval? = nil, mcp: Bool = false) throws -> Archive {
         try db.read { db in
             if mcp, try !Self.value(db, "mcp", false) { throw HistoryError.disabled }
+            let projects: [Project] = try Self.value(db, "projects", [])
             return Archive(
                 apps: try AppInfo.fetchAll(db), sessions: try Self.rows(db, interval),
-                projects: try Self.value(db, "projects", []), goals: try Self.value(db, "goals", []),
+                projects: mcp ? projects.map { Project($0.id, client: $0.client, rate: $0.rate) } : projects,
+                goals: try Self.value(db, "goals", []),
                 workdays: try Self.value(db, "workdays", Set([2, 3, 4, 5, 6])),
                 focusMinutes: try Self.value(db, "focus", 25), mode: self.mode,
                 licenses: interval == nil && !mcp && self.mode == .personal
@@ -155,7 +165,9 @@ public final class Store: Sendable {
                     ? try Self.value(db, "experiments", []) : nil,
                 workEntries: try interval == nil && !mcp && self.mode == .professional
                     && (try db.tableExists("workEntries"))
-                    ? WorkEntry.order(Column("start")).fetchAll(db) : nil)
+                    ? WorkEntry.order(Column("start")).fetchAll(db) : nil,
+                business: interval == nil && !mcp && self.mode == .professional
+                    ? try Self.value(db, "business", BusinessBook()) : nil)
         }
     }
     /// Sum clipped intervals in SQLite, reading one result per app instead of decoding every session.
@@ -196,7 +208,8 @@ public final class Store: Sendable {
         let ids = Set(archive.apps.map(\.id))
         let latest = Date.now.addingTimeInterval(1)
         let entries = (archive.workEntries ?? []).sorted { $0.start < $1.start }
-        guard mode == .professional || archive.workEntries == nil,
+        guard mode == .professional || (archive.workEntries == nil && archive.business == nil),
+            archive.business?.valid != false,
             Set(entries.map(\.id)).count == entries.count, entries.allSatisfy({ $0.valid(at: latest) }),
             zip(entries, entries.dropFirst()).allSatisfy({ $0.end <= $1.start }),
             ids.count == archive.apps.count, !ids.contains(""),
@@ -208,7 +221,10 @@ public final class Store: Sendable {
             }),
             zip(sorted, sorted.dropFirst()).allSatisfy({ $0.end <= $1.start }),
             Set(archive.projects.map(\.id)).count == archive.projects.count,
-            archive.projects.allSatisfy({ !$0.id.isEmpty && $0.rate.isFinite && $0.rate >= 0 }),
+            archive.projects.allSatisfy({
+                !$0.id.isEmpty && $0.rate.isFinite && $0.rate >= 0 && ($0.budget ?? 0).isFinite
+                    && ($0.budget ?? 0) >= 0
+            }),
             Set(archive.goals.map(\.id)).count == archive.goals.count,
             archive.goals.allSatisfy({
                 (1...44640).contains($0.minutes) && ["day", "week", "month"].contains($0.period)
@@ -232,6 +248,7 @@ public final class Store: Sendable {
             if self.mode == .professional {
                 try db.execute(sql: "DELETE FROM workEntries")
                 for row in entries { try row.insert(db) }
+                if let book = archive.business { try Self.put(db, "business", JSONEncoder().encode(book)) }
             }
             for app in archive.apps { try app.insert(db) }
             for row in sorted { try row.insert(db) }
@@ -329,7 +346,9 @@ extension Store {
                 try db.execute(
                     sql:
                         "UPDATE apps SET category = ?, automaticCategory = ? WHERE id = ? AND category = ? AND automaticCategory IS ?",
-                    arguments: [suggestion.category, suggestion.source != .manual, id, old.category, old.automaticCategory])
+                    arguments: [
+                        suggestion.category, suggestion.source != .manual, id, old.category, old.automaticCategory,
+                    ])
                 guard db.changesCount == 1 else { throw HistoryError.invalid }
             }
         }

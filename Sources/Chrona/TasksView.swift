@@ -3,6 +3,10 @@ import SwiftUI
 
 func workMessage(_ error: Error) -> String {
     switch error {
+    case BillingError.locked:
+        l("Void the invoice before editing billed time.", "Cancele a fatura antes de editar horas faturadas.")
+    case BillingError.invalid: l("Check the fields and amounts.", "Confira os campos e valores.")
+    case BillingError.stale: l("Records changed. Reopen this page.", "Os dados mudaram. Reabra a página.")
     case WorkError.overlap:
         l("Another task already occupies this time.", "Já existe uma tarefa neste horário.")
     case WorkError.invalid:
@@ -19,6 +23,8 @@ struct TasksView: View {
     let range: DateInterval?
     let revision: Int
     @State private var title = ""
+    @State private var billable = false
+    @State private var plans = [WorkPlan]()
     @State private var project = ""
     @State private var editing: WorkEntry?
     @State private var entries = [WorkEntry]()
@@ -33,6 +39,7 @@ struct TasksView: View {
                         Image(systemName: "timer").font(.title2).foregroundStyle(Color.lilac)
                         VStack(alignment: .leading) {
                             Text(active.title).font(.headline).lineLimit(2)
+                            if active.billable == true { Text(l("Billable", "Faturável")).font(.callout) }
                             if !active.project.isEmpty { Text(active.project).foregroundStyle(Color.quiet) }
                         }
                         Spacer()
@@ -49,9 +56,9 @@ struct TasksView: View {
                     HStack {
                         TextField(l("What are you working on?", "Em que está trabalhando?"), text: $title)
                             .textFieldStyle(.roundedBorder)
-                        projectPicker(model, selection: $project)
+                        projectPicker(model, selection: $project).labelsHidden()
                         Button {
-                            model.beginWork(title, project: project)
+                            model.beginWork(title, project: project, billable: billable)
                             if model.workTimer != nil { title = "" }
                         } label: {
                             Label(l("Start", "Iniciar"), systemImage: "play.fill")
@@ -61,6 +68,7 @@ struct TasksView: View {
                             !model.canRegister || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                 || title.count > 200)
                     }
+                    Toggle(l("Billable", "Faturável"), isOn: $billable)
                     if !model.canRegister {
                         hint(
                             l(
@@ -81,6 +89,7 @@ struct TasksView: View {
                     stat(l("Combined time", "Tempo combinado"), summary.combined.elapsed, "clock")
                 }
             }
+            CalendarMatching(model: model, project: project, editing: $editing)
             HStack {
                 Text(l("Time entries", "Lançamentos")).sectionTitle()
                 Spacer()
@@ -88,7 +97,8 @@ struct TasksView: View {
                     let now = min(model.workTimer?.start ?? Date(), Date())
                     let end = min(now, range?.end ?? now)
                     editing = WorkEntry(
-                        title: title, project: project, start: end.addingTimeInterval(-1800), end: end)
+                        title: title, project: project, start: end.addingTimeInterval(-1800), end: end,
+                        billable: billable)
                 } label: {
                     Label(l("Add time", "Adicionar tempo"), systemImage: "plus")
                 }
@@ -117,6 +127,9 @@ struct TasksView: View {
                                 .font(.callout).foregroundStyle(Color.quiet)
                         }
                         Spacer()
+                        if entry.billable == true {
+                            Image(systemName: "banknote").accessibilityLabel(l("Billable", "Faturável"))
+                        }
                         Text(entry.project).lineLimit(1).foregroundStyle(Color.quiet)
                         Text((entry.clipped(to: range)?.seconds ?? 0).elapsed).monospacedDigit()
                         Image(systemName: "chevron.right").foregroundStyle(Color.quiet)
@@ -134,30 +147,37 @@ struct TasksView: View {
             do {
                 let result = try await Task.detached {
                     let rows = try db.workEntries(in: range).filter { $0.id != running }
-                    return (Array(rows.reversed()), WorkSummary(entries: rows, report: report, range: range))
+                    return (
+                        Array(rows.reversed()), WorkSummary(entries: rows, report: report, range: range),
+                        try db.business().plans
+                    )
                 }.value
                 guard !Task.isCancelled else { return }
                 entries = result.0
                 summary = result.1
+                plans = result.2
                 limit = 40
             } catch { model.errorMessage = error.localizedDescription }
         }
         .sheet(item: $editing) { row in
-            WorkForm(model: model, original: entries.first { $0.id == row.id }, row: row)
+            WorkForm(
+                model: model, original: entries.contains(where: { $0.id == row.id }) ? row : nil, plans: plans,
+                row: row)
         }
     }
 }
 
-@MainActor private func projectPicker(_ model: Monitor, selection: Binding<String>) -> some View {
+@MainActor func projectPicker(_ model: Monitor, selection: Binding<String>) -> some View {
     Picker(l("Project", "Projeto"), selection: selection) {
         Text(l("No project", "Sem projeto")).tag("")
         ForEach(model.projects) { Text($0.id).tag($0.id) }
-    }.labelsHidden().frame(maxWidth: 170)
+    }.frame(maxWidth: 200)
 }
 
 private struct WorkForm: View {
     @ObservedObject var model: Monitor
     let original: WorkEntry?
+    let plans: [WorkPlan]
     @State var row: WorkEntry
     @State private var deleting = false
     @State private var error = ""
@@ -170,7 +190,7 @@ private struct WorkForm: View {
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
                 GridRow {
                     Text(l("Project", "Projeto"))
-                    projectPicker(model, selection: $row.project)
+                    projectPicker(model, selection: $row.project).labelsHidden().disabled(row.planID != nil)
                 }
                 GridRow {
                     Text(l("Start", "Início"))
@@ -185,6 +205,23 @@ private struct WorkForm: View {
                     Text(max(0, row.seconds).elapsed).monospacedDigit()
                 }
             }
+            Picker(l("Plan", "Plano"), selection: $row.planID) {
+                Text(l("None", "Nenhum")).tag(String?.none)
+                ForEach(plans.filter { !$0.done || $0.id == row.planID }) { plan in
+                    Text(plan.title + " · " + plan.project).tag(Optional(plan.id))
+                }
+                if let id = row.planID, !plans.contains(where: { $0.id == id }) {
+                    Text(l("Deleted plan", "Plano apagado")).tag(Optional(id))
+                }
+            }.onChange(of: row.planID) {
+                if let plan = plans.first(where: { $0.id == row.planID }) {
+                    row.project = plan.project
+                    if row.title.isEmpty { row.title = plan.title }
+                }
+            }
+            Toggle(
+                l("Billable", "Faturável"),
+                isOn: Binding(get: { row.billable == true }, set: { row.billable = $0 }))
             if !error.isEmpty { Text(error).foregroundStyle(Color.rose) }
             HStack {
                 if let original {

@@ -216,3 +216,84 @@ struct ChronaShortcuts: AppShortcutsProvider {
         guard status == noErr else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
     }
 }
+
+struct CalendarMatching: View {
+    @ObservedObject var model: Monitor
+    let project: String
+    @Binding var editing: WorkEntry?
+    @State private var day = Date()
+    @State private var options = [WorkEntry]()
+    @State private var note = ""
+    @State private var expanded = false
+    @State private var busy = false
+    var body: some View {
+        DisclosureGroup(l("Compare with Calendar", "Conferir com o Calendário"), isExpanded: $expanded) {
+            VStack(alignment: .leading, spacing: 10) {
+                hint(
+                    l(
+                        "Read this day once to find unlogged time. Review each entry before saving. Calendar stays unchanged.",
+                        "Leia este dia para encontrar horários livres de lançamentos. Revise cada item antes de salvar. O Calendário permanece intacto."
+                    ))
+                HStack {
+                    DatePicker(l("Date", "Data"), selection: $day, in: ...Date.now, displayedComponents: .date)
+                        .disabled(busy)
+                    Button(l("Read events", "Ler eventos")) { Task { await read() } }.disabled(
+                        busy || model.preview)
+                }
+                if !note.isEmpty { Text(note) }
+                ForEach(options) { entry in
+                    HStack {
+                        Text(entry.title).lineLimit(1)
+                        Spacer()
+                        Text(entry.start, style: .time)
+                        Text("–")
+                        Text(entry.end, style: .time)
+                        Button(l("Review", "Revisar")) {
+                            var draft = entry
+                            draft.project = project
+                            editing = draft
+                        }.accessibilityHint(entry.title)
+                    }
+                }
+            }.padding(.top, 10)
+        }.padding(14).surface()
+            .onChange(of: day) { clear() }
+            .onChange(of: expanded) { clear() }
+            .onChange(of: model.revision) { clear() }
+    }
+    private func clear() {
+        options = []
+        note = ""
+    }
+    private func read() async {
+        busy = true
+        defer { busy = false }
+        clear()
+        let store = EKEventStore()
+        do {
+            guard try await store.requestFullAccessToEvents() else {
+                note = l("Calendar access denied", "Acesso negado")
+                return
+            }
+            guard model.enabled, model.unlocked, expanded,
+                let range = Calendar.current.dateInterval(of: .day, for: day)
+            else { return }
+            let rows = try model.store.workEntries(in: range)
+            let events = store.events(
+                matching: store.predicateForEvents(withStart: range.start, end: range.end, calendars: nil))
+            for event in events
+            where !event.isAllDay && event.status != .canceled && event.endDate > event.startDate {
+                let gaps = availableWork(
+                    event: DateInterval(start: event.startDate, end: event.endDate), day: range,
+                    entries: rows, until: model.workTimer?.start ?? .now)
+                for gap in gaps {
+                    options.append(
+                        WorkEntry(
+                            title: String((event.title ?? "").prefix(200)), project: project, start: gap.start,
+                            end: gap.end))
+                }
+            }
+            if options.isEmpty { note = l("No unlogged events", "Nenhum evento pendente") }
+        } catch { note = error.localizedDescription }
+    }
+}

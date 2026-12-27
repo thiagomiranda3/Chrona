@@ -246,14 +246,14 @@ extension ModeChoice {
             distributed.addObserver(forName: Notification.Name(ownID + ".domain"), object: nil, queue: .main) {
                 [weak self] event in
                 guard let packet = event.object as? String else { return }
-                MainActor.assumeIsolated { self?.all.forEach { $0.receiveDomain(packet) } }
+                MainActor.assumeIsolated { for monitor in self?.all ?? [] { monitor.receiveDomain(packet) } }
             })
         func pair(_ center: NotificationCenter, _ off: Notification.Name, _ on: Notification.Name, _ key: String) {
             listen(center, off) { [weak self] in
                 guard let self else { return }
                 gate.suspend(key)
                 choiceWindow?.close()
-                all.forEach { $0.hideHistory() }
+                for monitor in all { monitor.hideHistory() }
                 sample()
             }
             listen(center, on) { [weak self] in
@@ -271,13 +271,13 @@ extension ModeChoice {
             distributed, Notification.Name("com.apple.screenIsLocked"),
             Notification.Name("com.apple.screenIsUnlocked"), "lock")
         listen(NotificationCenter.default, NSApplication.willTerminateNotification) { [weak self] in
-            self?.all.forEach { $0.stop("quit") }
+            for monitor in self?.all ?? [] { monitor.stop("quit") }
             UpdateService.shared.finishUpdate()
         }
         listen(NotificationCenter.default, .NSSystemTimeZoneDidChange) { [weak self] in self?.sample() }
         listen(NotificationCenter.default, .NSSystemClockDidChange) { [weak self] in self?.sample() }
         listen(NotificationCenter.default, .NSCalendarDayChanged) { [weak self] in
-            self?.all.forEach { $0.refreshToday() }
+            for monitor in self?.all ?? [] { monitor.refreshToday() }
             self?.sample()
         }
     }
@@ -309,7 +309,7 @@ extension ModeChoice {
             home.defaults.set(11, forKey: "idleMinutes")
             guard work.idleMinutes == 3 else { throw HistoryError.invalid }
             home.beginWork("Hidden", project: "", at: now)
-            work.beginWork("Review draft", project: "Office", at: now)
+            work.beginWork("Review draft", project: "Office", billable: true, at: now)
             work.beginWork("Duplicate", project: "", at: now)
             guard home.workTimer == nil, work.workTimer?.title == "Review draft" else {
                 throw HistoryError.invalid
@@ -340,6 +340,17 @@ extension ModeChoice {
             work.saveTimer(at: now.addingTimeInterval(170), finish: false)
             work.saveTimer(at: now.addingTimeInterval(195))
             guard try work.store.workEntries().map(\.seconds) == [40, 90] else { throw HistoryError.invalid }
+            let tasks = try work.store.workEntries()
+            guard tasks.first?.billable == true, tasks.last?.billable == false,
+                !Page.groups(professional: false).flatMap(\.pages).contains(where: {
+                    [.tasks, .planning, .timesheet].contains($0)
+                })
+            else { throw HistoryError.invalid }
+            let pdf = try workPDF(
+                "Sample", subtitle: "Synthetic", lines: Array(repeating: "Project · 30 min", count: 70))
+            guard let provider = CGDataProvider(data: pdf as CFData), let document = CGPDFDocument(provider),
+                document.numberOfPages > 1
+            else { throw HistoryError.invalid }
             // Deliver a late timer callback one second past a scheduled stop.
             let calendar = Calendar.current
             let midnight = calendar.startOfDay(for: .now)

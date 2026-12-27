@@ -188,7 +188,7 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
                 sql: """
                     DROP TABLE workEntries;
                     ALTER TABLE apps DROP COLUMN automaticCategory;
-                    DELETE FROM grdb_migrations WHERE identifier IN ('professional-work','automatic-categories');
+                    DELETE FROM grdb_migrations WHERE identifier IN ('work-planning','professional-work','automatic-categories');
                     """)
         }
     }
@@ -228,4 +228,218 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
     #expect(
         TrackingPolicy.interval(away: true, contextual: false, media: false, saving: true, remaining: 60) == 15)
     #expect(TrackingPolicy.interval(away: false, contextual: false, media: false, saving: true, remaining: 2) == 2)
+}
+
+@Test func plansRepeatPreservingWallTimeAndResetSteps() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+    let date = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 7, hour: 12)))
+    var plan = WorkPlan("Draft", project: "A", due: date, minutes: 60)
+    plan.recurrence = .daily
+    plan.steps = ["Review"]
+    plan.checked = [0]
+    var book = BusinessBook()
+    book.plans = [plan]
+    try book.finish(plan.id, calendar: calendar)
+    #expect(book.plans[0].done)
+    #expect(book.plans[1].due.timeIntervalSince(date) == 23 * 3600)
+    #expect(book.plans[1].checked.isEmpty)
+    #expect(book.plans[1].steps == plan.steps)
+    #expect(book.plans[1].id != plan.id)
+    #expect(throws: WorkError.stale) { try book.finish(plan.id) }
+}
+
+@Test func timesheetSplitsLocalDaysAndKeepsNonbillableWork() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+    let date = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 8)))
+    let before = date.addingTimeInterval(-3600)
+    let end = date.addingTimeInterval(86400)
+    let rows = [
+        WorkEntry(title: "Before", project: "A", start: before.addingTimeInterval(-60), end: before),
+        WorkEntry(title: "During", project: "A", start: before, end: end, billable: true),
+        WorkEntry(title: "After", project: "B", start: end, end: end.addingTimeInterval(3600), billable: true),
+    ]
+    let projects = [
+        Project("A", client: "C", rate: 120, workspace: "Main", budget: 500), Project("B", client: "C", rate: 180),
+    ]
+    var book = BusinessBook()
+    book.expenses = [
+        Expense("Tool", project: "A", date: date, amount: 17),
+        Expense("Other", project: "B", date: date, amount: 18),
+    ]
+    let sheet = Timesheet(
+        entries: rows, projects: projects, book: book, range: nil, workspace: "Main", client: "C",
+        calendar: calendar)
+    #expect(sheet.days.map(\.seconds) == [3660, 82800, 3600])
+    #expect(sheet.billable == 90000)
+    #expect(sheet.value == 3000)
+    #expect(sheet.cost == 17)
+    #expect(sheet.balances.first?.budget == 500)
+    #expect(sheet.balances.first?.margin == 2983)
+    #expect(sheet.pending.count == 1)
+    let part = Timesheet(entries: rows, projects: projects, book: book, range: DateInterval(start: date, end: end))
+    #expect(part.partial && part.pending.isEmpty)
+    #expect(part.billable == 86400)
+}
+
+@Test func professionalBookRoundTripAndStaleProtection() throws {
+    try stores { home, work in
+        let plan = WorkPlan("Draft", project: "A", due: .now, minutes: 30)
+        var book = BusinessBook()
+        book.plans = [plan]
+        book.expenses = [Expense("Tool", project: "A", date: stamp(0), amount: 2.25)]
+        let projects = [Project("A", client: "C", rate: 100, workspace: "Team", budget: 1000)]
+        try work.set("projects", projects)
+        let row = try work.saveWork(
+            WorkEntry(
+                title: "Draft", project: "A", start: stamp(0), end: stamp(3600), billable: true, planID: plan.id))
+        #expect(try work.plannedSeconds(excluding: nil)[plan.id] == 3600)
+        #expect(try work.plannedSeconds(excluding: row.id).isEmpty)
+        let invoice = try Invoice(entries: [row], projects: projects, currency: "BRL")
+        try book.issue(invoice)
+        #expect(throws: BillingError.invalid) { try book.issue(invoice) }
+        #expect(throws: ModeError.wrongHistory) { try home.saveBusiness(book, replacing: BusinessBook()) }
+        try work.saveBusiness(book, replacing: BusinessBook())
+        #expect(throws: BillingError.stale) { try work.saveBusiness(book, replacing: BusinessBook()) }
+        #expect(throws: BillingError.locked) { try work.deleteWork(row) }
+        #expect(throws: BillingError.locked) { try work.saveWork(row, replacing: row) }
+        try work.set("mcp", true)
+        let limited = try work.history(mcp: true)
+        #expect(limited.business == nil)
+        #expect(limited.projects.first?.workspace == nil && limited.projects.first?.budget == nil)
+        #expect(try work.history(DateInterval(start: stamp(0), end: stamp(300))).business == nil)
+        let archive = try work.history()
+        #expect(archive.business == book)
+        let decoded = try Backup.decode(
+            Backup.encode(archive, password: "example phrase for tests"), password: "example phrase for tests")
+        try work.restore(decoded)
+        #expect(try work.business() == book)
+        var bad = archive
+        bad.business?.plans[0].priority = 100
+        #expect(throws: HistoryError.invalid) { try work.restore(bad) }
+        #expect(try work.business() == book)
+        try work.set("projects", [Project("A", client: "Other", rate: 300)])
+        var paid = book
+        paid.markPaid(invoice.id)
+        try work.saveBusiness(paid, replacing: book)
+        #expect(try work.business().invoices.first?.total == 100)
+        var voided = paid
+        voided.voidInvoice(invoice.id)
+        try work.saveBusiness(voided, replacing: paid)
+        try work.deleteWork(row)
+        #expect(throws: (any Error).self) { try work.saveBusiness(book, replacing: voided) }
+        try work.restore(Archive(apps: [], sessions: [], mode: .professional))
+        #expect(try work.business() == BusinessBook())
+    }
+}
+
+@Test func calendarGapsExcludeExistingEntriesAndFuture() {
+    let day = DateInterval(start: stamp(0), end: stamp(86400))
+    let event = DateInterval(start: stamp(-120), end: stamp(600))
+    let rows = [
+        WorkEntry(title: "First", project: "", start: stamp(30), end: stamp(120)),
+        WorkEntry(title: "Second", project: "", start: stamp(200), end: stamp(240)),
+    ]
+    let gaps = availableWork(event: event, day: day, entries: rows.reversed(), until: stamp(300))
+    #expect(gaps.map(\.duration) == [30, 80, 60])
+    #expect(availableWork(event: event, day: day, entries: rows, until: stamp(-1)).isEmpty)
+}
+
+@Test func reviewContainsOnlyDailyTotalsAndCSVProtectsCells() throws {
+    let row = WorkEntry(title: "=private", project: " @project", start: stamp(0), end: stamp(3600), billable: true)
+    let sheet = Timesheet(entries: [row], projects: [], book: BusinessBook(), range: nil)
+    let review = try SheetReview(sheet, title: "Week")
+    var reply = review
+    reply.decision = .approved
+    let data = try JSONEncoder().encode(reply)
+    #expect(try SheetReview.read(data).matches(review))
+    #expect(!String(decoding: data, as: UTF8.self).contains("private"))
+    #expect(!String(decoding: data, as: UTF8.self).contains("project"))
+    #expect(try !reply.matches(SheetReview(sheet, title: "Month")))
+    #expect(throws: (any Error).self) { try SheetReview.read(Data(repeating: 0, count: 1_000_001)) }
+    #expect(sheet.csv(includeTitles: true).contains("'=private"))
+    #expect(sheet.csv(includeTitles: true).contains("' @project"))
+    #expect(!sheet.csv(includeTitles: false).contains("private"))
+}
+
+@Test func questionsUseLocalCalendarAndRejectAmbiguousApps() throws {
+    let app = AppInfo("org.test.safari", "Safari")
+    let now = stamp(50000)
+    let yesterday = try #require(HistoryQuestion("Quanto tempo no Safari ontem?", apps: [app], now: now))
+    #expect(yesterday.subject == .app(app.id))
+    #expect(yesterday.range.end == Calendar.current.startOfDay(for: now))
+    #expect(HistoryQuestion("Time in Safari yesterday", apps: [app, app]) == nil)
+    #expect(HistoryQuestion("Quais apps mais usei na semana passada?", apps: [])?.subject == .applications)
+    #expect(HistoryQuestion("Categorias mais usadas neste mês", apps: [])?.subject == .categories)
+    #expect(HistoryQuestion("Top categories this month", apps: [])?.subject == .categories)
+    #expect(HistoryQuestion("Unknown app today", apps: [app]) == nil)
+    #expect(HistoryQuestion("Total today yesterday", apps: []) == nil)
+}
+
+@Test func localCategoryCorrectionsRequireConsistentProductAndPublisher() {
+    var choice = AppInfo("org.test.stable", "Acme Canvas 3.1", category: "Drawing")
+    choice.automaticCategory = false
+    let candidate = AppInfo("org.test.preview", "Acme Canvas Beta", category: AppInfo.otherApps)
+    let unrelated = AppInfo("org.example.preview", "Acme Canvas", category: AppInfo.otherApps)
+    let matches = CategorySuggestion.learnedSuggestions(for: [candidate, unrelated], from: [choice])
+    #expect(matches[candidate.id]?.category == "Drawing")
+    #expect(matches[unrelated.id] == nil)
+    var other = choice
+    other.id = "org.test.nightly"
+    other.category = "Other"
+    #expect(CategorySuggestion.learnedSuggestions(for: [candidate], from: [choice, other]).isEmpty)
+    choice.ignored = true
+    #expect(CategorySuggestion.learnedSuggestions(for: [candidate], from: [choice]).isEmpty)
+}
+
+@Test func migrationPreservesOlderTimerAndNeverChargesByDefault() throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appending(path: "prior.sqlite")
+    let entry = WorkEntry(title: "Research", project: "Atlas", start: stamp(0), end: stamp(3600), timed: true)
+    do {
+        let old = try Store(url: url, mode: .professional)
+        try old.saveWork(entry)
+        try old.db.write { db in
+            try db.execute(
+                sql: """
+                    DROP INDEX workPlan;
+                    ALTER TABLE workEntries DROP COLUMN planID;
+                    ALTER TABLE workEntries DROP COLUMN billable;
+                    DELETE FROM grdb_migrations WHERE identifier = 'work-planning';
+                    """)
+        }
+    }
+    let upgraded = try Store(url: url, mode: .professional)
+    let rows = try upgraded.workEntries()
+    #expect(rows == [entry])
+    let sheet = Timesheet(
+        entries: rows, projects: [Project("Atlas", client: "C", rate: 100)],
+        book: try upgraded.business(), range: nil)
+    #expect(sheet.seconds == 3600)
+    #expect(sheet.value == 0 && sheet.pending.isEmpty)
+}
+
+@Test func invoiceRejectsMixedWorkspacesAndChangedRates() throws {
+    try stores { _, db in
+        let a = Project("A", client: "Studio", rate: 135, workspace: "One")
+        let b = Project("B", client: "Studio", rate: 150, workspace: "Two")
+        let first = try db.saveWork(
+            WorkEntry(title: "First", project: a.id, start: stamp(0), end: stamp(60), billable: true))
+        let second = try db.saveWork(
+            WorkEntry(title: "Second", project: b.id, start: stamp(60), end: stamp(120), billable: true))
+        #expect(throws: BillingError.invalid) {
+            try Invoice(entries: [first, second], projects: [a, b], currency: "USD")
+        }
+        let draft = try Invoice(entries: [first], projects: [a, b], currency: "USD")
+        #expect(draft.total == 2.25)
+        var next = BusinessBook()
+        try next.issue(draft)
+        var changed = a
+        changed.rate += 1
+        try db.set("projects", [changed, b])
+        #expect(throws: BillingError.stale) { try db.saveBusiness(next, replacing: BusinessBook()) }
+        #expect(try db.business().invoices.isEmpty)
+    }
 }

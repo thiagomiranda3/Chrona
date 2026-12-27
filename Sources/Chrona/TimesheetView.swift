@@ -1,0 +1,356 @@
+import ChronaCore
+import SwiftUI
+
+private var currencyCode: String { Locale.current.currency?.identifier ?? "USD" }
+private func money(_ value: Decimal, _ code: String = currencyCode) -> String {
+    value.formatted(.currency(code: code).locale(uiLocale))
+}
+
+struct TimesheetView: View {
+    @ObservedObject var model: Monitor
+    let range: DateInterval?
+    let dateTitle: String
+    @State private var workspace: String?
+    @State private var client: String?
+    @State private var project: String?
+    @State private var section = 0
+    @State private var book = BusinessBook()
+    @State private var snapshot: Timesheet?
+    @State private var loaded: Selection?
+    @State private var adding = false
+    @State private var invoice: Invoice?
+    @State private var limit = 31
+    private struct Selection: Equatable {
+        let range: DateInterval?
+        let workspace, client, project, running: String?
+
+    }
+    private struct RefreshKey: Equatable {
+        let selection: Selection
+        let revision: Int
+    }
+    private var selection: Selection {
+        Selection(
+            range: range, workspace: workspace, client: client, project: project, running: model.workTimer?.id)
+    }
+    private var projects: [Project] {
+        model.projects.filter {
+            (workspace == nil || ($0.workspace ?? "") == workspace) && (client == nil || $0.client == client)
+        }
+    }
+    private var clients: [String] {
+        Set(model.projects.filter { workspace == nil || ($0.workspace ?? "") == workspace }.map(\.client)).sorted()
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                workspacePicker(model, selection: $workspace).onChange(of: workspace) {
+                    client = nil
+                    project = nil
+                }
+                Picker(l("Client", "Cliente"), selection: $client) {
+                    Text(l("All clients", "Todos os clientes")).tag(String?.none)
+                    ForEach(clients, id: \.self) { name in
+                        Text(name.isEmpty ? l("No client", "Sem cliente") : name).tag(Optional(name))
+                    }
+                }.accessibilityLabel(l("Client", "Cliente")).onChange(of: client) { project = nil }
+                Picker(l("Project", "Projeto"), selection: $project) {
+                    Text(l("All projects", "Todos os projetos")).tag(String?.none)
+                    ForEach(projects) { Text($0.id).tag(Optional($0.id)) }
+                }.accessibilityLabel(l("Project", "Projeto"))
+            }.labelsHidden()
+            Picker(l("View", "Visualização"), selection: $section) {
+                Text(l("Hours", "Horas")).tag(0)
+                Text(l("Financials", "Financeiro")).tag(1)
+                Text(l("Invoices", "Faturas")).tag(2)
+                Text(l("Export", "Exportar")).tag(3)
+            }.pickerStyle(.segmented).labelsHidden().accessibilityLabel(
+                l("Timesheet section", "Seção da folha de horas"))
+            if let sheet = snapshot, loaded == selection {
+                switch section {
+                case 1: financials(sheet)
+                case 2: billing(sheet)
+                case 3: WorkExport(model: model, sheet: sheet, period: dateTitle)
+                default: hours(sheet)
+                }
+            } else {
+                ProgressView()
+            }
+        }
+        .task(id: RefreshKey(selection: selection, revision: model.revision)) { await refresh(selection) }
+        #if DEBUG
+            .onAppear {
+                if model.preview, let raw = ProcessInfo.processInfo.environment["CHRONA_SHEET"], let tab = Int(raw)
+                {
+                    section = tab
+                    if tab == 2 { workspace = "Studio" }
+                }
+            }
+        #endif
+        .sheet(isPresented: $adding) {
+            ExpenseForm(
+                model: model, book: book, projects: projects.filter { project == nil || $0.id == project },
+                date: min(Date(), range?.end.addingTimeInterval(-1) ?? Date()))
+        }
+        .sheet(item: $invoice) { draft in
+            VStack(alignment: .leading, spacing: 16) {
+                Text(l("Create local invoice", "Criar fatura local")).sectionTitle()
+                Text(draft.client + " · " + money(draft.total, draft.currency)).font(.title2)
+                List(draft.lines, id: \.project) { item in
+                    LabeledContent(
+                        item.project + " · " + item.seconds.preciseElapsed,
+                        value: money(item.amount, draft.currency))
+                }
+                hint(
+                    l(
+                        "Billed entries are locked until you void the invoice. Nothing will be sent.",
+                        "Os lançamentos ficam bloqueados até cancelar a fatura. Nada será enviado."))
+                HStack {
+                    Button(l("Cancel", "Cancelar")) { invoice = nil }.keyboardShortcut(.cancelAction)
+                    Spacer()
+                    Button(l("Create", "Criar")) {
+                        invoice = nil
+                        save { try $0.issue(draft) }
+                    }.keyboardShortcut(.defaultAction)
+                }
+            }.padding(22).frame(width: 440, height: 360)
+        }
+    }
+    private func refresh(_ key: Selection) async {
+        let db = model.store
+        let all = model.projects
+        do {
+            let result = try await Task.detached {
+                let source = try db.business()
+                let entries = try db.workEntries(in: key.range).filter { $0.id != key.running }
+                return (
+                    source,
+                    Timesheet(
+                        entries: entries, projects: all, book: source, range: key.range,
+                        workspace: key.workspace, client: key.client, project: key.project)
+                )
+            }.value
+            guard !Task.isCancelled else { return }
+            (book, snapshot) = result
+            loaded = key
+            limit = 31
+        } catch { model.errorMessage = workMessage(error) }
+    }
+    @ViewBuilder private func hours(_ sheet: Timesheet) -> some View {
+        HStack {
+            stat(l("Logged", "Registrado"), sheet.seconds.elapsed, "clock")
+            stat(l("Billable", "Faturável"), sheet.billable.elapsed, "banknote")
+            stat(
+                l("Non-billable", "Não faturável"), max(0, sheet.seconds - sheet.billable).elapsed,
+                "clock.badge.xmark")
+        }
+        panel(l("Daily hours", "Horas por dia")) {
+            hint(
+                l(
+                    "Saved tasks only. The filled portion shows billable time.",
+                    "Apenas tarefas salvas. A parte preenchida mostra o tempo faturável."))
+            if sheet.days.isEmpty {
+                ContentUnavailableView(l("No logged time", "Nenhum tempo registrado"), systemImage: "clock")
+            }
+            ForEach(sheet.days.prefix(limit)) { day in
+                HStack {
+                    Text(day.id.formatted(.dateTime.locale(uiLocale).weekday().month().day().year())).frame(
+                        width: 172, alignment: .leading)
+                    Track(ratio: day.billable / max(day.seconds, 0.001), color: Color.sea).accessibilityHidden(
+                        true)
+                    Text(day.billable.elapsed).foregroundStyle(Color.sea).frame(width: 106, alignment: .trailing)
+                        .accessibilityLabel(l("Billable ", "Faturável ") + day.billable.elapsed)
+                    Text(day.seconds.elapsed).frame(width: 106, alignment: .trailing).accessibilityLabel(
+                        "Total " + day.seconds.elapsed)
+                }.monospacedDigit().accessibilityElement(children: .combine)
+            }
+            if sheet.days.count > limit { Button(l("Show more", "Mostrar mais")) { limit += 31 } }
+        }
+        panel(l("By project", "Por projeto")) {
+            ForEach(sheet.balances) { item in
+                HStack {
+                    Text(item.id.isEmpty ? l("No project", "Sem projeto") : item.id)
+                    Spacer()
+                    Text(item.seconds.elapsed).monospacedDigit()
+                }.accessibilityElement(children: .combine)
+            }
+        }
+    }
+    @ViewBuilder private func financials(_ sheet: Timesheet) -> some View {
+        HStack {
+            stat(l("Billable value", "Valor faturável"), money(sheet.value), "banknote")
+            stat(l("Expenses", "Despesas"), money(sheet.cost), "creditcard")
+            stat(l("Margin", "Margem"), money(sheet.value - sheet.cost), "chart.line.uptrend.xyaxis")
+        }
+        if client == nil && !sheet.balances.isEmpty {
+            panel(l("Margin by client", "Margem por cliente")) {
+                let groups = Dictionary(grouping: sheet.balances, by: \.client)
+                ForEach(groups.keys.sorted(), id: \.self) { name in
+                    let rows = groups[name] ?? []
+                    let margin = rows.reduce(Decimal.zero) { $0 + $1.margin }
+                    HStack {
+                        Text(name.isEmpty ? l("No client", "Sem cliente") : name)
+                        Spacer()
+                        Text(money(margin)).monospacedDigit()
+                    }.accessibilityElement(children: .combine)
+                }
+            }
+        }
+        panel(l("Project budgets", "Orçamentos por projeto")) {
+            hint(
+                l(
+                    "Selected period at current rates, less expenses. Set a billing budget in Projects. Use All time for lifetime totals.",
+                    "Período selecionado com valores atuais, descontando despesas. Defina o orçamento em Projetos. Escolha Tudo para ver o acumulado."
+                ))
+            ForEach(sheet.balances) { item in
+                VStack(alignment: .leading, spacing: 7) {
+                    LabeledContent(item.id.isEmpty ? l("No project", "Sem projeto") : item.id, value: item.client)
+                        .font(.headline)
+                    Text(
+                        item.billable.elapsed + "  ·  " + money(item.value) + " − " + money(item.cost) + " = "
+                            + money(item.margin)
+                    ).monospacedDigit()
+                    if let budget = item.budget, budget > 0 {
+                        let ratio = NSDecimalNumber(decimal: item.value).doubleValue / budget
+                        ProgressView(value: min(1, ratio)).tint(ratio > 1 ? Color.rose : Color.sea)
+                            .accessibilityHidden(true)
+                        Text(
+                            ratio.formatted(.percent.precision(.fractionLength(1)).locale(uiLocale))
+                                + l(" of ", " de ") + money(Decimal(budget)))
+                    }
+                }.accessibilityElement(children: .combine)
+            }
+        }
+        panel(l("Expenses", "Despesas")) {
+            Button(l("Add expense", "Adicionar despesa")) { adding = true }.disabled(projects.isEmpty)
+            ForEach(sheet.expenses) { item in
+                HStack {
+                    Text(item.date, style: .date)
+                    Text(item.project + " · " + item.title)
+                    Spacer()
+                    Text(money(item.amount))
+                    RemoveRecord(title: item.title) { save { $0.expenses.removeAll { $0.id == item.id } } }
+                }
+            }
+        }
+    }
+    @ViewBuilder private func billing(_ sheet: Timesheet) -> some View {
+        panel(l("New invoice", "Nova fatura")) {
+            hint(
+                l(
+                    "Choose one client and workspace. Only complete, unbilled tasks at positive rates can be invoiced.",
+                    "Selecione um cliente e um espaço. Só entram tarefas faturáveis inteiras, sem fatura e com valor por hora positivo."
+                ))
+            if sheet.partial {
+                Text(
+                    l(
+                        "Expand the period to include tasks crossing its boundaries.",
+                        "Amplie o período para incluir as tarefas que cruzam suas datas."))
+            }
+            let draft = try? Invoice(entries: sheet.pending, projects: model.projects, currency: currencyCode)
+            Button(l("Review invoice", "Revisar fatura") + " · " + money(draft?.total ?? 0)) { invoice = draft }
+                .disabled(draft == nil || sheet.partial || client == nil || workspace == nil)
+        }
+        panel(l("Saved invoices · all dates", "Faturas salvas · todas as datas")) {
+            let invoices = book.invoices.reversed().filter { item in
+                (client == nil || item.client == client) && (workspace == nil || item.workspace == workspace)
+                    && (project == nil || item.lines.contains { $0.project == project })
+            }
+            if invoices.isEmpty { hint(l("No invoices for this selection.", "Nenhuma fatura para esta seleção.")) }
+            ForEach(invoices) { item in
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(item.client + " · " + money(item.total, item.currency)).font(.headline)
+                        Text(String(item.id.uuidString.prefix(8)) + " · " + displayDate(item.date))
+                            .foregroundStyle(Color.quiet)
+                    }
+                    Spacer()
+                    if item.paid {
+                        Text(l("Paid", "Paga"))
+                    } else {
+                        Button(l("Mark paid", "Marcar paga")) { save { $0.markPaid(item.id) } }
+                    }
+                    Button("PDF") { export(item) }.accessibilityLabel(
+                        l("Export invoice ", "Exportar fatura ") + String(item.id.uuidString.prefix(8)))
+                    RemoveRecord(
+                        title: l("Void invoice ", "Cancelar fatura ") + String(item.id.uuidString.prefix(8))
+                    ) { save { $0.voidInvoice(item.id) } }
+                }
+            }
+        }
+    }
+    private func save(_ change: (inout BusinessBook) throws -> Void) {
+        do { try model.updateBusiness(book, change) } catch { model.errorMessage = workMessage(error) }
+    }
+    private func export(_ item: Invoice) {
+        let id = String(item.id.uuidString.prefix(8))
+        do {
+            try saveDocument("Chrona-" + id + ".pdf", type: .pdf) {
+                var lines = item.lines.map { line in
+                    line.project + " · " + line.seconds.preciseElapsed + " · " + money(line.rate, item.currency)
+                        + "/h · " + money(line.amount, item.currency)
+                }
+                lines.append(
+                    "Total  " + money(item.total, item.currency) + (item.paid ? l(" · Paid", " · Paga") : ""))
+                return try workPDF(
+                    l("Invoice ", "Fatura ") + id, subtitle: displayDate(item.date) + "  ·  " + item.client,
+                    lines: lines)
+            }
+        } catch { model.errorMessage = error.localizedDescription }
+    }
+}
+
+private struct RemoveRecord: View {
+    let title: String
+    let remove: () -> Void
+    @State private var confirming = false
+    var body: some View {
+        Button(role: .destructive) {
+            confirming = true
+        } label: {
+            Image(systemName: "trash")
+        }
+        .accessibilityLabel(l("Remove ", "Remover ") + title)
+        .confirmationDialog(title, isPresented: $confirming) {
+            Button(l("Remove", "Remover"), role: .destructive, action: remove)
+        }
+    }
+}
+
+private struct ExpenseForm: View {
+    @ObservedObject var model: Monitor
+    let book: BusinessBook
+    let projects: [Project]
+    @State var date: Date
+    @State private var title = ""
+    @State private var project = ""
+    @State private var amount = ""
+    @State private var error = ""
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(l("Add expense", "Adicionar despesa")).sectionTitle()
+            TextField(l("Description", "Descrição"), text: $title)
+            Picker(l("Project", "Projeto"), selection: $project) {
+                ForEach(projects) { Text($0.id).tag($0.id) }
+            }
+            DatePicker(l("Date", "Data"), selection: $date, displayedComponents: .date)
+            TextField(l("Amount", "Valor") + " · " + currencyCode, text: $amount)
+            if !error.isEmpty { Text(error).foregroundStyle(Color.rose) }
+            HStack {
+                Button(l("Cancel", "Cancelar")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Spacer()
+                Button(l("Save", "Salvar")) {
+                    do {
+                        let number = try Decimal(amount, format: .number.locale(uiLocale), lenient: false)
+                        try model.updateBusiness(book) {
+                            $0.expenses.append(Expense(title, project: project, date: date, amount: number))
+                        }
+                        dismiss()
+                    } catch { self.error = workMessage(error) }
+                }.keyboardShortcut(.defaultAction)
+            }
+        }.textFieldStyle(.roundedBorder).padding(22).frame(width: 400)
+            .onAppear { project = projects.first?.id ?? "" }
+    }
+}

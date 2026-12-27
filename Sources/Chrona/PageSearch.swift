@@ -10,11 +10,13 @@ extension Page {
             Group(
                 title: l("Workspace", "Painel"), pages: [.overview, .daily, .timeline, .applications, .categories]),
             professional
-                ? Group(title: l("Work", "Trabalho"), pages: [.tasks, .projects, .calendar, .focus, .insights])
+                ? Group(
+                    title: l("Work", "Trabalho"),
+                    pages: [.tasks, .planning, .timesheet, .projects, .calendar, .focus, .insights])
                 : Group(
                     title: l("Analysis", "Análise"),
                     pages: [.discover, .lab, .memories, .calendar, .focus, .journey, .weekend, .insights]),
-            Group(title: l("Studio", "Estúdio"), pages: [.atlas, .intelligence, .context, .records]),
+            Group(title: l("Studio", "Estúdio"), pages: [.ask, .atlas, .intelligence, .context, .records]),
             Group(title: l("Planning", "Organização"), pages: [.goals, .reports]),
         ]
     }
@@ -49,6 +51,12 @@ struct PageSearch: View {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.quiet)
                 TextField(l("Find a page", "Buscar uma página"), text: $query)
+                    .accessibilityValue(pages.indices.contains(index) ? query + " · " + pages[index].title : query)
+                    .accessibilityHint(
+                        l(
+                            "Use arrows to choose a page, then press Return.",
+                            "Use as setas para escolher uma página e pressione Return.")
+                    )
                     .focused($focused).textFieldStyle(.plain).font(.title3)
                     .onSubmit { if pages.indices.contains(index) { select(pages[index]) } }
                     .onKeyPress(.downArrow) {

@@ -15,7 +15,9 @@ extension AppInfo {
 }
 
 public struct CategorySuggestion: Sendable, Equatable {
-    public enum Source: Sendable { case catalog, declaration, spotlight, name, capabilities, fallback, manual }
+    public enum Source: Sendable {
+        case catalog, declaration, spotlight, name, capabilities, fallback, manual, learned
+    }
     public let category: String
     public let source: Source
 
@@ -130,8 +132,7 @@ public struct CategorySuggestion: Sendable, Equatable {
         "trivia-games", "word-games",
     ]
 
-    private static func hint(_ name: String) -> Self? {
-        let category: String
+    private static func productName(_ name: String) -> String {
         // Some installers append the release number to the display name (e.g. "Tool-4.2.1").
         // Only remove a complete numeric suffix, never words from a longer app name.
         var key = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -146,6 +147,37 @@ public struct CategorySuggestion: Sendable, Equatable {
                 key = String(key[..<separator])
             }
         }
+        return key
+    }
+
+    public static func learnedSuggestions(for candidates: [AppInfo], from apps: [AppInfo]) -> [String: Self] {
+        func family(_ app: AppInfo) -> String? {
+            guard !app.ignored, app.id != Confidential.id, !isWebApp(app.id.lowercased()) else { return nil }
+            var name = productName(app.name)
+            for suffix in [" beta", " canary", " nightly", " preview"] where name.hasSuffix(suffix) {
+                name.removeLast(suffix.count)
+                break
+            }
+            let namespace = app.id.lowercased().split(separator: ".")
+            guard name.count >= 4, namespace.count >= 3 else { return nil }
+            return namespace.prefix(2).joined(separator: ".") + "/" + name
+        }
+        var labels = [String: Set<String>]()
+        for app in apps where app.automaticCategory == false && !app.needsCategory {
+            if let key = family(app) { labels[key, default: []].insert(app.category) }
+        }
+        var matches = [String: Self]()
+        for app in candidates where app.needsCategory {
+            if let key = family(app), let set = labels[key], set.count == 1, let category = set.first {
+                matches[app.id] = Self(category: category, source: .learned)
+            }
+        }
+        return matches
+    }
+
+    private static func hint(_ name: String) -> Self? {
+        let category: String
+        let key = productName(name)
         switch key {
         case "chatgpt", "claude", "codex", "perplexity", "ollama", "lm studio", "gemini", "copilot",
             "microsoft copilot":

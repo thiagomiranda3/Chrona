@@ -34,7 +34,9 @@ extension Backup {
         try encode(data, password: password).write(to: tmp, options: .withoutOverwriting)
         try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: tmp.path)
         let verified = try openEncrypted(tmp, password: password)
-        guard verified.sessions == data.sessions, verified.workEntries == data.workEntries else {
+        guard verified.sessions == data.sessions, verified.workEntries == data.workEntries,
+            verified.business == data.business
+        else {
             throw ProtectionError.untrusted
         }
         try Task.checkCancellation()

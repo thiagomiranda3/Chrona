@@ -73,12 +73,15 @@ final class Monitor: NSObject, ObservableObject {
     @Published var focus = 25
     @Published var active: Session?
     @Published private(set) var workTimer: WorkEntry?
-    func beginWork(_ title: String, project: String, at now: Date = .now) {
+    func beginWork(
+        _ title: String, project: String, billable: Bool = false, planID: String? = nil, at now: Date = .now
+    ) {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard professional, workTimer == nil, canRegister, !hub.locked, !changingHistory,
             !name.isEmpty, name.count <= 200
         else { return }
-        workTimer = WorkEntry(title: name, project: project, start: now, end: now, timed: true)
+        workTimer = WorkEntry(
+            title: name, project: project, start: now, end: now, timed: true, billable: billable, planID: planID)
     }
     func saveTimer(at now: Date = .now, finish: Bool = true) {
         guard var row = workTimer else { return }
@@ -377,9 +380,10 @@ final class Monitor: NSObject, ObservableObject {
             attempt { try store.save(closed) }
             if window?.isKeyWindow == true { revision += 1 }
         }
-        active = tracker.current
+        if active != tracker.current { active = tracker.current }
         let oldStatus = status
-        status = tracker.isIdle ? l("Away", "Ausente") : (eligible?.name ?? l("Waiting", "Aguardando"))
+        let nextStatus = tracker.isIdle ? l("Away", "Ausente") : (eligible?.name ?? l("Waiting", "Aguardando"))
+        if oldStatus != nextStatus { status = nextStatus }
         if let snapshot = tracker.checkpoint, now.timeIntervalSince(lastCheckpoint) >= 60 || closed != nil {
             attempt {
                 try store.save(snapshot)

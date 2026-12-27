@@ -76,7 +76,9 @@ struct Surface: ViewModifier {
 }
 extension View {
     func surface() -> some View { modifier(Surface()) }
-    func sectionTitle() -> some View { font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.ink) }
+    func sectionTitle() -> some View {
+        accessibilityAddTraits(.isHeader).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.ink)
+    }
 }
 struct HoverButton: ButtonStyle {
     var radius: CGFloat = 8
@@ -111,7 +113,7 @@ struct HoverButton: ButtonStyle {
         Label(name, systemImage: icon).foregroundStyle(Color.quiet).lineLimit(1)
         Text(value).font(.system(size: 25, weight: .semibold, design: .rounded)).monospacedDigit()
             .minimumScaleFactor(0.6).lineLimit(1)
-    }.padding(18).surface()
+    }.padding(18).surface().accessibilityElement(children: .combine)
 }
 
 struct Brand: View {
