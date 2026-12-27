@@ -15,9 +15,18 @@ extension AppInfo {
 }
 
 public struct CategorySuggestion: Sendable, Equatable {
-    public enum Source: Sendable { case catalog, declaration, spotlight, name, capabilities, fallback }
+    public enum Source: Sendable { case catalog, declaration, spotlight, name, capabilities, fallback, manual }
     public let category: String
     public let source: Source
+
+    public static let standardCategories = Set(catalog.values)
+        .union(categories.compactMap { categoryType("public.app-category." + $0) })
+
+    public static func manual(_ label: String) -> Self? {
+        let value = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty, value != AppInfo.uncategorized, value != AppInfo.otherApps else { return nil }
+        return Self(category: value, source: .manual)
+    }
 
     public static func lookup(_ id: String, _ name: String, url: URL?) -> Self? {
         guard let url, url.isFileURL, let bundle = Bundle(url: url),
@@ -29,28 +38,46 @@ public struct CategorySuggestion: Sendable, Equatable {
         }
         let indexed = indexedCategories(url)
         if let match = resolve(id, name, indexed: indexed) { return match }
+        // Conflicting metadata should not turn into a guess from a generic file association.
+        guard !isWebApp(id.lowercased()), indexed.compactMap(categoryType).isEmpty else { return nil }
+        if let original = bundle.infoDictionary?["CFBundleName"] as? String, let match = hint(original) {
+            return match
+        }
         let types = bundle.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]] ?? []
         let schemes = Set(types.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }.map { $0.lowercased() })
         if schemes.isSuperset(of: ["http", "https"]) {
             return Self(category: "Browsing", source: .capabilities)
         }
         let docs = bundle.object(forInfoDictionaryKey: "CFBundleDocumentTypes") as? [[String: Any]] ?? []
-        let supported = docs.filter { ($0["CFBundleTypeRole"] as? String) == "Editor" }
-            .flatMap { $0["LSItemContentTypes"] as? [String] ?? [] }
-        let groups = Set(
-            supported.compactMap { type -> String? in
-                switch type {
-                case "public.source-code", "public.swift-source", "public.c-source", "public.python-script":
-                    "Development"
-                case "public.image", "public.svg-image", "com.adobe.photoshop-image": "Design"
-                case "public.audio", "public.midi-audio": "Music"
-                case "public.movie", "public.video": "Video"
-                case "public.spreadsheet", "public.presentation", "com.adobe.pdf": "Productivity"
-                default: nil
-                }
-            })
+        var groups = Set<String>()
+        for doc in docs where doc["CFBundleTypeRole"] as? String == "Editor" {
+            for type in doc["LSItemContentTypes"] as? [String] ?? [] {
+                if let label = editorCategory(type.lowercased()) { groups.insert(label) }
+            }
+            for ext in doc["CFBundleTypeExtensions"] as? [String] ?? [] {
+                if let label = editorCategory("." + ext.lowercased()) { groups.insert(label) }
+            }
+        }
         guard groups.count == 1, let match = groups.first else { return nil }
         return Self(category: match, source: .capabilities)
+    }
+
+    // Allow only specific editor formats. Viewers and generic text/data handlers are ambiguous.
+    private static func editorCategory(_ type: String) -> String? {
+        switch type {
+        case "public.source-code", "public.swift-source", "public.c-source", "public.python-script",
+            "public.c-plus-plus-source", "public.objective-c-source", "com.apple.xcode.project",
+            ".swift", ".xcodeproj", ".py", ".cpp", ".java", ".rs", ".go", ".kt":
+            "Development"
+        case "public.image", "public.svg-image", "com.adobe.photoshop-image", ".svg", ".psd", ".sketch": "Design"
+        case "public.audio", "public.midi-audio", ".mid", ".midi", ".flac", ".wav": "Music"
+        case "public.movie", "public.video", ".mov", ".mp4", ".mkv": "Video"
+        case "public.spreadsheet", "public.presentation", "com.adobe.pdf", ".docx", ".xlsx", ".pptx",
+            ".odt", ".ods", ".odp":
+            "Productivity"
+        case "public.database", "public.sqlite3", ".sqlite", ".sqlite3", ".sql": "Databases"
+        default: nil
+        }
     }
 
     public static func automatic(_ app: AppInfo, url: URL?) -> Self? {
@@ -66,16 +93,18 @@ public struct CategorySuggestion: Sendable, Equatable {
         if let category = declared.flatMap(categoryType) { return Self(category: category, source: .declaration) }
         let matches = Set(indexed.compactMap(categoryType))
         if matches.count == 1, let category = matches.first { return Self(category: category, source: .spotlight) }
-        return known(id) ?? (matches.isEmpty ? hint(name) : nil)
+        guard matches.isEmpty else { return nil }
+        return known(id) ?? hint(name)
     }
 
     private static func indexedCategories(_ url: URL) -> [String] {
         guard let item = MDItemCreateWithURL(nil, url as CFURL) else { return [] }
-        var types = MDItemCopyAttribute(item, kMDItemApplicationCategories) as? [String] ?? []
-        if let type = MDItemCopyAttribute(item, "kMDItemAppStoreCategoryType" as CFString) as? String {
-            types.append(type)
+        return [kMDItemApplicationCategories, "kMDItemAppStoreCategoryType" as CFString].flatMap {
+            key -> [String] in
+            let value = MDItemCopyAttribute(item, key)
+            if let type = value as? String { return [type] }
+            return value as? [String] ?? []
         }
-        return types
     }
 
     private static func categoryType(_ raw: String) -> String? {
@@ -103,7 +132,21 @@ public struct CategorySuggestion: Sendable, Equatable {
 
     private static func hint(_ name: String) -> Self? {
         let category: String
-        switch name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        // Some installers append the release number to the display name (e.g. "Tool-4.2.1").
+        // Only remove a complete numeric suffix, never words from a longer app name.
+        var key = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if key.hasSuffix(".app") { key.removeLast(4) }
+        if let separator = key.lastIndex(where: { $0 == " " || $0 == "-" }) {
+            var version = key[key.index(after: separator)...]
+            if version.first == "v" { version = version.dropFirst() }
+            let parts = version.split(separator: ".", omittingEmptySubsequences: false)
+            if (1...4).contains(parts.count),
+                parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } })
+            {
+                key = String(key[..<separator])
+            }
+        }
+        switch key {
         case "chatgpt", "claude", "codex", "perplexity", "ollama", "lm studio", "gemini", "copilot",
             "microsoft copilot":
             category = "AI"
@@ -118,7 +161,7 @@ public struct CategorySuggestion: Sendable, Equatable {
         case "github", "gitlab", "postman", "insomnia", "cursor", "windsurf", "xcode", "iterm2", "intellij idea",
             "pycharm", "webstorm", "sublime merge", "gitkraken", "xcode-beta":
             category = "Development"
-        case "dbeaver", "tableplus", "datagrip", "pgadmin 4", "mongodb compass": category = "Databases"
+        case "dbeaver", "tableplus", "datagrip", "mongodb compass": category = "Databases"
         case "figma", "figjam", "canva", "blender", "inkscape", "pixelmator pro": category = "Design"
         case "1password", "bitwarden", "raycast", "alfred", "dropbox", "onedrive", "google drive",
             "bettertouchtool":
@@ -133,20 +176,100 @@ public struct CategorySuggestion: Sendable, Equatable {
         case "microsoft outlook", "mozilla thunderbird", "telegram desktop": category = "Communication"
         case "microsoft excel", "microsoft word", "microsoft powerpoint": category = "Productivity"
         case "adobe illustrator", "adobe photoshop", "affinity designer": category = "Design"
-        case "vlc media player", "quicktime player": category = "Video"
+        case "vlc media player", "quicktime player", "vlc", "iina", "mpv", "infuse", "handbrake",
+            "final cut pro", "davinci resolve", "davinci resolve studio", "obs studio", "obs",
+            "adobe premiere pro", "adobe after effects", "capcut", "screenflow", "kdenlive", "shotcut",
+            "camtasia", "elmedia player", "filmora", "imovie":
+            category = "Video"
+        case "soapui", "readyapi", "packetsender", "packet sender", "jaspersoft studio", "bruno", "httpie",
+            "hoppscotch", "paw", "rapidapi", "proxyman", "charles proxy",
+            "git tower", "sourcetree", "gitup", "gitfox", "github copilot", "visual studio",
+            "vscodium", "zed", "zed preview", "atom editor", "bbedit", "eclipse", "eclipse ide", "netbeans",
+            "apache netbeans", "emacs", "macvim", "neovide", "devutils", "jetbrains toolbox",
+            "rider", "rubymine", "clion", "goland", "phpstorm", "rustrover", "android emulator",
+            "ghostty", "alacritty", "wezterm", "iterm", "warp terminal", "hyper terminal", "unity hub",
+            "godot", "godot engine", "unreal editor", "arduino ide", "unity editor", "flutterflow",
+            "rstudio", "positron", "matlab", "jupyterlab", "anaconda-navigator", "anaconda navigator":
+            category = "Development"
+        case "studio 3t", "robo 3t", "robomongo", "sequel ace", "sequel pro", "postico", "postgres",
+            "mysql workbench", "beekeeper studio", "db browser for sqlite", "sqlitebrowser",
+            "dbngin", "redis insight", "redisinsight", "dbeaver community", "dbeaver enterprise",
+            "azure data studio", "sqlpro studio", "navicat premium", "pgadmin", "querious", "dbgate":
+            category = "Databases"
+        case "xquartz", "crossover", "winebottler", "whisky", "virtualbox", "parallels desktop", "vmware fusion",
+            "utm",
+            "podman desktop", "rancher desktop", "kubernetes lens", "viscosity", "tunnelblick", "nordvpn",
+            "proton vpn", "expressvpn", "surfshark", "mullvad vpn", "zerotier", "forticlient", "globalprotect",
+            "cisco secure client", "cloudflare warp", "windows app", "microsoft remote desktop", "rustdesk",
+            "realvnc viewer", "termius", "royal tsx", "remotix":
+            category = "Infrastructure"
+        case "grammarly desktop", "grammarly", "languagetool", "deepl", "deepl translate", "scrivener",
+            "typora", "ia writer", "ulysses", "drafts", "omnifocus", "things", "ticktick", "logseq", "joplin",
+            "craft docs", "notion calendar", "fantastical", "calendly", "readdle pdf expert", "pdf expert",
+            "adobe acrobat", "adobe acrobat reader", "acrobat reader", "onlyoffice", "onlyoffice desktop editors",
+            "openoffice", "microsoft to do", "google forms", "google keep", "google apresentações",
+            "google documentos", "google planilhas", "jira", "monday.com", "basecamp", "miro", "airtable",
+            "confluence", "roam research", "zotero", "notion mail", "freeform":
+            category = "Productivity"
+        case "gmail", "google chat", "fastmail", "proton mail", "proton mail bridge", "outlook", "superhuman",
+            "spark desktop", "hey mail", "thunderbird", "whatsapp beta", "whatsapp web", "discord canary",
+            "discord ptb", "mattermost", "rocketchat", "rocket.chat", "wechat", "viber", "facebook messenger",
+            "element messenger", "zulip", "beeper", "ferdium", "rambox", "line messenger":
+            category = "Communication"
+        case "zoom.us", "webex", "cisco webex", "webex meetings", "gotomeeting", "skype", "facetime",
+            "around video", "whereby", "jitsi meet":
+            category = "Meetings"
+        case "arc browser", "chrome canary", "chromium", "ungoogled chromium", "librewolf", "waterfox",
+            "floorp", "orion browser", "safari technology preview", "firefox developer edition", "firefox nightly",
+            "brave browser nightly", "microsoft edge beta", "google chrome beta":
+            category = "Browsing"
+        case "chatbox", "jan ai", "gpt4all", "msty", "open webui", "google gemini", "google ai studio",
+            "notebooklm", "grok", "deepseek", "poe", "claude desktop":
+            category = "AI"
+        case "gimp", "krita", "affinity photo", "affinity publisher", "adobe indesign", "adobe xd",
+            "adobe illustrator cc", "adobe photoshop cc", "adobe fresco", "coreldraw", "sketchup", "sketchup pro",
+            "autocad", "freecad", "rhino", "framer", "balsamiq wireframes", "penpot", "vectornator", "lunacy":
+            category = "Design"
+        case "adobe lightroom", "adobe lightroom classic", "adobe bridge", "capture one", "darktable",
+            "rawtherapee", "icsee", "photo booth", "luminar neo":
+            category = "Photo Video"
+        case "audacity", "logic pro", "ableton live", "reaper", "fl studio", "pro tools", "musescore",
+            "plexamp", "soundcloud", "amazon music", "qobuz", "bandcamp", "voicemod", "rekordbox":
+            category = "Music"
+        case "steam", "epic games launcher", "gog galaxy", "battle.net", "minecraft launcher", "roblox",
+            "openmw", "geforce now", "ea app", "playcover":
+            category = "Games"
+        case "plex", "hulu", "crunchyroll", "globoplay", "disney plus", "amazon prime video",
+            "apple podcasts", "stremio":
+            category = "Entertainment"
+        case "instagram", "facebook", "reddit", "linkedin", "bluesky", "mastodon", "threads", "pinterest",
+            "tiktok":
+            category = "Social Networking"
+        case "google maps", "google earth", "google earth pro", "waze": category = "Travel"
+        case "kindle", "calibre", "wikipedia", "dash documentation": category = "Reference"
+        case "khan academy", "duolingo", "coursera", "anki", "moodle": category = "Education"
+        case "paypal", "ynab", "quickbooks", "quicken", "moneywiz", "tradingview": category = "Finance"
+        case "wireshark", "filezilla", "cyberduck", "transmit", "forklift", "appcleaner", "cleanmymac",
+            "cleanmymac x", "bartender", "bartender settings", "istat menus", "alfred preferences", "aldente",
+            "betterdisplay", "the unarchiver", "keka", "daisydisk", "karabiner-elements", "karabiner-eventviewer",
+            "rectangle pro", "cleanshot x", "shottr", "snagit", "logi options+", "elgato stream deck",
+            "macs fan control", "keepassxc", "lastpass", "dashlane", "proton pass", "syncthing", "box drive",
+            "icloud drive", "balenaetcher", "motrix", "qbittorrent", "transmission":
+            category = "Utilities"
         default: return nil
         }
         return Self(category: category, source: .name)
     }
 
+    private static func isWebApp(_ key: String) -> Bool {
+        key.hasPrefix("com.google.chrome.app.") || key.hasPrefix("com.apple.safari.webapp.")
+            || key.hasPrefix("com.microsoft.edgemac.app.") || key.hasPrefix("com.brave.browser.app.")
+    }
+
     private static func known(_ id: String) -> Self? {
         let key = id.lowercased()
         if let category = catalog[key] { return Self(category: category, source: .catalog) }
-        if key.hasPrefix("com.google.chrome.app.") || key.hasPrefix("com.apple.safari.webapp.")
-            || key.hasPrefix("com.microsoft.edgemac.app.")
-        {
-            return nil
-        }
+        if isWebApp(key) { return nil }
         if let match = families.first(where: { key.hasPrefix($0.prefix) && key.count > $0.prefix.count }) {
             return Self(category: match.category, source: .catalog)
         }
@@ -165,11 +288,25 @@ public struct CategorySuggestion: Sendable, Equatable {
         ("com.ableton.live.", "Music"), ("com.adobe.lightroom.", "Photo Video"),
         ("org.libreoffice.", "Productivity"), ("com.apple.iwork.", "Productivity"),
         ("com.microsoft.vscodeinsiders.", "Development"),
+        ("com.adobe.indesign.", "Design"), ("com.adobe.bridge.", "Photo Video"),
+        ("com.adobe.mediaencoder.", "Video"), ("com.adobe.audition.", "Music"),
+        ("com.adobe.lightroomclassic.", "Photo Video"), ("com.adobe.animate.", "Design"),
+        ("org.eclipse.epp.package.", "Development"), ("com.autodesk.autocad.", "Design"),
+        ("com.ableton.live-suite.", "Music"), ("com.navicat.navicatpremium.", "Databases"),
+        ("com.apple.finalcut.", "Video"), ("com.microsoft.rdc.macos.", "Infrastructure"),
     ]
 
     private static let catalog: [String: String] = {
         let groups: [String: [String]] = [
             "Development": [
+                "com.packetsender.desktop", "com.jaspersoft.studio.rcp.product", "com.usebruno.app",
+                "com.apple.developer", "com.apple.sf-symbols", "com.apple.configurator.ui",
+                "com.microsoft.visual-studio-for-mac", "org.eclipse.eclipse", "org.eclipse.platform.ide",
+                "com.macromates.textmate", "org.vim.macvim", "org.gnu.emacs", "com.neovide.neovide",
+                "com.sublimetext.2", "com.github.wezterm", "com.sourcetreeapp.sourcetree", "com.fournova.tower2",
+                "com.github.gitahead", "com.git-tower.tower3", "com.danpristupov.fork", "co.zeit.hyper",
+                "cc.arduino.arduinoide", "org.godotengine.godot", "com.jetbrains.kotlin", "org.python.idle",
+                "com.postdottechnologies.mac", "com.kapeli.dashdoc", "app.devutils.devutils",
                 "com.exafunction.windsurf", "com.github.atom", "com.apple.swiftplaygrounds",
                 "com.apple.dt.instruments",
                 "com.sublimemerge", "com.unity3d.unityhub", "com.barebones.bbedit",
@@ -186,6 +323,9 @@ public struct CategorySuggestion: Sendable, Equatable {
                 "com.rstudio.desktop", "org.r-project.r", "com.charlesproxy.charles", "com.proxyman.nss",
             ],
             "Browsing": [
+                "org.mozilla.firefoxbeta", "io.gitlab.librewolf-community", "io.gitlab.zephray.librewolf",
+                "net.waterfox.waterfox", "com.kagi.kagimacos.rc", "com.operasoftware.operanext",
+                "ai.perplexity.comet", "com.openai.atlas",
                 "com.apple.safari", "com.apple.safaritechnologypreview", "com.google.chrome",
                 "com.google.chrome.beta", "com.google.chrome.dev", "com.google.chrome.canary",
                 "org.chromium.chromium",
@@ -200,6 +340,10 @@ public struct CategorySuggestion: Sendable, Equatable {
                 "com.duckduckgo.macos.browser", "com.kagi.kagimacos", "app.zen-browser.zen",
             ],
             "Communication": [
+                "com.tencent.xinwechat", "com.viber.osx", "org.zulip.zulip-electron", "com.rocket.chat",
+                "com.apple.messages", "com.readdle.smartemail", "com.franz5", "com.ferdium.ferdium",
+                "com.mailplaneapp.mailplane3", "com.postbox-inc.postbox", "com.superhuman.electron",
+                "com.electron.beep", "com.microsoft.lync",
                 "com.tinyspeck.slackmacgap", "com.apple.mail", "com.apple.ichat", "com.apple.mobilesms",
                 "com.apple.mobilephone", "com.hnc.discord",
                 "com.hnc.discordptb", "com.hnc.discordcanary", "net.whatsapp.whatsapp",
@@ -209,11 +353,16 @@ public struct CategorySuggestion: Sendable, Equatable {
                 "com.facebook.archon", "com.microsoft.skypeforbusiness", "com.mattermost.desktop",
             ],
             "AI": [
+                "io.gpt4all.gpt4all", "com.microsoft.copilot", "ai.msty.app",
                 "com.openai.chat", "com.openai.codex", "com.anthropic.claudefordesktop", "com.ollama.ollama",
                 "com.apple.siri.launcher", "com.apple.campo",
                 "ai.perplexity.mac", "ai.elementlabs.lmstudio",
             ],
             "Design": [
+                "org.kde.krita", "org.freecad.freecad", "com.seriflabs.affinitypublisher",
+                "com.seriflabs.affinitypublisher2", "com.adobe.fresco", "com.adobe.animate",
+                "com.adobe.dreamweaver", "com.omnigroup.omnigraffle7", "com.sketch.sketch",
+                "com.balsamiq.wireframes",
                 "com.figma.desktop", "com.bohemiancoding.sketch3", "com.adobe.photoshop", "com.adobe.illustrator",
                 "com.adobe.indesign", "com.adobe.xd", "com.seriflabs.affinitydesigner",
                 "com.seriflabs.affinitydesigner2",
@@ -221,6 +370,7 @@ public struct CategorySuggestion: Sendable, Equatable {
                 "org.inkscape.inkscape", "org.blenderfoundation.blender", "org.gimp.gimp", "com.canva.canvaeditor",
             ],
             "Meetings": [
+                "com.cisco.webex", "com.cisco.webexmeetings", "com.logmein.gotomeeting", "org.jitsi.jitsi-meet",
                 "us.zoom.xos", "com.microsoft.teams", "com.microsoft.teams2", "com.apple.facetime",
                 "com.cisco.webexmeetingsapp", "com.cisco.webex2", "com.skype.skype",
             ],
@@ -234,6 +384,13 @@ public struct CategorySuggestion: Sendable, Equatable {
                 "com.apple.screencontinuity", "com.apple.apps.launcher", "com.apple.backup.launcher",
             ],
             "Infrastructure": [
+                "com.codeweavers.crossover", "com.viscosityvpn.viscosity", "net.tunnelblick.tunnelblick",
+                "com.nordvpn.macos", "com.nordvpn.macos.iap", "ch.protonvpn.mac", "com.mullvad.vpn",
+                "com.cloudflare.1dot1dot1dot1.macos", "com.paloaltonetworks.globalprotect.client",
+                "com.fortinet.forticlient", "com.cisco.anyconnect.gui", "com.cisco.secureclient.gui",
+                "com.electron.rancherdesktop", "com.rancherdesktop.app", "com.realvnc.vncviewer",
+                "com.apple.remotedesktopclient", "com.carriez.rustdesk", "com.termius-dmg.mac",
+                "com.utmapp.utm-se", "com.isaacmarovitz.whisky", "org.macosforge.xquartz.x11",
                 "com.docker.docker", "dev.kdrag0n.macos.orbstack", "com.vmware.fusion",
                 "com.parallels.desktop.console",
                 "org.virtualbox.app.virtualbox", "com.utmapp.utm", "com.apple.screensharing",
@@ -243,6 +400,10 @@ public struct CategorySuggestion: Sendable, Equatable {
                 "io.podman_desktop.podman_desktop", "com.apple.remotedesktop",
             ],
             "Databases": [
+                "com.3tsoftwarelabs.robo3t", "com.robomongo.robomongo", "com.electron.beekeeper-studio",
+                "com.oracle.workbench.mysqlworkbench", "com.mysql.workbench", "com.postgresapp.postgres",
+                "org.sqlitebrowser.sqlitebrowser", "com.microsoft.azuredatastudio", "com.redisinsight.desktop",
+                "com.dbeaver.app.ce", "com.navicat.navicatpremium", "com.hankinsoft.osx.sqlprostudio",
                 "com.tinyapp.tableplus", "org.jkiss.dbeaver.core.product", "com.sequelpro.sequelpro",
                 "com.sequel-ace.sequel-ace", "com.postico.postico", "at.eggerapps.postico",
                 "at.eggerapps.postico2",
@@ -250,6 +411,12 @@ public struct CategorySuggestion: Sendable, Equatable {
                 "org.postgresql.pgadmin4",
             ],
             "Productivity": [
+                "com.grammarly.projectllama", "com.deeplmac.deeplmac", "net.sourceforge.skim-app.skim",
+                "net.cozic.joplin-desktop", "org.zotero.zotero", "com.literatureandlatte.scrivener3",
+                "abnerworks.typora", "pro.writer.mac", "com.soulmen.ulysses3", "com.ticktick.task.mac",
+                "com.omnigroup.omnifocus3", "com.omnigroup.omniplan4", "com.readdle.pdfexpert-mac-setapp",
+                "com.adobe.acrobat.reader", "com.adobe.acrobat.pro.dc", "com.onlyoffice.desktopeditors",
+                "org.openoffice.script", "com.electron.realtimeboard", "com.atlassian.jira.mac",
                 "com.trello.mac", "com.asana.app", "com.clickup.desktop-app", "com.readdle.calendar",
                 "com.microsoft.office.outlook", "com.flexibits.fantastical2.mac.helper",
                 "com.agiletortoise.drafts-osx",
@@ -266,6 +433,17 @@ public struct CategorySuggestion: Sendable, Equatable {
                 "com.omnigroup.omnifocus4", "com.logseq.logseq", "com.readdle.pdfexpert-mac",
             ],
             "Utilities": [
+                "org.keepassxc.keepassxc", "com.lastpass.lastpass", "com.dashlane.dashlanephonefinal",
+                "com.macpaw.cleanmymac-mas", "com.macpaw.cleanmymac-setapp", "net.freemacsoft.appcleaner",
+                "com.surteesstudios.bartender", "com.surteesstudios.bartender-setapp",
+                "com.hegenberg.bettertouchtool-setapp", "org.pqrs.karabiner.karabiner-elements.settings",
+                "org.pqrs.karabiner.karabiner-eventviewer", "com.binaryfruit.drivedx",
+                "com.daisydiskapp.daisydiskstandalone", "com.xnipapp.xnip", "pl.maketheweb.cleanshotx",
+                "cc.ffitch.shottr", "com.getdropbox.dropbox", "com.box.desktop", "com.elgato.streamdeck",
+                "com.logitech.logioptionsplus", "org.m0k.transmission", "org.qbittorrent.qbittorrent",
+                "com.knollsoft.hookshot", "pro.betterdisplay.betterdisplay", "com.titanium.onyx",
+                "com.peterborgapps.lingonx", "com.sindresorhus.pure-paste", "com.sindresorhus.actions",
+                "com.jordanbaird.ice",
                 "com.bjango.istatmenus", "com.macpaw.cleanmymac4", "com.bresink.system-toolkit",
                 "com.objective-see.lulu",
                 "com.apptorium.sideNotes", "com.runningwithcrayons.alfred-preferences",
@@ -282,28 +460,41 @@ public struct CategorySuggestion: Sendable, Equatable {
                 "com.macpaw.site.theunarchiver", "com.aone.keka", "com.panic.transmit", "ch.sudo.cyberduck",
             ],
             "Music": [
+                "com.cockos.reaper", "com.avid.protools", "com.image-line.flstudio", "org.musescore.musescore",
+                "com.plexamp.plexamp", "com.apple.audio.logicpro", "com.apple.mainstage3",
                 "com.apple.music", "com.apple.garageband10", "com.apple.logic10", "com.spotify.client",
                 "org.audacityteam.audacity", "com.ableton.live", "com.apple.voicememos",
             ],
             "Video": [
+                "com.lemon.lvoverseas", "org.mplayerosxextended.application", "io.mpv", "org.shotcut.shotcut",
+                "org.kde.kdenlive", "net.telestream.screenflow10", "com.apple.compressor", "com.apple.motionapp",
                 "com.apple.quicktimeplayerx", "org.videolan.vlc", "com.colliderli.iina", "com.apple.finalcut",
                 "com.apple.imovieapp", "com.blackmagic-design.davinciresolve", "com.obsproject.obs-studio",
                 "fr.handbrake.handbrake", "com.adobe.premierepro", "com.adobe.aftereffects",
             ],
             "Photo Video": [
+                "com.adobe.lightroomcc", "com.adobe.bridge", "org.darktable.darktable",
+                "com.captureone.captureone16", "com.xm.csee",
                 "com.apple.photos", "com.apple.generativeplaygroundapp", "com.apple.photobooth",
                 "com.adobe.lightroomclassiccc7",
             ],
             "Entertainment": ["com.apple.tv", "com.apple.podcasts", "tv.plex.desktop", "com.plexapp.plex"],
             "Games": [
+                "com.blizzard.battle.net", "com.mojang.minecraftlauncher", "com.gog.galaxy",
+                "com.modding-openmw.umo", "org.openmw.openmw", "com.nvidia.geforcenow", "com.ea.mac.eaapp",
                 "com.apple.chess", "com.apple.games", "com.valvesoftware.steam", "com.epicgames.epicgameslauncher",
                 "com.roblox.robloxplayer",
             ],
-            "Reference": ["com.apple.ibooksx", "com.apple.dictionary", "com.amazon.kindle"],
-            "Travel": ["com.apple.maps", "com.apple.findmy"],
+            "Reference": [
+                "net.kovidgoyal.calibre", "com.apple.ibooksx", "com.apple.dictionary", "com.amazon.kindle",
+            ],
+            "Travel": [
+                "com.google.earthplus", "com.google.earth", "com.apple.maps", "com.apple.findmy",
+            ],
             "Finance": ["com.apple.stocks"],
             "Lifestyle": ["com.apple.home"],
             "Weather": ["com.apple.weather"],
+            "Education": ["net.ankiweb.dtop", "com.apple.classroom"],
             "News": ["com.apple.news"],
         ]
         return Dictionary(

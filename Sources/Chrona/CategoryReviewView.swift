@@ -14,6 +14,7 @@ extension CategoryReview {
 extension CategorySuggestion.Source {
     fileprivate var title: String {
         switch self {
+        case .manual: l("Manual choice", "Escolha manual")
         case .capabilities: l("Supported formats", "Formatos aceitos")
         case .fallback: l("Other apps", "Outros apps")
         case .catalog: l("Chrona catalog", "Catálogo do Chrona")
@@ -30,8 +31,17 @@ struct CategoryReviewView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var loading = true
     @State private var suggestions: [String: CategorySuggestion] = [:]
+    @State private var manual: [String: CategorySuggestion] = [:]
     @State private var selected = Set<String>()
     @State private var failure = ""
+
+    private var available: Set<String> { Set(suggestions.keys).union(manual.keys) }
+    private var categories: [String] {
+        let existing = model.apps.values.filter { !$0.needsCategory && $0.id != Confidential.id }.map(\.category)
+        return CategorySuggestion.standardCategories.union(existing).sorted {
+            categoryName($0).localizedStandardCompare(categoryName($1)) == .orderedAscending
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -51,25 +61,25 @@ struct CategoryReviewView: View {
                 ProgressView(l("Checking local categories…", "Verificando categorias locais…"))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
+                let options = categories
                 HStack {
-                    Text(l("Suggestions", "Sugestões") + " · \(suggestions.count)").font(.headline)
+                    Text(l("Selected", "Selecionados") + " · \(selected.count)/\(review.candidates.count)").font(
+                        .headline)
                     Spacer()
-                    let all = selected.count == suggestions.count
+                    let all = !available.isEmpty && selected == available
                     Button(all ? l("Clear selection", "Limpar seleção") : l("Select all", "Selecionar tudo")) {
-                        selected = all ? [] : Set(suggestions.keys)
-                    }.disabled(suggestions.isEmpty)
+                        selected = all ? [] : available
+                    }.disabled(available.isEmpty)
                 }
                 List(review.candidates) { app in
-                    row(app).padding(.vertical, 3)
+                    row(app, options: options).padding(.vertical, 3)
                 }.listStyle(.inset).clipShape(RoundedRectangle(cornerRadius: 10))
-                if suggestions.count < review.candidates.count {
-                    Text(
-                        l(
-                            "For apps without a match, use Edit rules in Applications.",
-                            "Para apps sem sugestão, use Editar regras em Aplicativos."
-                        )
-                    ).font(.callout).foregroundStyle(Color.quiet)
-                }
+                Text(
+                    l(
+                        "Pick a category to keep it fixed. Edit rules lets you create a new one.",
+                        "Escolha uma categoria para fixá-la. Para criar outra, use Editar regras.")
+                )
+                .font(.callout).foregroundStyle(Color.quiet)
             }
             if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
             HStack {
@@ -89,8 +99,8 @@ struct CategoryReviewView: View {
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func row(_ app: AppInfo) -> some View {
-        let suggestion = suggestions[app.id]
+    private func row(_ app: AppInfo, options: [String]) -> some View {
+        let suggestion = manual[app.id] ?? suggestions[app.id]
         return HStack(spacing: 10) {
             Toggle(
                 isOn: Binding(
@@ -105,14 +115,35 @@ struct CategoryReviewView: View {
             Spacer()
             Text((review.seconds[app.id] ?? 0).elapsed).monospacedDigit().foregroundStyle(Color.quiet)
             VStack(alignment: .leading, spacing: 2) {
-                if let suggestion {
-                    Text(categoryName(suggestion.category)).fontWeight(.medium)
-                    Text(suggestion.source.title).font(.caption).foregroundStyle(Color.quiet)
-                } else {
-                    Text(l("No match", "Sem sugestão")).foregroundStyle(Color.quiet)
+                Menu {
+                    if manual[app.id] != nil {
+                        Button(l("Return to automatic", "Voltar à automática")) {
+                            manual[app.id] = nil
+                            if suggestions[app.id] == nil { selected.remove(app.id) }
+                        }
+                        Divider()
+                    }
+                    ForEach(options, id: \.self) { option in
+                        Button {
+                            manual[app.id] = CategorySuggestion.manual(option)
+                            selected.insert(app.id)
+                        } label: {
+                            if manual[app.id]?.category == option {
+                                Label(categoryName(option), systemImage: "checkmark")
+                            } else {
+                                Text(categoryName(option))
+                            }
+                        }
+                    }
+                } label: {
+                    Text(suggestion.map { categoryName($0.category) } ?? l("Choose…", "Escolher…"))
+                        .lineLimit(1)
                 }
-            }.frame(width: 165, alignment: .leading)
-        }.accessibilityElement(children: .combine)
+                .accessibilityLabel(l("Category for ", "Categoria de ") + app.name)
+                Text(suggestion?.source.title ?? l("No match", "Sem sugestão"))
+                    .font(.caption).foregroundStyle(Color.quiet).padding(.leading, 6)
+            }.frame(width: 180, alignment: .leading)
+        }
     }
 
     private func lookup() async {
@@ -141,13 +172,13 @@ struct CategoryReviewView: View {
 
     private func apply() {
         guard model.enabled, model.unlocked, !model.changingHistory else { return }
-        let choices = suggestions.filter { selected.contains($0.key) }
+        let choices = suggestions.merging(manual) { _, override in override }.filter { selected.contains($0.key) }
         do {
             try model.store.applyCategories(choices, review: review)
             var apps = model.apps
             for (id, match) in choices {
                 apps[id]?.category = match.category
-                apps[id]?.automaticCategory = true
+                apps[id]?.automaticCategory = match.source != .manual
             }
             model.apps = apps
             model.revision += 1

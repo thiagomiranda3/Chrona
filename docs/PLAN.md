@@ -34,7 +34,7 @@ These are development milestones. Release tags require tested deliverables. Keep
 
 ## Backlog
 
-- [x] **Expand automatic app categorization.** Aim to classify nearly every Mac app, including apps already marked as Uncategorized. Expand the local catalog of bundle identifiers and app families. Build on the existing `LSApplicationCategoryType` lookup and use other reliable category metadata available from macOS when present. Preserve manual choices and rules independently in Personal and Professional. Leave uncertain matches open for review. Measure coverage before and after by unique app count and share of tracked time, and test apps with and without macOS metadata.
+- [x] **Expand automatic app categorization.** Aim to classify nearly every Mac app, including apps already marked as Uncategorized. Expand the local catalog of bundle identifiers and app families. Build on the existing `LSApplicationCategoryType` lookup and use other reliable category metadata available from macOS when present. Preserve manual choices and rules independently in Personal and Professional. Allow manual choices for unresolved apps directly in the review list. Keep ambiguous evidence out of automatic matches. Measure coverage before and after by unique app count and share of tracked time, and test apps with and without macOS metadata.
 
 ## Later ideas only
 

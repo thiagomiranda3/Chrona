@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Recognize more Mac apps by bundle identifier, versioned name and editor formats. Correct a suggestion or assign a missing category directly in Review categories. Manual choices stay fixed in the selected mode.
 - Give macOS categories priority, revisit older uncategorized apps automatically, and keep manual rules per mode.
 - Time a Professional task or enter it afterwards. Review and edit entries and see the total with overlapping app time removed.
 - Compare each day with similar weekdays, check daily goals and resolve flagged sessions in Daily review.

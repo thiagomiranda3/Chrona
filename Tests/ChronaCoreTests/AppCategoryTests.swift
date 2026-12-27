@@ -149,3 +149,93 @@ import Testing
     #expect(result.contains(custom))
     #expect(result.contains(masked))
 }
+
+@Test func categoryRecognizesVersionedNamesAndRespectsMetadata() {
+    let names = [
+        "SoapUI-5.9.0": "Development", "Jaspersoft Studio 6.21.2": "Development",
+        "Studio 3T": "Databases", "pgAdmin 4": "Databases", "OBS Studio v30.0.app": "Video",
+        "GramMarLy Desktop": "Productivity", "Ableton Live 12": "Music", "Google Planilhas": "Productivity",
+    ]
+    for (name, expected) in names {
+        #expect(CategorySuggestion.resolve("fiction.app", name)?.category == expected)
+    }
+    for name in ["Asset Browser", "SoapUI-5.x", "Studio 3", "OBS Studio 30 Helper", "IDE for Xcode"] {
+        #expect(CategorySuggestion.resolve("fiction.app", name) == nil)
+    }
+    #expect(CategorySuggestion.resolve("com.3tsoftwarelabs.Robo3T", "Fiction")?.category == "Databases")
+    #expect(CategorySuggestion.resolve("com.adobe.Audition.2026", "Fiction")?.category == "Music")
+    #expect(CategorySuggestion.resolve("com.adobe.Auditioning", "Fiction") == nil)
+    let game = "public.app-category.games"
+    let finance = "public.app-category.finance"
+    let id = "com.codeweavers.CrossOver"
+    #expect(CategorySuggestion.resolve(id, "CrossOver", declared: game, indexed: [finance])?.category == "Games")
+    #expect(CategorySuggestion.resolve(id, "CrossOver", indexed: [finance])?.category == "Finance")
+    #expect(CategorySuggestion.resolve(id, "CrossOver", indexed: [finance, game]) == nil)
+}
+
+@Test func categoryChecksOriginalNamesEditorFormatsAndWebApps() throws {
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    func lookup(_ name: String, _ formats: [String], viewer: Bool = false, web: Bool = false) throws
+        -> CategorySuggestion?
+    {
+        let id = (web ? "com.google.Chrome.app." : "test.chrona.") + UUID().uuidString
+        let url = root.appending(path: id + ".app")
+        try FileManager.default.createDirectory(
+            at: url.appending(path: "Contents"), withIntermediateDirectories: true)
+        let doc: [String: Any] = [
+            "CFBundleTypeRole": viewer ? "Viewer" : "Editor", "CFBundleTypeExtensions": formats,
+        ]
+        let info: [String: Any] = [
+            "CFBundleIdentifier": id, "CFBundlePackageType": "APPL", "CFBundleName": name,
+            "CFBundleDocumentTypes": [doc],
+        ]
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: url.appending(path: "Contents/Info.plist"))
+        return CategorySuggestion.lookup(id, "Fiction", url: url)
+    }
+    #expect(try lookup("Fiction", ["SQL", "sqlite3"])?.category == "Databases")
+    #expect(try lookup("Fiction", ["sql", "svg"]) == nil)
+    #expect(try lookup("Fiction", ["svg"], viewer: true) == nil)
+    #expect(try lookup("Fiction", ["txt", "*"]) == nil)
+    #expect(try lookup("HandBrake", [])?.category == "Video")
+    #expect(try lookup("Google Chrome", [], web: true) == nil)
+}
+
+@Test func mixedCategoryReviewPersistsManualChoicesInOneMode() throws {
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let url = root.appending(path: "test.sqlite")
+    let home = try Store(url: url)
+    let work = try Store(url: TrackingMode.professional.location(relativeTo: url), mode: .professional)
+    let original = AppInfo("com.apple.Notes", "Notes", category: AppInfo.uncategorized)
+    let unknown = AppInfo("test.unknown", "Fiction", category: AppInfo.uncategorized)
+    var other = AppInfo("test.jdbc", "Studio 3T", category: AppInfo.otherApps)
+    other.automaticCategory = true
+    for app in [original, unknown, other] {
+        try home.save(app)
+        try work.save(app)
+    }
+    let seconds = [original.id: 30.0, unknown.id: 10.0, other.id: 60.0]
+    let review = CategoryReview(mode: .personal, apps: try home.apps(), seconds: seconds)
+    #expect(CategorySuggestion.manual(" ") == nil)
+    #expect(CategorySuggestion.manual(AppInfo.otherApps) == nil)
+    #expect(CategorySuggestion.manual(AppInfo.uncategorized) == nil)
+    #expect(CategorySuggestion.standardCategories.isSuperset(of: ["Databases", "Education", "Development"]))
+    let choice = try #require(CategorySuggestion.manual(" Research "))
+    let auto = try #require(CategorySuggestion.automatic(other, url: nil))
+    let changes = [original.id: choice, unknown.id: choice, other.id: auto]
+    #expect(review.coverage().count == 0)
+    #expect(review.coverage(adding: Set(changes.keys)).timeShare == 1)
+    try home.applyCategories(changes, review: review)
+    let saved = try Store(url: url).apps()
+    #expect(saved.count == 3)
+    for app in saved where app.id != other.id {
+        #expect(app.category == "Research")
+        #expect(app.automaticCategory == false)
+        #expect(CategorySuggestion.automatic(app, url: nil) == nil)
+    }
+    #expect(saved.contains { $0.id == other.id && $0.category == "Databases" && $0.usesAutomaticCategory })
+    #expect(Set(try work.apps()) == Set(review.apps))
+    #expect(throws: HistoryError.self) { try home.applyCategories(changes, review: review) }
+}

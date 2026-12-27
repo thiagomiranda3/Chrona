@@ -323,11 +323,13 @@ extension Store {
             uniqueKeysWithValues: review.apps.filter(\.usesAutomaticCategory).map { ($0.id, $0) })
         try db.write { db in
             for (id, suggestion) in changes {
-                guard let old = eligible[id] else { throw HistoryError.invalid }
+                guard let old = eligible[id], suggestion.source != .manual || old.needsCategory else {
+                    throw HistoryError.invalid
+                }
                 try db.execute(
                     sql:
-                        "UPDATE apps SET category = ?, automaticCategory = 1 WHERE id = ? AND category = ? AND automaticCategory IS ?",
-                    arguments: [suggestion.category, id, old.category, old.automaticCategory])
+                        "UPDATE apps SET category = ?, automaticCategory = ? WHERE id = ? AND category = ? AND automaticCategory IS ?",
+                    arguments: [suggestion.category, suggestion.source != .manual, id, old.category, old.automaticCategory])
                 guard db.changesCount == 1 else { throw HistoryError.invalid }
             }
         }
