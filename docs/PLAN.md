@@ -32,6 +32,10 @@ These are development milestones. Release tags require tested deliverables. Keep
 - **1.5 · Reliability.** Add opt-in automatic updates with authenticated code verification, encrypted scheduled backups, diagnostics and power-aware scheduling. Support Developer ID signing and notarization without storing credentials in source. Record missing external approvals separately.
 - **2.0 · Personal history.** Deliver Chrona Wrapped, Time Machine period exploration, Work Patterns, a local encrypted Privacy Vault and optional encrypted multi-Mac sync. Prevent overlapping histories from silently inflating time. Test migrations, consent withdrawal, duplicate input, failure recovery and both languages. Verify the public release downloads.
 
+## Backlog
+
+- [ ] **Expand automatic app categorization.** Aim to classify nearly every Mac app, including apps already marked as Uncategorized. Expand the local catalog of bundle identifiers and app families. Build on the existing `LSApplicationCategoryType` lookup and use other reliable category metadata available from macOS when present. Preserve manual choices and rules independently in Personal and Professional. Leave uncertain matches open for review. Measure coverage before and after by unique app count and share of tracked time, and test apps with and without macOS metadata.
+
 ## Later ideas only
 
 Smart Reminders, grouping app versions, general CLI, Git activity correlation and automation rules remain deferred.
