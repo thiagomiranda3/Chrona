@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Identify more apps automatically using an expanded offline catalog and local macOS category metadata.
+- Review suggestions for uncategorized apps together in Applications. Preview how many apps and how much time your selection covers before applying it to the current mode.
+
 ## 2.3.0
 
 - Explore the app galaxy, network, Sankey diagram, day replay, racing ranks, time river, daily clock, calendar, year in pixels and period comparison in Atlas.

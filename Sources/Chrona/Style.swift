@@ -55,7 +55,10 @@ func categoryName(_ name: String) -> String {
         "Infrastructure": "Infraestrutura",
         "AI": "IA", "Music": "Música", "Entertainment": "Entretenimento", "Productivity": "Produtividade",
         "Games": "Jogos", "Uncategorized": "Sem categoria", "Databases": "Bancos de dados",
-        "Education": "Educação",
+        "Education": "Educação", "Finance": "Finanças", "News": "Notícias", "Reference": "Referência",
+        "Photo Video": "Foto e vídeo", "Video": "Vídeo", "Weather": "Clima", "Travel": "Viagens",
+        "Healthcare Fitness": "Saúde e boa forma", "Food And Drink": "Comida e bebida",
+        "Medical": "Medicina", "Sports": "Esportes", "Lifestyle": "Estilo de vida",
         "Business": "Negócios", "Social Networking": "Redes sociais", "Graphics Design": "Design gráfico",
     ]
     return l(name, names[name] ?? name)

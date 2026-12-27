@@ -21,47 +21,6 @@ public struct AppInfo: Codable, FetchableRecord, PersistableRecord, Sendable, Id
         self.name = name
         self.category = category ?? Self.classify(id, name)
     }
-
-    public static func classify(_ id: String, _ name: String, declared: String? = nil) -> String {
-        let groups = [
-            (
-                "Development",
-                [
-                    "com.apple.dt.xcode", "com.apple.terminal", "com.microsoft.vscode", "com.googlecode.iterm2",
-                    "com.todesktop.230313mzl4w4u92",
-                ]
-            ),
-            (
-                "Browsing",
-                [
-                    "com.apple.safari", "com.google.chrome", "org.mozilla.firefox", "com.brave.browser",
-                    "company.thebrowser.browser", "com.microsoft.edgemac",
-                ]
-            ),
-            (
-                "Communication",
-                [
-                    "com.tinyspeck.slackmacgap", "com.apple.mail", "com.apple.ichat", "com.hnc.discord",
-                    "net.whatsapp.whatsapp",
-                ]
-            ),
-            ("AI", ["com.openai.chat", "com.openai.codex", "com.anthropic.claudefordesktop"]),
-            ("Design", ["com.figma.desktop", "com.bohemiancoding.sketch3"]),
-            ("Meetings", ["us.zoom.xos", "com.microsoft.teams2", "com.apple.facetime"]),
-            ("System", ["com.apple.finder", "com.apple.systempreferences", "com.apple.activitymonitor"]),
-            ("Infrastructure", ["com.docker.docker", "dev.kdrag0n.macos.orbstack"]),
-            ("Databases", ["com.tinyapp.tableplus", "org.jkiss.dbeaver.core.product"]),
-        ]
-        if let known = groups.first(where: { $0.1.contains(id.lowercased()) }) { return known.0 }
-        if id.hasPrefix("com.jetbrains.") { return "Development" }
-        if let raw = declared?.split(separator: ".").last, !raw.isEmpty {
-            if raw.hasSuffix("games") { return "Games" }
-            if raw == "developer-tools" { return "Development" }
-            return raw.replacingOccurrences(of: "-", with: " ").capitalized
-        }
-        if name.lowercased().contains("browser") { return "Browsing" }
-        return "Uncategorized"
-    }
 }
 
 public struct Session: Codable, FetchableRecord, PersistableRecord, Identifiable, Sendable, Hashable {

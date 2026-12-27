@@ -88,6 +88,20 @@ extension Dashboard {
                 Toggle(l("Include unused", "Incluir sem uso"), isOn: $showUnused).toggleStyle(.switch).controlSize(
                     .small)
             }
+            let matches = matchingApps
+            if !matches.isEmpty {
+                let review = CategoryReview(mode: model.mode, apps: matches, seconds: data.apps)
+                HStack {
+                    Label(l("Categorized", "Com categoria") + " · " + review.summary(), systemImage: "tag")
+                        .font(.callout).foregroundStyle(Color.quiet)
+                    Spacer()
+                    if !review.candidates.isEmpty {
+                        Button(l("Review categories", "Revisar categorias")) { categoryReview = review }
+                            .disabled(loading)
+                    }
+                }
+                .sheet(item: $categoryReview) { CategoryReviewView(model: model, review: $0) }
+            }
             HStack {
                 Text(l("Application", "Aplicativo")).frame(maxWidth: .infinity, alignment: .leading)
                 Text(l("Category", "Categoria")).frame(width: 142, alignment: .leading)
@@ -95,7 +109,6 @@ extension Dashboard {
                 Text(l("Time", "Tempo")).frame(width: 72, alignment: .trailing)
                 Spacer().frame(width: 68)
             }.padding(.horizontal, 10).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.faint)
-            let matches = matchingApps
             if matches.isEmpty {
                 ContentUnavailableView(
                     l("No matching apps", "Nenhum app encontrado"), systemImage: "magnifyingglass")

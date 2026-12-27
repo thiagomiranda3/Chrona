@@ -13,6 +13,14 @@ enum Demo {
             AppInfo("com.tinyspeck.slackmacgap", "Slack"),
             AppInfo("com.apple.Preview", "Preview", category: "Design"),
         ]
+        #if DEBUG
+            if ProcessInfo.processInfo.environment["CHRONA_CATEGORIES"] != nil {
+                apps[2] = AppInfo("fiction.tools", "Asset Browser", category: AppInfo.uncategorized)
+                apps[3].category = AppInfo.uncategorized
+                apps[4] = AppInfo("fiction.meeting", "Zoom Workplace", category: AppInfo.uncategorized)
+                apps[5].category = AppInfo.uncategorized
+            }
+        #endif
         apps[0].rating = "Productive"
         apps[4].rating = "Distracting"
         let cal = Calendar.current

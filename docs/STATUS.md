@@ -1,5 +1,13 @@
 # Implementation ledger
 
+## After 2.3.0 · App categories
+
+Expanded the catalog to 248 exact bundle identifiers and 10 product namespaces. New apps use the catalog, validated `LSApplicationCategoryType`, local Spotlight category identifiers and conservative name matches. Conflicting indexed categories stay unresolved. The [review sheet](category-review.png) offers changes for existing Uncategorized entries because older stores cannot distinguish explicit and automatic choices. Only the selected mode’s category column changes. A concurrent category change cancels the entire batch. No schema change or network service is required.
+
+On December 27, 2026, the synthetic 12-app regression fixture went from 3 categorized apps and 30% of 100 seconds to 10 apps and 90% after applying seven suggestions. Two fictional apps remained unknown. This measures that fixture only. The application list shows coverage for the current selection. Tests cover synthetic bundle metadata, simulated Spotlight values, missing and ambiguous matches, mode isolation, stale reviews, preserved rules, session totals and reopening temporary databases. Reviewed the narrow Portuguese list and the English light and Portuguese dark sheets using synthetic previews. Coverage across third-party installations and live Spotlight index availability remain unmeasured.
+
+All 88 regular Swift tests, browser and MCP smoke checks, mode isolation and the universal macOS build passed locally. The separate million-session comparison benchmark matched the reference totals and categories, with a five-run median of 0.661 s for the aggregate and 2.386 s for the reference. The built app passed synthetic menu, dashboard and MCP checks on arm64 and x86_64 via Rosetta. Native Intel remains untested. Xcode reported an outdated CoreSimulator framework, which did not block macOS checks. No mobile tests or release publication were part of this change.
+
 ## 2.3.0 · Studio and Personal expansion
 
 See [Studio](STUDIO.md) for capabilities, assumptions, privacy boundaries and screenshots, and [Companions](../Companions/README.md) for device setup. Added ten visualizations, attention and projection tools, local experiments, license costs, memories and balance challenges. Added focus rounds, interactive widget rounds, configurable dashboards, masked and mobile exports, optional editor and device context, session explorer, private rules, per-app vault and dashboard lock. Added iOS and watchOS source targets with opt-in summary transfer and Handoff. This combines the 2.3 milestone and the newly requested expansion. Continue separately with the Professional task and billing roadmap. Keep earlier local user installations unchanged until asked to upgrade.

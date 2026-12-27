@@ -273,3 +273,20 @@ extension Store {
         }
     }
 }
+
+extension Store {
+    /// Recheck each category inside one transaction. Never save an old copy of the other app rules.
+    public func applyCategories(_ changes: [String: CategorySuggestion], review: CategoryReview) throws {
+        guard mode == review.mode else { throw ModeError.wrongHistory }
+        let eligible = Set(review.candidates.map(\.id))
+        guard eligible.isSuperset(of: changes.keys) else { throw HistoryError.invalid }
+        try db.write { db in
+            for (id, suggestion) in changes {
+                try db.execute(
+                    sql: "UPDATE apps SET category = ? WHERE id = ? AND category = ?",
+                    arguments: [suggestion.category, id, AppInfo.uncategorized])
+                guard db.changesCount == 1 else { throw HistoryError.invalid }
+            }
+        }
+    }
+}

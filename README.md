@@ -26,6 +26,10 @@ Use the sliders beside Overview to show, hide or reorder sections. Drag across t
 
 Open Applications and click an app name to see its hourly use, session lengths and direct switches to and from other apps. Select a neighboring app to follow the sequence or choose View sessions to inspect its timeline. You can also right-click a top app on the overview to open its profile.
 
+Applications shows how many listed apps have a category and what share of their time they account for. To review older entries, clear the search and filters, choose All time and open [Review categories](docs/category-review.png). Turn on Include unused to see apps without recorded time. Check the source and projected coverage, deselect any suggestions you want to skip, then click Apply. A category applies to the app’s full history in the current mode. Use Edit rules to assign a custom category.
+
+Chrona classifies new apps locally using bundle identifiers, the app’s declared category, Spotlight category metadata and exact name matches, in that order. Older records do not distinguish a deliberate Uncategorized choice from an automatic one, so Chrona waits for your approval before changing them. Apps without a reliable match stay open for manual review.
+
 In Insights, a quick return means switching to another app and directly back in under ten seconds. Select one of the three most frequently visited apps to open its profile. Switching between apps in the same focus group keeps the same context. The short-session percentage includes every recorded session under ten seconds within the selected period.
 
 In Insights, select a week or longer to see average use by weekday. Each average includes days with recorded activity. The chart separates time inside and outside the hours set in Settings → Schedule. Overnight shifts belong to the day they start, so a Friday shift from 22:00 to 06:00 includes early Saturday morning.

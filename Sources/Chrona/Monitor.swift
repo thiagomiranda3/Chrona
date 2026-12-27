@@ -171,10 +171,8 @@ final class Monitor: NSObject, ObservableObject {
             icons[id] = icon
         }
         if let app = apps[id] { return app }
-        let declared = running.bundleURL.flatMap {
-            Bundle(url: $0)?.object(forInfoDictionaryKey: "LSApplicationCategoryType") as? String
-        }
-        let app = AppInfo(id, name, category: AppInfo.classify(id, name, declared: declared))
+        let suggestion = CategorySuggestion.lookup(id, name, url: running.bundleURL)
+        let app = AppInfo(id, name, category: suggestion?.category ?? AppInfo.uncategorized)
         update(app, resample: false)
         return app
     }
@@ -476,13 +474,14 @@ final class Monitor: NSObject, ObservableObject {
                         window.setContentSize(host.fittingSize)
                         try? await Task.sleep(for: .milliseconds(450))
                     }
-                    if let view = window.contentView,
+                    if let view = (window.attachedSheet ?? window).contentView,
                         let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)
                     {
                         view.cacheDisplay(in: view.bounds, to: bitmap)
                         try? bitmap.representation(using: .png, properties: [:])?.write(
                             to: URL(fileURLWithPath: path))
                     }
+                    if let sheet = window.attachedSheet { window.endSheet(sheet) }
                     NSApp.terminate(nil)
                 }
             #endif

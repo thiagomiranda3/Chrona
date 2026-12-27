@@ -143,6 +143,7 @@ struct Dashboard: View {
     @State var timelineTarget: DateInterval?
     @State private var loadedRevision = 0
     @State var showUnused = false
+    @State var categoryReview: CategoryReview?
     @State var dateOpen = false
     @State var bins: [TimeBin] = []
     @AppStorage("appearance", store: .standard) private var appearance = "auto"
@@ -471,6 +472,13 @@ struct Dashboard: View {
             data = result.0
             reportDate = snapshot
             loadedRevision &+= 1
+            #if DEBUG
+                if model.preview, page == .applications, loadedRevision == 1,
+                    ProcessInfo.processInfo.environment["CHRONA_CATEGORIES"] == "review"
+                {
+                    categoryReview = CategoryReview(mode: model.mode, apps: matchingApps, seconds: data.apps)
+                }
+            #endif
             if model.preview { model.signalPreview("dashboard") }
         } catch is CancellationError { return } catch { model.errorMessage = error.localizedDescription }
         loading = false
