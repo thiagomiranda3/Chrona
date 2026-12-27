@@ -14,6 +14,8 @@ Local universal builds passed the menu, dashboard and MCP checks on arm64 and x8
 
 Reviewed narrow English light and Portuguese dark previews and inspected native accessibility roles and values for workspace, client and project pickers and segmented controls. Spoken VoiceOver navigation, real Calendar grants, sustained unplugged energy use and physical Intel execution still need hardware checks. No live database, installed app, tag or release was changed.
 
+The Xcode 26.3 runner could not type-check the original review dialog in 109431b. Split duration formatting and decision controls into separate expressions for compatibility with that compiler. Local checks use Xcode 27.3.
+
 ## Unreleased · Professional tasks and daily review
 
 [Tasks](tasks.png) adds a Professional-only SQLite ledger for timers and manual entries. It validates conflicts, corrects and deletes entries, clips durations by period and counts the intersection with saved app intervals once. Running tasks use the existing monitor cycle for checkpoints. See [Professional tasks](MODES.md#professional-tasks) for idle behavior, crash recovery, retention and backup boundaries.

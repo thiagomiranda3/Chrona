@@ -132,32 +132,38 @@ private struct ReviewDialog: View {
             Text(review.title).sectionTitle()
             Text(l("Date · total · billable", "Data · total · faturável"))
             List(review.days, id: \.date) { row in
-                Text(
-                    row.date + "  ·  " + (Double(row.milliseconds) / 1000).preciseElapsed + "  ·  "
-                        + (Double(row.billable) / 1000).preciseElapsed
-                ).monospacedDigit()
+                Text(dayLabel(row)).monospacedDigit()
             }
-            if review.decision == .pending {
-                HStack {
-                    Button(l("Request changes…", "Pedir ajustes…")) { reply(.changes) }
-                    Button(l("Approve…", "Aprovar…")) { reply(.approved) }
-                }
-            } else if current?.matches(review) == true {
-                Text(
-                    review.decision == .approved
-                        ? l("Approved · totals match", "Aprovada · totais conferem")
-                        : l("Changes requested", "Ajustes solicitados"))
-            } else {
-                Text(
-                    l(
-                        "The title or totals differ from the current selection.",
-                        "O título ou os totais divergem da seleção atual.")
-                ).foregroundStyle(Color.rose)
-            }
+            decisionView
             if !error.isEmpty { Text(error) }
             Button(l("Close", "Fechar")) { dismiss() }.keyboardShortcut(.cancelAction)
         }.frame(width: 435, height: 390).padding()
     }
+    private func dayLabel(_ row: SheetReview.Day) -> String {
+        let total = Double(row.milliseconds) / 1000.0
+        let billable = Double(row.billable) / 1000.0
+        return "\(row.date)  ·  \(total.preciseElapsed)  ·  \(billable.preciseElapsed)"
+    }
+
+    @ViewBuilder private var decisionView: some View {
+        if review.decision == .pending {
+            HStack {
+                Button(l("Request changes…", "Pedir ajustes…")) { reply(.changes) }
+                Button(l("Approve…", "Aprovar…")) { reply(.approved) }
+            }
+        } else if current?.matches(review) != true {
+            Text(
+                l(
+                    "The title or totals differ from the current selection.",
+                    "O título ou os totais divergem da seleção atual.")
+            ).foregroundStyle(Color.rose)
+        } else if review.decision == .approved {
+            Text(l("Approved · totals match", "Aprovada · totais conferem"))
+        } else {
+            Text(l("Changes requested", "Ajustes solicitados"))
+        }
+    }
+
     private func reply(_ decision: SheetReview.Decision) {
         var result = review
         result.decision = decision
