@@ -184,6 +184,7 @@ struct Dashboard: View {
     @State var timelineTarget: DateInterval?
     @State var loadedRevision = 0
     @State var categoryDetail = 0
+    @State var weekendDetail = 0
     @State var showAppAudit = false
     @State private var loadedRange: DateInterval?
     @State var showUnused = false
@@ -388,6 +389,11 @@ struct Dashboard: View {
             filter = nil
         }
         if page == .weekend {
+            #if DEBUG
+                if model.preview, let option = ProcessInfo.processInfo.environment["CHRONA_WEEKEND"] {
+                    weekendDetail = Int(option) ?? 0
+                }
+            #endif
             period = .thirty
             anchor = Date()
         }

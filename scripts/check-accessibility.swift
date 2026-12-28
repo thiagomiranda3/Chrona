@@ -18,7 +18,7 @@ let common = [
     "overview", "daily", "timeline", "applications", "categories", "calendar", "focus", "insights",
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
-let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "weekend", "rules"]
+let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "weekend", "weekendApps", "weekendCategories", "rules"]
 let complete = common + personal + ["resources", "work.resources", "work.automation", "work.automationCompare", "work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.extended", "work.protectedSetup", "work.protectedSaved", "work.protectedUnlock", "work.publicTrack", "work.publicSaved", "work.watchTasks", "work.watchActive", "work.notionTask", "work.notionReview", "work.todoistTask", "work.todoistReview", "work.asanaTask", "work.clickupTask", "work.asanaReview", "work.clickupReview", "work.ghIssue", "work.ghReview", "work.issue", "work.issueTeam", "work.issueReview", "detours", "work.detours", "scenario", "work.scenario", "phases", "phaseApps", "goalHistory", "work.limitHistory", "goalSelection", "goalRows", "newGoal", "goalSubjects", "work.editGoal", "scenarioDays", "work.scenarioDays", "scenarioLimit", "work.scenarioLimit", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.estimates", "work.accuracy", "work.monthlyCapacity", "work.weeklyCapacity", "work.dayEntries", "work.projectEntries", "work.zap", "work.zapReview", "work.sendTime", "work.confirmTime", "work.planSearch", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "atlasRace", "atlasCompare", "atlasCategories", "atlasCompareValues", "values", "smart", "commits", "experiments", "work.event", "work.eventDay", "work.eventList", "work.notion", "work.todoist", "work.github", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.feed", "work.intake", "work.quitTimer", "work.browserLaunch", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
@@ -44,6 +44,11 @@ func reviewOrder(_ page: String, _ language: String) -> [String] {
     let back = title("Back", "Voltar")
     let customer = title("Customer ID", "ID do cliente")
     switch page {
+    case "weekendApps", "weekendCategories":
+        return [title("Weekend analysis", "Análise de folgas"), title("Daily averages", "Médias diárias"),
+                page == "weekendApps" ? title("Search apps", "Buscar apps") : title("Search categories", "Buscar categorias"),
+                title("Usage on days off", "Uso nas folgas"), title("Per active day", "Por dia ativo"),
+                title("Difference", "Diferença")]
     case "work.browserLaunch":
         return ["com.apple.Safari", title("Start a work session on launch", "Iniciar sessão de trabalho ao abrir"),
                 title("Project", "Projeto"), title("Task name", "Nome da tarefa"), cancel,
@@ -152,6 +157,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
     env["CFFIXED_USER_HOME"] = folder.path
     env["TMPDIR"] = folder.path + "/"
     env["CHRONA_PAGE"] = String(page.split(separator: ".").last ?? "overview")
+    if page == "weekendApps" || page == "weekendCategories" {
+        env["CHRONA_PAGE"] = "weekend"
+        env["CHRONA_WEEKEND"] = page == "weekendApps" ? "1" : "2"
+    }
     if ["work.planFields", "work.planDetails", "work.planFiles"].contains(page) {
         env["CHRONA_PAGE"] = "planning"
         env["CHRONA_PLANNER"] = String(page.dropFirst("work.plan".count)).lowercased()
@@ -471,6 +480,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
         if role == "AXButton", label.contains(language == "en" ? "Daily activity" : "Atividade diária"),
            value.contains(" · ") { yearSelections += 1 }
         if role == "AXRow" && ["values", "planValues", "atlasCompareValues"].contains(page) { valueRows += 1 }
+        if role == "AXStaticText", ["weekendApps", "weekendCategories"].contains(page),
+           value.contains(language == "en" ? ", Workdays " : ", Dias úteis "),
+           value.contains(language == "en" ? ", Days off " : ", Folgas "),
+           value.contains(language == "en" ? ", Difference " : ", Diferença ") { valueRows += 1 }
         if role == "AXStaticText", value.hasPrefix(language == "en" ? "Active time, " : "Tempo ativo, ") {
             activeSummary = true
         }
@@ -506,7 +519,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
         print("Expected a single accessible day selector")
         return false
     }
-    if ["values", "planValues", "atlasCompareValues"].contains(page) && valueRows < 2 {
+    if ["values", "planValues", "atlasCompareValues", "weekendApps", "weekendCategories"].contains(page) && valueRows < 2 {
         print("Missing chart values")
         return false
     }

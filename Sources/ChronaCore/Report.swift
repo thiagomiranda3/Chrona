@@ -320,6 +320,34 @@ public struct CategoryChange: Identifiable, Sendable {
 }
 
 extension Report {
+    /// Average over all active days in the group, including days a particular app was absent.
+    /// Missing activity for a whole group gives no comparison.
+    public func dayOffChanges(byApp: Bool) -> [CategoryChange] {
+        guard weekdays.days > 0, weekends.days > 0 else { return [] }
+        func totals(_ group: DayGroup) -> [String: Double] {
+            if byApp { return group.apps }
+            var result = [String: Double]()
+            for (id, seconds) in group.apps {
+                result[appCategories[id] ?? AppInfo.otherApps, default: 0] += seconds
+            }
+            return result
+        }
+        let work = totals(weekdays)
+        let rest = totals(weekends)
+        let workCount = Double(weekdays.days)
+        let restCount = Double(weekends.days)
+        return Set(work.keys).union(rest.keys).map { key in
+            CategoryChange(
+                id: key, baseline: work[key, default: 0] / workCount,
+                current: rest[key, default: 0] / restCount)
+        }.sorted { a, b in
+            let left = abs(a.displayedDelta)
+            let right = abs(b.displayedDelta)
+            if left != right { return left > right }
+            return a.maximum == b.maximum ? a.id < b.id : a.maximum > b.maximum
+        }
+    }
+
     /// Include apps and categories present on either side. Use a stable order for ties.
     public func changes(since baseline: Report, byApp: Bool = false) -> [CategoryChange] {
         let before = byApp ? baseline.apps : baseline.categories

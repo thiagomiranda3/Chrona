@@ -224,20 +224,29 @@ extension Dashboard {
     }
     var weekend: some View {
         Group {
-            Text(
-                l(
-                    "Averages exclude days without recorded activity. Configure workdays in Settings.",
-                    "As médias excluem dias sem atividade registrada. Configure os dias úteis em Ajustes.")
-            ).foregroundStyle(.secondary)
-            HStack(alignment: .top, spacing: 16) {
-                dayGroup(l("Workdays", "Dias úteis"), data.weekdays)
-                dayGroup(l("Days off", "Folgas"), data.weekends)
-            }
-            if data.weekdays.days > 0 && data.weekends.days > 0 {
-                let change = data.weekends.average / data.weekdays.average - 1
-                stat(
-                    l("Days off vs workdays · daily average", "Folgas vs dias úteis · média diária"),
-                    change.formatted(.percent.precision(.fractionLength(1))), "arrow.up.arrow.down")
+            Picker(l("Weekend analysis", "Análise de folgas"), selection: $weekendDetail) {
+                Text(l("Overview", "Visão geral")).tag(0)
+                Text(l("By app", "Por app")).tag(1)
+                Text(l("By category", "Por categoria")).tag(2)
+            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 420)
+            if weekendDetail != 0 {
+                DayOffBreakdown(model: model, data: data, apps: weekendDetail == 1).id(weekendDetail)
+            } else {
+                Text(
+                    l(
+                        "Averages exclude days without recorded activity. Configure workdays in Settings.",
+                        "As médias excluem dias sem atividade registrada. Configure os dias úteis em Ajustes.")
+                ).foregroundStyle(.secondary)
+                HStack(alignment: .top, spacing: 16) {
+                    dayGroup(l("Workdays", "Dias úteis"), data.weekdays)
+                    dayGroup(l("Days off", "Folgas"), data.weekends)
+                }
+                if data.weekdays.days > 0 && data.weekends.days > 0 {
+                    let change = data.weekends.average / data.weekdays.average - 1
+                    stat(
+                        l("Days off vs workdays · daily average", "Folgas vs dias úteis · média diária"),
+                        change.formatted(.percent.precision(.fractionLength(1))), "arrow.up.arrow.down")
+                }
             }
             panel(l("Daily activity · minutes", "Atividade diária · minutos")) {
                 trends
@@ -1146,5 +1155,112 @@ private struct SwitchPatterns: View {
                         "Trocas entre apps do mesmo grupo de foco mantêm o contexto."))
             }.font(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
         }.padding(20).surface()
+    }
+}
+
+private struct DayOffBreakdown: View {
+    @ObservedObject var model: Monitor
+    let data: Report
+    let apps: Bool
+
+    @State private var search = ""
+    @State private var direction = 0
+    @State private var limit = 12
+
+    private func label(_ row: CategoryChange) -> String {
+        apps ? (model.apps[row.id]?.name ?? row.id) : categoryName(row.id)
+    }
+
+    var body: some View {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rows = data.dayOffChanges(byApp: apps).filter { row in
+            if direction == 1 && row.displayedDelta <= 0 { return false }
+            if direction == 2 && row.displayedDelta >= 0 { return false }
+            return query.isEmpty || label(row).localizedStandardContains(query) || row.id.localizedStandardContains(query)
+        }
+        let scale = max(1, rows.map(\.maximum).max() ?? 0)
+        panel(l("Daily averages", "Médias diárias")) {
+            if data.weekdays.days == 0 || data.weekends.days == 0 {
+                hint(l("Choose a period with activity on a workday and a day off.",
+                    "Escolha um período com atividade em um dia útil e em uma folga."))
+            } else {
+                controls
+                Text(l("Averages use all active days in each group, including days with zero use of an app.",
+                    "A média considera todos os dias ativos de cada grupo, inclusive aqueles sem uso de um app."))
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if rows.isEmpty {
+                    hint(l("No changes match these filters.", "Nenhuma mudança com esses filtros."))
+                } else {
+                    header
+                    LazyVStack(spacing: 12) {
+                        ForEach(rows.prefix(limit)) { row in
+                            detail(row, scale: scale)
+                        }
+                    }
+                    if rows.count > limit {
+                        Button(l("Show more", "Mostrar mais") + " · \(limit)/\(rows.count)") { limit += 12 }
+                    }
+                }
+            }
+        }
+        .onChange(of: search) { limit = 12 }
+        .onChange(of: direction) { limit = 12 }
+    }
+
+    private var controls: some View {
+        HStack {
+            let prompt = apps ? l("Search apps", "Buscar apps") : l("Search categories", "Buscar categorias")
+            TextField(prompt, text: $search).textFieldStyle(.roundedBorder).accessibilityLabel(prompt)
+            Picker(l("Usage on days off", "Uso nas folgas"), selection: $direction) {
+                Text(l("All", "Todos")).tag(0)
+                Text(l("More", "Mais")).tag(1)
+                Text(l("Less", "Menos")).tag(2)
+            }.pickerStyle(.segmented).frame(maxWidth: 350)
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            Text(l("Per active day", "Por dia ativo"))
+            Spacer()
+            Text(l("Workdays", "Dias úteis") + " (\(data.weekdays.days))")
+                .frame(width: 112, alignment: .trailing)
+            Text(l("Days off", "Folgas") + " (\(data.weekends.days))")
+                .foregroundStyle(Color.sea).frame(width: 96, alignment: .trailing)
+            Text(l("Difference", "Diferença")).frame(width: 102, alignment: .trailing)
+        }.font(.callout.weight(.medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
+    }
+
+    private func clock(_ seconds: Double) -> String {
+        let total = Int(seconds)
+        return String(format: "%d:%02d:%02d", total / 3600, (total / 60) % 60, total % 60)
+    }
+
+    private func detail(_ row: CategoryChange, scale: Double) -> some View {
+        let delta = row.displayedDelta
+        let change = (delta == 0 ? "" : delta > 0 ? "+" : "−") + clock(abs(delta))
+        let detail = [
+            l("Workdays", "Dias úteis") + " " + clock(row.baseline),
+            l("Days off", "Folgas") + " " + clock(row.current),
+            l("Difference", "Diferença") + " " + change,
+        ].joined(separator: ", ")
+        return HStack(spacing: 12) {
+            Group {
+                if apps {
+                    AppBadge(id: row.id, model: model)
+                } else {
+                    Text(label(row))
+                }
+            }.lineLimit(1).frame(width: 142, alignment: .leading)
+            VStack(spacing: 4) {
+                Track(ratio: row.baseline / scale, color: .quiet)
+                Track(ratio: row.current / scale, color: .sea)
+            }.frame(maxWidth: .infinity)
+            Text(clock(row.baseline)).foregroundStyle(.secondary).frame(width: 112, alignment: .trailing)
+            Text(clock(row.current)).frame(width: 96, alignment: .trailing)
+            Text(change).fontWeight(.medium).frame(width: 102, alignment: .trailing)
+        }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+            .accessibilityRepresentation { Text(verbatim: label(row) + ", " + detail) }
+            .help(label(row) + " · " + detail)
     }
 }

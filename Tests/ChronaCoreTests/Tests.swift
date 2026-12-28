@@ -61,6 +61,43 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     #expect(data.weekends.share == 2.0 / 3.0)
     #expect(data.journeys["a"]?.days == 2)
 }
+@Test func dayOffComparisonUsesActiveDaysAndIncludesAppsMissingOnEitherSide() {
+    let items = [
+        AppInfo("a", "Editor", category: "Work"), AppInfo("b", "Browser", category: "Work"),
+        AppInfo("c", "Reader", category: "Books"),
+    ]
+    let log = Archive(apps: items, sessions: [
+        Session("a", time(1700), time(1900)), // Fri to Sat
+        Session("b", time(2000), time(2100)), // Sat only
+        Session("c", time(3 * 86400), time(3 * 86400 + 60)), // Mon only
+    ])
+    let data = Report(log, calendar: calendar())
+    let rows = data.dayOffChanges(byApp: true)
+    #expect(rows.map(\.id) == ["b", "a", "c"])
+    #expect(rows.map(\.baseline) == [0, 50, 30])
+    #expect(rows.map(\.current) == [100, 100, 0])
+    #expect(rows.map(\.displayedDelta) == [100, 50, -30])
+    let categories = data.dayOffChanges(byApp: false)
+    #expect(categories.map(\.id) == ["Work", "Books"])
+    #expect(categories.map(\.displayedDelta) == [150, -30])
+    #expect(categories.reduce(0) { $0 + $1.current } == data.weekends.average)
+    #expect(categories.reduce(0) { $0 + $1.baseline } == data.weekdays.average)
+    let reversed = Report(log, calendar: calendar(), workdays: [7])
+    #expect(reversed.dayOffChanges(byApp: true).map(\.displayedDelta) == [-100, -50, 30])
+    #expect(Report(log, calendar: calendar(), workdays: []).dayOffChanges(byApp: false).isEmpty)
+    #expect(Report(log, calendar: calendar(), workdays: Set(1...7)).dayOffChanges(byApp: true).isEmpty)
+}
+
+@Test func dayOffComparisonSortsTiesAndClipsAtTheSelectedRange() {
+    let log = Archive(apps: apps, sessions: [
+        Session("a", time(1700), time(1800)), Session("b", time(1800), time(2000)),
+    ])
+    let range = DateInterval(start: time(1710), end: time(1890))
+    let rows = Report(log, in: range, calendar: calendar()).dayOffChanges(byApp: true)
+    #expect(rows.map(\.id) == ["a", "b"])
+    #expect(rows.map(\.displayedDelta) == [-90, 90])
+}
+
 @Test func exactMidnight() {
     let data = Report(Archive(apps: apps, sessions: [Session("a", start, time(1800))]), calendar: calendar())
     #expect(data.journeys["a"]?.days == 1)

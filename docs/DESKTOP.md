@@ -671,6 +671,10 @@ Under Settings → Integrations → Timers by app → New automatic timer, choos
 
 This setting needs no extension or URL access and cannot detect a browser's private windows. Pause collection or exclude the app for privacy. Review and revoke the rule in Integrations or Privacy. The separate Stop on quit preference applies only to extension starts.
 
+## Compare workdays with days off
+
+Open Personal → Weekends and choose By app or By category. Each column divides the recorded duration by the count of active days in that group. An app can have zero use on an active day. Dates with no activity are excluded. Compare the days off column against workdays, with the largest differences first. Values use hours, minutes and seconds. Use More or Less to filter by direction or search for a name without changing the denominators. Configure workdays in Settings. Both groups need at least one active day.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

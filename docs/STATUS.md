@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Personal comparisons by active day
+
+Added searchable workday versus day-off averages for apps and categories. Verified uneven day counts, unobserved groups, midnight splits, custom workdays, ties, interval clipping, group totals and presence on only one side. Passed 337 tests with three benchmarks gated, smoke, mode checks, universal build, arm64 startup, narrow PT-BR and English previews, six focus cycles and six accessibility inspections. Both breakdowns check reading order and at least two complete text rows per language. The daily line chart still clips its last label in the narrow English preview.
+
 ## Unreleased · Optional work session on browser launch
 
 The new Professional rule is local to this Mac and off by default. Mode simulations covered a missing launch, delayed foreground activation, process mismatch, crossing to an editor, manual stop, private apps, locking, ignored apps and quitting before activation. Passed 335 Swift tests with three benchmarks gated, smoke, isolated modes, keyboard shortcuts, six focus cycles and six accessibility checks in PT-BR and English, universal build and arm64 startup. No live browser launches or extension setup were required.
