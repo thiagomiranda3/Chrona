@@ -4,6 +4,7 @@ extension PlanImport.Source {
     public var connectionHost: String? {
         switch self {
         case .github: "api.github.com"
+        case .gitlab: "gitlab.com"
         case .clickup: "api.clickup.com"
         case .linear, .linearProjects: "api.linear.app"
         case .asana: "app.asana.com"
@@ -30,7 +31,7 @@ public enum PlanConnection {
     static func request(_ source: PlanImport.Source, token: String, database: String, cursor: String?) throws
         -> URLRequest
     {
-        guard source == .github || (!token.isEmpty && !token.hasPrefix("github_pat_") && !token.hasPrefix("ghp_")),
+        guard source == .github || source == .gitlab || (!token.isEmpty && !token.hasPrefix("github_pat_") && !token.hasPrefix("ghp_")),
             (source == .clickup) == token.hasPrefix("pk_"), source.isLinear == token.hasPrefix("lin_api_"),
             token.utf8.count <= 4096,
             token.utf8.allSatisfy({ (33...126).contains($0) }),
@@ -88,6 +89,22 @@ public enum PlanConnection {
                 withJSONObject: [
                     "query": source.importsProjects ? projects : issues, "variables": variables,
                 ] as [String: Any])
+        case .gitlab:
+            guard token.isEmpty, let project = Int64(database), project > 0, String(project) == database,
+                let page = Int(cursor ?? "1"), (1...10).contains(page)
+            else { throw Issue.invalid }
+            var components = URLComponents()
+            components.scheme = "https"
+            components.host = host
+            components.path = "/api/v4/projects/\(project)/issues"
+            components.queryItems = [
+                URLQueryItem(name: "state", value: "opened"), URLQueryItem(name: "scope", value: "all"),
+                URLQueryItem(name: "issue_type", value: "issue"), URLQueryItem(name: "confidential", value: "false"),
+                URLQueryItem(name: "per_page", value: "50"), URLQueryItem(name: "page", value: String(page)),
+            ]
+            guard let url = components.url else { throw Issue.invalid }
+            request = URLRequest(url: url)
+            request.setValue("Chrona-macOS", forHTTPHeaderField: "User-Agent")
         case .github:
             let path = database.split(separator: "/", omittingEmptySubsequences: false)
             let allowed = CharacterSet(
@@ -249,6 +266,23 @@ public enum PlanConnection {
         }
         // ClickUp pages contain up to 100 records. All reviews are bounded to 500 records.
         let maximum = extended && source != .clickup ? 10 : 5
+        if source == .gitlab {
+            var issues = [PlanImport.GitLabIssue]()
+            for index in 1...maximum {
+                try Task.checkCancellation()
+                let query = try request(source, token: token, database: database, cursor: String(index))
+                let data = try await page(query)
+                try Task.checkCancellation()
+                guard data.count <= PlanImport.limit else { throw PlanImport.Issue.large }
+                let batch = try JSONDecoder().decode([PlanImport.GitLabIssue].self, from: data)
+                guard batch.count <= 50, batch.allSatisfy({ String($0.project_id) == database }) else {
+                    throw Issue.response
+                }
+                issues += batch
+                if batch.count < 50 { return try PlanImport(gitLab: issues, more: false) }
+            }
+            return try PlanImport(gitLab: issues, more: true)
+        }
         if source == .github {
             var issues = [PlanImport.GitHubIssue]()
             for index in 1...maximum {
@@ -321,6 +355,7 @@ extension PlanImport.Source {
         case .clickup: (client, permission) = ("ClickUp", "tasks.read")
         case .linear: (client, permission) = ("Linear", "issues.read")
         case .linearProjects: (client, permission) = ("Linear", "projects.read")
+        case .gitlab: (client, permission) = ("GitLab", "issues.read")
         case .github: (client, permission) = ("GitHub", "issues.read")
         case .tasks: throw HistoryError.disabled
         }

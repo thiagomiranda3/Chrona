@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Review public GitLab.com issues in Professional Planning with optional temporary checks, estimates and due dates.
 - Export a planned deadline and selected work blocks to a local iCalendar file, with a generic event name by default.
 - Share a planned task with a Zapier Catch Hook after reviewing the exact fields, local due date and estimate.
 - Browse daily activity by workday and day off, including gaps, keyboard range selection and direct Timeline access.

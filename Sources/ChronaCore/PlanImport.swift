@@ -4,7 +4,7 @@ import GRDB
 
 public struct PlanImport: Sendable, Equatable {
     public enum Source: String, CaseIterable, Sendable, Codable {
-        case notion, todoist, projects, asana, clickup, github, linear, linearProjects, tasks
+        case notion, todoist, projects, asana, clickup, github, gitlab, linear, linearProjects, tasks
 
         public var importsProjects: Bool { self == .projects || self == .linearProjects }
         public var isLinear: Bool { self == .linear || self == .linearProjects }
@@ -56,6 +56,41 @@ public struct PlanImport: Sendable, Equatable {
     public let items: [Item]
     public let skipped: Int
     public let more: Bool
+
+    struct GitLabIssue: Decodable {
+        struct Stats: Decodable { let time_estimate: Int? }
+        let id: Int64
+        let iid: Int64
+        let project_id: Int64
+        let title: String
+        let state: String
+        let confidential: Bool
+        let issue_type: String
+        let due_date: String?
+        let time_stats: Stats?
+    }
+
+    init(gitLab issues: [GitLabIssue], more: Bool, calendar: Calendar = .current) throws {
+        guard issues.count <= 500 else { throw Issue.large }
+        var rows = [Item]()
+        var seen = Set<String>()
+        for issue in issues where issue.state == "opened" && !issue.confidential && issue.issue_type == "issue" {
+            let title = issue.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            let label = "#\(issue.iid) " + title
+            guard issue.id > 0, issue.iid > 0, issue.project_id > 0, !title.isEmpty, label.isWorkLabel,
+                label.rangeOfCharacter(from: .controlCharacters) == nil else { continue }
+            let key = Self.key(.gitlab, String(issue.id))
+            guard seen.insert(key).inserted else { throw Issue.duplicate }
+            let date = try issue.due_date.map { try Self.localDate($0, calendar: calendar) }
+            let seconds = issue.time_stats?.time_estimate ?? 0
+            let minutes = (1...36_000_000).contains(seconds) ? (seconds + 59) / 60 : nil
+            rows.append(Item(id: key, title: label, due: date, minutes: minutes))
+        }
+        source = .gitlab
+        self.more = more
+        items = rows
+        skipped = issues.count - rows.count
+    }
 
     struct GitHubIssue: Decodable {
         struct PullRequest: Decodable {}
@@ -311,6 +346,14 @@ public struct PlanImport: Sendable, Equatable {
             self = try Self(linear: pages, source: source, calendar: calendar)
             return
         }
+        if source == .gitlab {
+            let issues = try pages.flatMap { data in
+                guard data.count <= Self.limit else { throw Issue.large }
+                return try JSONDecoder().decode([GitLabIssue].self, from: data)
+            }
+            self = try Self(gitLab: issues, more: false, calendar: calendar)
+            return
+        }
         if source == .github {
             let issues = try pages.flatMap { data in
                 guard data.count <= Self.limit else { throw Issue.large }
@@ -349,7 +392,7 @@ public struct PlanImport: Sendable, Equatable {
             var minutes: Int?
             let name: String?
             switch source {
-            case .clickup, .github, .linear, .linearProjects: throw Issue.malformed
+            case .clickup, .github, .gitlab, .linear, .linearProjects: throw Issue.malformed
             case .notion:
                 if record.object != "page" { continue }
                 guard let properties = record.properties,

@@ -32,13 +32,26 @@ struct PlanConnectionView: View {
                         Color.quiet)
                 }
             }
-            hint(
-                l(
-                    "Review up to 500 items before importing. The token goes only to this service. Your history stays on this Mac.",
-                    "Revise até 500 itens antes de importar. O token vai só para este serviço. Seu histórico fica no Mac."
+            if source == .gitlab {
+                hint(l(
+                    "Review open issues from a public GitLab.com project. Only the numeric project ID and filters go to GitLab. No token is needed.",
+                    "Revise issues abertas de um projeto público do GitLab.com. Só o ID numérico e os filtros vão para o GitLab. Não é preciso usar token."
                 ))
+            } else {
+                hint(
+                    l(
+                        "Review up to 500 items before importing. The token goes only to this service. Your history stays on this Mac.",
+                        "Revise até 500 itens antes de importar. O token vai só para este serviço. Seu histórico fica no Mac."
+                    ))
+            }
             Divider()
-            if source == .github {
+            if source == .gitlab {
+                entry(l("GitLab project ID", "ID do projeto no GitLab"), example: "12345678")
+                hint(l(
+                    "Review issue numbers, titles, due dates and estimates. Confidential issues, comments and descriptions are excluded.",
+                    "Revise números, títulos, prazos e estimativas. Issues confidenciais, comentários e descrições ficam de fora."
+                ))
+            } else if source == .github {
                 entry(l("GitHub repository", "Repositório do GitHub"), example: "owner/repository")
                 hint(
                     l(
@@ -87,16 +100,18 @@ struct PlanConnectionView: View {
                     source == .projects
                         ? l("Active projects", "Projetos ativos") : l("Active tasks", "Tarefas ativas"))
             }
-            let field =
-                source.isLinear
-                ? l("Personal API key", "Chave pessoal da API")
-                : source == .github
-                    ? l("API token (optional)", "Token da API (opcional)") : l("API token", "Token da API")
-            VStack(alignment: .leading, spacing: 5) {
-                Text(field).font(.headline).accessibilityHidden(true)
-                SecureField("", text: $token)
-                    .accessibilityLabel(field)
-                    .disabled(pending != nil || remember)
+            if source != .gitlab {
+                let field =
+                    source.isLinear
+                    ? l("Personal API key", "Chave pessoal da API")
+                    : source == .github
+                        ? l("API token (optional)", "Token da API (opcional)") : l("API token", "Token da API")
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(field).font(.headline).accessibilityHidden(true)
+                    SecureField("", text: $token)
+                        .accessibilityLabel(field)
+                        .disabled(pending != nil || remember)
+                }
             }
             if source != .clickup && !watching && !remember && !encrypting {
                 Picker(l("Page limit", "Limite de páginas"), selection: $extended) {
@@ -124,13 +139,18 @@ struct PlanConnectionView: View {
                             ))
                     }
                 }
-                if !watching && !remember && (!token.isEmpty || source != .github || encrypting) {
+                if source != .gitlab && !watching && !remember && (!token.isEmpty || source != .github || encrypting) {
                     Toggle(
                         l("Encrypt connection on this Mac", "Criptografar conexão neste Mac"), isOn: $encrypting
                     )
                     .disabled(!model.canRegister || pending != nil)
                 }
-                if watching {
+                if watching && source == .gitlab {
+                    hint(l(
+                        "Close the dashboard, pause or lock to disconnect. Changes require review.",
+                        "Feche o painel, pause ou bloqueie para desconectar. Revise as alterações antes de salvar."
+                    ))
+                } else if watching {
                     hint(
                         l(
                             "Keep the key in memory while this dashboard is open. Closing, locking or pausing disconnects. Review changes before saving.",
@@ -155,8 +175,8 @@ struct PlanConnectionView: View {
                 }
                 .disabled(
                     !allowed || pending != nil || ((watching || remember || encrypting) && !model.canRegister)
-                        || ((source != .github || encrypting) && token.isEmpty)
-                        || ((source == .notion || source == .asana || source == .clickup || source == .github)
+                        || (source != .gitlab && (source != .github || encrypting) && token.isEmpty)
+                        || ([.notion, .asana, .clickup, .github, .gitlab].contains(source)
                             && database.isEmpty)
                 )
             }
@@ -267,6 +287,11 @@ struct PlanConnectionView: View {
                 guard !Task.isCancelled, allowed else { return }
                 switch error {
                 case PlanConnection.Issue.denied, PlanConnection.Issue.invalid:
+                    if source == .gitlab {
+                        message = l("Check the public project ID and Issues access.",
+                            "Confira o ID do projeto público e o acesso a Issues.")
+                        return
+                    }
                     message =
                         source == .github
                         ? l(

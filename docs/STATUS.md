@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · GitLab.com public issues
+
+Added token-free HTTPS reads, a temporary two-hour watch and matching JSON support. Verified a live GET of one public page from gitlab-org/gitlab (50 items) using CHRONA_PUBLIC_GITLAB=1 without credentials or persistence. Synthetic tests cover pagination, numeric paths, wrong projects, confidentiality, duplicates, permissions and review of title changes. Passed 347 tests with three benchmarks gated, mode isolation, smoke, twelve focus cycles and twelve accessibility inspections across five providers and the new review, narrow PT/EN previews, universal build and native runtime. Intel run 52336256479 was dispatched for 6045496.
+
 ## Unreleased · Calendar files for planned work
 
 Professional Planning exports a local .ics file containing a deadline, selected blocks or both. The default event has a generic title. An independent parser (icalendar 7.3.3) verified two synthetic events, UTC and local date boundaries, punctuation and multi-byte text. Tests also cover invalid selections, line injection, the repeated hour, opt-in titles and the event limit. All 343 tests passed with three benchmarks gated. English and Portuguese narrow previews, keyboard and ordered AX checks, smoke, modes, universal build and arm64 runtime passed. No import into a personal Calendar account was attempted. GitHub Intel run 52329389410 passed on eb0c871. ARM run 52332006350 expired before acquiring a hosted runner.

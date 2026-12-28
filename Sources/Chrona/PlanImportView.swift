@@ -9,6 +9,7 @@ extension PlanImport.Source {
         case .asana: "Asana"
         case .clickup: "ClickUp"
         case .github: "GitHub Issues"
+        case .gitlab: "GitLab Issues"
         case .linear: l("Linear issues", "Tarefas do Linear")
         case .linearProjects: l("Linear projects", "Projetos do Linear")
         case .todoist: l("Todoist tasks", "Tarefas do Todoist")
@@ -239,6 +240,21 @@ struct PlanImportView: View {
                         selected = Set(batch?.items.map(\.id) ?? [])
                         useNames = true
                         query = ProcessInfo.processInfo.environment["CHRONA_IMPORT_QUERY"] ?? ""
+                    }
+                } else if model.preview, ProcessInfo.processInfo.environment["CHRONA_GITLAB_REVIEW"] != nil {
+                    source = .gitlab
+                    Task { @MainActor in
+                        await Task.yield()
+                        let json = """
+                            [{"id":12,"iid":32,"project_id":42,"title":"Calendar export","state":"opened",
+                              "issue_type":"issue","confidential":false,"time_stats":{"time_estimate":5400},
+                              "due_date":"2027-02-03"},
+                             {"id":13,"iid":41,"project_id":42,"title":"Review accessibility across the planning dashboard",
+                              "state":"opened","issue_type":"issue","confidential":false}]
+                            """
+                        if let incoming = try? PlanImport(data: Data(json.utf8), source: .gitlab) {
+                            receive(incoming)
+                        }
                     }
                 } else if model.preview, let provider = ProcessInfo.processInfo.environment["CHRONA_CONNECT"] {
                     source = PlanImport.Source(rawValue: provider) ?? .notion

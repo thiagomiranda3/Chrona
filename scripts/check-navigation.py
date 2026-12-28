@@ -106,6 +106,8 @@ sheets = {
     "work.clickup": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "clickup"}),
     "work.linear": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "linear"}),
     "work.linearProjects": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "linearProjects"}),
+    "work.gitlabReview": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_GITLAB_REVIEW": "1"}),
+    "work.gitlab": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "gitlab"}),
     "work.github": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "github"}),
     "work.asana": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "asana"}),
     "work.notion": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "notion"}),
