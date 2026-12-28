@@ -70,7 +70,7 @@ public struct WorkEntry: Identifiable, Codable, FetchableRecord, PersistableReco
 public enum WorkError: Error { case invalid, overlap, stale }
 
 extension Store {
-    private static func workRows(in range: DateInterval?, excluding running: String?) -> QueryInterfaceRequest<
+    static func workRows(in range: DateInterval?, excluding running: String?) -> QueryInterfaceRequest<
         WorkEntry
     > {
         var rows = WorkEntry.order(Column("start"))

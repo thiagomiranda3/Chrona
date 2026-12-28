@@ -68,6 +68,8 @@ sheets = {
     "work.proxy": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_TEMP": "proxy"}),
     "work.directory": ("planning", {"CHRONA_PLANNER": "capacity", "CHRONA_DIRECTORY": "check"}),
     "work.directoryNames": ("planning", {"CHRONA_PLANNER": "capacity", "CHRONA_DIRECTORY": "review"}),
+    "work.weeklyCapacity": ("planning", {"CHRONA_PLANNER": "capacity", "CHRONA_DAILY_LOAD": "1"}),
+    "work.monthlyCapacity": ("planning", {"CHRONA_PLANNER": "capacity", "CHRONA_CAPACITY": "month"}),
     "work.staff": ("planning", {"CHRONA_PLANNER": "capacity", "CHRONA_STAFF": "review"}),
     "work.temporary": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_TEMP": "1"}),
     "work.stripeCLI": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_MATCH": "cli"}),

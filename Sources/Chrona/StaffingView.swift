@@ -188,9 +188,10 @@ private struct MemberLoad: View {
         guard row.member.isLocal || row.reportedDays > 0, let value = row.utilization else { return "—" }
         return value.formatted(.percent.precision(.fractionLength(1)).locale(uiLocale))
     }
+    @State private var details = false
     private var availability: String {
         if row.free < 0 { return (-row.free).elapsed + l(" over", " a mais") }
-        return row.free.elapsed + l(" unallocated", " sem alocação")
+        return row.free.elapsed + l(" below capacity", " abaixo da capacidade")
     }
     private func metric(_ title: String, _ amount: String) -> some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -231,7 +232,65 @@ private struct MemberLoad: View {
                         : l("Days with reported totals · ", "Dias com totais informados · ")
                             + String(row.reportedDays))
             }
+            DisclosureGroup(isExpanded: $details) {
+                daily
+            } label: {
+                let over = row.days.filter(\.over).count
+                HStack {
+                    Text(l("Daily breakdown", "Detalhes por dia"))
+                    if over > 0 {
+                        Text(l("Days over capacity · \(over)", "Dias acima da capacidade · \(over)"))
+                            .foregroundStyle(Color.rose)
+                    }
+                }.accessibilityElement(children: .combine)
+            }
+            #if DEBUG
+                .onAppear {
+                    if ProcessInfo.processInfo.arguments.contains("--preview"), row.member.isLocal,
+                        ProcessInfo.processInfo.environment["CHRONA_DAILY_LOAD"] != nil
+                    {
+                        details = true
+                    }
+                }
+            #endif
         }.padding(16).surface()
+    }
+
+    private var daily: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                column(l("Date", "Data"))
+                column(l("Capacity", "Capacidade"))
+                column(l("Logged", "Registrado"))
+                column(l("Upcoming", "A cumprir"))
+                column(l("Overrun", "Excedente"))
+            }.font(.callout).foregroundStyle(.secondary)
+            ForEach(row.days) { day in
+                HStack {
+                    column(day.id.formatted(.dateTime.weekday(.abbreviated).day().month().locale(uiLocale)))
+                    column(day.capacity.elapsed)
+                    column(day.logged?.elapsed ?? "—")
+                    column(day.remaining.elapsed)
+                    column(day.over ? (day.expected - day.capacity).elapsed : "—")
+                        .foregroundStyle(day.over ? Color.rose : Color.quiet)
+                }.monospacedDigit().accessibilityElement(children: .ignore)
+                    .accessibilityLabel(daySummary(day))
+            }
+        }.padding(.vertical, 8)
+    }
+
+    private func column(_ value: String) -> some View {
+        Text(value).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func daySummary(_ day: StaffForecast.Day) -> String {
+        let logged = day.logged?.elapsed ?? l("No report", "Sem registro")
+        let extra = day.over ? (day.expected - day.capacity).elapsed : "0"
+        return [
+            studioDate(day.id), l("Capacity ", "Capacidade ") + day.capacity.elapsed,
+            l("Logged ", "Registrado ") + logged, l("Upcoming ", "A cumprir ") + day.remaining.elapsed,
+            l("Overrun ", "Excedente ") + extra,
+        ].joined(separator: ", ")
     }
 }
 
@@ -239,11 +298,13 @@ struct StaffingView: View {
     @ObservedObject var model: Monitor
     let book: BusinessBook
     @State private var date = Date.now
+    @State private var period = StaffForecast.Period.week
     @State private var forecast: StaffForecast?
     @State private var editing: StaffMember?
     @State private var directory = false
     private struct Request: Equatable {
         let date: Date
+        let period: StaffForecast.Period
         let revision: Int
         let book: BusinessBook
         let running: String?
@@ -251,12 +312,9 @@ struct StaffingView: View {
     private func load(_ key: Request) async {
         let store = model.store
         do {
-            let next = try await Task.detached(priority: .userInitiated) {
-                let range = Calendar.current.dateInterval(of: .weekOfYear, for: key.date)!
-                let entries = try store.workEntries(in: range).filter { $0.id != key.running }
-                return StaffForecast(book: key.book, entries: entries, weekOf: key.date)
-            }.value
-            if !Task.isCancelled {
+            let next = try await store.capacityForecast(
+                book: key.book, anchor: key.date, period: key.period, running: key.running)
+            if !Task.isCancelled, key == request {
                 forecast = next
                 #if DEBUG
                     if model.preview, ProcessInfo.processInfo.environment["CHRONA_DIRECTORY"] != nil {
@@ -269,49 +327,71 @@ struct StaffingView: View {
         } catch { if !Task.isCancelled { model.errorMessage = workMessage(error) } }
     }
     private func move(_ interval: Int) {
-        date = Calendar.current.date(byAdding: .weekOfYear, value: interval, to: date) ?? date
+        date = Calendar.current.date(byAdding: period.component, value: interval, to: date) ?? date
     }
+    private var request: Request {
+        Request(date: date, period: period, revision: model.revision, book: book, running: model.workTimer?.id)
+    }
+
+    private var month: Bool { period == .month }
+    private var periodTitle: String {
+        if month { return date.formatted(.dateTime.month(.wide).year().locale(uiLocale)) }
+        guard let interval = Calendar.current.dateInterval(of: .weekOfYear, for: date) else {
+            return studioDate(date)
+        }
+        return studioDate(interval.start) + " – " + studioDate(interval.end.addingTimeInterval(-1))
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if let forecast {
-                HStack {
-                    Button {
-                        move(-1)
-                    } label: {
-                        Image(systemName: "chevron.left")
-                    }.accessibilityLabel(l("Previous week", "Semana anterior"))
-                    Text(
-                        studioDate(forecast.week.start) + " – "
-                            + studioDate(forecast.week.end.addingTimeInterval(-1))
-                    ).fontWeight(.medium)
-                    Button {
-                        move(1)
-                    } label: {
-                        Image(systemName: "chevron.right")
-                    }.accessibilityLabel(l("Next week", "Próxima semana"))
-                    Button(l("This week", "Esta semana")) { date = .now }
-                    Spacer()
-                    Menu {
-                        Button(l("Enter manually…", "Preencher manualmente…")) { editing = StaffMember(name: "") }
-                        Button(l("From Linear…", "Do Linear…")) { directory = true }
-                    } label: {
-                        Label(l("Add person", "Adicionar pessoa"), systemImage: "person.badge.plus")
-                    }
-                    .disabled(book.roster.count >= 100)
+            HStack {
+                Picker(l("Period", "Período"), selection: $period) {
+                    Text(l("Week", "Semana")).tag(StaffForecast.Period.week)
+                    Text(l("Month", "Mês")).tag(StaffForecast.Period.month)
+                }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                Button {
+                    move(-1)
+                } label: {
+                    Image(systemName: "chevron.left")
                 }
+                .accessibilityLabel(
+                    month ? l("Previous month", "Mês anterior") : l("Previous week", "Semana anterior"))
+                Text(periodTitle).fontWeight(.medium).fixedSize()
+                Button {
+                    move(1)
+                } label: {
+                    Image(systemName: "chevron.right")
+                }
+                .accessibilityLabel(month ? l("Next month", "Próximo mês") : l("Next week", "Próxima semana"))
+                Button(l("Today", "Hoje")) { date = .now }
+                Spacer()
+                Menu {
+                    Button(l("Enter manually…", "Preencher manualmente…")) { editing = StaffMember(name: "") }
+                    Button(l("From Linear…", "Do Linear…")) { directory = true }
+                } label: {
+                    Label(l("Add person", "Adicionar pessoa"), systemImage: "person.badge.plus")
+                }
+                .disabled(book.roster.count >= 100)
+            }
+            if let forecast, forecast.period == period, date >= forecast.range.start, date < forecast.range.end {
                 hint(
                     l(
-                        "Across all workspaces. Expected hours combine recorded time and upcoming blocks. Billable share uses weekly capacity.",
-                        "Todos os espaços. A previsão soma horas registradas e blocos futuros. O uso faturável considera a capacidade semanal."
+                        "Across all workspaces. Expected hours combine recorded time and upcoming blocks. Billable share uses capacity for this period.",
+                        "Todos os espaços. A previsão soma horas registradas e blocos futuros. O uso faturável considera a capacidade do período."
                     ))
                 ForEach(forecast.loads) { row in MemberLoad(row: row) { editing = row.member } }
             } else {
                 ProgressView().controlSize(.small)
             }
         }
-        .task(id: Request(date: date, revision: model.revision, book: book, running: model.workTimer?.id)) {
-            await load(Request(date: date, revision: model.revision, book: book, running: model.workTimer?.id))
-        }
+        .task(id: request) { [key = request] in await load(key) }
+        #if DEBUG
+            .onAppear {
+                if model.preview && ProcessInfo.processInfo.environment["CHRONA_CAPACITY"] == "month" {
+                    period = .month
+                }
+            }
+        #endif
         .sheet(isPresented: $directory) { LinearDirectoryView(model: model, book: book) }
         .sheet(item: $editing) { member in MemberForm(model: model, original: book, member: member) }
     }

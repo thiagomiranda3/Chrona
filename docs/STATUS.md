@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Inspect monthly capacity and days over capacity
+
+Switched staffing to cancellable database reads and calculations. Verified DST, overnight work and blocks, holidays, day and month boundaries, Personal rejection and cancellation. Local 303-test suite passed with APFS and TLS enabled and public fixture and benchmarks skipped. Mode checks, smoke, bilingual keyboard and accessible names on four screens, narrow previews, universal build including the estimate chart and arm64 launch passed. No live staffing data or external requests.
+
 ## Unreleased · Compare task estimates by project or client
 
 Planner reads the book and durations in one cancellable transaction. Tests cover grouped overruns, untracked completed work, delegation, running timer exclusion and Personal isolation. Local 300-test suite passed with APFS and TLS enabled, benchmarks and public fixture skipped. Checked modes, smoke, universal build and arm64 runtime. Reviewed both languages at narrow width, keyboard focus and accessible names. Replaced a blank task bar with the shared track and repeated previews, focus, accessibility and tests. The next universal build includes that visual adjustment.

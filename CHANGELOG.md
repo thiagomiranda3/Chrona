@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Inspect monthly and weekly staffing forecasts with per-day capacity warnings, recorded time and upcoming work.
 - Compare task estimates, overruns and remaining time by client or project in Planner.
 - Review and schedule multiple non-billable Calendar timers for one project and cancel queued events together.
 - Review daily challenge results, missing days and exceeded limits without reloading your full session history.

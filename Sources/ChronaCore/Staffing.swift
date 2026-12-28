@@ -119,7 +119,17 @@ extension BusinessBook {
 }
 
 public struct StaffForecast: Sendable {
+    public struct Day: Identifiable, Sendable {
+        public let id: Date
+        public let capacity: Double
+        public var logged: Double?
+        public var remaining = 0.0
+        public var expected: Double { (logged ?? 0) + remaining }
+        public var over: Bool { expected > capacity }
+    }
+
     public struct Load: Identifiable, Sendable {
+        public var days = [Day]()
         public let member: StaffMember
         public var id: UUID { member.id }
         public var capacity = 0.0
@@ -132,52 +142,128 @@ public struct StaffForecast: Sendable {
         public var free: Double { capacity - expected }
         public var utilization: Double? { capacity > 0 ? billable / capacity : nil }
     }
-    public let week: DateInterval
+    public enum Period: Sendable {
+        case week, month
+        public var component: Calendar.Component { self == .week ? .weekOfYear : .month }
+    }
+
+    public let period: Period
+    public let range: DateInterval
+    @available(*, deprecated, renamed: "range")
+    public var week: DateInterval { range }
     public let loads: [Load]
     public init(
         book: BusinessBook, entries: [WorkEntry], weekOf anchor: Date, now: Date = .now,
         calendar: Calendar = .current
     ) {
-        let week = calendar.dateInterval(of: .weekOfYear, for: anchor)!
-        self.week = week
+        self.init(
+            book: book, entries: entries, anchor: anchor, period: .week, now: now, calendar: calendar, check: {})
+    }
+
+    init(
+        book: BusinessBook, entries: [WorkEntry], anchor: Date, period: Period, now: Date,
+        calendar: Calendar, check: () throws -> Void
+    ) rethrows {
+        try check()
+        self.period = period
+        let range = calendar.dateInterval(of: period.component, for: anchor)!
+        self.range = range
         var days = [(String, Date)]()
-        var date = week.start
-        while date < week.end {
+        var date = range.start
+        while date < range.end {
             days.append((StaffMember.dayKey(date, calendar: calendar), date))
             date = calendar.dateInterval(of: .day, for: date)!.end
         }
-        let groups = Dictionary(grouping: book.plans) { $0.member ?? StaffMember.local }
-        let keys = Set(days.filter { $0.1 <= now }.map { $0.0 })
-        loads = book.roster.map { member -> Load in
+        var groups = [UUID: [WorkPlan]]()
+        for (i, plan) in book.plans.enumerated() {
+            if i.isMultiple(of: 256) { try check() }
+            groups[plan.member ?? StaffMember.local, default: []].append(plan)
+        }
+        let indices = Dictionary(uniqueKeysWithValues: days.enumerated().map { ($0.element.0, $0.offset) })
+        // Locate the first day once and split by real midnight boundaries (including DST).
+        func distribute(_ from: Date, _ to: Date, _ add: (Int, Double) -> Void) {
+            guard from < to else { return }
+            var lo = 0
+            var hi = days.count
+            while lo < hi {
+                let middle = (lo + hi) / 2
+                if days[middle].1 <= from { lo = middle + 1 } else { hi = middle }
+            }
+            var i = max(0, lo - 1)
+            while i < days.count && days[i].1 < to {
+                let end = i + 1 < days.count ? days[i + 1].1 : range.end
+                add(i, min(to, end).timeIntervalSince(max(days[i].1, from)))
+                i += 1
+            }
+        }
+        loads = try book.roster.map { member -> Load in
+            try check()
             var load = Load(member: member)
             for (_, date) in days {
-                load.capacity += member.capacity(on: date, calendar: calendar)
+                let capacity = member.capacity(on: date, calendar: calendar)
+                load.capacity += capacity
+                load.days.append(Day(id: date, capacity: capacity, logged: member.isLocal && date <= now ? 0 : nil))
             }
             if member.isLocal {
-                for entry in entries {
-                    let span = min(now, week.end, entry.end).timeIntervalSince(max(week.start, entry.start))
+                for (i, entry) in entries.enumerated() {
+                    if i.isMultiple(of: 256) { try check() }
+                    let span = min(now, range.end, entry.end).timeIntervalSince(max(range.start, entry.start))
                     if span > 0 {
+                        distribute(max(range.start, entry.start), min(now, range.end, entry.end)) { i, duration in
+                            load.days[i].logged = (load.days[i].logged ?? 0) + duration
+                        }
                         load.logged += span
                         if entry.billable == true { load.billable += span }
                     }
                 }
             } else {
-                for row in member.reported where keys.contains(row.date) {
+                for row in member.reported {
+                    guard let index = indices[row.date], days[index].1 <= now else { continue }
+                    load.days[index].logged = Double(row.milliseconds) / 1000
                     load.logged += Double(row.milliseconds) / 1000
                     load.billable += Double(row.billable) / 1000
                     load.reportedDays += 1
                 }
             }
+            var scanned = 0
             for plan in groups[member.id] ?? [] {
-                for block in plan.blocks ?? [] where block.start < week.end && block.end > week.start {
-                    let end = min(week.end, block.end)
-                    let start = max(week.start, block.start)
+                for block in plan.blocks ?? [] {
+                    scanned += 1
+                    if scanned.isMultiple(of: 256) { try check() }
+                    guard block.start < range.end, block.end > range.start else { continue }
+                    let end = min(range.end, block.end)
+                    let start = max(range.start, block.start)
                     load.scheduled += end.timeIntervalSince(start)
-                    if !plan.done { load.remaining += max(0, end.timeIntervalSince(max(now, start))) }
+                    if !plan.done {
+                        distribute(max(now, start), end) { i, duration in
+                            load.days[i].remaining += duration
+                            load.remaining += duration
+                        }
+                    }
                 }
             }
             return load
         }
+        try check()
+    }
+}
+
+extension Store {
+    public func capacityForecast(
+        book: BusinessBook, anchor: Date, period: StaffForecast.Period, running: String?, now: Date = .now,
+        calendar: Calendar = .current
+    ) async throws -> StaffForecast {
+        guard mode == .professional else { throw ModeError.wrongHistory }
+        try Task.checkCancellation()
+        guard let interval = calendar.dateInterval(of: period.component, for: anchor) else {
+            throw WorkError.invalid
+        }
+        let entries = try await db.read { db in
+            try Self.workRows(in: interval, excluding: running).fetchAll(db)
+        }
+        return try StaffForecast(
+            book: book, entries: entries, anchor: anchor, period: period, now: now, calendar: calendar
+        ) { try Task.checkCancellation() }
     }
 }
 
