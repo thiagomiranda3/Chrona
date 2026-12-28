@@ -24,6 +24,7 @@ struct PlanImportView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var source = PlanImport.Source.notion
     @State private var batch: PlanImport?
+    @State private var query = ""
     @State private var selected = Set<String>()
     @State private var updates: PlanUpdates?
     @State private var fields = Set<PlanUpdates.Key>()
@@ -46,6 +47,11 @@ struct PlanImportView: View {
     }
 
     var body: some View {
+        let search = PlanImport.ReviewFilter(query)
+        let available = batch?.available(book: book, projects: model.projects) ?? []
+        let items = search.visible(available)
+        let changes = search.visible(updates?.rows ?? [])
+        let hidden = showingChanges ? search.hidden(fields, among: changes) : search.hidden(selected, among: items)
         VStack(alignment: .leading, spacing: 11) {
             Label(l("Import into planning", "Importar para o planejamento"), systemImage: "tray.and.arrow.down")
                 .font(.title2.bold()).accessibilityAddTraits(.isHeader)
@@ -121,7 +127,7 @@ struct PlanImportView: View {
                     Picker(l("Import type", "Tipo de importação"), selection: $showingChanges) {
                         Text(
                             l("New", "Novas")
-                                + " · \(selected.count)/\(batch.available(book: book, projects: model.projects).count)"
+                                + " · \(selected.count)/\(available.count)"
                         ).tag(false)
                         Text(
                             l("Changes", "Alterações")
@@ -129,9 +135,9 @@ struct PlanImportView: View {
                         ).tag(true)
                     }.pickerStyle(.segmented).labelsHidden()
                         .accessibilityLabel(l("Import type", "Tipo de importação"))
-                    if showingChanges { reviewChanges(updates) } else { review(batch) }
+                    if showingChanges { reviewChanges(changes, total: updates.rows.count) } else { review(batch, items: available, visible: items) }
                 } else {
-                    review(batch)
+                    review(batch, items: available, visible: items)
                 }
             } else {
                 hint(
@@ -151,14 +157,18 @@ struct PlanImportView: View {
             HStack {
                 Button(l("Cancel", "Cancelar")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
+                if hidden > 0 {
+                    Button(l("Reveal hidden selections", "Mostrar seleção oculta") + " · \(hidden)") { query = "" }
+                }
                 if reading { ProgressView().controlSize(.small) }
-                Button(saveLabel, action: save)
-                    .disabled(!allowed || reading || (selected.isEmpty && fields.isEmpty))
+                Button(saveLabel) { if hidden == 0 { save() } }
+                    .disabled(!allowed || reading || hidden > 0 || (selected.isEmpty && fields.isEmpty))
                     .keyboardShortcut(.defaultAction)
             }
         }
         .padding(20).frame(width: 608, height: 496, alignment: .topLeading)
         .background(Color.surface)
+        .onChange(of: showingChanges) { query = "" }
         .onChange(of: model.planWatch?.id) {
             if let watchedID, watchedID != model.planWatch?.id { clear() }
         }
@@ -229,6 +239,7 @@ struct PlanImportView: View {
                         batch = try? PlanImport(data: Data(json.utf8), source: .tasks)
                         selected = Set(batch?.items.map(\.id) ?? [])
                         useNames = true
+                        query = ProcessInfo.processInfo.environment["CHRONA_IMPORT_QUERY"] ?? ""
                     }
                 } else if model.preview, let provider = ProcessInfo.processInfo.environment["CHRONA_CONNECT"] {
                     source = PlanImport.Source(rawValue: provider) ?? .notion
@@ -248,8 +259,20 @@ struct PlanImportView: View {
         #endif
     }
 
-    @ViewBuilder private func review(_ batch: PlanImport) -> some View {
-        let items = batch.available(book: book, projects: model.projects)
+    private func searchField(_ count: Int, total: Int) -> some View {
+        HStack(spacing: 6) {
+            let title = l("Title or project", "Título ou projeto")
+            TextField(title, text: $query).accessibilityLabel(title)
+            if !query.isEmpty {
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain).accessibilityLabel(l("Clear search", "Limpar busca"))
+            }
+            Text("\(count)/\(total)").monospacedDigit()
+                .accessibilityLabel(l("Results", "Resultados") + " · \(count)/\(total)")
+        }
+    }
+
+    @ViewBuilder private func review(_ batch: PlanImport, items: [PlanImport.Item], visible: [PlanImport.Item]) -> some View {
         let matches = batch.matchingProjects(in: model.projects)
         let canRoute = !source.importsProjects && !model.projects.isEmpty && (items.count > 1 || !matches.isEmpty)
         if source.importsProjects {
@@ -278,16 +301,17 @@ struct PlanImportView: View {
         }
         HStack {
             let skipped = batch.skipped + batch.items.count - items.count
-            Text("\(items.count) " + l("available", items.count == 1 ? "disponível" : "disponíveis")).font(
-                .headline)
-            hint("· \(skipped) " + l("skipped", skipped == 1 ? "ignorado" : "ignorados"))
-            Spacer()
-            Button(l("Select all", "Selecionar tudo")) { selected = Set(items.map(\.id)) }.disabled(items.isEmpty)
-            Button(l("Clear", "Limpar")) { selected.removeAll() }.disabled(selected.isEmpty)
+            searchField(visible.count, total: items.count)
+            if skipped > 0 { hint("· \(skipped) " + l("skipped", skipped == 1 ? "ignorado" : "ignorados")) }
+            let ids = Set(visible.map(\.id))
+            Button(l("Select results", "Marcar resultados")) { selected.formUnion(ids) }
+                .disabled(ids.isSubset(of: selected))
+            Button(l("Uncheck", "Desmarcar")) { selected.subtract(ids) }.disabled(ids.isDisjoint(with: selected))
         }
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
-                ForEach(items) { item in
+                if visible.isEmpty { hint(l("No results", "Nenhum resultado")) }
+                ForEach(visible) { item in
                     HStack {
                         Toggle(
                             isOn: Binding(
@@ -362,16 +386,18 @@ struct PlanImportView: View {
         showingChanges = !changes.rows.isEmpty && incoming.available(book: book, projects: model.projects).isEmpty
     }
 
-    private func reviewChanges(_ updates: PlanUpdates) -> some View {
+    private func reviewChanges(_ rows: [PlanUpdates.Row], total: Int) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             hint(
                 l(
                     "Check each field you want to replace. Selected new tasks and edits are saved together.",
                     "Marque os campos que quer substituir. As tarefas novas e as alterações selecionadas serão salvas juntas."
                 ))
+            searchField(rows.count, total: total)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
-                    ForEach(updates.rows) { row in
+                    if rows.isEmpty { hint(l("No results", "Nenhum resultado")) }
+                    ForEach(rows) { row in
                         VStack(alignment: .leading, spacing: 9) {
                             Text(row.before.title).font(.headline)
                             if !row.before.project.isEmpty { Text(row.before.project).foregroundStyle(.secondary) }
@@ -424,6 +450,7 @@ struct PlanImportView: View {
     }
 
     private func clear() {
+        query = ""
         watchedID = nil
         fields.removeAll()
         showingChanges = false

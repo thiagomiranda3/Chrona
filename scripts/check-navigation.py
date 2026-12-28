@@ -90,6 +90,7 @@ sheets = {
     "work.estimates": ("planning", {"CHRONA_PLANNER": "estimates"}),
     "work.accuracy": ("planning", {"CHRONA_PLANNER": "accuracy"}),
     "work.planChanges": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_PLAN_CHANGES": "1"}),
+    "work.planSearch": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_DESTINATIONS": "1", "CHRONA_IMPORT_QUERY": "atlas"}),
     "work.routes": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_DESTINATIONS": "1"}),
     "work.clickup": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "clickup"}),
     "work.linear": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "linear"}),

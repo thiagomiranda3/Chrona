@@ -99,3 +99,33 @@ extension PlanUpdates {
     try save(next, next.items[1].id)
     #expect(try db.business().plans.map(\.title) == ["Updated", "Added"])
 }
+
+@Test func planningReviewSearchKeepsScopeAndSelectionAcrossQueries() throws {
+    let json = """
+        {"results":[{"id":"a","title":"Próxima revisão","projectName":"Órbita"},
+                    {"id":"b","title":"Planejar a entrega","projectName":"Órbita"},
+                    {"id":"c","title":"Planejar a revisão"}]}
+        """
+    let incoming = try PlanImport(data: Data(json.utf8), source: .tasks)
+    var task = WorkPlan("Título antigo", project: "Atlas", due: .now, minutes: 45)
+    task.notes = "confidential"
+    task.sourceKey = incoming.items[0].id
+    var book = BusinessBook()
+    book.plans = [task]
+    let changes = PlanUpdates(incoming, book: book)
+    let available = incoming.available(book: book, projects: [])
+    let filtered = PlanImport.ReviewFilter("  ORBITA  planejar ")
+    #expect(filtered.visible(available) == [incoming.items[1]])
+    let selected = Set(available.map(\.id))
+    let fields = Set(changes.rows.flatMap(\.changes))
+    #expect(filtered.hidden(selected, among: filtered.visible(available)) == 1)
+    #expect(filtered.hidden(fields, among: filtered.visible(changes.rows)) == 1)
+    let all = PlanImport.ReviewFilter("")
+    #expect(all.hidden(selected, among: all.visible(available)) == 0)
+    #expect(all.hidden(fields, among: all.visible(changes.rows)) == 0)
+    #expect(PlanImport.ReviewFilter("proxima").visible(available).isEmpty)
+    #expect(PlanImport.ReviewFilter("  \n").visible(available) == available)
+    #expect(PlanImport.ReviewFilter("REVISAO  Atlas antigo").visible(changes.rows).count == 1)
+    #expect(PlanImport.ReviewFilter("confidential").visible(changes.rows).isEmpty)
+    #expect(PlanImport.ReviewFilter("orbita").visible(changes.rows).isEmpty)
+}

@@ -20,6 +20,38 @@ public struct PlanImport: Sendable, Equatable {
         public internal(set) var sourceProject: String? = nil
     }
 
+    /// Search the review copy only. Never send a query to the source or search private notes.
+    public struct ReviewFilter {
+        private let terms: [String]
+        public var active: Bool { !terms.isEmpty }
+
+        public init(_ query: String) {
+            terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        }
+
+        public func hidden(_ selected: Set<String>, among items: [Item]) -> Int {
+            active ? selected.subtracting(items.map(\.id)).count : 0
+        }
+
+        public func hidden(_ fields: Set<PlanUpdates.Key>, among rows: [PlanUpdates.Row]) -> Int {
+            active ? fields.subtracting(rows.flatMap(\.changes)).count : 0
+        }
+
+        private func matches(_ text: String) -> Bool {
+            terms.allSatisfy { text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        }
+
+        public func visible(_ items: [Item]) -> [Item] {
+            guard active else { return items }
+            return items.filter { matches($0.title + " " + ($0.sourceProject ?? "")) }
+        }
+
+        public func visible(_ rows: [PlanUpdates.Row]) -> [PlanUpdates.Row] {
+            guard active else { return rows }
+            return rows.filter { matches([$0.before.title, $0.after.title, $0.before.project].joined(separator: " ")) }
+        }
+    }
+
     public let source: Source
     public let items: [Item]
     public let skipped: Int

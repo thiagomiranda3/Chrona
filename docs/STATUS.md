@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Search the Planner review
+
+New items match title and source project. Edits match both titles and the local project. Search ignores case and accents, stays local and excludes notes. Bulk changes affect only matches. Hidden selections block submission until revealed or included in the current results. Verified 331 tests with three benchmarks skipped, isolated mode and smoke checks, narrow layouts including no matches, eight keyboard loops and eight accessibility scans, universal app and native runtime. Intel 52322547576 still building.
+
 ## Unreleased · Editor declarations and resource baseline
 
 Added temporary Mac bundle tests for inherited formats, cyclic declarations, conflicting categories, oversized lists and Viewer-only associations. 330 Swift tests with three benchmarks skipped, encrypted image, public GET, proxy, mode isolation, smoke, universal build and native startup passed. On the preceding diagnostics build, six isolated 65-second samples (four switches each) measured 0–0.015% mean process CPU at the menu and 0.215–0.292% with the dashboard open. Final physical footprints were 21.0–21.5 MiB and 66.6–71.8 MiB respectively. These are short AC samples, not battery results. Intel 52322547576 is still building.

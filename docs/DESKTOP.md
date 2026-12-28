@@ -631,6 +631,10 @@ In Professional → Planner, select the longer read for a one-time review of up 
 
 When an app lacks a known category, Chrona can now follow the [document types declared in its bundle](https://developer.apple.com/documentation/bundleresources/information-property-list/utexportedtypedeclarations/uttypetagspecification) to recognize formats for development, databases, music, design, video and productivity. Only formats declared for editing count. Conflicting categories remain available for manual review. This reads the app’s metadata without opening your documents or replacing your choices.
 
+## Find items during import
+
+In Professional → Planning → Import, type one or more words in Title or project. Match an incoming project or title, including a task’s previous title when reviewing changes. Select results and Uncheck affect only visible new items. Reveal hidden selections clears the search without losing your choices. Switching between new items and changes resets the search. Review the selection counts on both tabs before applying them together.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

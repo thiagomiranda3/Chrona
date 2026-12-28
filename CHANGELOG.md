@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Search new plans and proposed edits by title or project and reveal filtered selections before saving.
 - Recognize more Mac editors through their own document formats and skip ambiguous or viewer-only associations.
 - Offer up to ten pages in one manual Planner review while keeping the 500-item ceiling and existing background limits.
 - Compare two local resource measurements, including CPU, memory, scheduled checks and changes in power conditions.
