@@ -19,7 +19,7 @@ let common = [
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
 let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "journeyReturns", "journeyValues", "weeklyReview", "weeklyValues", "wrappedValues", "wrappedReview", "timeMachine", "weekend", "weekendApps", "weekendCategories", "rules"]
-let complete = common + personal + ["categoryList", "categoryMissing", "categoryConfirm", "work.categoryConfirm", "resources", "work.resources", "work.automation", "work.automationCompare", "work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.extended", "work.protectedSetup", "work.protectedSaved", "work.protectedUnlock", "work.publicTrack", "work.publicSaved", "work.gitlabTrack", "work.gitlabSaved", "work.watchTasks", "work.watchActive", "work.notionTask", "work.notionReview", "work.todoistTask", "work.todoistReview", "work.asanaTask", "work.clickupTask", "work.asanaReview", "work.clickupReview", "work.glIssue", "work.glReview", "work.ghIssue", "work.ghReview", "work.issue", "work.issueTeam", "work.issueReview", "detours", "work.detours", "scenario", "work.scenario", "phases", "phaseApps", "goalHistory", "work.limitHistory", "goalSelection", "goalRows", "newGoal", "goalSubjects", "work.editGoal", "scenarioDays", "work.scenarioDays", "scenarioLimit", "work.scenarioLimit", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.estimates", "work.accuracy", "work.monthlyCapacity", "work.weeklyCapacity", "work.dayEntries", "work.projectEntries", "work.zap", "work.zapReview", "work.planZap", "work.planZapReview", "work.calendarFile", "work.sendTime", "work.confirmTime", "work.glTime", "work.glTimeReview", "work.agenda", "work.agendaWeek", "work.agendaEdit", "work.planSearch", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "atlasRace", "atlasCompare", "atlasCategories", "atlasCompareValues", "values", "smart", "commits", "experiments", "work.event", "work.eventDay", "work.eventList", "work.notion", "work.todoist", "work.github", "work.gitlab", "work.gitlabReview", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.feed", "work.intake", "work.quitTimer", "work.browserLaunch", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
+let complete = common + personal + ["categoryList", "categoryMissing", "categoryConfirm", "work.categoryConfirm", "resources", "work.resources", "work.automation", "work.automationCompare", "work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.extended", "work.protectedSetup", "work.protectedSaved", "work.protectedUnlock", "work.publicTrack", "work.publicSaved", "work.gitlabTrack", "work.gitlabSaved", "work.watchTasks", "work.watchActive", "work.notionTask", "work.notionReview", "work.todoistTask", "work.todoistReview", "work.asanaTask", "work.clickupTask", "work.asanaReview", "work.clickupReview", "work.glIssue", "work.glReview", "work.ghIssue", "work.ghReview", "work.issue", "work.issueTeam", "work.issueReview", "detours", "work.detours", "scenario", "work.scenario", "phases", "phaseApps", "goalHistory", "work.limitHistory", "goalSelection", "goalRows", "newGoal", "goalSubjects", "work.editGoal", "scenarioDays", "work.scenarioDays", "scenarioLimit", "work.scenarioLimit", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.estimates", "work.accuracy", "work.monthlyCapacity", "work.weeklyCapacity", "work.dayEntries", "work.projectEntries", "work.zap", "work.zapReview", "work.planZap", "work.planZapReview", "work.calendarFile", "work.sendTime", "work.confirmTime", "work.glTime", "work.glTimeReview", "work.agenda", "work.agendaWeek", "work.agendaEdit", "work.agendaGaps", "work.agendaCovered", "work.planSearch", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "atlasRace", "atlasCompare", "atlasCategories", "atlasCompareValues", "values", "smart", "commits", "experiments", "work.event", "work.eventDay", "work.eventList", "work.notion", "work.todoist", "work.github", "work.gitlab", "work.gitlabReview", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.feed", "work.intake", "work.quitTimer", "work.browserLaunch", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
     "work.tasks", "work.planning", "work.timesheet", "work.settings",
@@ -167,6 +167,13 @@ func reviewOrder(_ page: String, _ language: String) -> [String] {
                 title("Service", "Serviço"), title("Issued and due", "Emissão e vencimento"),
                 title("Create a test invoice only.", "Criar apenas uma fatura de teste."),
                 cancel, back, title("Create test invoice", "Criar fatura de teste")]
+    case "work.agendaGaps":
+        return [title("Review scheduled time", "Revisar tempo agendado"), title("Select all", "Selecionar tudo"),
+                title("Available intervals", "Intervalos disponíveis"), title("Non-billable", "Não faturável"),
+                title("Close", "Fechar"), title("Save selected", "Salvar selecionados")]
+    case "work.agendaCovered":
+        return [title("Review scheduled time", "Revisar tempo agendado"),
+                title("No open intervals", "Sem intervalos disponíveis"), title("Close", "Fechar"), title("Refresh", "Atualizar")]
     case "work.agenda":
         return [title("Previous month", "Mês anterior"),title("Next month", "Próximo mês"),
                 title("Find a task", "Buscar tarefa"), title("Previous day", "Dia anterior"), title("Next day", "Próximo dia")]
@@ -425,7 +432,9 @@ func check(_ page: String, _ language: String) throws -> Bool {
         env["CHRONA_PAGE"] = "tasks"
         env["CHRONA_ZAP"] = page == "work.zap" ? "edit" : "review"
     }
-    if ["work.agenda", "work.agendaWeek", "work.agendaEdit"].contains(page) {
+    if ["work.agenda", "work.agendaWeek", "work.agendaEdit", "work.agendaGaps", "work.agendaCovered"].contains(page) {
+        if page == "work.agendaGaps" { env["CHRONA_AGENDA_GAPS"] = "review" }
+        if page == "work.agendaCovered" { env["CHRONA_AGENDA_GAPS"] = "empty" }
         env["CHRONA_PAGE"] = "planning"
         env["CHRONA_PLANNER"] = "calendar"
         env["CHRONA_WEEK"] = page == "work.agendaWeek" ? "1" : "0"
@@ -569,6 +578,27 @@ func check(_ page: String, _ language: String) throws -> Bool {
         print("Missing preview for \(page)")
         return false
     }
+    let reviewingBlocks = page == "work.agendaGaps" || page == "work.agendaCovered"
+    if reviewingBlocks {
+        // The day, selected blocks and free intervals load in separate passes.
+        func children(_ node: AXUIElement) -> [AXUIElement] {
+            attribute(node, "AXChildren") as? [AXUIElement] ?? []
+        }
+        let readyLabel = page == "work.agendaGaps"
+            ? (language == "en" ? "Select all" : "Selecionar tudo")
+            : (language == "en" ? "No open intervals" : "Sem intervalos disponíveis")
+        for _ in 0..<30 where app.isRunning {
+            if let sheet = children(window).first(where: { attribute($0, "AXRole") as? String == "AXSheet" }),
+                let host = children(sheet).first,
+                children(host).contains(where: { node in
+                    ["AXTitle", "AXDescription", "AXValue"].contains { attribute(node, $0) as? String == readyLabel }
+                }) {
+                break
+            }
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+    }
+    var gaps = 0
     var count = 0
     var unnamed = 0
     var total = 0
@@ -601,6 +631,9 @@ func check(_ page: String, _ language: String) throws -> Bool {
         }
         let value = text("AXValue")
         if role == "AXSheet" { matched = 0 }
+        if reviewingBlocks, role == "AXCheckBox", label.contains(where: { $0.hasSuffix("00:15:00") }) {
+            gaps += 1
+        }
         if page == "work.agenda" && role == "AXButton" {
             if value.contains(language == "en" ? ", logged " : ", registrado ") { agendaDates += 1 }
             if label.contains(where: { $0.hasPrefix(language == "en" ? "Scheduled, " : "Agendado, ") }) {
@@ -664,6 +697,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
     }
     if ["pixels", "atlasCalendar"].contains(page) && yearSelections != 1 {
         print("Expected a single accessible day selector")
+        return false
+    }
+    if reviewingBlocks && gaps != (page == "work.agendaGaps" ? 3 : 0) {
+        print("Unexpected available intervals", gaps)
         return false
     }
     if page == "work.agenda" && (agendaDates < 28 || agendaBlocks < 1) {

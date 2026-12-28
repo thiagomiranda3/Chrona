@@ -158,7 +158,7 @@ struct WorkCalendarView: View {
     @State private var month: WorkCalendar?
     @State private var layout = 0
     @State private var draft: BlockDraft?
-    @State private var entry: WorkEntry?
+    @State private var review: BlockSelection?
     @State private var savedEntry: WorkEntry?
     @State private var nonce = UUID().uuidString
     @State private var query = ""
@@ -210,6 +210,13 @@ struct WorkCalendarView: View {
             guard !Task.isCancelled else { return }
             month = result
             #if DEBUG
+                if model.preview, review == nil, ProcessInfo.processInfo.environment["CHRONA_AGENDA_GAPS"] != nil,
+                    let prior = cal.date(byAdding: .day, value: -7, to: Date()),
+                    let day = result.days.first(where: { cal.isDate($0.id, inSameDayAs: prior) }),
+                    day.blocks.contains(where: { $0.plan.member == nil })
+                {
+                    review = BlockSelection(day: day.id, blocks: day.blocks)
+                }
                 if model.preview && ProcessInfo.processInfo.environment["CHRONA_AGENDA_EDIT"] == "1",
                     let day = result.days.first(where: { cal.isDate($0.id, inSameDayAs: date) }),
                     let row = day.entries.first
@@ -374,7 +381,9 @@ struct WorkCalendarView: View {
                 }
                 .buttonStyle(.plain).accessibilityHint(l("Open task", "Abrir tarefa"))
                 Menu {
-                    Button(l("Log time", "Registrar tempo")) { entry = block.draft() }
+                    Button(l("Log time", "Registrar tempo")) {
+                        review = BlockSelection(day: day.id, blocks: [block])
+                    }
                         .disabled(block.plan.member != nil || block.interval.start >= Date.now)
                     Button(l("Edit block", "Editar bloco")) {
                         draft = BlockDraft(plan: block.plan, day: block.block.start, existing: block.block)
@@ -407,6 +416,11 @@ struct WorkCalendarView: View {
                 dayButton(1)
             }
             totals(day.planned, day.logged).lineLimit(1).minimumScaleFactor(0.72)
+            if day.blocks.contains(where: { $0.plan.member == nil && $0.interval.start < .now }) {
+                Button(l("Review unlogged time…", "Revisar tempo não registrado…")) {
+                    review = BlockSelection(day: day.id, blocks: day.blocks)
+                }.controlSize(.small)
+            }
             if items.isEmpty {
                 hint(
                     l(
@@ -548,6 +562,9 @@ struct WorkCalendarView: View {
                         let view = Int(raw)
                     {
                         layout = view
+                        if ProcessInfo.processInfo.environment["CHRONA_AGENDA_GAPS"] != nil {
+                            date = calendar.date(byAdding: .day, value: -7, to: .now) ?? .now
+                        }
                         if ProcessInfo.processInfo.environment["CHRONA_AGENDA_KEYS"] == "1",
                             let start = calendar.date(
                                 from: DateComponents(year: 2024, month: 1, day: 31, hour: 12))
@@ -557,8 +574,8 @@ struct WorkCalendarView: View {
                     }
                 #endif
             }
-            .sheet(item: $entry) { row in
-                WorkForm(model: model, original: nil, plans: book.plans, row: row)
+            .sheet(item: $review) { item in
+                WorkBlockReviewView(model: model, selection: item, plans: book.plans)
             }
             .sheet(item: $savedEntry) { row in
                 WorkForm(model: model, original: row, plans: book.plans, row: row)

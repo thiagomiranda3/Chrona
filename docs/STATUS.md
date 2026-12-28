@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Scheduled work gap review
+
+Professional Calendar subtracts saved work across workspaces, clips the active timer and the day and excludes assignments to others. Verified half-open intervals across midnight, rollback on conflicting entries, changed plans, cancellation and no Personal access. The preview used to open a sheet twice as data loaded. Accessibility inspection encountered an AttributeGraph cycle and isolated preview processes had to be terminated. Updated the preview to await its blocks, replaced the nested list with a scrolling stack and repeated the checks. Passed 378 tests with three gated benchmarks, smoke, modes, narrow previews in both languages, ten focus cycles and ten accessibility checks. Hosted jobs 52345504073 and 52345787300 had no runner. Intel 52348551032 started on 710c16e. The next universal check will include the new review.
+
 ## Unreleased · Calendar arrow navigation
 
 Monthly and weekly selection now keep a single keyboard focus across reloads. The first preview sent keys before initial focus, so it now waits for the loaded grid. Verified the Jan 31 → Feb 1 → Feb 8 → Feb 7 → Jan 31 sequence in both languages and layouts, 26 keyboard scenarios overall, six focus cycles and six accessibility trees. Monthly preview went from 73 to 43 Tab stops while individual days remained accessible. Passed 374 tests with three gated benchmarks, modes and smoke. The next universal check will include this change.

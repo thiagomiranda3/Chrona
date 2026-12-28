@@ -164,6 +164,15 @@ enum Demo {
                             planID: i == 0 ? plan.id : nil, tags: i == 1 ? "Design" : "Review, Mac",
                             team: i == 1 ? "Studio" : "Core"))
                 }
+                if let gaps = ProcessInfo.processInfo.environment["CHRONA_AGENDA_GAPS"],
+                    let block = book.plans.first?.blocks?.dropFirst().first {
+                    let periods = gaps == "empty" ? [(0, 75)] : [(15, 25), (40, 60)]
+                    for (from, to) in periods {
+                        try db.saveWork(WorkEntry(title: "Review", project: "Mobile",
+                            start: block.start.addingTimeInterval(Double(from) * 60),
+                            end: block.start.addingTimeInterval(Double(to) * 60)))
+                    }
+                }
                 if ProcessInfo.processInfo.environment["CHRONA_AUTOMATE"] != nil {
                     for offset in 1...5 {
                         let day = cal.date(byAdding: .day, value: -offset, to: now)!

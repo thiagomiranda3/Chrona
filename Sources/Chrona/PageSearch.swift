@@ -219,6 +219,13 @@ struct PageSearch: View {
     /// Dispatch to the isolated preview only, without global key events or Accessibility access.
     @MainActor func checkPreviewKeys(_ window: NSWindow) async {
         if ProcessInfo.processInfo.environment["CHRONA_TAB"] == "1" {
+            if ProcessInfo.processInfo.environment["CHRONA_AGENDA_GAPS"] != nil {
+                for _ in 0..<80 where !WorkBlockReviewView.previewReady {
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+                guard WorkBlockReviewView.previewReady else { return }
+                try? await Task.sleep(for: .milliseconds(150))
+            }
             var front = window
             while let sheet = front.attachedSheet { front = sheet }
             await checkKeyLoop(front)

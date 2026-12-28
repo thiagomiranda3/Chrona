@@ -753,6 +753,10 @@ In Professional → Planner → Calendar, choose a date to compare the schedule 
 
 Tab to the calendar grid. Press Left or Right for the adjacent day, or Up or Down for the adjacent week. The highlighted date moves across periods. Each date also remains individually accessible with scheduled and logged totals.
 
+## Review time left in scheduled blocks
+
+In Professional → Planner → Calendar, select a day and choose Review unlogged time, or choose Log time from one scheduled block. Check the exact times against the work you actually did. The list excludes other people's blocks, time already logged in any workspace, the running timer and future time. No entries are selected initially. Refresh when the selection is empty to update the cutoff. Edit opens one draft separately. Save selected records up to 200 intervals as non-billable work, retaining task links, teams and tags. A changed plan or a conflict prevents the entire batch. App usage stays independent.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

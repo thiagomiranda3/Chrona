@@ -83,6 +83,8 @@ sheets = {
     "work.planZapReview": ("planning", {"CHRONA_ZAP": "review"}),
     "work.zap": ("tasks", {"CHRONA_ZAP": "edit"}),
     "work.zapReview": ("tasks", {"CHRONA_ZAP": "review"}),
+    "work.agendaGaps": ("planning", {"CHRONA_PLANNER": "calendar", "CHRONA_WEEK": "0", "CHRONA_AGENDA_GAPS": "review"}),
+    "work.agendaCovered": ("planning", {"CHRONA_PLANNER": "calendar", "CHRONA_WEEK": "0", "CHRONA_AGENDA_GAPS": "empty"}),
     "work.agenda": ("planning", {"CHRONA_PLANNER": "calendar", "CHRONA_WEEK": "0"}),
     "work.agendaWeek": ("planning", {"CHRONA_PLANNER": "calendar", "CHRONA_WEEK": "1"}),
     "work.agendaEdit": ("planning", {"CHRONA_PLANNER": "calendar", "CHRONA_WEEK": "0", "CHRONA_AGENDA_EDIT": "1"}),
