@@ -716,14 +716,18 @@ public struct CategoryBreakdown: Sendable {
             guard let app = apps[id], let key = CategorySuggestion.family(app) else { continue }
             grouped[key, default: [:]][id] = seconds
         }
-        families = grouped.compactMap { key, members in
-            guard members.count >= 2 else { return nil }
-            let name =
-                members.keys.compactMap { apps[$0]?.name }.sorted {
-                    $0.count == $1.count ? $0 < $1 : $0.count < $1.count
-                }.first ?? key
-            return Family(id: key, name: name, members: members)
-        }.sorted { $0.seconds == $1.seconds ? $0.id < $1.id : $0.seconds > $1.seconds }
+        for (key, members) in grouped where members.count >= 2 {
+            let names: [String] = members.keys.compactMap { apps[$0]?.name }
+            let shortest = names.min { lhs, rhs in
+                if lhs.count != rhs.count { return lhs.count < rhs.count }
+                return lhs < rhs
+            }
+            families.append(Family(id: key, name: shortest ?? key, members: members))
+        }
+        families.sort { lhs, rhs in
+            if lhs.seconds == rhs.seconds { return lhs.id < rhs.id }
+            return lhs.seconds > rhs.seconds
+        }
         for row in report.sessions {
             if Task.isCancelled { return }
             guard let app = apps[row.app], !app.ignored, row.app != Confidential.id else { continue }
