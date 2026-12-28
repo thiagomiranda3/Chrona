@@ -270,7 +270,6 @@ struct WorkForm: View {
         VStack(alignment: .leading, spacing: 16) {
             Text(original == nil ? l("Add time", "Adicionar tempo") : l("Edit time", "Editar lançamento"))
                 .sectionTitle()
-            TextField(l("Task", "Tarefa"), text: $row.title).textFieldStyle(.roundedBorder)
             WorkLabelFields(row: $row)
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
                 GridRow {
@@ -290,14 +289,33 @@ struct WorkForm: View {
                     Text(max(0, row.seconds).elapsed).monospacedDigit()
                 }
             }
-            Picker(l("Plan", "Plano"), selection: $row.planID) {
-                Text(l("None", "Nenhum")).tag(String?.none)
-                ForEach(plans.filter { (!$0.done && $0.member == nil) || $0.id == row.planID }) { plan in
-                    Text(plan.title + " · " + plan.project).tag(Optional(plan.id))
-                }
-                if let id = row.planID, !plans.contains(where: { $0.id == id }) {
-                    Text(l("Deleted plan", "Plano apagado")).tag(Optional(id))
-                }
+            HStack {
+                let label = l("Plan", "Plano")
+                let none = l("None", "Nenhum")
+                let current = plans.first { $0.id == row.planID }
+                let selected = current.map { $0.title + " · " + $0.project }
+                    ?? (row.planID == nil ? none : l("Deleted plan", "Plano apagado"))
+                Text(label).accessibilityHidden(true)
+                Menu {
+                    Picker(label, selection: $row.planID) {
+                        Text(none).tag(String?.none)
+                        ForEach(plans.filter { (!$0.done && $0.member == nil) || $0.id == row.planID }) { plan in
+                            Text(plan.title + " · " + plan.project).tag(Optional(plan.id))
+                        }
+                        if let id = row.planID, current == nil {
+                            Text(selected).tag(Optional(id))
+                        }
+                    }.pickerStyle(.inline)
+                } label: {
+                    HStack {
+                        Text(selected).lineLimit(1)
+                        Spacer()
+                        Image(systemName: "chevron.down").font(.caption)
+                    }.foregroundStyle(Color.ink)
+                }.menuStyle(.borderlessButton).menuIndicator(.hidden)
+                    .padding(.horizontal, 9).padding(.vertical, 5)
+                    .background(Color.control, in: RoundedRectangle(cornerRadius: 6))
+                    .accessibilityLabel(label).accessibilityValue(selected).help(selected)
             }.onChange(of: row.planID) {
                 if let plan = plans.first(where: { $0.id == row.planID }) {
                     row.project = plan.project
@@ -330,7 +348,7 @@ struct WorkForm: View {
                     }
                 }.keyboardShortcut(.defaultAction)
             }
-        }.padding(22).frame(width: 420)
+        }.padding(22).frame(width: 460).background(Color.surface).environment(\.locale, uiLocale)
     }
     private func change(_ body: () throws -> Void) {
         guard model.enabled, model.unlocked, !model.changingHistory else { return }
@@ -393,10 +411,23 @@ private struct WorkLabels: View {
 
 private struct WorkLabelFields: View {
     @Binding var row: WorkEntry
+    private func field(_ label: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.caption.weight(.medium)).foregroundStyle(Color.quiet).accessibilityHidden(true)
+            TextField("", text: text).textFieldStyle(.roundedBorder).accessibilityLabel(label)
+        }
+    }
+
     var body: some View {
-        WorkLabels(
-            tags: Binding(get: { row.tags ?? "" }, set: { row.tags = $0 }),
-            team: Binding(get: { row.team ?? "" }, set: { row.team = $0 }))
+        VStack(alignment: .leading, spacing: 10) {
+            field(l("Task", "Tarefa"), text: $row.title)
+            HStack {
+                field(l("Team", "Equipe"), text: Binding(get: { row.team ?? "" }, set: { row.team = $0 }))
+                    .frame(maxWidth: 145)
+                field(l("Tags, comma separated", "Etiquetas separadas por vírgulas"),
+                    text: Binding(get: { row.tags ?? "" }, set: { row.tags = $0 }))
+            }
+        }
         if !row.validLabels {
             hint(
                 l(
@@ -424,7 +455,6 @@ private struct RunningTaskEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Label(l("Edit running task", "Editar tarefa em andamento"), systemImage: "timer").font(.title2.bold())
-            TextField(l("Task", "Tarefa"), text: $row.title).textFieldStyle(.roundedBorder)
             WorkLabelFields(row: $row)
             HStack {
                 projectPicker(model, selection: $row.project).disabled(row.planID != nil)
@@ -449,6 +479,6 @@ private struct RunningTaskEditor: View {
                 }.keyboardShortcut(.defaultAction).disabled(
                     !row.validLabels || row.title.isEmpty || row.title.count > 200)
             }
-        }.padding(22).frame(width: 465)
+        }.padding(22).frame(width: 465).background(Color.surface)
     }
 }

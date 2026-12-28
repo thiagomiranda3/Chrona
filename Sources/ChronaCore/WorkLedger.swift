@@ -86,6 +86,43 @@ extension Store {
         }
     }
 
+    /// Bound reads to one visible month or week and preserve cancellation across the database read.
+    public func workCalendar(
+        containing date: Date, weekly: Bool, plans: [WorkPlan], projects: [Project],
+        workspace: String?, running: String?, calendar: Calendar
+    ) async throws -> WorkCalendar {
+        guard mode == .professional else { throw ModeError.wrongHistory }
+        try Task.checkCancellation()
+        guard let span = calendar.dateInterval(of: weekly ? .weekOfYear : .month, for: date) else {
+            throw WorkError.invalid
+        }
+        var names = [String: String]()
+        if workspace != nil {
+            for project in projects where names[project.id] == nil { names[project.id] = project.workspace ?? "" }
+        }
+        let spaces = names
+        let entries = try await db.read { db in
+            try Task.checkCancellation()
+            let cursor = try Self.workRows(in: span, excluding: running).fetchCursor(db)
+            var rows = [WorkEntry]()
+            var count = 0
+            while let row = try cursor.next() {
+                if count.isMultiple(of: 128) { try Task.checkCancellation() }
+                count += 1
+                if workspace == nil || workspace == (spaces[row.project] ?? "") { rows.append(row) }
+            }
+            return rows
+        }
+        try Task.checkCancellation()
+        let matching = try plans.filter { plan in
+            try Task.checkCancellation()
+            return workspace == nil || workspace == (spaces[plan.project] ?? "")
+        }
+        return try WorkCalendar(
+            span: span, plans: matching, entries: entries, calendar: calendar,
+            checking: Task.checkCancellation)
+    }
+
     /// Load the saved rows and available plans together. Keep the original dates for editing.
     public func taskSnapshot(report: Report, range: DateInterval?, running: String?) async throws
         -> (entries: [WorkEntry], summary: WorkSummary, plans: [WorkPlan])

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Compare scheduled and logged work side by side with the month and edit complete saved entries from the day agenda.
 - Send one saved Professional entry to a reviewed GitLab.com issue with local protection against repeated submissions.
 - Open a full range from the weekly review and Chrona Wrapped, or inspect and open individual intervals by category with the keyboard.
 - Search, filter and categorize matching apps together, confirm all pending changes and recognize more editor formats.

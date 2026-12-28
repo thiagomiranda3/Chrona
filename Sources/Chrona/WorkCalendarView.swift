@@ -104,16 +104,17 @@ private struct ScheduleCell: View {
     var body: some View {
         Button(action: choose) {
             VStack(alignment: .leading, spacing: 5) {
-                HStack {
+                HStack(spacing: 2) {
                     Text(String(Calendar.current.component(.day, from: day.id))).fontWeight(.semibold)
-                    Spacer()
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                    Spacer(minLength: 0)
                     if Calendar.current.isDateInToday(day.id) {
-                        Circle().fill(Color.wave).frame(width: 6, height: 6)
+                        Circle().fill(Color.sea).frame(width: 5, height: 5)
                     }
                 }
                 Track(ratio: day.planned / scale, color: .lilac).frame(height: 4)
                 Track(ratio: day.logged / scale, color: .wave).frame(height: 4)
-            }.padding(8).background(
+            }.padding(.vertical, 8).padding(.horizontal, 6).background(
                 selected || targeted ? Color.sea.opacity(0.13) : Color.control.opacity(0.55),
                 in: RoundedRectangle(cornerRadius: 8)
             )
@@ -146,6 +147,7 @@ struct WorkCalendarView: View {
     @State private var layout = 0
     @State private var draft: BlockDraft?
     @State private var entry: WorkEntry?
+    @State private var savedEntry: WorkEntry?
     @State private var nonce = UUID().uuidString
     @State private var query = ""
     @State private var loading = false
@@ -185,23 +187,18 @@ struct WorkCalendarView: View {
         loading = true
         month = nil
         do {
-            let result = try await Task.detached(priority: .userInitiated) {
-                let interval = key.span
-                func allowed(_ project: String) -> Bool {
-                    key.workspace == nil
-                        || key.workspace == (projects.first(where: { $0.id == project })?.workspace ?? "")
-                }
-                let entries = try db.workEntries(in: interval).filter {
-                    $0.id != key.running && allowed($0.project)
-                }
-                let plans = key.plans.filter { allowed($0.project) }
-                if key.weekly {
-                    return WorkCalendar(week: interval.start, plans: plans, entries: entries, calendar: cal)
-                }
-                return WorkCalendar(month: interval.start, plans: plans, entries: entries, calendar: cal)
-            }.value
+            let result = try await db.workCalendar(
+                containing: key.span.start, weekly: key.weekly, plans: key.plans,
+                projects: projects, workspace: key.workspace, running: key.running, calendar: cal)
             guard !Task.isCancelled else { return }
             month = result
+            #if DEBUG
+            if model.preview && ProcessInfo.processInfo.environment["CHRONA_AGENDA_EDIT"] == "1",
+                let day = result.days.first(where: { cal.isDate($0.id, inSameDayAs: date) }),
+                let row = day.entries.first {
+                savedEntry = day.original(row)
+            }
+            #endif
         } catch { if !Task.isCancelled { model.errorMessage = workMessage(error) } }
         if !Task.isCancelled { loading = false }
     }
@@ -282,43 +279,137 @@ struct WorkCalendarView: View {
             }
         }
     }
-    private func clock(_ time: Date) -> String {
-        time.formatted(.dateTime.locale(uiLocale).hour().minute())
+    private func clock(_ time: Date, in span: DateInterval) -> String {
+        var format = Date.FormatStyle.dateTime.locale(uiLocale).hour().minute()
+        if span.duration < 60 { format = format.second() }
+        if calendar.timeZone.secondsFromGMT(for: span.start) != calendar.timeZone.secondsFromGMT(for: span.end) {
+            format = format.timeZone(.specificName(.short))
+        }
+        let nextDay = !calendar.isDate(time, inSameDayAs: span.start)
+        return time.formatted(format) + (nextDay ? " +1" : "")
     }
-    @ViewBuilder private func dayDetails(_ day: WorkCalendar.Day) -> some View {
-        HStack {
-            Text(studioDate(day.id)).font(.headline)
-            Spacer()
-            totals(day.planned, day.logged)
+
+    private func dayButton(_ offset: Int) -> some View {
+        let title = offset < 0 ? l("Previous day", "Dia anterior") : l("Next day", "Próximo dia")
+        return Button {
+            date = calendar.date(byAdding: .day, value: offset, to: date) ?? date
+        } label: {
+            Image(systemName: offset < 0 ? "chevron.left" : "chevron.right")
+        }.controlSize(.small).accessibilityLabel(title).help(title)
+    }
+
+    private func agendaLabel(_ item: WorkCalendar.AgendaItem) -> some View {
+        let kind: String
+        let icon: String
+        let title: String
+        let inset: CGFloat
+        switch item {
+        case .scheduled(let block):
+            inset = 24
+            kind = l("Scheduled", "Agendado")
+            icon = "calendar"
+            title = blockTitle(block.plan)
+        case .logged(let logged):
+            inset = 0
+            kind = l("Logged", "Registrado")
+            icon = "checkmark.circle.fill"
+            title = logged.title
         }
-        if day.blocks.isEmpty && day.entries.isEmpty {
-            hint(
-                l("No scheduled or logged work for this day.", "Nenhum trabalho previsto ou registrado neste dia.")
-            )
-        }
-        ForEach(day.blocks.sorted { $0.block.start < $1.block.start }) { item in
-            HStack {
-                Image(systemName: "calendar").foregroundStyle(Color.lilac)
-                Button(blockTitle(item.plan)) { editing = item.plan }.buttonStyle(.plain).lineLimit(1)
-                Spacer()
-                Text(clock(item.interval.start)).font(.caption)
-                Text(item.interval.duration.elapsed).monospacedDigit()
-                Button(l("Log time", "Registrar")) { entry = item.draft() }
-                    .disabled(item.plan.member != nil || item.interval.start >= Date.now)
-                    .help(l("Review this day's hours before saving", "Revise o trecho deste dia antes de salvar"))
-                Button(l("Edit", "Editar")) {
-                    draft = BlockDraft(plan: item.plan, day: item.block.start, existing: item.block)
-                }
-            }.draggable(nonce + "/" + item.plan.id + "/" + item.block.id.uuidString)
-        }
-        ForEach(day.entries) { item in
-            HStack {
-                Image(systemName: "checkmark.circle").foregroundStyle(Color.sea)
-                Text(item.title).lineLimit(1)
-                Spacer()
-                Text(clock(item.start)).font(.caption)
-                Text(item.seconds.elapsed).monospacedDigit()
+        let project = item.project.isEmpty ? l("No project", "Sem projeto") : item.project
+        let span = item.interval
+        let time = clock(span.start, in: span) + " – " + clock(span.end, in: span)
+        let tint = item.project.isEmpty ? Color.quiet : shade(item.project)
+        let summary = [kind, title, project, time, span.duration.preciseElapsed].joined(separator: ", ")
+        return HStack(spacing: 9) {
+            RoundedRectangle(cornerRadius: 2).fill(tint).frame(width: 4)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Label(kind, systemImage: icon).font(.caption.weight(.semibold))
+                    Spacer(minLength: 3)
+                    Text(span.duration.elapsed).monospacedDigit().font(.caption.weight(.medium))
+                }.foregroundStyle(Color.quiet)
+                Text(title).fontWeight(.semibold).lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(time).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8).layoutPriority(1)
+                    Text("·").foregroundStyle(Color.quiet)
+                    Text(project).lineLimit(1).foregroundStyle(Color.quiet)
+                }.font(.caption)
             }
+        }.fixedSize(horizontal: false, vertical: true).padding(.trailing, inset).padding(9)
+            .background(tint.opacity(0.09), in: RoundedRectangle(cornerRadius: 9))
+            .contentShape(Rectangle()).accessibilityElement(children: .ignore)
+            .accessibilityLabel(summary).help(summary)
+    }
+
+    @ViewBuilder private func agendaRow(_ item: WorkCalendar.AgendaItem, day: WorkCalendar.Day) -> some View {
+        switch item {
+        case .scheduled(let block):
+            ZStack(alignment: .trailing) {
+                Button {
+                    editing = block.plan
+                } label: {
+                    agendaLabel(item)
+                }
+                .buttonStyle(.plain).accessibilityHint(l("Open task", "Abrir tarefa"))
+                Menu {
+                    Button(l("Log time", "Registrar tempo")) { entry = block.draft() }
+                        .disabled(block.plan.member != nil || block.interval.start >= Date.now)
+                    Button(l("Edit block", "Editar bloco")) {
+                        draft = BlockDraft(plan: block.plan, day: block.block.start, existing: block.block)
+                    }
+                    Button(l("Open task", "Abrir tarefa")) { editing = block.plan }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().padding(.trailing, 9)
+                    .accessibilityLabel(l("Block actions", "Ações do bloco") + " · " + block.plan.title)
+                    .help(l("Log time or edit the block", "Registrar tempo ou editar o bloco"))
+            }.draggable(nonce + "/" + block.plan.id + "/" + block.block.id.uuidString)
+        case .logged(let piece):
+            Button {
+                savedEntry = day.original(piece)
+            } label: {
+                agendaLabel(item)
+            }
+            .buttonStyle(.plain).accessibilityHint(l("Edit full time entry", "Editar lançamento completo"))
+        }
+    }
+
+    private func agenda(_ day: WorkCalendar.Day) -> some View {
+        let items = day.agenda
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Text(day.id.formatted(.dateTime.locale(uiLocale).weekday(.abbreviated).day().month(.abbreviated)))
+                    .font(.headline).lineLimit(1).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 3)
+                dayButton(-1)
+                dayButton(1)
+            }
+            totals(day.planned, day.logged).lineLimit(1).minimumScaleFactor(0.72)
+            if items.isEmpty {
+                hint(
+                    l(
+                        "No scheduled or logged work for this day.",
+                        "Nenhum trabalho previsto ou registrado neste dia."))
+            }
+            LazyVStack(spacing: 7) {
+                ForEach(items) { item in agendaRow(item, day: day) }
+            }
+        }
+    }
+
+    @ViewBuilder private func schedule(_ month: WorkCalendar) -> some View {
+        let day = month.days.first { calendar.isDate($0.id, inSameDayAs: date) }
+        if layout == 0 {
+            HStack(alignment: .top, spacing: 14) {
+                grid(month).frame(minWidth: 310, maxWidth: .infinity)
+                if let day {
+                    Divider()
+                    agenda(day).frame(minWidth: 264, maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        } else {
+            grid(month)
+            WeeklySchedule(week: month, view: layout, roster: book.roster, calendar: calendar, selection: $date)
         }
     }
     private var heading: String {
@@ -367,17 +458,13 @@ struct WorkCalendarView: View {
                         "Arraste a tarefa para um dia ou selecione uma data e clique na tarefa. Cronômetros aparecem ao encerrar."
                     ))
                 if let month {
-                    grid(month)
-                    if layout != 0 {
-                        WeeklySchedule(
-                            week: month, view: layout, roster: book.roster, calendar: calendar, selection: $date)
-                    }
+                    schedule(month)
                 } else if loading {
                     ProgressView().controlSize(.small)
                 }
             }.padding(16).surface()
-            if let day = month?.days.first(where: { calendar.isDate($0.id, inSameDayAs: date) }) {
-                VStack(alignment: .leading, spacing: 12) { dayDetails(day) }.padding(16).surface()
+            if layout != 0, let day = month?.days.first(where: { calendar.isDate($0.id, inSameDayAs: date) }) {
+                agenda(day).padding(16).surface()
             }
         }.task(id: request) { await load(request) }
             .onAppear {
@@ -391,6 +478,9 @@ struct WorkCalendarView: View {
             }
             .sheet(item: $entry) { row in
                 WorkForm(model: model, original: nil, plans: book.plans, row: row)
+            }
+            .sheet(item: $savedEntry) { row in
+                WorkForm(model: model, original: row, plans: book.plans, row: row)
             }
             .sheet(item: $draft) { item in BlockEditor(model: model, book: book, draft: item) }
     }

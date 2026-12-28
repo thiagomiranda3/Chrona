@@ -89,12 +89,46 @@ public struct WorkCalendar: Sendable {
                 billable: false, planID: plan.id, tags: plan.tags, team: plan.team)
         }
     }
+    public enum AgendaItem: Identifiable, Sendable {
+        case scheduled(Slice)
+        case logged(WorkEntry)
+
+        public var id: String {
+            switch self {
+            case .scheduled(let slice): "block/" + slice.id.uuidString
+            case .logged(let entry): "entry/" + entry.id
+            }
+        }
+        public var interval: DateInterval {
+            switch self {
+            case .scheduled(let slice): slice.interval
+            case .logged(let entry): DateInterval(start: entry.start, end: entry.end)
+            }
+        }
+        public var project: String {
+            switch self {
+            case .scheduled(let slice): slice.plan.project
+            case .logged(let entry): entry.project
+            }
+        }
+    }
+
     public struct Day: Sendable, Identifiable {
         public let id: Date
         public var planned: Double = 0
         public var logged: Double = 0
         public var blocks: [Slice] = []
         public var entries: [WorkEntry] = []
+        fileprivate var originals = [String: WorkEntry]()
+        /// Calendar rows display the local slice. Editing must always use the complete saved row.
+        public func original(_ piece: WorkEntry) -> WorkEntry { originals[piece.id] ?? piece }
+        public var agenda: [AgendaItem] {
+            let items = blocks.map(AgendaItem.scheduled) + entries.map(AgendaItem.logged)
+            return items.sorted { a, b in
+                if a.interval.start != b.interval.start { return a.interval.start < b.interval.start }
+                return a.id < b.id
+            }
+        }
         public private(set) var assigned: [UUID: Double] = [:]
         public private(set) var scheduledProjects: [String: Double] = [:]
         public private(set) var loggedProjects: [String: Double] = [:]
@@ -118,14 +152,18 @@ public struct WorkCalendar: Sendable {
     public init(month: Date, plans: [WorkPlan], entries: [WorkEntry], calendar: Calendar = .current) {
         self.init(
             span: calendar.dateInterval(of: .month, for: month)!, plans: plans, entries: entries,
-            calendar: calendar)
+            calendar: calendar, checking: {})
     }
     public init(week: Date, plans: [WorkPlan], entries: [WorkEntry], calendar: Calendar = .current) {
         self.init(
             span: calendar.dateInterval(of: .weekOfYear, for: week)!, plans: plans, entries: entries,
-            calendar: calendar)
+            calendar: calendar, checking: {})
     }
-    private init(span: DateInterval, plans: [WorkPlan], entries: [WorkEntry], calendar: Calendar) {
+    init(
+        span: DateInterval, plans: [WorkPlan], entries: [WorkEntry], calendar: Calendar,
+        checking check: () throws -> Void
+    ) rethrows {
+        try check()
         range = span
         var dates = [Date: Day]()
         var day = span.start
@@ -146,20 +184,25 @@ public struct WorkCalendar: Sendable {
             }
         }
         for plan in plans {
-            for block in plan.blocks ?? [] {
+            try check()
+            for (index, block) in (plan.blocks ?? []).enumerated() {
+                if index.isMultiple(of: 64) { try check() }
                 split(block.start, block.end) { day, segment in
                     day.add(Slice(plan: plan, block: block, interval: segment))
                 }
             }
         }
-        for entry in entries {
+        for (index, entry) in entries.enumerated() {
+            if index.isMultiple(of: 128) { try check() }
             split(entry.start, entry.end) { day, segment in
                 var piece = entry
                 piece.start = segment.start
                 piece.end = segment.end
+                if entry.start != piece.start || entry.end != piece.end { day.originals[entry.id] = entry }
                 day.add(piece)
             }
         }
+        try check()
         days = dates.values.sorted { $0.id < $1.id }
     }
 }

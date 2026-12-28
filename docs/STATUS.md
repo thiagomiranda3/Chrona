@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Chronological agenda beside the monthly planner
+
+The day list merges scheduled and logged blocks in chronological order. A date change can cancel reading and aggregation. Covered day and month boundaries, 23-hour and 25-hour days, running timers, mixed workspaces, isolation, stable ordering and complete entries for editing. Fixed a wrapped day number, an unnamed task field and a blank light-mode Plan control found in the previews. Passed 374 tests with three benchmarks gated, mode and smoke checks, narrow previews in PT-BR and English, 14 keyboard focus cycles and 14 accessibility checks. Universal build and native startup passed with the GitLab time review included.
+
 ## Unreleased · Reviewed time logs for GitLab.com
 
 Added single-entry Professional review using GitLab’s [time log mutation](https://docs.gitlab.com/api/graphql/reference/mutations/#timelogcreate). Tests simulate a changed account, destination, task or entry, missing permissions, mismatched source, invalid tokens, overlapping requests, cancellation, timeout, malformed receipts and a second submission after reopening the database. Verified privacy of the request, the local submission marker and removal on clearing history. Passed 371 tests with three benchmarks gated, modes, smoke, 14 focus cycles, 14 accessibility checks and narrow previews in both languages. GitLab writes and authenticated reads still require a provider account test. Intel job 52339019821 passed at a40f4ab. The hosted arm64 job 52342767071 expired without a runner. Intel job 52345787300 is checking 16a7848.
