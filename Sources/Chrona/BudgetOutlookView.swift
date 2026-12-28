@@ -22,17 +22,18 @@ struct BudgetOutlookView: View {
     }
 
     private func reload(_ key: Key) async {
+        guard !Task.isCancelled, key == request else { return }
         forecast = []
         failed = false
         guard !key.projects.isEmpty else { return }
         let store = model.store
         do {
-            let rows = try await Task.detached(priority: .userInitiated) {
-                try store.budgetOutlook(projects: key.projects, excluding: key.timer)
-            }.value
-            guard !Task.isCancelled else { return }
+            let rows = try await store.budgetOutlook(projects: key.projects, excluding: key.timer)
+            guard !Task.isCancelled, key == request else { return }
             forecast = warningsOnly ? rows.filter { $0.status != .within && $0.status != .missingRate } : rows
-        } catch { if !Task.isCancelled { failed = true } }
+        } catch {
+            if !Task.isCancelled, key == request { failed = true }
+        }
     }
 
     private func money(_ amount: Decimal) -> String {

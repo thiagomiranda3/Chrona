@@ -377,6 +377,10 @@ In Activity calendar or Year in pixels the full year takes one Tab stop. Up and 
 
 In Connect once, enter the numeric Asana project ID and a token authorized to read its tasks (`tasks:read`). Review the open tasks and choose the destination project in Chrona. Asana tasks must include an explicit incomplete status. Fetching requests only task identity, name, status and due fields. A deadline with a time appears on the local day of that instant. A date without a time stays on the original calendar day. For a local import or automatic folder intake, include the same fields in a [project tasks response](https://developers.asana.com/reference/gettasksforproject). Use a complete page for automatic intake.
 
+## Budget refresh
+
+Professional releases the database queue before computing upcoming budget crossings. Changing the visible projects or active timer cancels the previous read. Leaving the view cancels its work.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

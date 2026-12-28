@@ -2430,8 +2430,12 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
     }
 }
 
-@Test func budgetOutlookRespectsLocalScopeRunningTimerAndHorizon() throws {
-    try stores { personal, work in
+@Test func budgetOutlookRespectsLocalScopeRunningTimerAndHorizon() async throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let personal = try Store(url: folder.appending(path: "sample.sqlite"))
+    let work = try Store(url: folder.appending(path: "work.sqlite"), mode: .professional)
+    do {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(secondsFromGMT: 0)!
         let projects = [
@@ -2457,14 +2461,19 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         assigned.blocks = [PlannedBlock(start: stamp(7200), minutes: 60)]
         book.plans = [plan, done, assigned]
         try work.saveBusiness(book, replacing: BusinessBook())
-        let rows = try work.budgetOutlook(projects: projects, excluding: active.id, at: origin, calendar: cal)
+        let cancelled = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await work.budgetOutlook(projects: projects, excluding: nil, at: origin)
+        }
+        await #expect(throws: CancellationError.self) { try await cancelled.value }
+        let rows = try await work.budgetOutlook(projects: projects, excluding: active.id, at: origin, calendar: cal)
         let item = try #require(rows.first)
         #expect(item.id == "A" && item.actual == 100 && item.projected == 200)
         #expect(item.availableHours == Decimal(string: "0.75") && item.crossing == stamp(30*86400-1800))
         #expect(rows.map(\.status) == [.risk, .within, .within, .missingRate])
-        let actual = BudgetOutlook.estimate(projects, totals: ["C":3600,"D":3600], plans: [], now: origin)
+        let actual = try BudgetOutlook.estimate(projects, totals: ["C":3600,"D":3600], plans: [], now: origin)
         #expect(actual.map(\.status) == [.exceeded, .close, .within, .missingRate])
-        #expect(throws: ModeError.self) { try personal.budgetOutlook(projects: projects, excluding: nil) }
+        await #expect(throws: ModeError.self) { try await personal.budgetOutlook(projects: projects, excluding: nil) }
     }
 }
 

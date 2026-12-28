@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Cancellable budget projections
+
+Changed the detached Professional budget query to a task-scoped asynchronous GRDB read and moved projections out of the database queue. Added cancellation checks per project and block. The view discards out-of-date successes and failures. The isolated test cancels a read, then checks another forecast with saved, non-billable, running and assigned work. Local suite reported 238 tests with three benchmarks skipped. Both fixture integrations, mode isolation, smoke, universal build and arm64 runtime passed.
+
 ## Unreleased · Asana project tasks
 
 Added one-time project reads, reviewed JSON and optional folder intake. Tested fixed origin, offset handling, malformed project IDs, incomplete rows, skipped completed tasks and local day conversion in São Paulo with synthetic responses. Local suite reported 238 tests with the image and TLS fixtures enabled and three optional benchmarks skipped. Both desktop languages passed keyboard and accessibility checks for the connector. Reviewed narrow windows in both themes. Mode checks, smoke, universal packaging and arm64 runtime passed. A live Asana account check remains open.

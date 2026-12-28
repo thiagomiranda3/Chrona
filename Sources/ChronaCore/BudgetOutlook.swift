@@ -25,12 +25,14 @@ public struct BudgetOutlook: Identifiable, Sendable {
     public static func estimate(
         _ projects: [Project], totals: [String: Double], plans: [WorkPlan],
         now: Date, calendar: Calendar = .current
-    ) -> [Self] {
+    ) throws -> [Self] {
+        try Task.checkCancellation()
         let end = calendar.date(byAdding: .day, value: 30, to: now) ?? now
         let local = plans.filter { !$0.done && $0.member == nil }
         let groups = Dictionary(grouping: local, by: \.project)
         var result = [Self]()
         for project in projects {
+            try Task.checkCancellation()
             guard let raw = project.budget, raw.isFinite, raw > 0, project.rate.isFinite, project.rate >= 0 else {
                 continue
             }
@@ -42,6 +44,7 @@ public struct BudgetOutlook: Identifiable, Sendable {
             var upcoming = 0.0
             var crossing: Date?
             for block in blocks {
+                try Task.checkCancellation()
                 let start = max(now, block.start)
                 let stop = min(end, block.end)
                 guard start < stop else { continue }
@@ -68,10 +71,11 @@ extension Store {
     public func budgetOutlook(
         projects: [Project], excluding running: String?, at now: Date = .now,
         calendar: Calendar = .current
-    ) throws -> [BudgetOutlook] {
+    ) async throws -> [BudgetOutlook] {
         guard mode == .professional else { throw ModeError.wrongHistory }
         guard projects.contains(where: { ($0.budget ?? 0) > 0 }) else { return [] }
-        return try db.read { db in
+        try Task.checkCancellation()
+        let (seconds, plans) = try await db.read { db in
             let book = try Self.value(db, "business", BusinessBook())
             let rows = try Row.fetchAll(
                 db,
@@ -83,8 +87,10 @@ extension Store {
                 rows.map { row -> (String, Double) in
                     (row["project"], row["seconds"])
                 }, uniquingKeysWith: +)
-            return BudgetOutlook.estimate(
-                projects, totals: seconds, plans: book.plans, now: now, calendar: calendar)
+            return (seconds, book.plans)
         }
+        // Release the database queue before projecting planned blocks.
+        return try BudgetOutlook.estimate(
+            projects, totals: seconds, plans: plans, now: now, calendar: calendar)
     }
 }

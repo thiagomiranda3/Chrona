@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Cancel obsolete budget queries and release the ledger before calculating the 30-day projection.
 - Review open Asana project tasks from local JSON, folder intake or a one-time connection.
 - Navigate both annual Atlas charts with one Tab stop, arrow keys and an accessible date summary.
 - Preview and merge approved staff totals, including signed decisions from this Mac, with explicit conflict and removal confirmation.
