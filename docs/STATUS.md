@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Diagnose archive verification failures
+
+GitHub run 52315700557 provided no failing command. Added named phases and disk tool output, up to three attempts for verification and read-only attachment, and a guard against reusing a partially mounted volume. Local failure injection verified recovery after a single verify or attach failure, rejection after persistent failures and checksum rejection before mounting. Fresh universal DMG and ZIP passed checksums, signatures, versions, matching architectures, MCP and arm64 launches. The original remote failure remains unconfirmed. No release tag or installation.
+
 ## Unreleased · Compare Personal phases without full dashboards
 
 Journal phase summaries stream app IDs and bounds, check cancellation while reading, and reuse completed phases for a swap within the same history revision and focus setting. Added normalized app and category changes, including new and missing apps. Verified parity with dashboard focus groups, switches, clipping, hidden records and DST. On this Mac the optimized synthetic run measured 16.9 ms for 15,000 sessions versus 53.1 ms for the full dashboard. One million sessions took 1.21 s. All 319 optimized tests passed including public read, APFS, TLS and benchmarks. After adding the comparison UI and a normalization test, 320 debug tests passed with APFS and TLS, public read and benchmarks skipped. Narrow bilingual previews, six AX and focus checks, smoke, modes, universal build and arm64 launch passed. Intel 52311954350 passed on 14cd3a7. ARM 52315700557 passed tests and compilation on 8cff5da but archive verification failed without diagnostic output.
