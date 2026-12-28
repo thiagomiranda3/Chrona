@@ -201,6 +201,10 @@ The [Toggl extension](https://support.toggl.com/en-us/article/toggl-track-browse
 
 Press ⌘/ to show the guide. ⌘K opens page search, including during presentations. Type a page name, move with the arrows and press Return. Escape closes the sheet. On dated pages, ⌘0 jumps to today, ⌘1 through ⌘4 choose a day, week, month or year where available, and ⌥⌘← or ⌥⌘→ move through periods. ⇧⌘D opens the date picker. Date shortcuts follow the controls available on each page.
 
+## Idle and power behavior
+
+Chrona schedules a check shortly before an idle threshold if the next check would land at that threshold. This helps separate ongoing typing from inactivity. Economy mode still uses longer intervals for idle, context and optional audio checks. Changes in thermal state trigger a fresh scheduling decision.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

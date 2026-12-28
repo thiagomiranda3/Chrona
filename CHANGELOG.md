@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Prevent continuous typing from being lost when sampling coincides with the idle deadline.
 - Use ⌘/ for the dashboard shortcut guide. Review dates from the keyboard and keep presentation changes in the selected window.
 - Draft Professional timer labels from recognized task IDs on 13 services without copying page titles.
 - Attach reviewed Stripe or Square links to individual outstanding invoices in the client HTML export.

@@ -1,5 +1,11 @@
 # Implementation ledger
 
+## Unreleased · Idle threshold regression
+
+Before the fix, exact one-minute sampling and a one-minute idle threshold could misclassify continuous input as a gap, dropping all 900 seconds in a synthetic trace. A second trace with typing resumed before a three-minute deadline lost 180 seconds. Both now retain 900 seconds with varying timer tolerance and both power policies. A separate two-hour replay spanning foreground changes, idle periods, exclusion and reading counted identical 1,200 seconds using 696 standard polls or 388 economy polls. These counts measure the simulated policy, not device energy. This Mac was on AC. Physical unplugged and thermal tests remain open.
+
+185 regular tests, encrypted image, modes and smoke passed. The local universal DMG and ZIP passed version, signature, checksum and content checks. Native Apple silicon and translated x86_64 previews launched. Personal menu footprint was 21.0M native and 26.7M under Rosetta. No tag or installation.
+
 ## Unreleased · Dashboard keyboard navigation
 
 183 regular tests, encrypted image, mode checks, smoke, universal build and native runtime passed locally. After swift build, run python3 scripts/check-keyboard.py to exercise real AppKit key equivalents within isolated debug windows. Verified day, week, month, year, previous, next, today and guide presentation in English and Portuguese on Overview and Professional Timesheet. Reviewed light and dark layouts. Updated focus outlines and scoped full screen changes to the originating window. Full keyboard traversal, hardware keyboard layouts, focus appearance and spoken VoiceOver remain open.

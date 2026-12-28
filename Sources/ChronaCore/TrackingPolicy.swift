@@ -24,7 +24,11 @@ public enum TrackingPolicy {
         // Foreground changes still arrive immediately. The tracker backdates input in the same app.
         if away { return saving ? 15 : 8 }
         let cap: Double = contextual ? (saving ? 10 : 5) : media ? (saving ? 30 : 15) : 60
-        return max(1, min(cap, remaining))
+        // The idle counter only exposes the most recent input. A full interval ending at
+        // the threshold can look like an entire idle gap even during continuous typing.
+        // Sample once before that boundary, then keep the original deadline if still quiet.
+        let next = remaining > 6 ? remaining - 5 : remaining
+        return max(1, min(cap, next))
     }
 }
 extension ContextPolicy {

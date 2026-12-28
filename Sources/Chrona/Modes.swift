@@ -358,6 +358,9 @@ extension ModeChoice {
             self?.lastPowerCheck = -.infinity
             self?.sample()
         }
+        listen(NotificationCenter.default, ProcessInfo.thermalStateDidChangeNotification) { [weak self] in
+            self?.sample()
+        }
         listen(NotificationCenter.default, .NSSystemTimeZoneDidChange) { [weak self] in self?.sample() }
         listen(NotificationCenter.default, .NSSystemClockDidChange) { [weak self] in self?.sample() }
         listen(NotificationCenter.default, .NSCalendarDayChanged) { [weak self] in

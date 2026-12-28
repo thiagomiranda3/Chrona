@@ -2193,3 +2193,65 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
     try book.recordPayment(first.id, amount: 85, date: origin)
     #expect(throws: BillingError.invalid) { try InvoiceCheckout(stripe, for: book.invoices[0]) }
 }
+
+@Test func sampleBeforeIdleDeadlineAvoidsDiscardingContinuousWork() {
+    for saving in [false, true] {
+        for threshold in [60, 180] {
+            for jitter in [0.0, 0.25, 1.0] {
+                var tracker = Tracker()
+                var tick = 0.0
+                let end = 900.0
+                var work = 0.0
+                while tick <= end {
+                    // Continuous input, or typing resumed 45 seconds before the idle deadline.
+                    let elapsed = tick < Double(threshold - 45) && threshold > 60 ? tick : 0
+                    let closed = tracker.update(
+                        at: stamp(tick), app: tick == end ? nil : "Editor",
+                        idle: elapsed, threshold: Double(threshold))
+                    work += closed?.seconds ?? 0
+                    if tick == end { break }
+                    let delay = TrackingPolicy.interval(
+                        away: tracker.isIdle, contextual: false, media: false,
+                        saving: saving, remaining: Double(threshold) - elapsed)
+                    tick = min(end, tick + delay + min(jitter, delay * 0.03))
+                }
+                #expect(work == end)
+            }
+        }
+    }
+}
+
+@Test func economyReplayPreservesForegroundAndIdleBoundaries() {
+    var counts = [Int]()
+    for saving in [false, true] {
+        var tracker = Tracker()
+        var tick = 0
+        var sessions = [Session]()
+        var polls = 0
+        let changes = [0, 197, 3200, 3650, 5200, 7200]
+        let apps = ["Editor", "Browser", "Editor", "", "Reader", ""]
+        let inputs = [0, 42, 197, 274, 2911, 3200, 3528, 3650, 5200, 5911, 7107, 7200]
+        while tick <= 7200 {
+            let index = changes.lastIndex(where: { $0 <= tick })!
+            let elapsed = tick - inputs.last(where: { $0 <= tick })!
+            let id = apps[index]
+            let threshold = id == "Reader" ? 720 : 180
+            if let session = tracker.update(at: stamp(Double(tick)), app: id.isEmpty ? nil : id,
+                                            idle: Double(elapsed), threshold: Double(threshold)) {
+                sessions.append(session)
+            }
+            guard let event = changes.first(where: { $0 > tick }) else { break }
+            let remaining = elapsed >= threshold ? threshold : threshold - elapsed
+            let wait = TrackingPolicy.interval(away: tracker.isIdle, contextual: id == "Browser", media: false,
+                                               saving: saving, remaining: Double(remaining))
+            tick = min(event, tick + Int(wait))
+            if tick != event { polls += 1 }
+        }
+        let rows = sessions.filter { $0.seconds > 0 }
+        #expect(rows.map(\.app) == ["Editor", "Browser", "Editor", "Reader", "Reader"])
+        #expect(rows.map(\.seconds) == [197, 77, 122, 711, 93])
+        print("2h replay economy=\(saving) polls=\(polls) foreground=\(rows.reduce(0.0) { $0 + $1.seconds })")
+        counts.append(polls)
+    }
+    #expect(counts[1] < counts[0] * 2 / 3)
+}
