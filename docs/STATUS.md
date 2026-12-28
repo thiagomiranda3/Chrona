@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Inline task controls and dual runtime
+
+Generated Chrome, Edge and Brave variants passed smoke and permission checks. In headless Chromium in both languages, exercised a real isolated page control with a synthetic Jira page. A disposable build alone received a test host grant to stand in for the toolbar gesture. Pinning twice kept one control, clicking opened a draft and reload cleared it. Native toolbar activation on branded browsers remains pending. The universal build passed MCP, menus and dashboard startup on Apple Silicon and under Rosetta with the updated Intel chart path.
+
 ## Unreleased · Activity calendar and native keyboard navigation
 
 In isolated debug previews, 94 of 98 initial focus-loop checks passed. Both Activity calendars in both languages exhausted the original limit of 256 steps. A single navigable year grid replaces the hundreds of individual buttons. All four retests passed with cycles of 37 Personal or 32 Professional controls. The accessibility scan found no unnamed controls on those views. 203 regular tests plus encrypted APFS passed, including leap dates, week starts and calendar hit testing. Real VoiceOver reading order and visible focus in every state remain open.

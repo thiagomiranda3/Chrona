@@ -283,6 +283,10 @@ Tab into the year and use Up or Down for days and Left or Right for weeks. Retur
 
 After a debug build, run `python3 scripts/check-navigation.py --all` to walk the native key-view loops in both languages including selected dialogs. This checks reachability around the loop and reverse order, using AppKit field-editor commands for text fields. It cannot confirm every control is present, that focus is visible or that VoiceOver reads the intended order.
 
+## Review an issue in place
+
+The [inline Chromium variant](BROWSERS.md#optional-inline-review-button) can pin a control on one supported tab after a toolbar click. It opens Chrona’s extension popup to review and optionally start a timer. Reload or close the control to remove it.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -389,8 +393,8 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 
 | Product | Chrona already has | Remaining desktop workflows |
 | --- | --- | --- |
-| [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, task codes from 17 services, six document service labels, optional Chromium page-menu drafts and timer triggers for Shortcuts | Inline task controls, live connector checks and additional service integrations |
-| [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, selected file copies, search, client and project sorting, drag scheduling, recurring calendar blocks, stacked project weeks, team capacity by day, month and day comparisons, editable work drafts and independent browser actions | Service-specific controls and live extension verification |
+| [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, task codes from 17 services, six document service labels, optional Chromium page-menu and inline drafts and timer triggers for Shortcuts | Live connector checks and additional service integrations |
+| [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, selected file copies, search, client and project sorting, drag scheduling, recurring calendar blocks, stacked project weeks, team capacity by day, month and day comparisons, editable work drafts and independent browser actions and optional inline task review | Live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, hourly and fixed-fee profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, offline client dashboard with reviewed Stripe and Square links, local Stripe event matching, partial payment ledger and QuickBooks/Xero invoice CSVs | Hosted dashboard with revocable access, live payment reconciliation and accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |
 | [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts, local 30-day budget warnings, per-client billing reports, role-based signed approvals, scheduled activity CSVs and automation opportunities with editable savings scenarios | End-to-end validation of file exchange between Macs |

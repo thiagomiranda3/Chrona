@@ -24,7 +24,7 @@ const chrome = {
     i18n:{getUILanguage:()=> "pt-BR"},
     windows:{getLastFocused:async()=>win},
     contextMenus:{create: data=>{hooks.menu = data}, onClicked:listener("click")},
-    runtime:{onInstalled:listener("install"), sendNativeMessage:async()=>assert.fail("Unexpected timer command")},
+    runtime:{id:"local-fixture",onMessage:listener("review"),onInstalled:listener("install"), sendNativeMessage:async()=>assert.fail("Unexpected timer command")},
     storage:{local:{get:async()=>local},session:{
         set: async value=>Object.assign(session,value),get:async()=>session,remove:async name=>delete session[name]
     }}
@@ -47,7 +47,10 @@ const click = (change={})=>hooks.click(menu,{...tab,...change});
     assert.deepEqual(session,{});
     unavailable=false;
     const popup = {chrome, URL, navigator:{language:"en"},document:{getElementById:field}};
-    const open = () => vm.runInNewContext(source("options.js"), {...popup});
+    const open = async () => {
+        vm.runInNewContext(source("options.js"), {...popup});
+        await new Promise(resolve=>setImmediate(resolve));
+    };
     await click();
     assert.deepEqual(Object.keys(session["draft:16"]).sort(),["tab","time"]);
     await open();
@@ -73,5 +76,23 @@ const click = (change={})=>hooks.click(menu,{...tab,...change});
     await open();
     assert.equal(field("task").value,"");
     assert.deepEqual(session,{});
+    if (JSON.parse(source("manifest.json")).permissions.includes("scripting")) {
+        assert.equal(typeof hooks.review,"function");
+        const sender = {id:chrome.runtime.id, frameId:0, url:tab.url, tab};
+        const count = attempts;
+        for (const change of [{id:"other"},{frameId:2},{url:"https://other.example"},{tab:undefined}]) {
+            const ret = hooks.review({kind:"review"}, {...sender,...change}, ()=>assert.fail("wrong sender"));
+            assert.equal(ret,false);
+        }
+        assert.equal(hooks.review({kind:"start"},sender,()=>assert.fail("unexpected timer command")),false);
+        assert.equal(attempts,count);
+        const response = await new Promise(resolve=>hooks.review({kind:"review"},sender,resolve));
+        assert.equal(response,true);
+        assert.equal(attempts,count+1);
+        local.timerKey = "sample";
+        await open();
+        assert.equal(field("task").value,"GitHub #42");
+        assert.deepEqual(session,{});
+    } else assert.equal(hooks.review,undefined);
     console.log("Verified optional page menu, private tab rejection and one-use task suggestion");
 })().catch(error=>{console.error(error);process.exitCode=1});

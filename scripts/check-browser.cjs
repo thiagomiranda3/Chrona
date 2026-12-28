@@ -7,12 +7,21 @@ const os = require("node:os");
 const path = require("node:path");
 const {randomBytes} = require("node:crypto");
 
-async function exercise(locale) {
+async function exercise(locale, inline = false) {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "chrona-browser-"));
     const extension = path.join(home, "extension");
     let context;
     try {
-        execFileSync("python3", ["scripts/chromium.py","build","chrome",extension,"--menu"]);
+        execFileSync("python3", ["scripts/chromium.py","build","chrome",extension,inline ? "--inline" : "--menu"]);
+        if (inline) {
+            // Headless Chromium has no toolbar gesture. Grant only a synthetic, intercepted fixture origin
+            // in this disposable copy. The generated package itself must have zero persistent site grants.
+            const file = path.join(extension, "manifest.json");
+            const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+            assert.equal(manifest.host_permissions,undefined);
+            manifest.host_permissions = ["https://chrona-fixture.atlassian.net/*"];
+            fs.writeFileSync(file,JSON.stringify(manifest));
+        }
         context = await chromium.launchPersistentContext(path.join(home, "profile"), {
             channel:"chromium",headless:true,locale,
             env:{...process.env,HOME:home,CFFIXED_USER_HOME:home},
@@ -46,22 +55,43 @@ async function exercise(locale) {
             return {url:!!tab.url,title:!!tab.title};
         });
         assert.deepEqual(visible,{url:false,title:false});
-        await worker.evaluate(()=>chrome.action.openPopup());
+        if (inline) {
+            await site.route("https://chrona-fixture.atlassian.net/**",
+                route=>route.fulfill({contentType:"text/html",body:"<title>Hidden</title><p>Sample</p>"}));
+            await site.goto("https://chrona-fixture.atlassian.net/browse/TEST-25?hidden=1");
+            await panel.evaluate(()=>document.querySelector("#pin").onclick());
+            const pin = site.locator("html > div");
+            assert.equal(await pin.count(),1,await panel.locator("#status").innerText());
+            await panel.evaluate(()=>document.querySelector("#pin").onclick());
+            assert.equal(await pin.count(),1);
+            assert.equal(await pin.evaluate(e=>e.shadowRoot),null);
+            const box = await pin.boundingBox();
+            await site.mouse.click(box.x+30,box.y+box.height/2);
+        } else {
+            await worker.evaluate(()=>chrome.action.openPopup());
+        }
         await panel.waitForFunction(()=>{
             const view = chrome.extension.getViews({type:"popup"})[0];
             return view?.document.getElementById("controls")?.hidden === false;
         });
-        assert.equal(await panel.evaluate(()=>chrome.extension.getViews({type:"popup"})[0].document.getElementById("task").value),"");
+        if (inline) {
+            await panel.waitForFunction(()=>chrome.extension.getViews({type:"popup"})[0]?.document.getElementById("task")?.value==="Jira TEST-25");
+            await site.bringToFront();
+            await site.reload();
+            assert.equal(await site.locator("html > div").count(),0);
+        } else {
+            assert.equal(await panel.evaluate(()=>chrome.extension.getViews({type:"popup"})[0].document.getElementById("task").value),"");
+        }
         await panel.bringToFront();
         await panel.click("#work summary");
         await panel.click("#forgetTimer");
         await panel.locator("#controls").waitFor({state:"hidden"});
         assert.deepEqual(await worker.evaluate(()=>chrome.storage.local.get(null)),{});
-        console.log("Chromium",locale,"verified menu worker, popup, activeTab isolation, local pairing and removal");
+        console.log("Chromium",locale,inline ? "inline fixture" : "original package","verified menu worker, popup, activeTab isolation, local pairing and removal");
     } finally {
         await context?.close();
         fs.rmSync(home,{recursive:true,force:true});
     }
 }
-(async()=>{for(const locale of ["pt-BR","en-US"]) await exercise(locale)})()
+(async()=>{for(const locale of ["pt-BR","en-US"]) {await exercise(locale);await exercise(locale,true)}})()
     .catch(error=>{ console.error(error);process.exitCode=1; });

@@ -28,6 +28,14 @@ with TemporaryDirectory() as temp:
         assert not set(extra).intersection({"host_permissions", "content_scripts", "externally_connectable"})
         assert extra["minimum_chrome_version"] == "127" and extra["incognito"] == "not_allowed"
         subprocess.run(["node", "scripts/test-menu.js", str(menu)], check=True)
+        pin = build(browser, root / (browser + "-inline"), inline=True)
+        button = json.loads((pin / "manifest.json").read_text())
+        assert set(button["permissions"]) == set(extra["permissions"]) | {"scripting"}
+        assert not set(button).intersection({"host_permissions", "content_scripts", "externally_connectable"})
+        assert 'id="pin"' in (pin / "options.html").read_text()
+        assert 'id="pin"' not in (menu / "options.html").read_text()
+        assert 'id="pin"' not in (popup / "options.html").read_text()
+        subprocess.run(["node", "scripts/test-menu.js", str(pin)], check=True)
         extension = "ap" * 16
         host = register(browser, extension, helper=helper)
         assert host.parent == root / "Library/Application Support" / folder / "NativeMessagingHosts"

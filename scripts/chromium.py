@@ -16,7 +16,7 @@ HELPER = Path("/Applications/Chrona.app/Contents/Helpers/chrona-mcp")
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def build(browser, target, menu=False):
+def build(browser, target, menu=False, inline=False):
     source = ROOT / "Browser"
     manifest = json.loads((source / "manifest.json").read_text())
     popup = (source / "options.html").read_text()
@@ -35,11 +35,19 @@ def build(browser, target, menu=False):
     js = "globalThis.chronaTarget = " + json.dumps(BROWSERS[browser][1]) + ";\n"
     js += (source / "options.js").read_text()
     target.mkdir(parents=True, exist_ok=False)
-    if menu:
+    if menu or inline:
         package["minimum_chrome_version"] = "127"
         package["permissions"].append("contextMenus")
         package["background"] = {"service_worker":"menu.js"}
-        (target / "menu.js").write_text((source / "chromium-menu.js").read_text())
+        worker = (source / "chromium-menu.js").read_text()
+        if inline:
+            package["permissions"].append("scripting")
+            worker = "globalThis.chronaInline = true;\n" + worker
+            anchor = '<label><span data-pt="Tarefa">'
+            button = '<button id="pin" data-pt="Fixar botão nesta aba">Pin button to this tab</button>'
+            popup = popup.replace(anchor, button + "\n" + anchor, 1)
+            js += "\n" + (source / "chromium-inline.js").read_text()
+        (target / "menu.js").write_text(worker)
         js = "globalThis.chronaMenu = true;\n" + js
     (target / "options.html").write_text(popup)
     (target / "options.js").write_text(js)
@@ -79,13 +87,14 @@ if __name__ == "__main__":
     parser.add_argument("browser", choices=BROWSERS)
     parser.add_argument("value", help="New output directory for build, extension ID for register or remove")
     parser.add_argument("--menu", action="store_true", help="Include the optional page context menu for Chromium 127+")
+    parser.add_argument("--inline", action="store_true", help="Include the page menu and on-demand review button")
     args = parser.parse_args()
-    if args.menu and args.action != "build":
-        parser.error("--menu is a build option")
+    if (args.menu or args.inline) and args.action != "build":
+        parser.error("--menu and --inline are build options")
     os.umask(0o077)
     try:
         if args.action == "build":
-            print(build(args.browser, Path(args.value).expanduser(), menu=args.menu))
+            print(build(args.browser, Path(args.value).expanduser(), menu=args.menu, inline=args.inline))
         else:
             print(register(args.browser, args.value, remove=args.action == "remove"))
     except (OSError, ValueError) as error:

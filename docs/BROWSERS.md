@@ -44,6 +44,12 @@ For Chromium 127 or later, append `--menu` when building a new extension directo
 
 The menu does not inject page scripts or request permanent website permissions. Only the tab number and timestamp are held under a window-specific session key, consumed once by the popup and ignored after five seconds. Switching to another tab prevents reuse there. To remove this feature, remove the extension and its relay registration and use the default package.
 
+### Optional inline review button
+
+Build with `--inline` to include the page menu and a removable button. This variant requests [scripting](https://developer.chrome.com/docs/extensions/reference/api/scripting) alongside temporary activeTab access. Pair the timer, open a supported task and select Pin button to this tab. Click Review in Chrona on the page to open an editable draft in the extension popup. The button cannot start or stop a timer. Close it with × or reload the page. No automatic injection or permanent site access is requested.
+
+The isolated page control receives a language choice. It does not read page content. The extension keeps local pairing storage restricted to trusted contexts before adding the button. A site may hide or imitate the visible button. Enter timer details only in the browser extension popup.
+
 ### Developer check
 
-After installing Playwright and its Chromium build in a test environment, run `node scripts/check-browser.cjs`. The [headless extension check](https://playwright.dev/docs/chrome-extensions) uses temporary browser profiles, synthetic pairing data and a mocked website. It checks the actual popup and service worker. `scripts/smoke.sh` simulates menu gestures and checks native message framing separately. Test real page-menu clicks, foreground checks and revocation end to end on each target browser before claiming full compatibility.
+After installing Playwright and its Chromium build in a test environment, run `node scripts/check-browser.cjs`. The [headless extension check](https://playwright.dev/docs/chrome-extensions) uses temporary browser profiles, synthetic pairing data and a mocked website. It checks the actual popup and service worker. A second disposable copy receives access to one intercepted test origin to simulate the toolbar grant, pin the control and review a synthetic issue. Generated variants are checked separately for the absence of permanent website grants. `scripts/smoke.sh` simulates menu gestures and checks native message framing separately. Test real page-menu clicks, foreground checks and revocation end to end on each target browser before claiming full compatibility.
