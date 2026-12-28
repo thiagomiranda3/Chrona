@@ -566,6 +566,14 @@ private struct StatementView: View {
                     .sheet(isPresented: $accounting) { AccountingView(model: model, statement: statement) }
                 Button(l("Dashboard…", "Painel…")) { portal = true }
                     .sheet(isPresented: $portal) { ClientPortalView(model: model, statement: statement) }
+                    #if DEBUG
+                    .onAppear {
+                        let env = ProcessInfo.processInfo.environment
+                        if model.preview && (env["CHRONA_TEMP"] != nil || (env["CHRONA_LINKS"] != nil && env["CHRONA_SNAPSHOT"] == nil)) {
+                            portal = true
+                        }
+                    }
+                    #endif
                 Button(l("Statement PDF", "Extrato PDF")) { export() }
             }
             ViewThatFits(in: .horizontal) {

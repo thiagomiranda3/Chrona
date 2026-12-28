@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Offer a temporary client statement on this Mac with expiry and revocation on lock.
 - Offer a removable in-page review button on supported Chromium task tabs.
 - Navigate the activity year from a single Tab stop, inspect days by keyboard and hear hourly summaries.
 - Draw custom charts with Core Graphics on Intel to avoid a SwiftUI Canvas crash on virtual graphics hardware.

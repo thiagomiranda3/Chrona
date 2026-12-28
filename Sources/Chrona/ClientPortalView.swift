@@ -30,7 +30,9 @@ private struct CheckoutRow: View {
     @State private var reference = false
 
     private var existing: InvoiceCheckout? { links.first { $0.invoice.id == invoice.id } }
-    private var candidate: InvoiceCheckout? { try? InvoiceCheckout(draft, for: invoice, includeReference: reference) }
+    private var candidate: InvoiceCheckout? {
+        try? InvoiceCheckout(draft, for: invoice, includeReference: reference)
+    }
     private var duplicate: Bool { links.contains { $0.url == draft } }
     private var amount: String {
         invoice.outstanding.formatted(.currency(code: invoice.currency).locale(uiLocale)) + " " + invoice.currency
@@ -40,7 +42,7 @@ private struct CheckoutRow: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack {
                 Text("#" + invoice.id.uuidString.prefix(8)).bold().monospacedDigit()
-                Text(invoice.date, style: .date).foregroundStyle(.secondary)
+                Text(invoice.date.formatted(.dateTime.day().month().year().locale(uiLocale))).foregroundStyle(.secondary)
                 Spacer()
                 Text(amount).bold().monospacedDigit()
             }
@@ -57,18 +59,27 @@ private struct CheckoutRow: View {
                     prompt: Text("https://buy.stripe.com/…  ·  https://square.link/u/…")
                 )
                 .textFieldStyle(.roundedBorder)
-                .onChange(of: draft) { confirmed = false; reference = false }
+                .accessibilityLabel(l("Payment link for invoice ", "Link de pagamento da fatura ") + invoice.id.uuidString.prefix(8))
+                .onChange(of: draft) {
+                    confirmed = false
+                    reference = false
+                }
                 if duplicate {
                     hint(l("Already attached to another invoice.", "Este link já está em outra fatura."))
                 } else if let candidate {
                     if candidate.provider == "Stripe" {
-                        Toggle(l("Send invoice code to Stripe on click", "Enviar código da fatura ao Stripe ao clicar")
-                            + " · " + invoice.checkoutReference, isOn: $reference)
-                            .onChange(of: reference) { confirmed = false }
+                        Toggle(
+                            l(
+                                "Send invoice code to Stripe on click",
+                                "Enviar código da fatura ao Stripe ao clicar")
+                                + " · " + invoice.checkoutReference, isOn: $reference
+                        )
+                        .onChange(of: reference) { confirmed = false }
                     }
                     HStack {
                         Toggle(
-                            l("I verified the recipient and amount of ", "Conferi o destinatário e o valor de ") + amount
+                            l("I verified the recipient and amount of ", "Conferi o destinatário e o valor de ")
+                                + amount
                                 + l(" in ", " no ") + candidate.provider, isOn: $confirmed)
                         Spacer()
                         Button(l("Attach", "Anexar")) {
@@ -101,6 +112,7 @@ struct ClientPortalView: View {
     @State private var projects = false
     @State private var payments = false
     @State private var editing = false
+    @State private var temporary = false
     @State private var links: [InvoiceCheckout] = []
     @State private var error = ""
     @State private var page = ""
@@ -186,14 +198,22 @@ struct ClientPortalView: View {
                         }.disabled(!model.unlocked)
                     }
                     Spacer()
+                    Button(l("Temporary view…", "Visualização temporária…")) { temporary = true }
+                        .disabled(!model.unlocked || page.isEmpty)
                     Button(l("Save HTML…", "Salvar HTML…")) { save() }.buttonStyle(.borderedProminent)
                         .disabled(!model.unlocked || model.preview || page.isEmpty)
                 }
             }
         }.padding(18).frame(width: 690, height: 550).background(Color(nsColor: .windowBackgroundColor))
+            .sheet(isPresented: $temporary) {
+                TemporaryStatementView(model: model, statement: statement, projects: projects, payments: payments)
+            }
             .onAppear {
                 render()
                 #if DEBUG
+                    if model.preview && ProcessInfo.processInfo.environment["CHRONA_TEMP"] != nil {
+                        temporary = true
+                    }
                     if model.preview && ProcessInfo.processInfo.environment["CHRONA_LINKS"] != nil {
                         editing = true
                     }
@@ -208,5 +228,97 @@ struct ClientPortalView: View {
             }
             .onChange(of: projects) { render() }
             .onChange(of: payments) { render() }
+    }
+}
+
+private struct TemporaryStatementView: View {
+    @ObservedObject var model: Monitor
+    let statement: ClientStatement
+    let projects: Bool
+    let payments: Bool
+    @StateObject private var portal = TemporaryPortal()
+    @State private var minutes = 5
+    @State private var failure = ""
+    @State private var opened = false
+    @Environment(\.dismiss) private var dismiss
+
+    private var allowed: Bool {
+        model.professional && model.enabled && model.unlocked && !model.hub.locked && !model.changingHistory
+            && !model.preview
+    }
+
+    private func start() {
+        guard allowed, !portal.active else { return }
+        do {
+            let current = ClientStatement.groups(try model.store.business().invoices)
+            guard current.first(where: { $0.id == statement.id })?.invoices == statement.invoices else {
+                throw BillingError.stale
+            }
+            failure = ""
+            try portal.start(
+                statement: statement, portuguese: l("en", "pt") == "pt", projects: projects,
+                payments: payments, seconds: minutes * 60)
+            model.temporaryPortal = portal
+            opened = true
+        } catch { failure = workMessage(error) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label(l("Temporary view", "Visualização temporária"), systemImage: "clock.badge.checkmark")
+                .sectionTitle()
+            Text(statement.id.client + " · " + statement.id.currency).font(.title3.bold())
+            Text(
+                [
+                    l("All invoice dates", "Faturas de todas as datas"),
+                    projects ? l("Projects", "Projetos") : "",
+                    payments ? l("Payment history", "Histórico de pagamentos") : "",
+                ].filter { !$0.isEmpty }.joined(separator: " · "))
+            hint(
+                l(
+                    "This Mac only. Opens a read-only snapshot in a browser without payment links. Anyone with its address on this Mac can open it while active.",
+                    "Somente neste Mac. Abre uma cópia para leitura no navegador, sem links de pagamento. Quem tiver o endereço neste Mac pode abri-la enquanto estiver ativa."
+                ))
+            hint(
+                l(
+                    "Closing this window, locking Chrona or revoking the link prevents new loads. Open tabs, browser history and saved copies can remain.",
+                    "Fechar esta janela, bloquear o Chrona ou revogar o link impede novas consultas. Abas abertas, histórico do navegador e cópias salvas podem permanecer."
+                ))
+            if let expires = portal.expires {
+                Label(
+                    l("Expires at ", "Expira às ")
+                        + expires.formatted(.dateTime.locale(uiLocale).hour().minute().second()),
+                    systemImage: "hourglass")
+                HStack {
+                    Button(l("Revoke now", "Revogar agora"), role: .destructive) { portal.stop() }
+                    Spacer()
+                    Button(l("Open in browser", "Abrir no navegador")) {
+                        if allowed, let url = portal.url, expires > .now { NSWorkspace.shared.open(url) }
+                    }.disabled(!allowed || portal.url == nil).buttonStyle(.borderedProminent)
+                }
+            } else {
+                Picker(l("Duration", "Duração"), selection: $minutes) {
+                    ForEach([5, 15, 30, 60], id: \.self) { Text("\($0) min").tag($0) }
+                }.pickerStyle(.segmented)
+                if portal.failed {
+                    Text(l("Local view unavailable.", "Visualização local indisponível.")).foregroundStyle(
+                        Color.rose)
+                } else if !failure.isEmpty {
+                    Text(failure).foregroundStyle(Color.rose)
+                } else if opened {
+                    Text(l("Access ended.", "Acesso encerrado.")).foregroundStyle(Color.quiet)
+                }
+                HStack {
+                    Button(l("Close", "Fechar")) { dismiss() }.keyboardShortcut(.cancelAction)
+                    Spacer()
+                    Button(l("Start local view", "Iniciar visualização local"), action: start)
+                        .disabled(!allowed).buttonStyle(.borderedProminent)
+                }
+            }
+        }
+        .padding(22).frame(width: 460).background(Color.page)
+        .onChange(of: allowed) { if !allowed { portal.stop() } }
+        .onChange(of: statement.invoices) { portal.stop() }
+        .onDisappear { portal.stop() }
     }
 }

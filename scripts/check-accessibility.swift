@@ -48,6 +48,11 @@ func check(_ page: String, _ language: String) throws -> Bool {
         env["CHRONA_PAGE"] = "planning"
         env["CHRONA_PLANNER"] = String(page.dropFirst("work.plan".count)).lowercased()
     }
+    if page == "work.temporary" {
+        env["CHRONA_PAGE"] = "timesheet"
+        env["CHRONA_SHEET"] = "2"
+        env["CHRONA_TEMP"] = "1"
+    }
     if ["work.match", "work.checkout"].contains(page) {
         env["CHRONA_PAGE"] = "timesheet"
         env["CHRONA_SHEET"] = "2"

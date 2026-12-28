@@ -287,6 +287,10 @@ After a debug build, run `python3 scripts/check-navigation.py --all` to walk the
 
 The [inline Chromium variant](BROWSERS.md#optional-inline-review-button) can pin a control on one supported tab after a toolbar click. It opens Chrona’s extension popup to review and optionally start a timer. Reload or close the control to remove it.
 
+## Temporary client view on this Mac
+
+In Professional → Timesheet → Invoices, open the client dashboard, choose project and payment details, then Temporary view. Start a read-only snapshot for 5, 15, 30 or 60 minutes and open it in your browser on this Mac. Anyone who has the address on this Mac during that period can view the statement. Checkout links stay out. Chrona sends no invitations and does not publish the page to the internet. Closing the sheet, locking or revoking ends new access. Previously loaded tabs, browser history and saved copies may remain.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -395,7 +399,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | --- | --- | --- |
 | [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, task codes from 17 services, six document service labels, optional Chromium page-menu and inline drafts and timer triggers for Shortcuts | Live connector checks and additional service integrations |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, selected file copies, search, client and project sorting, drag scheduling, recurring calendar blocks, stacked project weeks, team capacity by day, month and day comparisons, editable work drafts and independent browser actions and optional inline task review | Live extension verification |
-| [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, hourly and fixed-fee profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, offline client dashboard with reviewed Stripe and Square links, local Stripe event matching, partial payment ledger and QuickBooks/Xero invoice CSVs | Hosted dashboard with revocable access, live payment reconciliation and accounting sync |
+| [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, hourly and fixed-fee profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, temporary on-device client view, offline dashboard with reviewed Stripe and Square links, local Stripe event matching, partial payment ledger and QuickBooks/Xero invoice CSVs | Revocable remote hosting, live payment reconciliation and accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |
 | [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts, local 30-day budget warnings, per-client billing reports, role-based signed approvals, scheduled activity CSVs and automation opportunities with editable savings scenarios | End-to-end validation of file exchange between Macs |
 

@@ -287,7 +287,9 @@ final class Monitor: NSObject, ObservableObject {
         }
         refreshToday()
     }
+    weak var temporaryPortal: TemporaryPortal?
     func hideHistory() {
+        temporaryPortal?.stop()
         requestedProfile = nil
         requestedTime = nil
         requestedPage = nil
@@ -766,6 +768,7 @@ final class Monitor: NSObject, ObservableObject {
                 ) { [weak self] _ in
                     MainActor.assumeIsolated {
                         guard let self else { return }
+                        self.temporaryPortal?.stop()
                         self.unlocked = false
                         if let token = self.closeObserver { NotificationCenter.default.removeObserver(token) }
                         self.closeObserver = nil

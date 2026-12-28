@@ -15,6 +15,7 @@ all_pages = common + personal + ["work." + page for page in work]
 standard = ["overview", "applications", "settings", "work.planning", "work.timesheet", "work.tasks"]
 sheets = {
     "work.copies": ("planning", {"CHRONA_PLANNER": "files", "CHRONA_COPIES": "1"}),
+    "work.temporary": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_TEMP": "1"}),
     "work.match": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_MATCH": "1"}),
     "work.fee": ("timesheet", {"CHRONA_SHEET": "1", "CHRONA_PROFIT": "fee"}),
     "work.checkout": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_LINKS": "1"}),

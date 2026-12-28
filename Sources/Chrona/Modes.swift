@@ -376,6 +376,15 @@ extension ModeChoice {
         private func checkWake(_ home: Monitor, _ work: Monitor, app: AppInfo) throws {
             guard preview, all.count == 2 else { throw HistoryError.invalid }
             let origin = Date(timeIntervalSince1970: 1_700_000_000)
+            let portal = TemporaryPortal()
+            let project = Project("Local review", client: "Preview", rate: 60)
+            let entry = WorkEntry(title: "Example", project: project.id, start: origin,
+                                  end: origin.addingTimeInterval(600), billable: true)
+            let invoice = try Invoice(entries: [entry], projects: [project], currency: "BRL")
+            guard let statement = ClientStatement.groups([invoice]).first else { throw HistoryError.invalid }
+            try portal.start(statement: statement, portuguese: true, projects: false, payments: false, seconds: 60)
+            work.temporaryPortal = portal
+            defer { portal.stop() }
             for cycle in 0..<12 {
                 let base = origin.addingTimeInterval(Double(cycle * 86400))
                 func sampleAt(_ seconds: Double, idle: Double = 0) {
@@ -394,7 +403,7 @@ extension ModeChoice {
                 for key in keys { gate.suspend(key) }
                 for monitor in all { monitor.hideHistory() }
                 sampleAt(30)
-                guard locked, work.workTimer == nil, all.allSatisfy({ $0.active == nil && !$0.unlocked }) else {
+                guard locked, !portal.active, work.workTimer == nil, all.allSatisfy({ $0.active == nil && !$0.unlocked }) else {
                     throw HistoryError.invalid
                 }
                 let wake = base.addingTimeInterval(28800)
