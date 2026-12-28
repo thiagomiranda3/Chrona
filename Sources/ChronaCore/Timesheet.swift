@@ -106,6 +106,7 @@ public struct Timesheet: Sendable {
     public let fullScope: Bool
     public let days: [Day]
     public let balances: [Balance]
+    let fees: [String: FixedFee.Share]
     public let rows: [WorkEntry]
     public let expenses: [Expense]
     public let pending: [WorkEntry]
@@ -181,6 +182,31 @@ public struct Timesheet: Sendable {
         for expense in expenses {
             totals[expense.project, default: balance(expense.project)].cost += expense.amount
         }
+        var shares = [String: FixedFee.Share]()
+        if let fees = book.fixedFees, team == nil, tag == nil {
+            var invoiced = [String: Decimal]()
+            let contracts = Dictionary(fees.map { ($0.project, $0) }, uniquingKeysWith: { a, _ in a })
+            for invoice in book.invoices {
+                for line in invoice.lines {
+                    guard let item = known[line.project], invoice.client == item.client,
+                        invoice.workspace == (item.workspace ?? ""),
+                        invoice.currency == contracts[line.project]?.currency
+                    else { continue }
+                    invoiced[line.project, default: 0] += line.amount
+                }
+            }
+            for fee in fees where includes(fee.project) {
+                guard let item = known[fee.project] else { continue }
+                let billed = invoiced[fee.project, default: 0]
+                let value = fee.revenue(range, invoiced: billed, calendar: calendar)
+                if value > 0 || totals[fee.project] != nil {
+                    shares[item.id] = FixedFee.Share(
+                        client: item.client, currency: fee.currency,
+                        amount: value, raised: billed > fee.amount)
+                }
+            }
+        }
+        fees = shares
         rows = clipped
         pending = ready
         partial = crossing

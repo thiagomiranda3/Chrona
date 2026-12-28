@@ -247,7 +247,8 @@ struct TimesheetView: View {
             stat(l("Expenses", "Despesas"), money(sheet.cost), "creditcard")
             stat(l("After expenses", "Após despesas"), money(sheet.value - sheet.cost), "chart.line.uptrend.xyaxis")
         }
-        ProfitView(model: model, book: book, sheet: sheet, revision: reportRevision)
+        ProfitView(model: model, book: book, sheet: sheet, revision: reportRevision,
+                   projects: projects.filter { project == nil || $0.id == project })
         BudgetOutlookView(model: model, projects: projects.filter { project == nil || $0.id == project }, warningsOnly: false)
         panel(l("Project budgets · selected period", "Orçamentos · período selecionado")) {
             hint(

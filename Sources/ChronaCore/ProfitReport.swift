@@ -6,7 +6,7 @@ public struct ProfitReport: Sendable {
     public enum Key: Hashable, Sendable {
         case local(String)
         case member(UUID)
-        case expenses
+        case expenses, unattributed
     }
     public struct Row: Identifiable, Sendable {
         public let id: Key
@@ -36,8 +36,17 @@ public struct ProfitReport: Sendable {
     public let rows: [Row]
     public let total: Row
     public let hasRemote: Bool
+    public let feeCount: Int
+    public let raisedFee: Bool
+    public let currencyMismatch: Bool
 
-    public init(sheet: Timesheet, roster: [StaffMember], group: Group, calendar: Calendar = .current) {
+    public init(
+        sheet: Timesheet, roster: [StaffMember], group: Group, calendar: Calendar = .current,
+        currency: String = Locale.current.currency?.identifier ?? "USD", even: Bool = false
+    ) {
+        feeCount = sheet.fees.count
+        raisedFee = sheet.fees.values.contains(where: \.raised)
+        currencyMismatch = sheet.fees.values.contains { $0.currency != currency }
         let known = Dictionary(uniqueKeysWithValues: sheet.balances.map { ($0.id, $0) })
         let cost = roster.first(where: \.isLocal)?.hourlyCost
         var grouped = [Key: Row]()
@@ -53,16 +62,15 @@ public struct ProfitReport: Sendable {
                 default: label = entry.title
                 }
                 let key = label.lowercased()
-                var row = parts[key]?[entry.project] ?? Row(id: .local(key), label: label)
+                var row = parts[entry.project]?[key] ?? Row(id: .local(key), label: label)
                 row.seconds += entry.seconds
                 if entry.billable == true { row.billable += entry.seconds }
-                parts[key, default: [:]][entry.project] = row
+                parts[entry.project, default: [:]][key] = row
             }
-            for projects in parts.values {
-                for (project, item) in projects {
-                    var row = item
-                    let rate = known[project]?.rate ?? 0
-                    row.revenue = Self.estimate(row.billable, rate: rate > 0 ? Decimal(rate) : nil)
+            for (project, labels) in parts {
+                let rate = known[project]?.rate ?? 0
+                let fee = sheet.fees[project]
+                for row in Self.split(labels, rate: rate, fee: fee, currency: currency, even: even) {
                     grouped[row.id, default: Row(id: row.id, label: row.label)].merge(row)
                 }
             }
@@ -79,9 +87,25 @@ public struct ProfitReport: Sendable {
                 row.seconds = balance.seconds
                 row.billable = balance.billable
                 row.expenses = balance.cost
-                row.revenue = balance.billable > 0 && balance.rate <= 0 ? nil : balance.value
+                if let fee = sheet.fees[balance.id] {
+                    if group == .person && balance.seconds == 0 {
+                        row.revenue = 0
+                    } else {
+                        row.revenue = fee.currency == currency ? fee.amount : nil
+                    }
+                } else {
+                    row.revenue = balance.billable > 0 && balance.rate <= 0 ? nil : balance.value
+                }
                 grouped[key, default: Row(id: key, label: row.label)].merge(row)
             }
+        }
+        for (id, fee) in sheet.fees where (known[id]?.seconds ?? 0) == 0 {
+            if !dimension && known[id] != nil && group != .person { continue }
+            let label = group == .project ? id : fee.client
+            let key: Key = dimension || group == .person ? .unattributed : .local(label)
+            var row = Row(id: key, label: label)
+            row.revenue = fee.currency == currency ? fee.amount : nil
+            grouped[key, default: Row(id: key, label: label)].merge(row)
         }
         for key in Array(grouped.keys) {
             if var row = grouped[key] {
@@ -116,6 +140,28 @@ public struct ProfitReport: Sendable {
             return $0.label.localizedStandardCompare($1.label) == .orderedAscending
         }
         total = rows.reduce(into: Row(id: .local(""), label: "")) { $0.merge($1) }
+    }
+
+    private static func split(
+        _ labels: [String: Row], rate: Double, fee: FixedFee.Share?,
+        currency: String, even: Bool
+    ) -> [Row] {
+        let ordered = labels.sorted { $0.key < $1.key }.map(\.value)
+        let total = even ? Decimal(ordered.count) : ordered.reduce(Decimal.zero) { $0 + Decimal($1.seconds) }
+        var cumulative = Decimal.zero
+        var assigned = Decimal.zero
+        return ordered.map { item in
+            var row = item
+            if let fee {
+                cumulative += even ? 1 : Decimal(row.seconds)
+                let share = total > 0 ? FixedFee.rounded(fee.amount * cumulative / total) : 0
+                row.revenue = currency == fee.currency ? share - assigned : nil
+                assigned = share
+            } else {
+                row.revenue = estimate(row.billable, rate: rate > 0 ? Decimal(rate) : nil)
+            }
+            return row
+        }
     }
 
     private static func estimate(_ seconds: Double, rate: Decimal?) -> Decimal? {

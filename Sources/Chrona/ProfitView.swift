@@ -92,6 +92,9 @@ struct ProfitView: View {
     let book: BusinessBook
     let sheet: Timesheet
     let revision: UUID
+    let projects: [Project]
+    @State private var feeEdit: FeeEdit?
+    @State private var even = false
     @State private var group = ProfitReport.Group.client
     @State private var edit: RateEdit?
     @State private var report: ProfitReport?
@@ -100,10 +103,12 @@ struct ProfitView: View {
     private struct Key: Equatable {
         let group: ProfitReport.Group
         let revision: UUID
+        let even: Bool
     }
 
     private func name(_ row: ProfitReport.Row) -> String {
         switch row.id {
+        case .unattributed: return l("Unallocated fee", "Receita sem atribuição")
         case .expenses: return l("Project expenses", "Despesas dos projetos")
         case .member(StaffMember.local): return l("This Mac", "Este Mac")
         default: return row.label.isEmpty ? l("Unassigned", "Sem atribuição") : row.label
@@ -142,12 +147,55 @@ struct ProfitView: View {
             }.fixedSize()
             Spacer()
             Menu {
+                ForEach(projects) { project in
+                    Button {
+                        feeEdit = FeeEdit(book: book, project: project)
+                    } label: {
+                        if let saved = book.fixedFees?.first(where: { $0.project == project.id }) {
+                            Text(
+                                project.id + " · "
+                                    + saved.amount.formatted(.currency(code: saved.currency).locale(uiLocale)))
+                        } else {
+                            Text(project.id)
+                        }
+                    }
+                }
+            } label: {
+                Text(l("Fixed fee", "Preço fechado"))
+            }.fixedSize().disabled(projects.isEmpty)
+            Menu {
                 ForEach(book.roster) { member in
                     Button(member.displayName) { edit = RateEdit(book: book, member: member) }
                 }
             } label: {
-                Label(l("Hourly costs and rates", "Custos e tarifas por hora"), systemImage: "slider.horizontal.3")
+                Label(l("Hourly rates", "Tarifas por hora"), systemImage: "slider.horizontal.3")
             }.fixedSize()
+        }
+    }
+
+    @ViewBuilder private func feeInfo(_ report: ProfitReport) -> some View {
+        if report.feeCount > 0 {
+            if group == .tag || group == .task || group == .team {
+                Picker(l("Split fixed fees", "Dividir preço fechado"), selection: $even) {
+                    Text(l("By time", "Por tempo")).tag(false)
+                    Text(l("Evenly", "Igualmente")).tag(true)
+                }.fixedSize()
+            }
+            hint(
+                l(
+                    "Fixed fees are spread over contract days. Hourly totals and invoices stay unchanged.",
+                    "Preços fechados são distribuídos pelos dias do contrato. Os totais por hora e as faturas continuam iguais."
+                ))
+            if report.raisedFee {
+                hint(l("Higher invoiced totals are included.", "Totais faturados acima do preço foram incluídos."))
+            }
+            if report.currencyMismatch {
+                Text(
+                    l(
+                        "A fee uses a different currency. Review it before estimating profit.",
+                        "Um preço está em outra moeda. Revise-o antes de estimar o lucro.")
+                ).foregroundStyle(Color.rose)
+            }
         }
     }
 
@@ -183,10 +231,11 @@ struct ProfitView: View {
             filters
             hint(note)
             if let report {
+                feeInfo(report)
                 if report.rows.isEmpty {
                     hint(l("No time or expenses in this period.", "Sem horas ou despesas neste período."))
                 } else {
-                    if report.total.profit == nil {
+                    if report.total.profit == nil && !report.currencyMismatch {
                         hint(
                             l(
                                 "Missing rates. Set costs above and billable rates in Projects. A dash indicates an unavailable estimate.",
@@ -203,22 +252,28 @@ struct ProfitView: View {
             } else {
                 ProgressView().controlSize(.small)
             }
-        }.task(id: Key(group: group, revision: revision)) {
+        }.task(id: Key(group: group, revision: revision, even: even)) {
             report = nil
             limit = 10
             let roster = book.roster
             let choice = group
+            let split = even
+            let code = profitCurrency
             let snapshot = sheet
             let result = await Task.detached(priority: .userInitiated) {
-                ProfitReport(sheet: snapshot, roster: roster, group: choice)
+                ProfitReport(sheet: snapshot, roster: roster, group: choice, currency: code, even: split)
             }.value
             if !Task.isCancelled { report = result }
         }
+        .sheet(item: $feeEdit) { FixedFeeForm(model: model, edit: $0, currency: profitCurrency) }
         .sheet(item: $edit) { row in RateForm(model: model, edit: row) }
         #if DEBUG
             .onAppear {
                 if model.preview, let code = ProcessInfo.processInfo.environment["CHRONA_PROFIT"] {
                     group = ProfitReport.Group(rawValue: code) ?? .client
+                    if code == "fee", let project = projects.first(where: { $0.id == "Atlas" }) {
+                        feeEdit = FeeEdit(book: book, project: project)
+                    }
                     if code == "rate" { edit = RateEdit(book: book, member: book.roster[0]) }
                 }
             }

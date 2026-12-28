@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Fixed-fee profitability
+
+198 regular tests and encrypted APFS passed. Tested DST and cent conservation, invoiced overrides, currency and scope, all six dimensions, zero-hour projects, stale saves, invalid restores, Personal isolation and MCP exclusion. Rechecked mode isolation, smoke, universal build and arm64 startup. Reviewed both languages and inspected accessible names on the editor, task split and client summary. Price assumptions affect profitability only. Imported summaries do not carry per-project time.
+
 ## Unreleased · Repeated work review
 
 195 regular tests and the encrypted APFS check passed including range clipping over DST, same-day fragments, team, project and tag boundaries, scenario costs and planner search. Verified isolated modes, the universal build and native arm64 previews. Checked the empty week and populated month at narrow width in both languages. The expanded screen had 46 named controls in each language. GitHub 52268649627 also hit the earlier planner error. Cancelled the still-queued Intel verification of that old expression to test the fix instead.

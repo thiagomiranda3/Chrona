@@ -57,10 +57,11 @@ func check(_ page: String, _ language: String) throws -> Bool {
         env["CHRONA_PAGE"] = "timesheet"
         env["CHRONA_AUTOMATE"] = "1"
     }
-    if ["work.profit", "work.rates"].contains(page) {
+    if ["work.profit", "work.rates", "work.fee", "work.split"].contains(page) {
         env["CHRONA_PAGE"] = "timesheet"
         env["CHRONA_SHEET"] = "1"
-        env["CHRONA_PROFIT"] = page == "work.rates" ? "rate" : "client"
+        let codes = ["work.rates": "rate", "work.fee": "fee", "work.split": "task"]
+        env["CHRONA_PROFIT"] = codes[page] ?? "client"
     }
     env["CHRONA_SMALL"] = "narrow"
     env["CHRONA_PERIOD"] = page == "work.automation" ? "month" : "seven"

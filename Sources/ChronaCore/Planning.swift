@@ -105,6 +105,7 @@ public struct Expense: Codable, Identifiable, Sendable, Equatable {
 public enum BillingError: Error { case locked, invalid, stale }
 
 public struct BusinessBook: Codable, Sendable, Equatable {
+    public internal(set) var fixedFees: [FixedFee]?
     public internal(set) var staffing: [StaffMember]?
     public var plans = [WorkPlan]()
     public var expenses = [Expense]()
@@ -113,7 +114,7 @@ public struct BusinessBook: Codable, Sendable, Equatable {
     public var billed: Set<String> { Set(invoices.flatMap { $0.lines.flatMap(\.entries) }) }
     var valid: Bool {
         let ids = invoices.flatMap { $0.lines.flatMap(\.entries) }
-        return staffingValid && scheduleValid && Set(plans.map(\.id)).count == plans.count
+        return feesValid && staffingValid && scheduleValid && Set(plans.map(\.id)).count == plans.count
             && plans.allSatisfy(\.valid)
             && Set(expenses.map(\.id)).count == expenses.count
             && expenses.allSatisfy {

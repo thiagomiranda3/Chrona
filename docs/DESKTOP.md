@@ -225,7 +225,7 @@ Stacked colors show the five leading projects across both measures and combine t
 
 ## Profitability estimates
 
-In Professional → Timesheet → Financials, use Hourly costs and rates. This Mac uses each project's current revenue rate. Each other person has an optional billable rate for imported approved days. Set hourly labor costs to include non-billable hours as well. Costs are optional, apply retrospectively, and are included in full Professional backups. Rates do not change issued invoices. Use one currency. Blank rates leave estimates incomplete. Zero revenue leaves percentage margin undefined.
+In Professional → Timesheet → Financials, use Hourly rates. This Mac uses each project's current revenue rate by default. Each other person has an optional billable rate for imported approved days. Set hourly labor costs to include non-billable hours as well. Costs are optional, apply retrospectively, and are included in full Professional backups. Rates do not change issued invoices. Use one currency. Blank rates leave estimates incomplete. Zero revenue leaves percentage margin undefined.
 
 As in the [Harvest profitability report](https://support.getharvest.com/hc/en-us/articles/25342727197581-Profitability-report), compare revenue, labor, expenses and profit. Client and project results apply local project expenses directly. Matching task titles, team names or first tags group together with expenses on a separate line. Rounding by group can cause small differences. Person includes approved daily totals only without client, workspace or project filters. Imported totals have no local project assignments. Expenses stay with this Mac.
 
@@ -248,6 +248,12 @@ The [service integrations supported by Toggl](https://support.toggl.com/en-us/ar
 In Professional → Timesheet → Hours, expand What could I automate? to run a local [automation audit](https://rize.io/blog/find-automation-opportunities-time-audit). It ranks completed local entries by time in the current selection. A candidate needs the same normalized task title, project and team on at least three distinct local start dates after clipping. Blank and default untitled tasks are ignored.
 
 Review the dates, choose a hypothetical percentage of time saved and set a one-time setup cost in minutes per task. Negative results show extra time. Suggestions point to recurring tasks, calendar review, scheduled reports or timer shortcuts. The analysis does not activate them, change records or predict future usage.
+
+## Fixed-fee projects
+
+In Timesheet → Financials → Fixed fee, choose a project, price and inclusive dates. As in [Harvest’s fixed fee breakdown](https://support.getharvest.com/hc/en-us/articles/25342727197581-Profitability-report), a higher invoiced total takes precedence. Chrona matches project, client, workspace and currency. A different system currency leaves the estimate incomplete until reviewed. Revenue follows the local Gregorian dates covered by the selected period, with rounding that preserves the full amount across adjacent whole days. Removing the assumption restores hourly estimates. Billing, payments, budgets and the hourly summary remain unchanged.
+
+Split revenue by logged time or evenly among task, team or first tag groups. Projects with no hours keep their revenue, shown as unallocated when there is no matching group. Remote approved days lack project details and still use person rates. Full Professional backups include these assumptions.
 
 ## Optional day controls
 
@@ -357,7 +363,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | --- | --- | --- |
 | [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, task codes from 17 services, six document service labels and timer triggers for Shortcuts | Inline task controls, live connector checks and additional service integrations |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, search, client and project sorting, drag scheduling, recurring calendar blocks, stacked project weeks, team capacity by day, month and day comparisons, editable work drafts and independent browser actions | Portable attachment copies, service-specific controls and live extension verification |
-| [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, offline client dashboard with reviewed Stripe and Square links, partial payment ledger and QuickBooks/Xero invoice CSVs | Fixed-fee allocation, hosted dashboard with revocable access, automatic payment reconciliation and live accounting sync |
+| [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, hourly and fixed-fee profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, offline client dashboard with reviewed Stripe and Square links, partial payment ledger and QuickBooks/Xero invoice CSVs | Hosted dashboard with revocable access, automatic payment reconciliation and live accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |
 | [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts, local 30-day budget warnings, per-client billing reports, role-based signed approvals, scheduled activity CSVs and automation opportunities with editable savings scenarios | End-to-end validation of file exchange between Macs |
 

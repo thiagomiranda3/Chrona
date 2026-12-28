@@ -47,6 +47,7 @@
 		B5B1F68FCFFF2A5DDA377171 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19116D452B55A389FFCC204 /* Studio.swift */; };
 		B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */; };
 		F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */; };
+		9B5A6336AD7762C7C21728BE /* FixedFeeForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABE28388B36AACC02ED6B8F8 /* FixedFeeForm.swift */; };
 		21F330D78E8406D396095486 /* AutomationReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2521CA52C8466EA6CE0849BE /* AutomationReviewView.swift */; };
 		A435BAC5906C5EE948555580 /* BudgetOutlookView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31CF920EC55EEDD7724FE88A /* BudgetOutlookView.swift */; };
 		CFFD71691A95912A8C69E807 /* ProfitView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FE5C427EBA0DB5C126FB3B3 /* ProfitView.swift */; };
@@ -103,6 +104,7 @@
 		00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */; };
 		0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5ED777FD5F8B686879FEA /* WorkLedger.swift */; };
 		E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8802553068A9648D8279DE3 /* DailyReview.swift */; };
+		99F040B0B9019D7479C3F575 /* FixedFee.swift in Sources */ = {isa = PBXBuildFile; fileRef = 704CB0A264E6532CAB705812 /* FixedFee.swift */; };
 		B3AB1053A5E0E758A3C1FB8F /* AutomationReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BCF88F6326A28719FD420EE /* AutomationReview.swift */; };
 		AF9D1B80DAD7FAA3B5B064CB /* BudgetOutlook.swift in Sources */ = {isa = PBXBuildFile; fileRef = D005E7430261902DD3E2A23B /* BudgetOutlook.swift */; };
 		A8562C71D0E4FCB8401E641D /* ProfitReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9C486232FE63B677591D2C7 /* ProfitReport.swift */; };
@@ -224,6 +226,7 @@
 		8BCC679EC7A23711A66754FE /* Lab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lab.swift; sourceTree = "<group>"; };
 		7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewView.swift; sourceTree = "<group>"; };
+		ABE28388B36AACC02ED6B8F8 /* FixedFeeForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixedFeeForm.swift; sourceTree = "<group>"; };
 		2521CA52C8466EA6CE0849BE /* AutomationReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutomationReviewView.swift; sourceTree = "<group>"; };
 		31CF920EC55EEDD7724FE88A /* BudgetOutlookView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetOutlookView.swift; sourceTree = "<group>"; };
 		7FE5C427EBA0DB5C126FB3B3 /* ProfitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfitView.swift; sourceTree = "<group>"; };
@@ -277,6 +280,7 @@
 		6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSnapshot.swift; sourceTree = "<group>"; };
 		30E5ED777FD5F8B686879FEA /* WorkLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkLedger.swift; sourceTree = "<group>"; };
 		D8802553068A9648D8279DE3 /* DailyReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReview.swift; sourceTree = "<group>"; };
+		704CB0A264E6532CAB705812 /* FixedFee.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixedFee.swift; sourceTree = "<group>"; };
 		1BCF88F6326A28719FD420EE /* AutomationReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutomationReview.swift; sourceTree = "<group>"; };
 		D005E7430261902DD3E2A23B /* BudgetOutlook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetOutlook.swift; sourceTree = "<group>"; };
 		D9C486232FE63B677591D2C7 /* ProfitReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfitReport.swift; sourceTree = "<group>"; };
@@ -379,6 +383,7 @@
 				2E619E8E009DAC0AC2D1B08E /* Discover.swift */,
 				7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */,
 				8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */,
+				ABE28388B36AACC02ED6B8F8 /* FixedFeeForm.swift */,
 				2521CA52C8466EA6CE0849BE /* AutomationReviewView.swift */,
 				31CF920EC55EEDD7724FE88A /* BudgetOutlookView.swift */,
 				7FE5C427EBA0DB5C126FB3B3 /* ProfitView.swift */,
@@ -458,6 +463,7 @@
 				6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */,
 				30E5ED777FD5F8B686879FEA /* WorkLedger.swift */,
 				D8802553068A9648D8279DE3 /* DailyReview.swift */,
+				704CB0A264E6532CAB705812 /* FixedFee.swift */,
 				1BCF88F6326A28719FD420EE /* AutomationReview.swift */,
 				D005E7430261902DD3E2A23B /* BudgetOutlook.swift */,
 				D9C486232FE63B677591D2C7 /* ProfitReport.swift */,
@@ -752,6 +758,7 @@
 				00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */,
 				0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */,
 				E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */,
+				99F040B0B9019D7479C3F575 /* FixedFee.swift in Sources */,
 				B3AB1053A5E0E758A3C1FB8F /* AutomationReview.swift in Sources */,
 				AF9D1B80DAD7FAA3B5B064CB /* BudgetOutlook.swift in Sources */,
 				A8562C71D0E4FCB8401E641D /* ProfitReport.swift in Sources */,
@@ -840,6 +847,7 @@
 				56D7F92B1DAC8C66D8EA21AF /* Discover.swift in Sources */,
 				B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */,
 				F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */,
+				9B5A6336AD7762C7C21728BE /* FixedFeeForm.swift in Sources */,
 				21F330D78E8406D396095486 /* AutomationReviewView.swift in Sources */,
 				A435BAC5906C5EE948555580 /* BudgetOutlookView.swift in Sources */,
 				CFFD71691A95912A8C69E807 /* ProfitView.swift in Sources */,

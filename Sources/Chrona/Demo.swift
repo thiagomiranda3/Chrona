@@ -109,6 +109,11 @@ enum Demo {
                     member.hourlyCost = 45
                     try book.configure(member)
                 }
+                if let code = ProcessInfo.processInfo.environment["CHRONA_PROFIT"], ["fee", "task"].contains(code) {
+                    let start = cal.date(byAdding: .day, value: -8, to: now)!
+                    try book.setFee(FixedFee(project: "Atlas", currency: Locale.current.currency?.identifier ?? "USD",
+                                              amount: 2700, start: start, end: now))
+                }
                 var links: PlanFileEdit?
                 if ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "files" {
                     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
