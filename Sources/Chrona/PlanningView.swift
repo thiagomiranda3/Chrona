@@ -110,7 +110,11 @@ struct PlanningView: View {
                     Toggle(l("Start timers as billable", "Iniciar cronômetros como faturáveis"), isOn: $billable)
                     Spacer()
                     Button { importing = true } label: {
-                        Label(l("Import…", "Importar…"), systemImage: "tray.and.arrow.down")
+                        if model.planWatch?.changed == true {
+                            Label(l("Review changes…", "Revisar alterações…"), systemImage: "arrow.triangle.2.circlepath")
+                        } else {
+                            Label(l("Import…", "Importar…"), systemImage: "tray.and.arrow.down")
+                        }
                     }.disabled(loadedRevision != model.revision)
                 }
                 if let active = model.workTimer {

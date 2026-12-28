@@ -654,6 +654,16 @@ extension ModeChoice {
             else { throw HistoryError.invalid }
             // Check an untitled timer across a checkpoint and a simulated return from idle.
             work.unlocked = true
+            let firstPage = try PlanImport(data: Data("[]".utf8), source: .github)
+            for reason in ["close", "locked", "pause"] {
+                let watch = try PlanWatch(store: work.store, first: firstPage, token: "", database: "test/repository")
+                work.planWatch = watch
+                if reason == "close" {
+                    work.unlocked = false
+                    work.unlocked = true
+                } else { work.stop(reason, at: now.addingTimeInterval(198), elapsed: 0) }
+                guard work.planWatch == nil && watch.latest == nil else { throw HistoryError.invalid }
+            }
             work.beginWork("  ", project: "", at: now.addingTimeInterval(200))
             guard let timed = work.workTimer, !timed.title.isEmpty, timed.billable == false,
                 !Page.groups(professional: true).flatMap(\.pages).contains(.routine)

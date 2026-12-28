@@ -91,6 +91,7 @@ struct PermissionCenter: View {
     @State private var error = ""
     private var grantCount: Int {
         let extra = model.foregroundRules.count + model.timerAutomations.count + model.deliveries.count
+            + (model.planWatch == nil ? 0 : 1)
         return active.count + grants.count + reviewers.count + extra + (model.planFeed == nil ? 0 : 1)
     }
     private var matches: [AccessEvent] {
@@ -192,6 +193,13 @@ struct PermissionCenter: View {
                 Button(l("Revoke", "Revogar"), role: .destructive) {
                     change { try model.changeTimerAutomation(action, authorize:false) }
                 }.disabled(model.preview || model.changingHistory)
+            }
+        }
+        if let watch = model.planWatch {
+            HStack {
+                Text(l("Temporary checks", "Consultas temporárias") + " · " + watch.source.name)
+                Spacer()
+                Button(l("Revoke", "Revogar")) { model.endPlanWatch() }
             }
         }
         if let feed = model.planFeed {

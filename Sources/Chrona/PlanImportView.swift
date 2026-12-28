@@ -30,6 +30,7 @@ struct PlanImportView: View {
     @State private var showingChanges = false
     @State private var message = ""
     @State private var reading = false
+    @State private var watchedID: UUID?
     @State private var connecting = false
     @State private var project = ""
     @State private var overrides = [String: String]()
@@ -54,12 +55,22 @@ struct PlanImportView: View {
                 } else {
                     Picker(l("Source", "Origem"), selection: $source) {
                         ForEach(PlanImport.Source.allCases, id: \.self) { item in Text(item.name).tag(item) }
-                    }.disabled(reading).onChange(of: source) { clear() }
+                    }.disabled(reading).onChange(of: source) { if batch?.source != source { clear() } }
                 }
                 Button(l("Choose JSON…", "Escolher JSON…"), action: choose).disabled(!allowed || reading)
                 if source != .tasks && batch == nil {
-                    Button(l("Connect once…", "Conectar uma vez…")) { connecting = true }
+                    Button(l("Connect…", "Conectar…")) { connecting = true }
                         .disabled(!allowed || reading)
+                }
+            }
+            if let watch = model.planWatch {
+                PlanWatchStatus(model: model, watch: watch, allowReview: batch == nil && !reading) { incoming in
+                    clear()
+                    source = incoming.source
+                    receive(incoming)
+                    watchedID = watch.id
+                    watch.reviewed(incoming)
+                    model.objectWillChange.send()
                 }
             }
             if let batch {
@@ -105,24 +116,38 @@ struct PlanImportView: View {
         }
         .padding(20).frame(width: 608, height: 496, alignment: .topLeading)
         .background(Color.surface)
+        .onChange(of: model.planWatch?.id) {
+            if let watchedID, watchedID != model.planWatch?.id { clear() }
+        }
         .onChange(of: book) {
             guard let batch else { return }
+            let origin = watchedID
             clear()
+            watchedID = origin
             receive(batch)
             message = l(
                 "Tasks changed. Review your selections again.",
                 "As tarefas mudaram. Revise sua seleção novamente.")
         }
         .sheet(isPresented: $connecting) {
-            PlanConnectionView(model: model, source: source) { incoming in
+            PlanConnectionView(model: model, source: source) { incoming, origin in
                 guard allowed, incoming.source == source else { return }
                 clear()
+                watchedID = origin
                 receive(incoming)
             }
         }
         #if DEBUG
             .onAppear {
-                if model.preview, ProcessInfo.processInfo.environment["CHRONA_PLAN_CHANGES"] != nil {
+                if model.preview, ProcessInfo.processInfo.environment["CHRONA_WATCH_ACTIVE"] != nil {
+                    source = .github
+                    let data = Data(#"[{"id":1,"number":2,"state":"open","title":"Review"}]"#.utf8)
+                    if let initial = try? PlanImport(data: data, source: .github) {
+                        model.planWatch = try? PlanWatch(
+                            store: model.store, first: initial,
+                            token: "", database: "test/repository")
+                    }
+                } else if model.preview, ProcessInfo.processInfo.environment["CHRONA_PLAN_CHANGES"] != nil {
                     source = .tasks
                     Task { @MainActor in
                         await Task.yield()
@@ -238,7 +263,8 @@ struct PlanImportView: View {
                     }
                 }
             }.padding(10)
-        }.frame(minHeight: 60, maxHeight: .infinity).background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        }.frame(minHeight: 60, maxHeight: .infinity).background(
+            Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
         if batch.more {
             hint(
                 l(
@@ -341,6 +367,7 @@ struct PlanImportView: View {
     }
 
     private func clear() {
+        watchedID = nil
         fields.removeAll()
         showingChanges = false
         updates = nil
@@ -383,6 +410,16 @@ struct PlanImportView: View {
 
     private func save() {
         guard allowed, !reading, let batch, batch.source == source else { return }
+        if let watchedID {
+            guard let watch = model.planWatch, watch.id == watchedID, watch.available(at: Date()),
+                watch.latest == batch
+            else {
+                clear()
+                message = l(
+                    "Results changed. Review the latest read.", "Os resultados mudaram. Revise a última consulta.")
+                return
+            }
+        }
         do {
             let available = batch.available(book: book, projects: model.projects)
             let route =

@@ -46,6 +46,9 @@ final class Monitor: NSObject, ObservableObject {
     @Published var deliveries = [PeriodicReport]()
     @Published var deliveryIssues = Set<UUID>()
     @Published var planFeed: PlanFeed?
+    @Published var planWatch: PlanWatch?
+    var planWatchExpiry: Task<Void, Never>?
+    var planWatchJob: Task<Void, Never>?
     @Published var feedStatus = ""
     var nextFeedCheck = Date.distantPast
     var feedStamp: PlanFeed.Stamp?
@@ -263,7 +266,9 @@ final class Monitor: NSObject, ObservableObject {
     @Published var today = MenuSnapshot()
     @Published var selectedProject = ""
     @Published var icons: [String: NSImage] = [:]
-    @Published var unlocked = false
+    @Published var unlocked = false {
+        didSet { if !unlocked { endPlanWatch() } }
+    }
     @Published var refreshing = false
     let clock = FocusClock()
     var floating: NSPanel?
@@ -489,6 +494,7 @@ final class Monitor: NSObject, ObservableObject {
             .combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!)
     }
     func stop(_ reason: String, at now: Date = .now, elapsed: Double? = nil) {
+        endPlanWatch()
         feedJob?.cancel()
         deliveryJob?.cancel()
         if widgetEnabled && lastWidget != .distantPast { clearWidget() }
@@ -700,6 +706,7 @@ final class Monitor: NSObject, ObservableObject {
         storage.tick(now, db: store)
         if professional && !deliveries.isEmpty { exportDueReports(now) }
         if professional && planFeed != nil { checkPlanFeed(now) }
+        if planWatch != nil { checkPlanWatch(now) }
         if now.timeIntervalSince(lastCategoryScan) >= 604800 { refreshCategories(unresolvedOnly: true) }
         if now.timeIntervalSince(lastPrune) >= 86400 {
             UpdateService.shared.checkForUpdates()

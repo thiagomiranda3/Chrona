@@ -14,6 +14,8 @@ work = common + ["tasks", "planning", "timesheet", "projects"]
 all_pages = common + personal + ["work." + page for page in work]
 standard = ["overview", "applications", "settings", "work.planning", "work.timesheet", "work.tasks"]
 sheets = {
+    "work.watchTasks": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_WATCH_TASKS": "1", "CHRONA_CONNECT": "github"}),
+    "work.watchActive": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_WATCH_ACTIVE": "1"}),
     "work.issue": ("planning", {"CHRONA_NEW_ISSUE": "team"}),
     "work.issueTeam": ("planning", {"CHRONA_NEW_ISSUE": "choose"}),
     "work.issueReview": ("planning", {"CHRONA_NEW_ISSUE": "review"}),

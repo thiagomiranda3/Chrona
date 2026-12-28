@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Temporary read sessions for planning
+
+Added optional foreground checks with a two-hour expiry and revocation. Results require explicit review and stale selections fail closed. Tested cooldown, mode separation, late data after cancellation, wrong source, expiry and read errors with isolated stores. Mode checks exercised closing the dashboard, pausing and locking. Local 282-test suite passed with benchmarks and public fixture skipped. Verified encrypted storage, HTTPS, smoke, narrow PT-BR and English windows, focus cycles, universal build and arm64 runtime. Repeated external account requests and live accessibility inspection remain unverified.
+
 ## Unreleased · Create and link a Linear issue
 
 Added an explicit team read, editable shared title, confirmation and local source link for previously unlinked Professional tasks. Tests used synthetic responses for paging, secure request boundaries, changed teams, concurrent actions, ambiguous responses and local edits during submission. No external issue was created. The 280-test suite passed with benchmarks and the public fixture skipped. Verified encrypted storage, HTTPS, PT-BR and English team, title and review layouts, keyboard focus, smoke, mode separation, universal build and arm64 runtime. Accessibility inspection and live provider verification remain open.

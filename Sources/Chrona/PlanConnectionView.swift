@@ -4,12 +4,13 @@ import SwiftUI
 struct PlanConnectionView: View {
     @ObservedObject var model: Monitor
     let source: PlanImport.Source
-    let receive: (PlanImport) -> Void
+    let receive: (PlanImport, UUID?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var token = ""
     @State private var database = ""
     @State private var pending: Task<Void, Never>?
     @State private var message = ""
+    @State private var watching = false
 
     private var allowed: Bool {
         model.enabled && model.professional && !model.preview && model.unlocked && !model.hub.locked
@@ -29,8 +30,8 @@ struct PlanConnectionView: View {
             }
             hint(
                 l(
-                    "Review up to five pages before importing. Any token goes only to the service above for this request. Your history stays on this Mac.",
-                    "Revise até cinco páginas antes de importar. O token informado vai só para o serviço acima nesta consulta. Seu histórico fica no Mac."
+                    "Review up to five pages before importing. The token goes only to the service above. Your history stays on this Mac.",
+                    "Revise até cinco páginas antes de importar. O token vai só para o serviço acima. Seu histórico fica no Mac."
                 ))
             Divider()
             if source == .github {
@@ -93,6 +94,20 @@ struct PlanConnectionView: View {
                     .accessibilityLabel(field)
                     .disabled(pending != nil)
             }
+            if model.planWatch == nil {
+                Toggle(
+                    l("Check every 15 minutes for two hours", "Consultar a cada 15 minutos por duas horas"),
+                    isOn: $watching
+                )
+                .disabled(!model.canRegister || pending != nil)
+                if watching {
+                    hint(
+                        l(
+                            "Keep the key in memory while this dashboard is open. Closing, locking or pausing disconnects. Review changes before saving.",
+                            "A chave fica na memória até fechar o painel, bloquear o Mac ou pausar o registro. Revise as alterações antes de salvar."
+                        ))
+                }
+            }
             if !message.isEmpty { Text(message).foregroundStyle(Color.rose) }
             HStack {
                 Button(l("Cancel", "Cancelar")) {
@@ -101,17 +116,29 @@ struct PlanConnectionView: View {
                 }.keyboardShortcut(.cancelAction)
                 Spacer()
                 if pending != nil { ProgressView().controlSize(.small) }
-                Button(l("Fetch for review", "Consultar para revisão"), action: fetch)
-                    .disabled(
-                        !allowed || pending != nil || (source != .github && token.isEmpty)
-                            || ((source == .notion || source == .asana || source == .clickup || source == .github)
-                                && database.isEmpty)
-                    )
+                Button(
+                    watching
+                        ? l("Connect for two hours", "Conectar por duas horas")
+                        : l("Fetch for review", "Consultar para revisão"), action: fetch
+                )
+                .disabled(
+                    !allowed || pending != nil || (watching && !model.canRegister)
+                        || (source != .github && token.isEmpty)
+                        || ((source == .notion || source == .asana || source == .clickup || source == .github)
+                            && database.isEmpty)
+                )
             }
         }
         .textFieldStyle(.roundedBorder)
         .padding(22).frame(width: 460).fixedSize(horizontal: false, vertical: true)
         .background(Color.surface)
+        #if DEBUG
+            .onAppear {
+                if model.preview && ProcessInfo.processInfo.environment["CHRONA_WATCH_TASKS"] != nil {
+                    watching = true
+                }
+            }
+        #endif
         .onChange(of: allowed) {
             if !allowed {
                 clear()
@@ -138,7 +165,7 @@ struct PlanConnectionView: View {
     }
 
     private func fetch() {
-        guard pending == nil, allowed else { return }
+        guard pending == nil, allowed, !watching || (model.planWatch == nil && model.canRegister) else { return }
         message = ""
         let credential = token
         token = ""
@@ -149,11 +176,15 @@ struct PlanConnectionView: View {
                 try model.store.auditPlanRead(source)
                 let result = try await PlanConnection.read(source, token: credential, database: database)
                 guard !Task.isCancelled, allowed else { return }
-                guard !result.items.isEmpty else {
+                if watching {
+                    guard model.canRegister, model.planWatch == nil else { throw HistoryError.disabled }
+                    try model.beginPlanWatch(first: result, token: credential, database: database)
+                }
+                guard !result.items.isEmpty || watching else {
                     message = l("No eligible items in these results.", "Nenhum item compatível nos resultados.")
                     return
                 }
-                receive(result)
+                receive(result, watching ? model.planWatch?.id : nil)
                 dismiss()
             } catch {
                 guard !Task.isCancelled, allowed else { return }

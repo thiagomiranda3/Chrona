@@ -309,7 +309,7 @@ Use a stable ID per source. Prefix custom IDs with the system and workspace. Lim
 
 ## Connect once for task review
 
-In Professional → Planning → Open → Import, select GitHub Issues, Asana, Notion, Todoist tasks or Todoist projects. Choose Connect once and check the destination domain. For [Notion](https://developers.notion.com/reference/query-a-data-source), use a read-only connection and a data source ID with access granted. For [Todoist](https://developer.todoist.com/api/v1/), use a token for the selected account. Keep credentials out of files, screenshots, issues and logs.
+In Professional → Planning → Open → Import, select GitHub Issues, ClickUp, Linear, Asana, Notion, Todoist tasks or Todoist projects. Choose Connect and check the destination domain. For [Notion](https://developers.notion.com/reference/query-a-data-source), use a read-only connection and a data source ID with access granted. For [Todoist](https://developer.todoist.com/api/v1/), use a token for the selected account. Keep credentials out of files, screenshots, issues and logs.
 
 Fetch for review sends any supplied token to the provider over HTTPS. Requests use the selected repository, project or data source ID when applicable, pagination parameters and a page cursor when needed. No Chrona history is sent. The app requests up to five pages of 50 results, 2 MiB each. Additional pages can be imported as JSON. Cancel stops pending work. Completed requests cannot be recalled. Chrona keeps no stored token, follows no redirects and logs the provider, request time and type of read locally. Disable the credential at the provider to revoke it. Saving reviewed items is a separate step.
 
@@ -375,7 +375,7 @@ In Activity calendar or Year in pixels the full year takes one Tab stop. Up and 
 
 ## Asana project tasks
 
-In Connect once, enter the numeric Asana project ID and a token authorized to read its tasks (`tasks:read`). Review the open tasks and choose the destination project in Chrona. Asana tasks must include an explicit incomplete status. Fetching requests only task identity, name, status and due fields. A deadline with a time appears on the local day of that instant. A date without a time stays on the original calendar day. For a local import or automatic folder intake, include the same fields in a [project tasks response](https://developers.asana.com/reference/gettasksforproject). Use a complete page for automatic intake.
+In Connect, enter the numeric Asana project ID and a token authorized to read its tasks (`tasks:read`). Review the open tasks and choose the destination project in Chrona. Asana tasks must include an explicit incomplete status. Fetching requests only task identity, name, status and due fields. A deadline with a time appears on the local day of that instant. A date without a time stays on the original calendar day. For a local import or automatic folder intake, include the same fields in a [project tasks response](https://developers.asana.com/reference/gettasksforproject). Use a complete page for automatic intake.
 
 ## Budget refresh
 
@@ -389,7 +389,7 @@ This requires local device authentication and an available Professional dashboar
 
 ## Review GitHub issues
 
-Choose GitHub Issues in Professional → Planning → Open → Import. Connect once takes `owner/repository`. Leave the token empty for public repositories. For private repositories, select a fine-grained token limited to the repository with read access to Issues. The [repository issues endpoint](https://docs.github.com/en/rest/issues/issues#list-repository-issues) also returns pull requests, which Chrona skips. The read stops after a short page or five pages of 50. No repository changes are made.
+Choose GitHub Issues in Professional → Planning → Open → Import. Connect takes `owner/repository`. Leave the token empty for public repositories. For private repositories, select a fine-grained token limited to the repository with read access to Issues. The [repository issues endpoint](https://docs.github.com/en/rest/issues/issues#list-repository-issues) also returns pull requests, which Chrona skips. The read stops after a short page or five pages of 50. No repository changes are made.
 
 Local JSON and automatic intake take an array from that same endpoint. Only open issues become candidates. The proposed task title includes the issue number. A digest of the issue ID prevents duplicate imports even if the title changes. Choose a distinct destination project per repository to keep issue numbers clear.
 
@@ -425,7 +425,7 @@ Build the [Firefox inline variant](BROWSERS.md#optional-firefox-inline-review) t
 
 ## Review Linear projects and issues
 
-In Professional → Planning → Open → Import, choose Linear projects or Linear issues. Use Connect once with a personal key restricted to reading the intended teams. Chrona sends a fixed [GraphQL query](https://linear.app/developers/graphql) for visible open projects or your [assigned open issues](https://linear.app/developers/filtering). It follows up to five [pages](https://linear.app/developers/pagination) of 50. A partial response with errors cancels the read. The key is not saved.
+In Professional → Planning → Open → Import, choose Linear projects or Linear issues. Use Connect with a personal key restricted to reading the intended teams. Chrona sends a fixed [GraphQL query](https://linear.app/developers/graphql) for visible open projects or your [assigned open issues](https://linear.app/developers/filtering). It follows up to five [pages](https://linear.app/developers/pagination) of 50. A partial response with errors cancels the read. The key is not saved.
 
 Review project names or issue codes, titles and due dates before import. Choose JSON also accepts a single response with `data.projects` or `data.viewer.assignedIssues`, including nodes and pageInfo. Local automatic intake only reads the selected file. Comments and descriptions stay out of the plan. There is no write to Linear or automatic network sync.
 
@@ -435,7 +435,7 @@ Set a default project when importing several tasks. Each row lets you keep that 
 
 ## Import a ClickUp list
 
-In Professional → Planning → Open → Import, choose ClickUp. Choose JSON accepts a [Get Tasks](https://developer.clickup.com/reference/gettasks) response. Connect once takes a numeric list ID and a [personal token](https://developer.clickup.com/docs/authentication). The request is limited to five pages of 100. It excludes subtasks, archived items and completed work. Chrona keeps names, due days and estimates rounded up to whole minutes. The list name can suggest a local project. Review [dates](https://developer.clickup.com/docs/general-time) in the Mac’s time zone, especially when list members use different zones. Tracked hours and descriptions are ignored. No account changes are made.
+In Professional → Planning → Open → Import, choose ClickUp. Choose JSON accepts a [Get Tasks](https://developer.clickup.com/reference/gettasks) response. Connect takes a numeric list ID and a [personal token](https://developer.clickup.com/docs/authentication). The request is limited to five pages of 100. It excludes subtasks, archived items and completed work. Chrona keeps names, due days and estimates rounded up to whole minutes. The list name can suggest a local project. Review [dates](https://developer.clickup.com/docs/general-time) in the Mac’s time zone, especially when list members use different zones. Tracked hours and descriptions are ignored. No account changes are made.
 
 ## Explore answer charts
 
@@ -480,6 +480,12 @@ Try “Top apps yesterday evening”, “Time in Safari over the past hour”, �
 In Professional → Planner, select Create Linear issue on an open, unlinked task. Enter a personal API key restricted to the relevant teams with read and issue creation permissions. Load teams reads up to 500 names and IDs from [Linear](https://linear.app/developers/graphql). Select a team, edit the outgoing title and review the destination. No team is selected by default.
 
 Create in Linear rechecks the team and local task and submits the title and team ID once. The team can see the issue. Chrona links a confirmed issue using its import identifier without renaming the local task. The provider controls initial status. If linking fails, use the displayed issue code to locate it. Check Linear before retrying an uncertain result. Disconnect or close to forget the key. Revoke it in Linear. Tested with simulated responses.
+
+## Temporary planning checks
+
+In Professional → Planner → Import → Connect, leave the checkbox clear for one read or explicitly choose checks every 15 minutes for up to two hours. One provider can be monitored at a time. The key and latest results stay in memory. Only active, eligible use triggers a check. Changes appear on the Planner import button. Review results from Import and select which items and fields to save. New results never update tasks automatically.
+
+Disconnect from Import or revoke in the permissions center. Closing the dashboard, pausing, locking, replacing data, disabling Professional, a failed read or expiration ends the session. Unsubmitted results from that session are cleared. Previously imported tasks stay. Disable the key at the provider to revoke access outside Chrona.
 
 ## Optional day controls
 
@@ -591,7 +597,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, selected file copies, search, client and project sorting, drag scheduling, recurring calendar blocks, stacked project weeks, team capacity by day, month and day comparisons, editable work drafts and independent browser actions and optional inline task review | Live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, hourly and fixed-fee profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, temporary on-device or reverse-proxied HTTPS client view, offline dashboard with reviewed Stripe and Square links, local and Stripe CLI event matching, partial payment ledger and QuickBooks/Xero invoice CSVs and one-time balance reads, reviewed Xero draft creation | External hosting verification, live account reconciliation checks, connected account verification and QuickBooks writes |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, reviewed project drafts from Shortcuts, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |
-| [Rize](https://rize.io/) | Reviewed issue creation and linking in Linear, reviewed time entry creation in ClickUp, one-time reads from ClickUp, Linear, GitHub Issues, Asana, Notion and Todoist, reviewed task and project JSON imports, automatic local intake, app and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts, local 30-day budget warnings, per-client billing reports, role-based signed approvals, scheduled activity CSVs and automation opportunities with editable savings scenarios | Live provider checks, continuous synchronization, additional issue destinations and a physical two-Mac walkthrough of signed file exchange |
+| [Rize](https://rize.io/) | Reviewed issue creation and linking in Linear, reviewed time entry creation in ClickUp, single or temporary repeated reads from ClickUp, Linear, GitHub Issues, Asana, Notion and Todoist, reviewed task and project JSON imports, automatic local intake, app and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts, local 30-day budget warnings, per-client billing reports, role-based signed approvals, scheduled activity CSVs and automation opportunities with editable savings scenarios | Live provider checks, persistent synchronization, additional issue destinations and a physical two-Mac walkthrough of signed file exchange |
 
 ## Delivery rules
 
