@@ -35,6 +35,8 @@ sheets = {
     "work.scenarioDays": ("intelligence", {"CHRONA_SCENARIO": "all", "CHRONA_DAY_REVIEW": "1"}),
     "scenarioLimit": ("intelligence", {"CHRONA_SCENARIO": "tag", "CHRONA_LIMIT": "1"}),
     "work.scenarioLimit": ("intelligence", {"CHRONA_SCENARIO": "all", "CHRONA_LIMIT": "1"}),
+    "phases": ("journal", {"CHRONA_JOURNAL": "3"}),
+    "phaseApps": ("journal", {"CHRONA_JOURNAL": "3", "CHRONA_PHASE_APPS": "1"}),
     "goalRows": ("goals", {"CHRONA_GOALS": "list"}),
     "newGoal": ("goals", {"CHRONA_GOALS": "new"}),
     "goalSubjects": ("goals", {"CHRONA_GOALS": "subjects"}),

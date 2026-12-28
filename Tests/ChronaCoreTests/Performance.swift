@@ -42,6 +42,22 @@ func comparisonBenchmark() async throws {
             #expect(series.bins.reduce(0) { $0 + $1.total } == actual.total)
         }
         print("Answer chart sessions=\(count * perDay) elapsed=\(duration)")
+        if count == days || count == 30 {
+            let phase = JournalEntry(.phase, start: range.start, end: range.end, text: "Sample")
+            let streaming = try clock.measure {
+                let summary = try PhaseSummary(store: store, phase: phase, focus: 25, now: end)
+                #expect(summary.total == actual.total && summary.categories == actual.categories)
+                #expect(summary.applications == actual.apps && summary.switches == count * (perDay - 1))
+            }
+            print("Phase stream sessions=\(count * perDay) elapsed=\(streaming)")
+            if count == 30 {
+                let full = try clock.measure {
+                    let report = Report(try store.dashboard(range), in: range)
+                    #expect(report.apps == actual.apps && report.switches == count * (perDay - 1))
+                }
+                print("Phase dashboard sessions=\(count * perDay) elapsed=\(full)")
+            }
+        }
         if count == days {
             let then = clock.now
             let snapshot = try await store.memorySnapshot(focusMinutes: 25, now: end)

@@ -474,79 +474,193 @@ private struct PhaseView: View {
     let edit: (JournalEntry) -> Void
     @State private var first = ""
     @State private var second = ""
-    private func column(_ selected: Binding<String>, except other: String) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Picker(l("Phase", "Fase"), selection: selected) {
+    @State private var loaded: Comparison?
+    @State private var byApp = false
+    @State private var failed: Request?
+    @State private var limit = 6
+
+    private struct Request: Sendable, Equatable {
+        let left, right: JournalEntry?
+        let focus, revision: Int
+    }
+
+    private struct Comparison: Sendable {
+        let key: Request
+        let asOf: Date
+        let left, right: PhaseSummary?
+        let categories, applications: [PhaseSummary.Change]
+    }
+
+    private var request: Request {
+        Request(
+            left: phases.first { $0.id == first }, right: phases.first { $0.id == second },
+            focus: model.focus, revision: model.revision)
+    }
+
+    private func column(_ selected: Binding<String>, except other: String, result: PhaseSummary?, marker: String)
+        -> some View
+    {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker(l("Phase ", "Fase ") + marker, selection: selected) {
                 Text(l("Select", "Selecionar")).tag("")
                 ForEach(phases.filter { $0.id != other }) { phase in
                     Text(phase.text).tag(phase.id)
                 }
             }
             if let phase = phases.first(where: { $0.id == selected.wrappedValue }) {
-                PhaseStats(model: model, phase: phase).id(phase.id)
+                Text(displayDate(phase.start) + " – " + displayDate(phase.end)).font(.caption).foregroundStyle(
+                    Color.quiet)
+                if let value = result {
+                    LabeledContent(l("Recorded", "Registrado"), value: value.total.elapsed)
+                    LabeledContent(l("Daily average", "Média diária"), value: value.average.elapsed)
+                    LabeledContent(l("Active days", "Dias ativos"), value: "\(value.days) / \(value.length)")
+                    LabeledContent(l("Focus", "Foco"), value: value.focus.elapsed)
+                    LabeledContent(l("App switches", "Trocas de app"), value: "\(value.switches)")
+                    LabeledContent(
+                        l("Top category", "Principal categoria"), value: value.top.map(categoryName) ?? "—")
+                } else if phase.start > .now {
+                    hint(l("This phase has not started.", "Esta fase ainda não começou."))
+                } else if failed == request {
+                    hint(l("Unable to load this comparison.", "Não foi possível carregar a comparação."))
+                } else {
+                    ProgressView().controlSize(.small)
+                }
                 Button(l("Edit phase", "Editar fase")) { edit(phase) }
+                    .accessibilityLabel(l("Edit phase", "Editar fase") + " · " + phase.text)
             }
-        }.padding(18).surface()
+        }.padding(16).surface()
     }
+
     var body: some View {
+        let key = request
+        let comparison = loaded?.key == key ? loaded : nil
         VStack(alignment: .leading, spacing: 14) {
-            hint(
-                l(
-                    "Compare two phases using the same measures. Daily averages include days with no activity.",
-                    "Compare duas fases com as mesmas medidas. As médias diárias incluem dias sem registro."))
+            HStack {
+                hint(
+                    l(
+                        "Daily averages include days with no activity.",
+                        "As médias diárias incluem dias sem registro."))
+                Spacer()
+                Button {
+                    let saved = first
+                    first = second
+                    second = saved
+                } label: {
+                    Label(l("Swap", "Inverter"), systemImage: "arrow.left.arrow.right")
+                }
+                .disabled(key.left == nil || key.right == nil)
+            }
             if phases.isEmpty {
                 ContentUnavailableView(
                     l("Add a phase under New entry", "Adicione uma fase em Novo registro"), systemImage: "calendar"
                 )
             } else {
                 HStack(alignment: .top) {
-                    column($first, except: second)
-                    column($second, except: first)
+                    column($first, except: second, result: comparison?.left, marker: "A")
+                    column($second, except: first, result: comparison?.right, marker: "B")
+                }
+                if let comparison, comparison.left != nil, comparison.right != nil {
+                    changes(byApp ? comparison.applications : comparison.categories)
                 }
             }
         }.onChange(of: phases, initial: true) {
+            guard !phases.isEmpty else { return }
             if !phases.contains(where: { $0.id == first }) {
-                first = phases.first(where: { $0.id != second })?.id ?? ""
+                first = phases.last(where: { $0.id != second })?.id ?? ""
             }
             if !phases.contains(where: { $0.id == second }) {
                 second = phases.first(where: { $0.id != first })?.id ?? ""
             }
         }
-    }
-}
-
-private struct PhaseStats: View {
-    @ObservedObject var model: Monitor
-    let phase: JournalEntry
-    @State private var result: PhaseSummary?
-    var body: some View {
-        VStack(alignment: .leading, spacing: 13) {
-            Text(displayDate(phase.start) + " – " + displayDate(phase.end)).font(.caption).foregroundStyle(
-                Color.quiet)
-            if let result {
-                LabeledContent(l("Recorded", "Registrado"), value: result.total.elapsed)
-                LabeledContent(l("Daily average", "Média diária"), value: result.average.elapsed)
-                LabeledContent(l("Active days", "Dias ativos"), value: "\(result.days) / \(result.length)")
-                LabeledContent(l("Focus", "Foco"), value: result.focus.elapsed)
-                LabeledContent(l("App switches", "Trocas de app"), value: "\(result.switches)")
-                LabeledContent(
-                    l("Top category", "Principal categoria"), value: result.top.map(categoryName) ?? "—")
-            } else {
-                ProgressView()
-            }
-        }.task(id: phase) {
-            let store = model.store
-            let focus = model.focus
-            let item = phase
-            let work = Task.detached { try PhaseSummary(store: store, phase: item, focus: focus) }
-            do {
-                let stats = try await withTaskCancellationHandler {
-                    try await work.value
-                } onCancel: {
-                    work.cancel()
+        .task(id: key) { await refresh(key) }
+        #if DEBUG
+            .onAppear {
+                if model.preview && ProcessInfo.processInfo.environment["CHRONA_PHASE_APPS"] != nil {
+                    byApp = true
                 }
-                if !Task.isCancelled { result = stats }
-            } catch is CancellationError { return } catch { model.errorMessage = error.localizedDescription }
+            }
+        #endif
+    }
+
+    private func changes(_ rows: [PhaseSummary.Change]) -> some View {
+        panel(l("Daily change · A → B", "Variação diária · A → B")) {
+            Picker(l("Group by", "Agrupar por"), selection: $byApp) {
+                Text(Page.categories.title).tag(false)
+                Text(Page.applications.title).tag(true)
+            }.pickerStyle(.segmented).labelsHidden().frame(width: 280)
+                .accessibilityLabel(l("Group by", "Agrupar por")).onChange(of: byApp) { limit = 6 }
+            if rows.isEmpty {
+                hint(l("No visible activity in these phases.", "Sem atividade visível nessas fases."))
+            } else {
+                HStack {
+                    Text(l("Daily average", "Média diária"))
+                    Spacer()
+                    Text("A").frame(width: 86, alignment: .trailing)
+                    Text("B").frame(width: 86, alignment: .trailing)
+                    Text(l("Change", "Variação")).frame(width: 100, alignment: .trailing)
+                }.font(.caption).foregroundStyle(Color.quiet)
+                ForEach(rows.prefix(limit)) { item in
+                    let delta = item.difference
+                    let diff = abs(delta) < 0.5 ? "—" : (delta > 0 ? "+" : "−") + abs(delta).elapsed
+                    let label = byApp ? model.apps[item.id]?.name ?? item.id : categoryName(item.id)
+                    HStack {
+                        Text(label).lineLimit(1).help(label)
+                        Spacer()
+                        Text(item.before.elapsed).frame(width: 86, alignment: .trailing)
+                        Text(item.after.elapsed).frame(width: 86, alignment: .trailing)
+                        Text(diff).foregroundStyle(delta > 0 ? Color.lilac : Color.sea)
+                            .frame(width: 100, alignment: .trailing)
+                    }.monospacedDigit().accessibilityElement(children: .ignore)
+                        .accessibilityLabel(
+                            label + " · A " + item.before.elapsed + " · B " + item.after.elapsed
+                                + l(" · Change ", " · Variação ") + diff)
+                }
+                if rows.count > limit {
+                    Button(l("Show more", "Mostrar mais")) { limit += 20 }
+                }
+            }
+        }
+    }
+
+    private func refresh(_ key: Request) async {
+        failed = nil
+        limit = 6
+        let cached = loaded
+        loaded = nil
+        guard key.left != nil || key.right != nil else { return }
+        let store = model.store
+        let job = Task.detached(priority: .userInitiated) {
+            let now = Date()
+            let calendar = Calendar.current
+            func load(_ entry: JournalEntry?) throws -> PhaseSummary? {
+                try Task.checkCancellation()
+                guard let entry, entry.start < now else { return nil }
+                if let cached, cached.key.revision == key.revision, cached.key.focus == key.focus,
+                    entry.end <= cached.asOf
+                {
+                    if cached.key.left == entry, let summary = cached.left { return summary }
+                    if cached.key.right == entry, let summary = cached.right { return summary }
+                }
+                return try PhaseSummary(store: store, phase: entry, focus: key.focus, now: now, calendar: calendar)
+            }
+            let left = try load(key.left)
+            let right = try load(key.right)
+            let groups = try left.flatMap { try right?.changes(from: $0, byApp: false) } ?? []
+            let apps = try left.flatMap { try right?.changes(from: $0, byApp: true) } ?? []
+            return Comparison(
+                key: key, asOf: now, left: left, right: right, categories: groups, applications: apps)
+        }
+        do {
+            let result = try await withTaskCancellationHandler {
+                try await job.value
+            } onCancel: {
+                job.cancel()
+            }
+            guard !Task.isCancelled && request == key else { return }
+            loaded = result
+        } catch {
+            guard !Task.isCancelled && request == key else { return }
+            failed = key
         }
     }
 }

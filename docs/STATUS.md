@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Compare Personal phases without full dashboards
+
+Journal phase summaries stream app IDs and bounds, check cancellation while reading, and reuse completed phases for a swap within the same history revision and focus setting. Added normalized app and category changes, including new and missing apps. Verified parity with dashboard focus groups, switches, clipping, hidden records and DST. On this Mac the optimized synthetic run measured 16.9 ms for 15,000 sessions versus 53.1 ms for the full dashboard. One million sessions took 1.21 s. All 319 optimized tests passed including public read, APFS, TLS and benchmarks. After adding the comparison UI and a normalization test, 320 debug tests passed with APFS and TLS, public read and benchmarks skipped. Narrow bilingual previews, six AX and focus checks, smoke, modes, universal build and arm64 launch passed. Intel 52311954350 passed on 14cd3a7. ARM 52315700557 passed tests and compilation on 8cff5da but archive verification failed without diagnostic output.
+
 ## Unreleased · Create tasks in Asana and ClickUp
 
 Added two reviewed destinations sharing the existing cross-provider reservation. Confirmed the current Asana project and task and ClickUp list and task documentation. Tested parent changes, cancellation, mismatched confirmations, title-only sharing, import keys, mode isolation and concurrent requests with simulated providers. Local 318-test suite passed with APFS and TLS, public read and benchmarks skipped. Smoke, modes, narrow English and PT-BR previews, ten focus and accessibility checks, secure field and review order checks, universal build and arm64 runtime passed. No live task creation.

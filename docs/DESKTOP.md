@@ -579,6 +579,10 @@ In Professional → Planner, use Create issue on an open, unlinked task. Choose 
 
 Check the project or list, its parent and the title. Creation is a separate action. People with access may receive notifications. Notes, time records and client fields stay local. Closing cannot undo an accepted request. Review the provider before retrying an uncertain result. A confirmed task is linked to its import key when the local task is unchanged. Otherwise use the confirmed ID to locate it. Revoke tokens at the provider. Live accounts still need verification.
 
+## Compare phases by daily change
+
+In Personal → Journal → Phases, choose phases A and B and use Swap to reverse their order. Daily change shows the average per calendar day in each phase and the signed difference B minus A. Switch between Categories and Applications. The largest changes appear first, including apps seen only in one phase. Averages include unrecorded days and partial days. Private and ignored activity is excluded.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

@@ -295,16 +295,38 @@ public struct PhaseSummary: Sendable {
         guard store.mode == .personal else { throw ModeError.wrongHistory }
         guard phase.kind == .phase, phase.valid, phase.start < now else { throw HistoryError.invalid }
         let interval = DateInterval(start: phase.start, end: min(now, phase.end))
-        let raw = try store.dashboard(interval)
-        let apps = raw.apps.filter { !$0.ignored && $0.id != Confidential.id }
-        let visible = Set(apps.map(\.id))
-        let report = Report(
-            Archive(apps: apps, sessions: raw.sessions.filter { visible.contains($0.app) }),
-            in: interval, calendar: calendar, focusMinutes: minutes)
-        total = report.total
-        focus = report.focusSeconds
-        switches = report.switches
-        days = report.daily.count
+        try Task.checkCancellation()
+        let summary = try store.db.read { db -> Accumulator in
+            try Task.checkCancellation()
+            let apps = try AppInfo.fetchAll(db).filter { !$0.ignored && $0.id != Confidential.id }
+            let visible = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0) })
+            let rows = try Row.fetchCursor(
+                db, sql: "SELECT app, start, end FROM (\(Store.overlapping)) ORDER BY start",
+                arguments: Store.bounds(interval))
+            var stats = Accumulator()
+            var count = 0
+            while let row = try rows.next() {
+                if count.isMultiple(of: 256) { try Task.checkCancellation() }
+                count += 1
+                let id: String = row["app"]
+                guard let app = visible[id] else { continue }
+                let start: Date = row["start"]
+                let end: Date = row["end"]
+                try stats.add(
+                    app: app, start: max(interval.start, start), end: min(interval.end, end),
+                    calendar: calendar, focus: minutes)
+            }
+            try Task.checkCancellation()
+            stats.close(focus: minutes)
+            return stats
+        }
+        try Task.checkCancellation()
+        total = summary.total
+        focus = summary.focusTime
+        switches = summary.switches
+        days = summary.active.count
+        categories = summary.categories
+        applications = summary.apps
         let last = max(interval.start, interval.end.addingTimeInterval(-0.000001))
         length = max(
             1,
@@ -312,8 +334,88 @@ public struct PhaseSummary: Sendable {
                 [.day], from: calendar.startOfDay(for: interval.start),
                 to: calendar.startOfDay(for: last)
             ).day ?? 0) + 1)
-        top = report.categories.keys.sorted().max {
-            report.categories[$0, default: 0] < report.categories[$1, default: 0]
+        top = summary.categories.keys.sorted().max {
+            summary.categories[$0, default: 0] < summary.categories[$1, default: 0]
+        }
+    }
+
+    public let categories: [String: Double]
+    public let applications: [String: Double]
+
+    /// Same one-second continuity and focus grouping as Report, with no session or journey arrays.
+    private struct Accumulator {
+        var active = Set<Date>()
+        var day = DateInterval(start: .distantPast, duration: 0)
+        var block: DateInterval?
+        var group = ""
+        var previous = ""
+        var total = 0.0
+        var switches = 0
+        var focusTime = 0.0
+        var categories = [String: Double]()
+        var apps = [String: Double]()
+
+        mutating func close(focus: Int) {
+            if let block, block.duration >= Double(focus) * 60 { focusTime += block.duration }
+        }
+
+        mutating func add(app: AppInfo, start: Date, end: Date, calendar: Calendar, focus: Int) throws {
+            guard start < end else { return }
+            let seconds = end.timeIntervalSince(start)
+            total += seconds
+            categories[app.category, default: 0] += seconds
+            apps[app.id, default: 0] += seconds
+            let next = app.groupName.isEmpty ? app.id : app.groupName
+            if let block, start.timeIntervalSince(block.end) < 1, previous != app.id { switches += 1 }
+            if let old = block, next == group, start.timeIntervalSince(old.end) < 1 {
+                block = DateInterval(start: old.start, end: end)
+            } else {
+                close(focus: focus)
+                block = DateInterval(start: start, end: end)
+            }
+            previous = app.id
+            group = next
+            var cursor = start
+            while cursor < end {
+                if cursor < day.start || cursor >= day.end {
+                    try Task.checkCancellation()
+                    guard let span = calendar.dateInterval(of: .day, for: cursor) else { break }
+                    day = span
+                }
+                guard day.end > cursor else { break }
+                active.insert(day.start)
+                cursor = day.end
+            }
+        }
+    }
+}
+
+extension PhaseSummary {
+    public struct Change: Identifiable, Sendable {
+        public let id: String
+        public let before: Double
+        public let after: Double
+        public var difference: Double { after - before }
+    }
+
+    /// Normalize by civil days in each phase, including unrecorded days.
+    public func changes(from prior: Self, byApp: Bool) throws -> [Change] {
+        let left = byApp ? prior.applications : prior.categories
+        let right = byApp ? applications : categories
+        var rows = [Change]()
+        try Task.checkCancellation()
+        for key in Set(left.keys).union(right.keys) {
+            if rows.count.isMultiple(of: 128) { try Task.checkCancellation() }
+            rows.append(
+                Change(
+                    id: key, before: left[key, default: 0] / Double(prior.length),
+                    after: right[key, default: 0] / Double(length)))
+        }
+        try Task.checkCancellation()
+        return rows.sorted {
+            let a = abs($0.difference)
+            let b = abs($1.difference)
+            return a == b ? $0.id < $1.id : a > b
         }
     }
 }
