@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Open an app’s hourly bars to see contributing dates, rank them by usage and inspect a single occurrence in Timeline.
 - Search for a CSV source time zone by city or region with localized time zone names.
 - Review dates and undo the latest Professional CSV import while all its entries are unchanged and unbilled.
 - Preview and import single-person time CSVs from Chrona or compatible detailed reports, with explicit project and billing choices, skipped reasons and atomic conflict checks.

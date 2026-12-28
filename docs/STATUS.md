@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · App activity by hour and date
+
+Profiles in both modes now open exact occurrences of a local hour, using only the clipped sessions in the current report. The background scan and sort are cancellable. Tests cover repeated hours, missing hours, 30-minute transitions, day counts, session boundaries, ties, clipping and cancellation. Passed 400 tests with three gated benchmarks, both modes, smoke, twelve focus cycles and twelve AX checks including all 24 bars. Inspected compact English and Portuguese previews. Pressing a synthetic date exposed Timeline interval controls in both modes and languages. Universal packaging for this change pending.
+
 ## Unreleased · Time zone search for CSV
 
 Search the Mac time zone list by city or region with case, spaces, underscores and diacritics normalized. The initial accessibility check caught an unnamed search field. Added its label and validated the combined city and localized zone name separately from the list order. Passed 397 tests with three gated benchmarks, modes, smoke, eight keyboard cycles and eight accessibility checks. Inspected both setup and results in English and Portuguese at compact width. Universal build including undo passed. On arm64 the isolated menu samples loaded in 0.16–0.18 s and the two dashboard samples in 0.47 s. Intel workflow 52357438303 for 7a86bc0 still queued.

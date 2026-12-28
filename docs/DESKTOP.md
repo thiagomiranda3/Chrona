@@ -793,6 +793,10 @@ After an import, check the entry count, dates and exact duration above Timesheet
 
 For local timestamps, choose Find beside Source time zone and search the Mac’s zone identifiers by city or region. Typing São Paulo or sao paulo finds America/Sao_Paulo. If several matches remain, select a row before choosing Use time zone. Back leaves the previous value intact. Dates use the rules for the selected region at the time of each record. Ambiguous and nonexistent local times still appear in Skipped.
 
+## See which days made up an app’s peak hour
+
+Open an app under Applications. Select any nonempty bar or Explore peak hour. Usage by date shows every recorded occurrence, with its local time zone, exact duration, session count and the share of the available hour. Switch between most recent and most time. On clock change days, repeated hours have separate rows and count as one active date. Select a row to open that hour in Timeline with just this app selected.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

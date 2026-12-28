@@ -19,7 +19,7 @@ let common = [
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
 let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "journeyReturns", "journeyValues", "weekPairs", "weekCategory", "weeklyReview", "weeklyValues", "wrappedValues", "wrappedReview", "timeMachine", "hourValues", "hourApps", "coach", "outcomes", "openOutcomes", "writtenOutcome", "emptyOutcomes", "weekend", "weekendApps", "weekendCategories", "rules"]
-let complete = common + personal + ["categoryList", "categoryMissing", "categoryConfirm", "work.categoryConfirm", "resources", "work.resources", "work.automation", "work.automationCompare", "work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.extended", "work.protectedSetup", "work.protectedSaved", "work.protectedUnlock", "work.publicTrack", "work.publicSaved", "work.gitlabTrack", "work.gitlabSaved", "work.watchTasks", "work.watchActive", "work.notionTask", "work.notionReview", "work.todoistTask", "work.todoistReview", "work.asanaTask", "work.clickupTask", "work.asanaReview", "work.clickupReview", "work.glIssue", "work.glReview", "work.ghIssue", "work.ghReview", "work.issue", "work.issueTeam", "work.issueReview", "detours", "work.detours", "scenario", "work.scenario", "phases", "phaseApps", "goalHistory", "work.limitHistory", "goalSelection", "goalRows", "newGoal", "goalSubjects", "work.editGoal", "scenarioDays", "work.scenarioDays", "scenarioLimit", "work.scenarioLimit", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.estimates", "work.accuracy", "work.monthlyCapacity", "work.weeklyCapacity", "work.dayEntries", "work.projectEntries", "work.zap", "work.zapReview", "work.planZap", "work.planZapReview", "work.calendarFile", "work.sendTime", "work.confirmTime", "work.glTime", "work.glTimeReview", "work.agenda", "work.agendaWeek", "work.agendaEdit", "work.agendaGaps", "work.agendaCovered", "work.planSearch", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "atlasRace", "atlasCompare", "atlasCategories", "atlasCompareValues", "values", "smart", "commits", "experiments", "work.event", "work.eventDay", "work.eventList", "work.notion", "work.todoist", "work.github", "work.gitlab", "work.gitlabReview", "work.jira", "work.jiraReview", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.csvUndo", "work.csvIntro", "work.csvSetup", "work.csvZone", "work.csvReview", "work.csvSkipped", "work.profit", "work.rates", "work.split", "work.fee", "work.feed", "work.intake", "work.quitTimer", "work.browserLaunch", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
+let complete = common + personal + ["profileHours", "profileDates", "work.profileHours", "work.profileDates", "categoryList", "categoryMissing", "categoryConfirm", "work.categoryConfirm", "resources", "work.resources", "work.automation", "work.automationCompare", "work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.extended", "work.protectedSetup", "work.protectedSaved", "work.protectedUnlock", "work.publicTrack", "work.publicSaved", "work.gitlabTrack", "work.gitlabSaved", "work.watchTasks", "work.watchActive", "work.notionTask", "work.notionReview", "work.todoistTask", "work.todoistReview", "work.asanaTask", "work.clickupTask", "work.asanaReview", "work.clickupReview", "work.glIssue", "work.glReview", "work.ghIssue", "work.ghReview", "work.issue", "work.issueTeam", "work.issueReview", "detours", "work.detours", "scenario", "work.scenario", "phases", "phaseApps", "goalHistory", "work.limitHistory", "goalSelection", "goalRows", "newGoal", "goalSubjects", "work.editGoal", "scenarioDays", "work.scenarioDays", "scenarioLimit", "work.scenarioLimit", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.estimates", "work.accuracy", "work.monthlyCapacity", "work.weeklyCapacity", "work.dayEntries", "work.projectEntries", "work.zap", "work.zapReview", "work.planZap", "work.planZapReview", "work.calendarFile", "work.sendTime", "work.confirmTime", "work.glTime", "work.glTimeReview", "work.agenda", "work.agendaWeek", "work.agendaEdit", "work.agendaGaps", "work.agendaCovered", "work.planSearch", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "atlasRace", "atlasCompare", "atlasCategories", "atlasCompareValues", "values", "smart", "commits", "experiments", "work.event", "work.eventDay", "work.eventList", "work.notion", "work.todoist", "work.github", "work.gitlab", "work.gitlabReview", "work.jira", "work.jiraReview", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.csvUndo", "work.csvIntro", "work.csvSetup", "work.csvZone", "work.csvReview", "work.csvSkipped", "work.profit", "work.rates", "work.split", "work.fee", "work.feed", "work.intake", "work.quitTimer", "work.browserLaunch", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
     "work.tasks", "work.planning", "work.timesheet", "work.settings",
@@ -84,6 +84,12 @@ func reviewOrder(_ page: String, _ language: String) -> [String] {
     case "emptyOutcomes":
         return [title("Past outcomes", "Objetivos anteriores"), title("No outcomes in this period", "Nenhum objetivo neste período"),
                 title("Close", "Fechar"), title("Reuse", "Reutilizar")]
+    case "profileHours", "work.profileHours":
+        return [title("Back to applications", "Voltar aos aplicativos"), title("View sessions", "Ver sessões"),
+                title("Usage by hour", "Uso por hora"), title("Explore peak hour", "Detalhar horário de pico")]
+    case "profileDates", "work.profileDates":
+        return [title("Usage by date", "Uso por data"), title("Done", "Concluir"),
+                title("Most recent", "Mais recentes"), title("Most time", "Maior tempo")]
     case "hourValues":
         return [title("Hourly details", "Detalhes por hora"), title("Category", "Categoria"),
                 title("Hourly totals", "Totais por hora"), title("Close", "Fechar"), title("Compare apps", "Comparar apps")]
@@ -282,6 +288,11 @@ func check(_ page: String, _ language: String) throws -> Bool {
         env["CHRONA_DISCOVER"] = "1"
         env["CHRONA_WEEK_PAIRS"] = "1"
         if page == "weekCategory" { env["CHRONA_VALUE_CATEGORY"] = "Development" }
+    }
+    if ["profileHours", "profileDates", "work.profileHours", "work.profileDates"].contains(page) {
+        env["CHRONA_PAGE"] = "applications"
+        env["CHRONA_PROFILE"] = "com.apple.dt.Xcode"
+        if page.hasSuffix("Dates") { env["CHRONA_PROFILE_HOUR"] = "1" }
     }
     if ["hourValues", "hourApps"].contains(page) {
         env["CHRONA_PAGE"] = "discover"
@@ -691,6 +702,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
     var dayTypes = 0
     let order = reviewOrder(page, language)
     var reuseEnabled: Bool?
+    var profileRows = 0
     var csvEntries = 0
     var profitRows = 0
     var matched = 0
@@ -712,6 +724,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
         }
         let value = text("AXValue")
         if role == "AXSheet" { matched = 0 }
+        if role == "AXButton" {
+            if page.hasSuffix("profileHours"), label.contains(language == "en" ? "Show dates for this hour" : "Ver uso por data") { profileRows += 1 }
+            if page.hasSuffix("profileDates"), label.contains(language == "en" ? "Open this hour in Timeline" : "Abrir esta hora na linha do tempo") { profileRows += 1 }
+        }
         if reviewingBlocks, role == "AXCheckBox", label.contains(where: { $0.hasSuffix("00:15:00") }) {
             gaps += 1
         }
@@ -783,6 +799,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
     }
     walk(window, 0)
     print("\(page) \(language) · \(total) nodes · \(count) controls · \(unnamed) unnamed")
+    if (page.hasSuffix("profileHours") && profileRows != 24) || (page.hasSuffix("profileDates") && profileRows == 0) {
+        print("Unexpected app hour count", profileRows)
+        return false
+    }
     if matched < order.count {
         print("Missing or out of order in \(page) \(language) after \(matched) checks · \(order[matched])")
         return false

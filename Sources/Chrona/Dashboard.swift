@@ -751,7 +751,14 @@ struct Dashboard: View {
         case .applications:
             if let id = profileID, let app = model.apps[id] {
                 ApplicationProfileView(
-                    model: model, app: app, profile: data.profile(for: id), back: { profileID = nil },
+                    model: model, app: app, profile: data.profile(for: id), report: data, revision: loadedRevision,
+                    inspect: { span in
+                        filter = .app(id)
+                        anchor = span.start
+                        period = .day
+                        timelineTarget = span
+                        page = .timeline
+                    }, back: { profileID = nil },
                     edit: { editing = app },
                     timeline: {
                         filter = .app(id)

@@ -5,6 +5,11 @@ struct ApplicationProfileView: View {
     @ObservedObject var model: Monitor
     let app: AppInfo
     let profile: AppProfile?
+    let report: Report
+    let revision: Int
+    let inspect: (DateInterval) -> Void
+    private struct Hour: Identifiable { let id: Int }
+    @State private var hour: Hour?
     let back: () -> Void
     let edit: () -> Void
     let timeline: () -> Void
@@ -46,7 +51,21 @@ struct ApplicationProfileView: View {
             }.controlSize(.large)
             if let profile {
                 metrics(profile)
-                ProfileHours(hours: profile.hourly, peak: profile.peakHour, hue: hue)
+                ProfileHours(hours: profile.hourly, peak: profile.peakHour, hue: hue) { hour = Hour(id: $0) }
+                    .sheet(item: $hour) { item in
+                        ProfileHistory(
+                            model: model, app: app, report: report, revision: revision,
+                            hour: item.id, hue: hue, inspect: inspect)
+                    }
+                    #if DEBUG
+                        .onAppear {
+                            if model.preview, ProcessInfo.processInfo.environment["CHRONA_PROFILE_HOUR"] != nil,
+                                let peak = profile.peakHour
+                            {
+                                hour = Hour(id: peak)
+                            }
+                        }
+                    #endif
                 HStack(alignment: .top, spacing: 16) {
                     switches(profile.incoming, incoming: true)
                     switches(profile.outgoing, incoming: false)
@@ -120,6 +139,7 @@ private struct ProfileHours: View {
     let hours: [Int: Double]
     let peak: Int?
     let hue: Color
+    let open: (Int) -> Void
     @State private var hover: Int?
     private func label(_ hour: Int) -> String {
         String(format: "%02d:00 – %02d:00", hour, hour + 1)
@@ -142,21 +162,153 @@ private struct ProfileHours: View {
                 ForEach(0..<24, id: \.self) { hour in
                     let value = hours[hour, default: 0]
                     let active = hour == (hover ?? peak)
-                    VStack(spacing: 9) {
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(value > 0 ? hue.opacity(active ? 1 : 0.58) : Color.control)
-                            .frame(height: value > 0 ? max(4, 98 * value / maximum) : 3)
-                            .padding(.horizontal, 3)
-                        Text(hour.isMultiple(of: 3) || hour == 23 ? String(format: "%02d", hour) : " ")
-                            .font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.quiet)
-                    }.frame(maxWidth: .infinity, minHeight: 122, alignment: .bottom)
-                        .contentShape(Rectangle())
-                        .onHover { inside in
-                            if inside { hover = hour } else if hover == hour { hover = nil }
-                        }
-                        .accessibilityRepresentation { Text(label(hour) + " · " + value.elapsed) }
+                    Button {
+                        open(hour)
+                    } label: {
+                        VStack(spacing: 9) {
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(value > 0 ? hue.opacity(active ? 1 : 0.58) : Color.control)
+                                .frame(height: value > 0 ? max(4, 98 * value / maximum) : 3)
+                                .padding(.horizontal, 3)
+                            Text(hour.isMultiple(of: 3) || hour == 23 ? String(format: "%02d", hour) : " ")
+                                .font(.system(size: 11)).monospacedDigit().foregroundStyle(Color.quiet)
+                        }.frame(maxWidth: .infinity, minHeight: 122, alignment: .bottom)
+                            .contentShape(Rectangle())
+                            .onHover { inside in
+                                if inside { hover = hour } else if hover == hour { hover = nil }
+                            }
+                    }.buttonStyle(.plain).disabled(value <= 0)
+                        .accessibilityLabel(label(hour) + " · " + value.preciseElapsed)
+                        .help(l("Show dates for this hour", "Ver uso por data"))
                 }
             }
+            HStack {
+                Text(l("Select a bar to see usage by date.", "Escolha uma barra para ver o uso por data."))
+                    .font(.callout).foregroundStyle(Color.quiet)
+                Spacer()
+                Button {
+                    if let peak { open(peak) }
+                } label: {
+                    Label(l("Explore peak hour", "Detalhar horário de pico"), systemImage: "calendar.badge.clock")
+                }.disabled(peak == nil).controlSize(.small)
+            }
         }.padding(18).surface()
+    }
+}
+
+private struct ProfileHistory: View {
+    @ObservedObject var model: Monitor
+    let app: AppInfo
+    let report: Report
+    let revision: Int
+    let hour: Int
+    let hue: Color
+    let inspect: (DateInterval) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var mostTime = false
+    @State private var history: AppHourHistory?
+    @State private var loaded: Request?
+
+    private struct Request: Equatable {
+        let revision: Int
+        let mostTime: Bool
+    }
+
+    private func row(_ item: AppHourHistory.Row) -> some View {
+        let date = item.id.formatted(.dateTime.weekday().day().month().year().locale(uiLocale))
+        let clock = item.id.formatted(.dateTime.hour().minute().timeZone(.specificName(.short)).locale(uiLocale))
+        let count =
+            String(item.sessions) + (item.sessions == 1 ? l(" session", " sessão") : l(" sessions", " sessões"))
+        return Button {
+            guard model.unlocked, !model.changingHistory else { return }
+            dismiss()
+            inspect(item.interval)
+        } label: {
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(date).fontWeight(.medium)
+                    Text(clock + " · " + count).font(.callout).foregroundStyle(Color.quiet)
+                }.frame(width: 212, alignment: .leading)
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.control)
+                        Capsule().fill(hue).frame(
+                            width: max(3, proxy.size.width * min(1, item.seconds / item.interval.duration)))
+                    }
+                }.frame(height: 8)
+                Text(item.seconds.preciseElapsed).monospacedDigit().fontWeight(.semibold)
+                    .frame(minWidth: 91, alignment: .trailing)
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.quiet)
+            }.padding(.horizontal, 8).frame(minHeight: 54).contentShape(Rectangle())
+        }.buttonStyle(HoverButton())
+            .accessibilityLabel([date, clock, item.seconds.preciseElapsed, count].joined(separator: ", "))
+            .help(l("Open this hour in Timeline", "Abrir esta hora na linha do tempo"))
+    }
+
+    var body: some View {
+        let request = Request(revision: revision, mostTime: mostTime)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                AppGlyph(id: app.id, model: model, size: 40)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(l("Usage by date", "Uso por data")).font(.title2.bold()).accessibilityAddTraits(
+                        .isHeader)
+                    Text(app.name + String(format: " · %02d:00 – %02d:00", hour, hour + 1)).foregroundStyle(
+                        Color.quiet
+                    ).lineLimit(1)
+                }
+                Spacer()
+                Button(l("Done", "Concluir")) { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            Picker(l("Sort by", "Ordenar por"), selection: $mostTime) {
+                Text(l("Most recent", "Mais recentes")).tag(false)
+                Text(l("Most time", "Maior tempo")).tag(true)
+            }.pickerStyle(.segmented).labelsHidden()
+            if let history, loaded == request {
+                if history.rows.isEmpty {
+                    ContentUnavailableView(
+                        l("No activity in this hour", "Sem atividade nesta hora"), systemImage: "clock")
+                } else {
+                    HStack {
+                        Text(l("Active days", "Dias ativos") + " · " + String(history.days))
+                        Spacer()
+                        Text("Total · " + history.seconds.preciseElapsed).monospacedDigit()
+                    }.font(.headline)
+                    ScrollView {
+                        LazyVStack(spacing: 4) {
+                            ForEach(history.rows) { item in
+                                row(item)
+                                Divider()
+                            }
+                        }
+                    }.id(mostTime)
+                    hint(
+                        l(
+                            "Choose a date to see this app’s sessions. Each bar shows the share of that hour.",
+                            "Escolha uma data para ver as sessões do app. A barra mostra a parcela usada daquela hora."
+                        ))
+                }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }.padding(22).frame(width: 572, height: 475).background(Color.surface)
+            .task(id: request) {
+                let input = report
+                let id = app.id
+                let key = hour
+                let work = Task.detached(priority: .userInitiated) {
+                    try AppHourHistory(input, app: id, hour: key, mostTime: request.mostTime)
+                }
+                do {
+                    let result = try await withTaskCancellationHandler {
+                        try await work.value
+                    } onCancel: {
+                        work.cancel()
+                    }
+                    try Task.checkCancellation()
+                    history = result
+                    loaded = request
+                } catch is CancellationError {} catch { model.errorMessage = error.localizedDescription }
+            }
     }
 }
