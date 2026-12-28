@@ -1,14 +1,57 @@
 import ChronaCore
 import SwiftUI
 
-struct GitHubIssueView: View {
+struct RepositoryIssueView: View {
+    private enum Prepared {
+        case github(GitHubIssueDraft)
+        case gitlab(GitLabIssueDraft)
+
+        var visibility: String {
+            switch self {
+            case .github(let value): value.repo.visibility
+            case .gitlab(let value): value.project.visibility
+            }
+        }
+        var destination: String {
+            switch self {
+            case .github(let value): value.repo.name
+            case .gitlab(let value): value.project.name + " · " + String(value.project.id)
+            }
+        }
+        var title: String {
+            switch self {
+            case .github(let value): value.title
+            case .gitlab(let value): value.title
+            }
+        }
+        func create(in store: Store, token: String) async throws -> (number: Int64, linked: Bool) {
+            switch self {
+            case .github(let value):
+                let receipt = try await value.create(in: store, token: token)
+                return (Int64(receipt.number), receipt.linked)
+            case .gitlab(let value):
+                return try await value.create(in: store, token: token)
+            }
+        }
+    }
+    let gitLab: Bool
+    private var provider: String { gitLab ? "GitLab" : "GitHub" }
+    private var field: String {
+        gitLab
+            ? l("GitLab project ID", "ID do projeto no GitLab") : l("GitHub repository", "Repositório do GitHub")
+    }
+    private var credential: String {
+        gitLab
+            ? l("Project access token", "Token de acesso do projeto")
+            : l("Fine-grained token", "Token de acesso granular")
+    }
     @ObservedObject var model: Monitor
     let plan: WorkPlan
     @Environment(\.dismiss) private var dismiss
     @State private var token = ""
     @State private var name = ""
     @State private var title = ""
-    @State private var review: GitHubIssueDraft?
+    @State private var review: Prepared?
     @State private var pending: Task<Void, Never>?
     @State private var message = ""
     @State private var finished = false
@@ -20,18 +63,19 @@ struct GitHubIssueView: View {
     }
     private var uncertain: String {
         l(
-            "The issue may already exist. Check GitHub before trying again.",
-            "A issue pode já existir. Confira o GitHub antes de tentar novamente.")
+            "The issue may already exist. Check \(provider) before trying again.",
+            "A issue pode já existir. Confira o \(provider) antes de tentar novamente.")
     }
     private var clean: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label(l("New GitHub issue", "Nova issue no GitHub"), systemImage: "square.and.arrow.up")
+                Label(l("New \(provider) issue", "Nova issue no \(provider)"), systemImage: "square.and.arrow.up")
                     .font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Text(verbatim: "api.github.com").font(.callout.monospaced()).foregroundStyle(.secondary)
+                Text(verbatim: gitLab ? "gitlab.com" : "api.github.com").font(.callout.monospaced())
+                    .foregroundStyle(.secondary)
             }
             Divider()
             if let review {
@@ -56,7 +100,18 @@ struct GitHubIssueView: View {
         .onAppear {
             title = plan.title
             #if DEBUG
-                if model.preview, let step = ProcessInfo.processInfo.environment["CHRONA_GH_ISSUE"] {
+                if model.preview, gitLab, let step = ProcessInfo.processInfo.environment["CHRONA_GL_ISSUE"] {
+                    name = "42"
+                    let data = Data(
+                        #"{"id":42,"path_with_namespace":"studio/design","visibility":"public","archived":false,"issues_access_level":"enabled"}"#
+                            .utf8)
+                    if step == "review",
+                        let project = try? JSONDecoder().decode(GitLabIssueDraft.Project.self, from: data)
+                    {
+                        review = try? .gitlab(GitLabIssueDraft(plan, project: project, title: plan.title))
+                    }
+                } else if model.preview, !gitLab, let step = ProcessInfo.processInfo.environment["CHRONA_GH_ISSUE"]
+                {
                     name = "studio/design"
                     let data = Data(
                         #"{"id":42,"full_name":"studio/design","visibility":"public","archived":false,"disabled":false,"has_issues":true}"#
@@ -64,7 +119,7 @@ struct GitHubIssueView: View {
                     if step == "review",
                         let repo = try? JSONDecoder().decode(GitHubIssueDraft.Repository.self, from: data)
                     {
-                        review = try? GitHubIssueDraft(plan, repo: repo, title: plan.title)
+                        review = try? .github(GitHubIssueDraft(plan, repo: repo, title: plan.title))
                     }
                 }
             #endif
@@ -72,15 +127,29 @@ struct GitHubIssueView: View {
     }
 
     @ViewBuilder private var inputs: some View {
-        hint(
-            l(
-                "Use a fine-grained token for one repository with Issues write access. Chrona checks repository metadata without sending task details. The token is not saved.",
-                "Use um token de acesso granular limitado a um repositório, com escrita em Issues. A consulta de metadados não envia dados da tarefa. O token não é salvo."
-            ))
-        TextField(l("Repository", "Repositório"), text: $name, prompt: Text(verbatim: "owner/repository"))
-            .accessibilityLabel(l("GitHub repository", "Repositório do GitHub"))
-        SecureField(l("Fine-grained token", "Token de acesso granular"), text: $token)
-            .accessibilityLabel(l("Fine-grained token", "Token de acesso granular"))
+        if gitLab {
+            hint(
+                l(
+                    "Use a GitLab.com project token with the api scope and permission to create issues. Checking the project sends no task details. Chrona never saves the token.",
+                    "Use um token do projeto no GitLab.com com escopo api e permissão para criar issues. A consulta não envia dados da tarefa. O Chrona não salva o token."
+                ))
+        } else {
+            hint(
+                l(
+                    "Use a fine-grained token for one repository with Issues write access. Chrona checks repository metadata without sending task details. The token is not saved.",
+                    "Use um token de acesso granular limitado a um repositório, com escrita em Issues. A consulta de metadados não envia dados da tarefa. O token não é salvo."
+                ))
+        }
+        VStack(alignment: .leading, spacing: 5) {
+            Text(field).font(.headline).accessibilityHidden(true)
+            TextField(field, text: $name, prompt: Text(verbatim: gitLab ? "12345678" : "owner/repository"))
+                .accessibilityLabel(field)
+        }
+        VStack(alignment: .leading, spacing: 5) {
+            Text(credential).font(.headline).accessibilityHidden(true)
+            SecureField(credential, text: $token, prompt: Text(verbatim: gitLab ? "glpat-…" : "github_pat_…"))
+                .accessibilityLabel(credential)
+        }
         HStack {
             Text(l("Title to share", "Título a compartilhar")).font(.headline)
             Spacer()
@@ -92,15 +161,15 @@ struct GitHubIssueView: View {
         hint(l("Editing here keeps your local title unchanged.", "A edição aqui preserva o título local."))
     }
 
-    @ViewBuilder private func confirmation(_ draft: GitHubIssueDraft) -> some View {
-        let visibility = draft.repo.visibility
+    @ViewBuilder private func confirmation(_ draft: Prepared) -> some View {
+        let visibility = draft.visibility
         let isPublic = visibility == "public"
         let label =
             isPublic
             ? l("Public", "Público")
             : visibility == "internal" ? l("Internal", "Interno") : l("Private", "Privado")
         HStack {
-            Text(verbatim: draft.repo.name).font(.headline).textSelection(.enabled)
+            Text(verbatim: draft.destination).font(.headline).textSelection(.enabled)
             Spacer()
             Label(label, systemImage: isPublic ? "globe" : "lock").foregroundStyle(
                 isPublic ? Color.rose : Color.quiet)
@@ -110,8 +179,8 @@ struct GitHubIssueView: View {
         if !finished {
             hint(
                 l(
-                    "Only this title will be posted. GitHub may notify subscribers. Chrona will link the issue to this task. Notes, hours and files stay on this Mac.",
-                    "Apenas este título será enviado. O GitHub pode notificar assinantes. O Chrona vai vincular a issue à tarefa. Notas, horas e arquivos ficam neste Mac."
+                    "Only this title will be posted. \(provider) may notify subscribers. Chrona will link the issue to this task. Notes, hours and files stay on this Mac.",
+                    "Apenas este título será enviado. O \(provider) pode notificar assinantes. O Chrona vai vincular a issue à tarefa. Notas, horas e arquivos ficam neste Mac."
                 ))
             Toggle(
                 isPublic
@@ -119,8 +188,8 @@ struct GitHubIssueView: View {
                         "I understand anyone can read this title.",
                         "Entendo que qualquer pessoa pode ler este título.")
                     : l(
-                        "Share with everyone who can access this repository.",
-                        "Compartilhar com quem tem acesso a este repositório."),
+                        "Share with everyone who can access these issues.",
+                        "Compartilhar com quem tem acesso às issues."),
                 isOn: $acknowledged
             ).disabled(pending != nil)
         }
@@ -151,14 +220,18 @@ struct GitHubIssueView: View {
                         acknowledged = false
                         message = ""
                     }
-                    Button(l("Create on GitHub", "Criar no GitHub")) { run(review) }
+                    Button(l("Create on \(provider)", "Criar no \(provider)")) { run(review) }
                         .buttonStyle(.borderedProminent).disabled(!allowed || !acknowledged || token.isEmpty)
                 } else {
-                    Button(l("Check repository", "Conferir repositório")) { run(nil) }
-                        .disabled(
-                            !allowed || name.isEmpty || !token.hasPrefix("github_pat_")
-                                || !(1...175).contains(clean.count)
-                                || clean.rangeOfCharacter(from: .controlCharacters) != nil)
+                    Button(
+                        gitLab
+                            ? l("Check project", "Conferir projeto")
+                            : l("Check repository", "Conferir repositório")
+                    ) { run(nil) }
+                    .disabled(
+                        !allowed || name.isEmpty || !token.hasPrefix(gitLab ? "glpat-" : "github_pat_")
+                            || !(1...175).contains(clean.count)
+                            || clean.rangeOfCharacter(from: .controlCharacters) != nil)
                 }
             }
         }
@@ -171,7 +244,7 @@ struct GitHubIssueView: View {
         acknowledged = false
     }
 
-    private func run(_ confirmed: GitHubIssueDraft?) {
+    private func run(_ confirmed: Prepared?) {
         guard allowed, pending == nil, !finished, confirmed == nil || acknowledged else { return }
         let key = token
         let repository = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -190,28 +263,33 @@ struct GitHubIssueView: View {
                         + (receipt.linked
                             ? l("Created and linked", "Criada e vinculada")
                             : l(
-                                "Created on GitHub. The local link failed.",
-                                "Criada no GitHub. Falha ao vincular à tarefa local."))
+                                "Created on \(provider). The local link failed.",
+                                "Criada no \(provider). Falha ao vincular à tarefa local."))
                     model.revision += 1
+                } else if gitLab {
+                    let project = try await GitLabIssueDraft.check(
+                        repository, plan: plan, store: model.store, token: key)
+                    guard allowed, !Task.isCancelled else { return }
+                    review = try .gitlab(GitLabIssueDraft(plan, project: project, title: title))
                 } else {
                     let repo = try await GitHubIssueDraft.check(
                         repository, plan: plan, store: model.store, token: key)
                     guard allowed, !Task.isCancelled else { return }
-                    review = try GitHubIssueDraft(plan, repo: repo, title: title)
+                    review = try .github(GitHubIssueDraft(plan, repo: repo, title: title))
                 }
             } catch {
                 guard allowed, !Task.isCancelled else { return }
                 finished = confirmed != nil
                 switch error {
-                case GitHubIssueDraft.Failure.uncertain: message = uncertain
-                case GitHubIssueDraft.Failure.changed:
+                case IssueCreationFailure.uncertain: message = uncertain
+                case IssueCreationFailure.changed:
                     message = l(
-                        "Check the task, repository and issue settings again.",
-                        "Confira a tarefa, o repositório e a configuração de issues.")
+                        "Check the task, destination and issue settings again.",
+                        "Confira a tarefa, o destino e a configuração de issues.")
                 default:
                     message = l(
-                        "Check the repository name, token and permissions. No issue was created.",
-                        "Confira o nome do repositório, o token e as permissões. Nenhuma issue foi criada.")
+                        "Check the destination, token and permissions. No issue was created.",
+                        "Confira o destino, o token e as permissões. Nenhuma issue foi criada.")
                 }
             }
         }

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · One reviewed GitLab issue
+
+Added GitLab.com to the issue creator in Professional Planning. Reused the GitHub review screen and added persistent field labels. Simulated requests checked the numeric project ID, title-only JSON, token handling, destination and visibility changes, issue permissions, duplicate submissions, malformed responses, wrong mode and linking by global issue ID. Passed 362 tests with three benchmarks gated, smoke, modes, narrow PT-BR and English previews, ten keyboard and ten accessibility checks plus four of each after the label change. Universal build and arm64 startup passed. Only unauthenticated public GitLab reads were tested live. Authenticated metadata and writes require a separate account check.
+
 ## Unreleased · App streaks and accessible interval values
 
 App journey groups only consecutive recorded local days in the current range. Tested missing days, clipped sessions, repeated visits, midnight, earliest ties, a 47-hour spring weekend and a 49-hour fall weekend. Replaced two ambiguous optional comparisons with independent checks for start, end and duration. Passed 359 tests with three benchmarks gated, mode isolation, smoke, six focus cycles, six accessibility checks including table rows and order, keyboard navigation through intervals in both languages, narrow previews, universal build and native runtime.

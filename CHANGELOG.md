@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Create and link a GitLab issue after reviewing one Professional task title and the project’s visibility.
 - Find consecutive days of app use and explore keyboard-selectable chart values and gaps in App journey.
 - Compare estimated process power and interrupt wakeups in Local diagnostics.
 - Check idle recovery using real battery conditions and stop stale local context calculations.

@@ -38,6 +38,8 @@ sheets = {
     "work.clickupTask": ("planning", {"CHRONA_TASK_DESTINATION": "clickup"}),
     "work.asanaReview": ("planning", {"CHRONA_TASK_DESTINATION": "asanaReview"}),
     "work.clickupReview": ("planning", {"CHRONA_TASK_DESTINATION": "clickupReview"}),
+    "work.glIssue": ("planning", {"CHRONA_GL_ISSUE": "setup"}),
+    "work.glReview": ("planning", {"CHRONA_GL_ISSUE": "review"}),
     "work.ghIssue": ("planning", {"CHRONA_GH_ISSUE": "setup"}),
     "work.ghReview": ("planning", {"CHRONA_GH_ISSUE": "review"}),
     "work.issue": ("planning", {"CHRONA_NEW_ISSUE": "team"}),

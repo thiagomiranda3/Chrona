@@ -48,6 +48,7 @@ struct PlanningView: View {
     @State private var sharing: WorkPlan?
     @State private var calendarFile: WorkPlan?
     @State private var gitHubIssue: WorkPlan?
+    @State private var gitLabIssue: WorkPlan?
     @State private var section = 0
     @State private var query = ""
     @State private var estimates = false
@@ -181,6 +182,9 @@ struct PlanningView: View {
                     if model.preview, ProcessInfo.processInfo.environment["CHRONA_ZAP"] != nil {
                         sharing = book.plans.first
                     }
+                    if model.preview, ProcessInfo.processInfo.environment["CHRONA_GL_ISSUE"] != nil {
+                        gitLabIssue = book.plans.first
+                    }
                     if model.preview, ProcessInfo.processInfo.environment["CHRONA_GH_ISSUE"] != nil {
                         gitHubIssue = book.plans.first
                     }
@@ -206,7 +210,8 @@ struct PlanningView: View {
         .sheet(item: $calendarFile) { plan in PlanCalendarExport(model: model, plan: plan) }
         .sheet(item: $sharing) { plan in ZapierEntryView(model: model, item: .plan(plan)) }
         .sheet(item: $externalTask) { TaskDestinationView(model: model, draft: $0) }
-        .sheet(item: $gitHubIssue) { plan in GitHubIssueView(model: model, plan: plan) }
+        .sheet(item: $gitHubIssue) { plan in RepositoryIssueView(gitLab: false, model: model, plan: plan) }
+        .sheet(item: $gitLabIssue) { plan in RepositoryIssueView(gitLab: true, model: model, plan: plan) }
         .sheet(item: $issue) { plan in LinearIssueView(model: model, plan: plan) }
         .sheet(item: $editing) { plan in
             PlanEditor(model: model, book: book, draft: plan)
@@ -315,6 +320,7 @@ struct PlanningView: View {
                             Button("Todoist…") { externalTask = TaskDraft(plan: plan, source: .todoist) }
                             Button("ClickUp…") { externalTask = TaskDraft(plan: plan, source: .clickup) }
                             Button("GitHub…") { gitHubIssue = plan }
+                            Button("GitLab…") { gitLabIssue = plan }
                             Button("Linear…") { issue = plan }
                         }.fixedSize().accessibilityHint(plan.title)
                     }

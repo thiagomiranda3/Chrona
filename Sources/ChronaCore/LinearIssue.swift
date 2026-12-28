@@ -184,6 +184,7 @@ extension Store {
             switch source {
             case .linear: (client, read) = ("Linear", "teams")
             case .github: (client, read) = ("GitHub", "metadata")
+            case .gitlab: (client, read) = ("GitLab", "metadata")
             case .notion: (client, read) = ("Notion", "data_sources")
             case .todoist: (client, read) = ("Todoist", "projects")
             case .asana: (client, read) = ("Asana", "projects")

@@ -160,3 +160,115 @@ private struct DraftFixture {
     #expect(try f.store.business().plans == [f.task])
     #expect(try f.store.accesses().count == 1)
 }
+
+extension DraftFixture {
+    fileprivate var gitLabProject: String {
+        #"{"id":5,"path_with_namespace":"demo/review","archived":false,"visibility":"private","issues_access_level":"enabled"}"#
+    }
+    fileprivate var gitLabResponse: String {
+        #"{"id":87,"iid":3,"project_id":5,"title":"Shared","state":"opened","confidential":false,"issue_type":"issue"}"#
+    }
+    fileprivate var gitLabToken: String { "glpat-" + UUID().uuidString }
+    fileprivate func labDraft() throws -> GitLabIssueDraft {
+        let project = try JSONDecoder().decode(GitLabIssueDraft.Project.self, from: Data(gitLabProject.utf8))
+        return try GitLabIssueDraft(task, project: project, title: " Shared ")
+    }
+}
+
+@Test func gitLabChecksProjectAndLinksOnlyOneReviewedTitle() async throws {
+    let f = try DraftFixture()
+    defer { f.finish() }
+    let draft = try f.labDraft()
+    let token = f.gitLabToken
+    var methods = [String]()
+    let receipt = try await draft.create(in: f.store, token: token) { request in
+        #expect(request.value(forHTTPHeaderField: "PRIVATE-TOKEN") == token)
+        #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+        methods.append(request.httpMethod ?? "")
+        if request.httpMethod == "GET" {
+            #expect(request.url?.absoluteString == "https://gitlab.com/api/v4/projects/5")
+            #expect(request.httpBody == nil)
+            await #expect(throws: IssueCreationFailure.changed) {
+                try await draft.create(in: f.store, token: token) { _ in
+                    Issue.record("Concurrent create")
+                    return Data()
+                }
+            }
+            return Data(f.gitLabProject.utf8)
+        }
+        #expect(request.url?.absoluteString == "https://gitlab.com/api/v4/projects/5/issues")
+        let payload = try #require(request.httpBody)
+        #expect(try JSONDecoder().decode([String: String].self, from: payload) == ["title": "Shared"])
+        return Data(f.gitLabResponse.utf8)
+    }
+    #expect(methods == ["GET", "POST"])
+    #expect(receipt.linked && receipt.number == 3)
+    let saved = try #require(f.store.business().plans.first)
+    #expect(saved.title == f.task.title && saved.notes == f.task.notes)
+    #expect(saved.sourceKey == PlanImport.key(.gitlab, "87"))
+    await #expect(throws: IssueCreationFailure.changed) {
+        try await draft.create(in: f.store, token: token) { _ in
+            Issue.record("Repeated submission")
+            return Data()
+        }
+    }
+}
+
+@Test func gitLabRejectsStaleProjectsPersonalHistoryAndInvalidDestinations() async throws {
+    let f = try DraftFixture()
+    defer { f.finish() }
+    let draft = try f.labDraft()
+    for (from, to) in [
+        ("private", "public"), ("review", "other"), ("false", "true"),
+        ("enabled", "disabled"), ("enabled", "private"), ("5", "8"),
+    ] {
+        await #expect(throws: IssueCreationFailure.changed) {
+            try await draft.create(in: f.store, token: f.gitLabToken) { req in
+                #expect(req.httpMethod == "GET")
+                return Data(f.gitLabProject.replacingOccurrences(of: from, with: to).utf8)
+            }
+        }
+    }
+    for (id, key) in [
+        ("5", f.token), ("5", "glpat-"), ("5", "glpat-abc\ninjected"),
+        ("0", f.gitLabToken), ("2/3", f.gitLabToken), ("01", f.gitLabToken),
+    ] {
+        await #expect(throws: IssueCreationFailure.invalid) {
+            try await GitLabIssueDraft.check(id, plan: f.task, store: f.store, token: key) { _ in
+                Issue.record("Malformed request")
+                return Data()
+            }
+        }
+    }
+    let personal = try Store(url: f.dir.appending(path: "home.sqlite"))
+    await #expect(throws: ModeError.wrongHistory) {
+        try await draft.create(in: personal, token: f.gitLabToken) { _ in
+            Issue.record("Personal")
+            return Data()
+        }
+    }
+    #expect(throws: IssueCreationFailure.invalid) {
+        try GitLabIssueDraft(f.task, project: draft.project, title: "Review\n/close")
+    }
+}
+
+@Test func gitLabUnconfirmedWritesStayUnlinkedAndAreNeverRetried() async throws {
+    let f = try DraftFixture()
+    defer { f.finish() }
+    let draft = try f.labDraft()
+    for reply in [
+        "", f.gitLabResponse.replacingOccurrences(of: "5", with: "9"),
+        f.gitLabResponse.replacingOccurrences(of: "false", with: "true"),
+    ] {
+        var posts = 0
+        await #expect(throws: IssueCreationFailure.uncertain) {
+            try await draft.create(in: f.store, token: f.gitLabToken) { request in
+                if request.httpMethod == "GET" { return Data(f.gitLabProject.utf8) }
+                posts += 1
+                return Data(reply.utf8)
+            }
+        }
+        #expect(posts == 1)
+        #expect(try f.store.business().plans.first == f.task)
+    }
+}

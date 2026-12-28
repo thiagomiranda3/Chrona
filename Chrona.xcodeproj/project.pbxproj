@@ -140,6 +140,7 @@
 		912185AF17A3C37355AD4484 /* GoalSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87F6C54F6AB1162522A4B5DE /* GoalSelection.swift */; };
 		C4C3954479B3DA81B0BF548F /* SavedPlanSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F7BFBEB1849EB9A47A77023 /* SavedPlanSource.swift */; };
 		E9831EC3A6F55911A67B2284 /* GitHubIssueDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = B884C4168B7C6A095C2F0652 /* GitHubIssueDraft.swift */; };
+		7F9EDC0374A680A20BCD18AA /* GitLabIssueDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = B641CA84D284CCED6D74807E /* GitLabIssueDraft.swift */; };
 		C249919471AB596D77008629 /* UsageScenario.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7108ED584B85C15E74C9CD8A /* UsageScenario.swift */; };
 		DACC6BE8E1A458B26131B0DE /* MemorySnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6020A9D2D4F566313E2F0A4B /* MemorySnapshot.swift */; };
 		BC957FC010E0D561AB601F20 /* LinearDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71F9AE48ECB282A128A48015 /* LinearDirectory.swift */; };
@@ -373,6 +374,7 @@
 		87F6C54F6AB1162522A4B5DE /* GoalSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalSelection.swift; sourceTree = "<group>"; };
 		1F7BFBEB1849EB9A47A77023 /* SavedPlanSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedPlanSource.swift; sourceTree = "<group>"; };
 		B884C4168B7C6A095C2F0652 /* GitHubIssueDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubIssueDraft.swift; sourceTree = "<group>"; };
+		B641CA84D284CCED6D74807E /* GitLabIssueDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitLabIssueDraft.swift; sourceTree = "<group>"; };
 		7108ED584B85C15E74C9CD8A /* UsageScenario.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageScenario.swift; sourceTree = "<group>"; };
 		6020A9D2D4F566313E2F0A4B /* MemorySnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemorySnapshot.swift; sourceTree = "<group>"; };
 		71F9AE48ECB282A128A48015 /* LinearDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinearDirectory.swift; sourceTree = "<group>"; };
@@ -612,6 +614,7 @@
 				87F6C54F6AB1162522A4B5DE /* GoalSelection.swift */,
 				1F7BFBEB1849EB9A47A77023 /* SavedPlanSource.swift */,
 				B884C4168B7C6A095C2F0652 /* GitHubIssueDraft.swift */,
+				B641CA84D284CCED6D74807E /* GitLabIssueDraft.swift */,
 				7108ED584B85C15E74C9CD8A /* UsageScenario.swift */,
 				6020A9D2D4F566313E2F0A4B /* MemorySnapshot.swift */,
 				71F9AE48ECB282A128A48015 /* LinearDirectory.swift */,
@@ -937,6 +940,7 @@
 				912185AF17A3C37355AD4484 /* GoalSelection.swift in Sources */,
 				C4C3954479B3DA81B0BF548F /* SavedPlanSource.swift in Sources */,
 				E9831EC3A6F55911A67B2284 /* GitHubIssueDraft.swift in Sources */,
+				7F9EDC0374A680A20BCD18AA /* GitLabIssueDraft.swift in Sources */,
 				C249919471AB596D77008629 /* UsageScenario.swift in Sources */,
 				DACC6BE8E1A458B26131B0DE /* MemorySnapshot.swift in Sources */,
 				BC957FC010E0D561AB601F20 /* LinearDirectory.swift in Sources */,

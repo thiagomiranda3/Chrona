@@ -219,9 +219,11 @@ public enum PlanConnection {
         return try await readOnce(request, session: session, expected: source == .asana ? 201 : 200)
     }
 
-    static func createGitHubIssue(_ request: URLRequest) async throws -> Data {
-        guard request.httpMethod == "POST", request.url?.host == PlanImport.Source.github.connectionHost,
-            request.url?.scheme == "https", request.url?.path.hasSuffix("/issues") == true
+    static func createIssue(_ request: URLRequest, source: PlanImport.Source) async throws -> Data {
+        guard source == .github || source == .gitlab, request.httpMethod == "POST",
+            let url = request.url, url.host == source.connectionHost, url.scheme == "https",
+            url.user == nil, url.password == nil, url.port == nil, url.query == nil, url.fragment == nil,
+            url.path.hasSuffix("/issues")
         else { throw Issue.invalid }
         let session = ephemeralSession()
         defer { session.invalidateAndCancel() }

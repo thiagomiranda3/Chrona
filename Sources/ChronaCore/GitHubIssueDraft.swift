@@ -79,7 +79,7 @@ public struct GitHubIssueDraft: Sendable {
 
     public func create(in store: Store, token: String) async throws -> Receipt {
         try await create(in: store, token: token) { request in
-            if request.httpMethod == "POST" { return try await PlanConnection.createGitHubIssue(request) }
+            if request.httpMethod == "POST" { return try await PlanConnection.createIssue(request, source: .github) }
             return try await PlanConnection.readOnce(request)
         }
     }
