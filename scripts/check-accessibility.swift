@@ -44,6 +44,51 @@ func reviewOrder(_ page: String, _ language: String) -> [String] {
     let back = title("Back", "Voltar")
     let customer = title("Customer ID", "ID do cliente")
     switch page {
+    case "work.zap":
+        return ["hooks.zapier.com", title("Zapier Catch Hook URL", "URL do Catch Hook do Zapier"),
+                title("Include task title", "Incluir título da tarefa"), title("Include project · Mobile", "Incluir projeto · Mobile"),
+                cancel, title("Review JSON", "Revisar JSON")]
+    case "work.zapReview":
+        return ["hooks.zapier.com", title("Exact JSON for one entry", "JSON a enviar para um lançamento"),
+                title("I checked the Zap and the data", "Conferi o Zap e os dados"), cancel, back,
+                title("Send once", "Enviar uma vez")]
+    case "work.protectedSetup":
+        return ["api.todoist.com", title("Connection password", "Senha da conexão"),
+                title("Repeat password", "Repita a senha"), cancel,
+                title("Save and check hourly", "Salvar e consultar a cada hora")]
+    case "work.protectedUnlock":
+        return ["api.todoist.com", title("Connection password", "Senha da conexão"),
+                cancel, title("Unlock and resume", "Desbloquear e retomar")]
+    case "work.protectedSaved":
+        return [title("Todoist tasks · Locked", "Tarefas do Todoist · Bloqueada"), title("Unlock…", "Desbloquear…"),
+                title("Disconnect", "Desconectar"), cancel]
+    case "work.publicSaved":
+        return ["GitHub · sample/repository", title("Disconnect", "Desconectar"), cancel]
+    case "work.extended":
+        return ["api.github.com", title("GitHub repository", "Repositório do GitHub"),
+                title("API token (optional)", "Token da API (opcional)"), title("Page limit", "Limite de páginas"),
+                title("5 pages", "5 páginas"), title("10 pages", "10 páginas"), cancel,
+                title("Fetch up to 10 pages", "Consultar até 10 páginas")]
+    case "work.watchTasks":
+        return ["api.github.com", title("GitHub repository", "Repositório do GitHub"),
+                title("API token (optional)", "Token da API (opcional)"),
+                title("Check every 15 minutes for two hours", "Consultar a cada 15 minutos por duas horas"),
+                cancel, title("Connect for two hours", "Conectar por duas horas")]
+    case "work.planSearch":
+        return [title("Title or project", "Título ou projeto"), title("Clear search", "Limpar busca"),
+                title("Results · 1/3", "Resultados · 1/3"), title("Select results", "Marcar resultados"),
+                title("Uncheck", "Desmarcar"), cancel, title("Reveal hidden selections · 2", "Mostrar seleção oculta · 2"),
+                title("Import selected · 3", "Importar seleção · 3")]
+    case "work.planChanges":
+        return [title("Import type", "Tipo de importação"), title("Changes · 1/3", "Alterações · 1/3"),
+                title("Title or project", "Título ou projeto"), title("Results · 1/1", "Resultados · 1/1"),
+                "Initial review", cancel, title("Apply selection · 1", "Aplicar seleção · 1")]
+    case "atlasCategories":
+        return [title("Compare with period ending", "Comparar ao período que termina em"),
+                title("Group by", "Agrupar por"), "Apps", title("Categories", "Categorias"), title("Order", "Ordem")]
+    case "atlasCompareValues":
+        return [title("Compare periods", "Comparar períodos"), title("Search values", "Buscar valores"),
+                title("Chart values", "Valores do gráfico"), title("Done", "Concluir")]
     case "askDates":
         return [title("Question about app time", "Pergunta sobre o tempo em apps"),
                 title("Choose dates", "Escolher datas"), title("From", "De"), title("Through", "Até"),
@@ -407,7 +452,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
         }
         if role == "AXButton", label.contains(language == "en" ? "Daily activity" : "Atividade diária"),
            value.contains(" · ") { yearSelections += 1 }
-        if role == "AXRow" && ["values", "planValues"].contains(page) { valueRows += 1 }
+        if role == "AXRow" && ["values", "planValues", "atlasCompareValues"].contains(page) { valueRows += 1 }
         if role == "AXStaticText", value.hasPrefix(language == "en" ? "Active time, " : "Tempo ativo, ") {
             activeSummary = true
         }
@@ -443,7 +488,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
         print("Expected a single accessible day selector")
         return false
     }
-    if ["values", "planValues"].contains(page) && valueRows < 2 {
+    if ["values", "planValues", "atlasCompareValues"].contains(page) && valueRows < 2 {
         print("Missing chart values")
         return false
     }

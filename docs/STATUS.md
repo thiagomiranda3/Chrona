@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Review order and group labels
+
+Removed repeated group labels from the import and Atlas pickers. The accessibility script now checks the progression through 12 more previews in two languages, including protected sources, public checks, import scopes, Zapier consent, category comparisons and chart values. All 24 ordered checks passed. Also passed 334 tests with three benchmarks gated, mode isolation, smoke, four affected focus cycles, universal build and arm64 runtime. Full keyboard and AX traversals running separately. Manual VoiceOver and unplugged checks remain open.
+
 ## Unreleased · Communication shortcuts and optimized desktop checks
 
 Extended reviewed suggestions for Slack and Teams message links, Gmail, Google Chat, Google Calendar, Outlook mail and Outlook Calendar. No permissions added. Verified unsupported hosts, private tabs and label-only drafts, Chromium’s intercepted Slack fixture in PT/EN, Firefox’s simulated API and smoke. The full optimized suite passed all 334 tests including benchmarks and the public GET, disk image and TLS checks. Over one million synthetic sessions the comparison medians were 2.725 s for the reference and 0.665 s for the aggregate. The filtered dashboard median was 0.195 s. Verified universal DMG/ZIP, local signatures, checksums, matching payloads and native runtime using temporary output. No release or changes to the installed app. Intel 52329389410 and ARM 52328381099 running.

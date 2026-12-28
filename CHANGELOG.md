@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Remove repeated picker names and verify reading order for twelve more desktop workflows in English and Brazilian Portuguese.
 - Suggest service names for Slack and Teams messages, Google and Outlook mail, chat and calendars without copying conversation details.
 - Compare Atlas periods by app or category, rank increases and decreases, and inspect signed differences for every match.
 - Prepare only the selected Atlas chart, cancel obsolete work and compare periods without loading a second full timeline.

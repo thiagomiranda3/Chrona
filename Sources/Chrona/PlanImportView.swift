@@ -134,7 +134,6 @@ struct PlanImportView: View {
                                 + " · \(fields.count)/\(updates.rows.reduce(0) { $0 + $1.changes.count })"
                         ).tag(true)
                     }.pickerStyle(.segmented).labelsHidden()
-                        .accessibilityLabel(l("Import type", "Tipo de importação"))
                     if showingChanges { reviewChanges(changes, total: updates.rows.count) } else { review(batch, items: available, visible: items) }
                 } else {
                     review(batch, items: available, visible: items)

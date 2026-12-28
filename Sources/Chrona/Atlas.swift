@@ -728,7 +728,6 @@ struct AtlasView: View {
                 Text(l("Apps", "Apps")).tag(AtlasComparison.Group.apps)
                 Text(l("Categories", "Categorias")).tag(AtlasComparison.Group.categories)
             }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 225)
-                .accessibilityLabel(l("Group by", "Agrupar por"))
             Spacer()
             Picker(l("Order", "Ordem"), selection: $breakdown.order) {
                 Text(l("Most time", "Mais tempo")).tag(AtlasComparison.Order.duration)

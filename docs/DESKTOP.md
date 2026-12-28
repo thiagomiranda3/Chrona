@@ -653,6 +653,10 @@ In Atlas → Compare periods, select the end of the reference period. Both sides
 
 Open the Professional browser timer on a supported page and choose Suggest task. The [browser guide](BROWSERS.md#professional-timer) lists recognized services. The extension uses a generic label for these pages. Add any details you want to keep and choose Start. An unrecognized path leaves the draft unchanged.
 
+## Reading order in review sheets
+
+The local accessibility script checks that destination, controls and confirmation appear in the expected order in selected previews. Use the Mac’s VoiceOver to verify spoken output and navigation preferences separately. The ordered checks include connection passwords, Planner searches, Zapier exports and Atlas comparison values.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
