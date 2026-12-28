@@ -569,6 +569,10 @@ Choose Set a daily limit in Intelligence → Simulations. Review the mode, filte
 
 A saved selection follows current app categories and tags. An app must match both the dashboard filter and the chosen target. Private and ignored apps are excluded. The same criteria apply when interpreting past activity. Revisit Goals if your categories change. Existing goals keep their previous meanings.
 
+## Change a goal without recreating it
+
+In Goals, filter by Goals or Limits. Use Add goal or limit and Choose to search eligible apps or categories. Edit changes the duration and optional separate off-day minutes on the current item. A change keeps the target, period and goal identifier, including a limit created in Simulations. Existing notifications for the current period are not repeated. Remove asks for confirmation and leaves usage history intact. If a Personal goal powers an enabled shortcut, disconnect the shortcut in Rules before changing it.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

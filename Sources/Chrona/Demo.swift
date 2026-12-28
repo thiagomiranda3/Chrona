@@ -14,7 +14,7 @@ enum Demo {
             AppInfo("com.apple.Preview", "Preview", category: "Design"),
         ]
         #if DEBUG
-            if ProcessInfo.processInfo.environment["CHRONA_ASK"] != nil || ProcessInfo.processInfo.environment["CHRONA_SCENARIO"] != nil {
+            if ProcessInfo.processInfo.environment["CHRONA_GOALS"] != nil || ProcessInfo.processInfo.environment["CHRONA_ASK"] != nil || ProcessInfo.processInfo.environment["CHRONA_SCENARIO"] != nil {
                 apps[0].tags = "Studio, Mac"
                 apps[1].tags = "Research, Mac"
                 apps[2].tags = "Studio, Mac"
@@ -82,6 +82,14 @@ enum Demo {
         }
         try db.restore(Archive(apps: apps, sessions: rows, projects: projects, mode: db.mode))
         #if DEBUG
+            if let view = ProcessInfo.processInfo.environment["CHRONA_GOALS"], view != "new" {
+                try db.set("goals", [
+                    Goal("Focus", minutes: 120, period: "day", isLimit: false),
+                    Goal("com.apple.Safari", minutes: 420, period: "week", isLimit: true)
+                ])
+                _ = try db.saveDailyLimit(selection: GoalSelection(scope: nil, subject: .tag("Studio")),
+                    minutes: 75, rest: 30, mode: db.mode)
+            }
             if db.mode == .professional
                 && ["tasks", "planning", "timesheet"].contains(
                     ProcessInfo.processInfo.environment["CHRONA_PAGE"] ?? "")

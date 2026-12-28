@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Edit existing goals safely
+
+Reworked Goals with individual progress, goal and limit filters, a searchable target chooser, editable durations and confirmation before removal. Stale edits fail without overwriting other rows. Goals powering an enabled shortcut require disconnecting in Rules first. Propagated cancellation into the goal summary task. Local 316-test suite passed with APFS and TLS, benchmarks and public read skipped. Narrow PT-BR and English previews, ten focus and accessibility checks, smoke, modes, universal build and arm64 runtime passed.
+
 ## Unreleased · Turn a simulation into a daily limit
 
 Added a reviewed daily limit with optional off-day minutes for both histories. Optional typed filters preserve intersecting scopes without colliding with category names or app IDs. Restore, personal rule checks and notification totals use the same selection. Tested exact thresholds, repeated tags, hidden and private apps, invalid and duplicate limits, mode mismatch and independent stores. All 315 local tests passed with APFS and TLS, public read and benchmarks skipped. Verified PT-BR and English previews, twelve keyboard and AX checks, smoke, mode isolation, universal build and arm64 runtime. No real notifications or Shortcuts were fired. GitHub 52313539847 expired without acquiring an arm64 runner.

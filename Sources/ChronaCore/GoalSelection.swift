@@ -87,3 +87,57 @@ extension Store {
         }
     }
 }
+
+extension Store {
+    public enum GoalChangeError: Error { case invalid, stale, duplicate }
+
+    /// Compare the exact row the editor opened, keeping unrelated changes to the current history.
+    public func changeGoal(
+        original: Goal?, replacement: Goal?, mode expected: TrackingMode
+    ) throws -> [Goal] {
+        guard mode == expected else { throw ModeError.wrongHistory }
+        guard original != nil || replacement != nil else { throw GoalChangeError.invalid }
+        return try db.write { db in
+            var goals = try Self.value(db, "goals", [Goal]())
+            let position: Int
+            if let original {
+                guard let index = goals.firstIndex(of: original) else { throw GoalChangeError.stale }
+                position = index
+                goals.remove(at: index)
+            } else {
+                position = goals.count
+            }
+            if let next = replacement {
+                let maximum = ["day": 1440, "week": 10080, "month": 44640]
+                guard let bound = maximum[next.period], (1...bound).contains(next.minutes),
+                    next.validSelection, !next.target.isEmpty,
+                    !goals.contains(where: { $0.id == next.id }),
+                    next.restDayMinutes.map({ next.period == "day" && (1...1440).contains($0) }) ?? true
+                else { throw GoalChangeError.invalid }
+                if let original {
+                    guard next.id == original.id, next.target == original.target,
+                        next.selection == original.selection, next.period == original.period,
+                        next.isLimit == original.isLimit
+                    else { throw GoalChangeError.invalid }
+                } else {
+                    guard next.selection == nil else { throw GoalChangeError.invalid }
+                    if !["Total", "Focus"].contains(next.target) {
+                        let visible = try AppInfo.fetchAll(db).filter { !$0.ignored && $0.id != Confidential.id }
+                        guard visible.contains(where: { $0.id == next.target || $0.category == next.target })
+                        else { throw GoalChangeError.invalid }
+                    }
+                    guard
+                        !goals.contains(where: {
+                            $0.selection?.conflicts(with: next) == true
+                                || ($0.target == next.target && $0.period == next.period
+                                    && $0.isLimit == next.isLimit)
+                        })
+                    else { throw GoalChangeError.duplicate }
+                }
+                goals.insert(next, at: position)
+            }
+            try Self.put(db, "goals", JSONEncoder().encode(goals))
+            return goals
+        }
+    }
+}

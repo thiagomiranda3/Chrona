@@ -95,3 +95,46 @@ import Testing
     #expect(all.conflicts(with: Goal("Total", minutes: 10, period: "day", isLimit: true)))
     #expect(try db.history().goals.isEmpty)
 }
+
+@Test func goalEditsKeepIdentityRejectStaleWritesAndPreserveOtherGoals() throws {
+    let dir = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let db = try Store(url: dir.appending(path: "test.sqlite"))
+    let a = Goal("Total", minutes: 120, period: "day", isLimit: false)
+    let b = Goal("Focus", minutes: 330, period: "week", isLimit: false)
+    func change(_ before: Goal?, _ after: Goal?) throws -> [Goal] {
+        try db.changeGoal(original: before, replacement: after, mode: .personal)
+    }
+    #expect(try change(nil, a) == [a])
+    #expect(try change(nil, b) == [a, b])
+    var edited = a
+    edited.minutes = 45
+    edited.restDayMinutes = 15
+    #expect(try change(a, edited) == [edited, b])
+    #expect(throws: Store.GoalChangeError.stale) { try change(a, nil) }
+    #expect(throws: Store.GoalChangeError.stale) { try change(a, edited) }
+    #expect(throws: Store.GoalChangeError.invalid) { try change(edited, b) }
+    #expect(throws: ModeError.wrongHistory) {
+        try db.changeGoal(original: b, replacement: nil, mode: .professional)
+    }
+    #expect(throws: Store.GoalChangeError.invalid) {
+        try change(nil, Goal("Focus", minutes: 10081, period: "week", isLimit: true))
+    }
+    #expect(throws: Store.GoalChangeError.duplicate) {
+        try change(nil, Goal("Total", minutes: 15, period: "day", isLimit: false))
+    }
+    #expect(try change(edited, nil) == [b])
+    #expect(try db.history().goals == [b])
+    try db.save(AppInfo("reader", "Reader"))
+    let selection = GoalSelection(scope: nil, subject: .app("reader"))
+    let first = try db.saveDailyLimit(selection: selection, minutes: 30, rest: 20, mode: .personal)
+    let old = try #require(first.last)
+    var updated = old
+    updated.minutes = 15
+    updated.restDayMinutes = nil
+    #expect(try change(old, updated) == [b, updated])
+    #expect(throws: Store.GoalChangeError.duplicate) {
+        try change(nil, Goal("reader", minutes: 10, period: "day", isLimit: true))
+    }
+    #expect(try db.history().goals.last?.selection == selection)
+}

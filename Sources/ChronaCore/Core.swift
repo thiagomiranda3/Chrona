@@ -201,7 +201,7 @@ public struct Tracker: Sendable {
     }
 }
 
-public struct Goal: Codable, Sendable, Identifiable {
+public struct Goal: Codable, Sendable, Identifiable, Equatable {
     public var id = UUID()
     public var target: String
     public var minutes: Int
