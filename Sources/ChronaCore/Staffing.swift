@@ -29,6 +29,12 @@ public struct StaffMember: Codable, Sendable, Identifiable, Equatable {
         let day = cal.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
     }
+    public func capacity(on date: Date, calendar: Calendar = .current) -> Double {
+        guard weekdays.contains(calendar.component(.weekday, from: date)),
+            !daysOff.contains(Self.dayKey(date, calendar: calendar))
+        else { return 0 }
+        return Double(minutes) * 60
+    }
     private static func validDay(_ key: String) -> Bool {
         guard key.utf8.count == 10 else { return false }
         let parts = key.split(separator: "-").compactMap { Int($0) }
@@ -125,20 +131,18 @@ public struct StaffForecast: Sendable {
     ) {
         let week = calendar.dateInterval(of: .weekOfYear, for: anchor)!
         self.week = week
-        var days = [(Int, String, Date)]()
+        var days = [(String, Date)]()
         var date = week.start
         while date < week.end {
-            days.append(
-                (calendar.component(.weekday, from: date), StaffMember.dayKey(date, calendar: calendar), date))
+            days.append((StaffMember.dayKey(date, calendar: calendar), date))
             date = calendar.dateInterval(of: .day, for: date)!.end
         }
         let groups = Dictionary(grouping: book.plans) { $0.member ?? StaffMember.local }
-        let keys = Set(days.filter { $0.2 <= now }.map { $0.1 })
+        let keys = Set(days.filter { $0.1 <= now }.map { $0.0 })
         loads = book.roster.map { member -> Load in
             var load = Load(member: member)
-            for (weekday, key, _) in days where member.weekdays.contains(weekday) && !member.daysOff.contains(key)
-            {
-                load.capacity += Double(member.minutes) * 60
+            for (_, date) in days {
+                load.capacity += member.capacity(on: date, calendar: calendar)
             }
             if member.isLocal {
                 for entry in entries {

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Week, team and stacked calendars
+
+189 regular tests and encrypted image, mode isolation, smoke, universal build and native runtime passed. Tested a week ending in a 23-hour or 25-hour Sunday, overnight planned and logged entries, simultaneous assignments to different members and a final block crossing into Monday. Checked narrow Portuguese and English layouts including a year change. The four calendar views across both languages had 528 named controls and zero unnamed controls.
+
 ## Unreleased · Local file links on Professional tasks
 
 188 regular tests, the encrypted image test, modes, smoke, universal build and arm64 runtime passed. Verified temporary local files, invalid references, duplicate rejection, replacement detection, stale edit rollback, Personal refusal and removal on deletion and restore. The Files tab had 54 controls with no empty names in each language. No user document or Finder window was opened. GitHub reported no available hosted macOS runner for aa61ac4. A later main run is queued.

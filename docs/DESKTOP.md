@@ -217,6 +217,12 @@ Choose Planner → Edit → Files → Link files. Save to keep up to 12 links to
 
 The local Professional database stores the original name and Mac bookmark. The contents stay in the original file. Cancel discards edits. Removing a task or link preserves its documents. The links are omitted from recurring copies, reports and portable exports. Restoring a full history replaces local links. A complete database move carries the local settings with it.
 
+## Planner week views
+
+In Professional → Planner → Calendar, switch from month to week for scheduled and logged time on a common scale. Choose Team for scheduled time per person. Compare each day's load with their weekday and day-off settings. An exclamation mark flags overload. With a workspace filter this covers only the selected work. Logged hours at the top always come from this Mac.
+
+Stacked colors show the five leading projects across both measures and combine the rest. Select any date to see its blocks and individual entries. Each week uses the first weekday set by the calendar. Overnight entries split at local midnight, including weeks spanning two months or years.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -324,7 +330,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | Product | Chrona already has | Remaining desktop workflows |
 | --- | --- | --- |
 | [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, task codes from 13 services and timer triggers for Shortcuts | Inline task controls, live connector checks and additional service integrations |
-| [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, search, client and project sorting, drag scheduling, recurring calendar blocks, month and day comparisons, editable work drafts and independent browser actions | Portable attachment copies, stacked and team calendars, service-specific controls and live extension verification |
+| [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, search, client and project sorting, drag scheduling, recurring calendar blocks, stacked project weeks, team capacity by day, month and day comparisons, editable work drafts and independent browser actions | Portable attachment copies, service-specific controls and live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements, offline client dashboard with reviewed Stripe and Square links, partial payment ledger and QuickBooks/Xero invoice CSVs | Profitability by member and category, hosted dashboard with revocable access, automatic payment reconciliation and live accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |
 | [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts per-client billing reports, role-based signed approvals and scheduled activity CSVs | Automation opportunities, forecast alerts and end-to-end validation of file exchange between Macs |

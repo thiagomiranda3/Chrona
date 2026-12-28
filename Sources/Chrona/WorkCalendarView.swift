@@ -142,6 +142,7 @@ struct WorkCalendarView: View {
     @Binding var editing: WorkPlan?
     @State private var date = Date.now
     @State private var month: WorkCalendar?
+    @State private var layout = 0
     @State private var draft: BlockDraft?
     @State private var entry: WorkEntry?
     @State private var nonce = UUID().uuidString
@@ -149,7 +150,8 @@ struct WorkCalendarView: View {
     @State private var loading = false
 
     private struct Request: Equatable {
-        let month: Date
+        let span: DateInterval
+        let weekly: Bool
         let workspace: String?
         let revision: Int
         let plans: [WorkPlan]
@@ -162,7 +164,8 @@ struct WorkCalendarView: View {
     }
     private var request: Request {
         Request(
-            month: calendar.dateInterval(of: .month, for: date)!.start, workspace: workspace,
+            span: calendar.dateInterval(of: layout == 0 ? .month : .weekOfYear, for: date)!, weekly: layout != 0,
+            workspace: workspace,
             revision: model.revision,
             plans: book.plans, running: model.workTimer?.id)
     }
@@ -182,7 +185,7 @@ struct WorkCalendarView: View {
         month = nil
         do {
             let result = try await Task.detached(priority: .userInitiated) {
-                let interval = cal.dateInterval(of: .month, for: key.month)!
+                let interval = key.span
                 func allowed(_ project: String) -> Bool {
                     key.workspace == nil
                         || key.workspace == (projects.first(where: { $0.id == project })?.workspace ?? "")
@@ -190,9 +193,11 @@ struct WorkCalendarView: View {
                 let entries = try db.workEntries(in: interval).filter {
                     $0.id != key.running && allowed($0.project)
                 }
-                return WorkCalendar(
-                    month: key.month, plans: key.plans.filter { allowed($0.project) }, entries: entries,
-                    calendar: cal)
+                let plans = key.plans.filter { allowed($0.project) }
+                if key.weekly {
+                    return WorkCalendar(week: interval.start, plans: plans, entries: entries, calendar: cal)
+                }
+                return WorkCalendar(month: interval.start, plans: plans, entries: entries, calendar: cal)
             }.value
             guard !Task.isCancelled else { return }
             month = result
@@ -214,7 +219,7 @@ struct WorkCalendarView: View {
         return true
     }
     private func move(_ offset: Int) {
-        date = calendar.date(byAdding: .month, value: offset, to: date) ?? date
+        date = calendar.date(byAdding: layout == 0 ? .month : .weekOfYear, value: offset, to: date) ?? date
     }
     private func totals(_ planned: Double, _ logged: Double) -> some View {
         HStack(spacing: 16) {
@@ -232,7 +237,9 @@ struct WorkCalendarView: View {
     }
     private var drawer: some View {
         HStack(spacing: 12) {
-            TextField(l("Find a task", "Buscar tarefa"), text: $query).textFieldStyle(.roundedBorder).frame(
+            TextField(l("Find a task", "Buscar tarefa"), text: $query).accessibilityLabel(
+                l("Find a task", "Buscar tarefa")
+            ).textFieldStyle(.roundedBorder).frame(
                 width: 138)
             if plans.isEmpty {
                 hint(l("Create an open task to schedule.", "Crie uma tarefa para agendar."))
@@ -313,6 +320,17 @@ struct WorkCalendarView: View {
             }
         }
     }
+    private var heading: String {
+        guard layout != 0 else { return date.formatted(.dateTime.locale(uiLocale).month(.wide).year()) }
+        let span = request.span
+        let format = Date.FormatStyle().locale(uiLocale).day().month(.abbreviated)
+        if !calendar.isDate(span.start, equalTo: span.displayEnd, toGranularity: .year) {
+            let full = Date.FormatStyle().locale(uiLocale).day().month(.twoDigits).year()
+            return span.start.formatted(full) + " – " + span.displayEnd.formatted(full)
+        }
+        return span.start.formatted(format) + " – " + span.displayEnd.formatted(format) + " · "
+            + String(calendar.component(.year, from: span.displayEnd))
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
             VStack(alignment: .leading, spacing: 12) {
@@ -321,33 +339,225 @@ struct WorkCalendarView: View {
                         move(-1)
                     } label: {
                         Image(systemName: "chevron.left")
-                    }.accessibilityLabel(l("Previous month", "Mês anterior"))
-                    Text(date.formatted(.dateTime.locale(uiLocale).month(.wide).year())).font(
+                    }.accessibilityLabel(
+                        layout == 0 ? l("Previous month", "Mês anterior") : l("Previous week", "Semana anterior"))
+                    Text(heading).lineLimit(1).minimumScaleFactor(0.8).font(
                         .title3.weight(.semibold))
                     Button {
                         move(1)
                     } label: {
                         Image(systemName: "chevron.right")
-                    }.accessibilityLabel(l("Next month", "Próximo mês"))
+                    }.accessibilityLabel(
+                        layout == 0 ? l("Next month", "Próximo mês") : l("Next week", "Próxima semana"))
                     Button(l("Today", "Hoje")) { date = .now }
                     Spacer()
-                    if let month { totals(month.planned, month.logged) }
+                    Picker(l("View", "Visualização"), selection: $layout) {
+                        Text(l("Month", "Mês")).tag(0)
+                        Text(l("Week", "Semana")).tag(1)
+                        Text(l("Team", "Equipe")).tag(2)
+                        Text(l("Stacked", "Empilhado")).tag(3)
+                    }.labelsHidden().pickerStyle(.segmented).fixedSize()
                 }
+                if let month { totals(month.planned, month.logged) }
                 drawer
                 hint(
                     l(
                         "Drag a task to a day or select a date and click a task. Running timers appear after stopping.",
                         "Arraste a tarefa para um dia ou selecione uma data e clique na tarefa. Cronômetros aparecem ao encerrar."
                     ))
-                if let month { grid(month) } else if loading { ProgressView().controlSize(.small) }
+                if let month {
+                    grid(month)
+                    if layout != 0 {
+                        WeeklySchedule(
+                            week: month, view: layout, roster: book.roster, calendar: calendar, selection: $date)
+                    }
+                } else if loading {
+                    ProgressView().controlSize(.small)
+                }
             }.padding(16).surface()
             if let day = month?.days.first(where: { calendar.isDate($0.id, inSameDayAs: date) }) {
                 VStack(alignment: .leading, spacing: 12) { dayDetails(day) }.padding(16).surface()
             }
         }.task(id: request) { await load(request) }
+            .onAppear {
+                #if DEBUG
+                    if model.preview, let raw = ProcessInfo.processInfo.environment["CHRONA_WEEK"],
+                        let view = Int(raw)
+                    {
+                        layout = view
+                    }
+                #endif
+            }
             .sheet(item: $entry) { row in
                 WorkForm(model: model, original: nil, plans: book.plans, row: row)
             }
             .sheet(item: $draft) { item in BlockEditor(model: model, book: book, draft: item) }
+    }
+}
+
+private struct WeeklySchedule: View {
+    let week: WorkCalendar
+    let view: Int
+    let roster: [StaffMember]
+    let calendar: Calendar
+    @Binding var selection: Date
+    private var peak: Double { max(1, week.days.map { max($0.planned, $0.logged) }.max() ?? 0) }
+    private var projects: [String] {
+        var totals = [String: Double]()
+        for day in week.days {
+            for (name, value) in day.scheduledProjects { totals[name, default: 0] += value }
+            for (name, value) in day.loggedProjects { totals[name, default: 0] += value }
+        }
+        return totals.keys.sorted {
+            totals[$0] == totals[$1] ? $0 < $1 : totals[$0]! > totals[$1]!
+        }
+    }
+
+    private func project(_ name: String) -> String {
+        name.isEmpty ? l("No project", "Sem projeto") : name
+    }
+    private func stacked(_ values: [String: Double], top: [String], scale: Double) -> some View {
+        let portions = top.map { values[$0] ?? 0 } + [values.filter { !top.contains($0.key) }.values.reduce(0, +)]
+        return GeometryReader { proxy in
+            HStack(spacing: 0) {
+                ForEach(portions.indices, id: \.self) { i in
+                    (i == top.count ? Color.quiet : palette[i])
+                        .frame(width: proxy.size.width * portions[i] / scale)
+                }
+                Spacer(minLength: 0)
+            }.background(Color.control).clipShape(Capsule())
+        }.frame(height: 9).accessibilityHidden(true)
+    }
+
+    private func description(_ day: WorkCalendar.Day) -> String {
+        func breakdown(_ values: [String: Double]) -> String {
+            guard view == 3 else { return "" }
+            return values.keys.sorted().map { project($0) + " " + (values[$0] ?? 0).elapsed }
+                .joined(separator: ", ")
+        }
+        return [
+            l("Scheduled ", "Agendado ") + day.planned.elapsed, breakdown(day.scheduledProjects),
+            l("Logged ", "Registrado ") + day.logged.elapsed, breakdown(day.loggedProjects),
+        ]
+        .filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    private func bars(_ day: WorkCalendar.Day, top: [String], scale: Double) -> some View {
+        let selected = calendar.isDate(day.id, inSameDayAs: selection)
+        return Button {
+            selection = day.id
+        } label: {
+            HStack(spacing: 12) {
+                Text(day.id.formatted(.dateTime.locale(uiLocale).weekday(.abbreviated).day()))
+                    .frame(width: 72, alignment: .leading)
+                VStack(spacing: 6) {
+                    if view == 3 {
+                        stacked(day.scheduledProjects, top: top, scale: scale)
+                        stacked(day.loggedProjects, top: top, scale: scale)
+                    } else {
+                        Track(ratio: day.planned / scale, color: .lilac)
+                        Track(ratio: day.logged / scale, color: .sea)
+                    }
+                }
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(day.planned.elapsed)
+                    Text(day.logged.elapsed)
+                }.font(.caption).monospacedDigit().frame(width: 100, alignment: .trailing)
+            }.padding(.horizontal, 10).padding(.vertical, 4)
+                .background(
+                    selected ? Color.sea.opacity(0.11) : Color.clear, in: RoundedRectangle(cornerRadius: 9))
+        }.buttonStyle(HoverButton()).accessibilityLabel(studioDate(day.id))
+            .accessibilityValue(description(day)).accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func assignment(_ day: WorkCalendar.Day, member: StaffMember) -> some View {
+        let amount = day.assigned[member.id] ?? 0
+        let capacity = member.capacity(on: day.id, calendar: calendar)
+        let over = amount > capacity
+        let selected = calendar.isDate(day.id, inSameDayAs: selection)
+        let details = member.displayName + " · " + studioDate(day.id)
+        let value =
+            l("Scheduled ", "Agendado ") + amount.elapsed + l(", available ", ", disponível ") + capacity.elapsed
+        return Button {
+            selection = day.id
+        } label: {
+            VStack(spacing: 5) {
+                Text(amount == 0 ? (capacity == 0 ? "—" : "0") : amount.elapsed)
+                    .font(.caption).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                Track(ratio: amount / max(1, capacity), color: over ? .rose : .sea)
+            }.frame(maxWidth: .infinity).padding(6)
+                .background(
+                    over ? Color.rose.opacity(0.12) : selected ? Color.sea.opacity(0.11) : .clear,
+                    in: RoundedRectangle(cornerRadius: 7)
+                )
+                .overlay(alignment: .topTrailing) {
+                    if over {
+                        Image(systemName: "exclamationmark").font(.caption2.bold()).foregroundStyle(Color.rose)
+                    }
+                }
+        }.buttonStyle(HoverButton()).help(details + " · " + value)
+            .accessibilityLabel(details).accessibilityValue(
+                value + (over ? l(", over capacity", ", acima da capacidade") : "")
+            )
+            .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var team: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(l("Scheduled by person", "Agendamento por pessoa")).sectionTitle()
+            hint(
+                l(
+                    "Bars show daily capacity used. An exclamation mark flags overload. A dash means a day off. Logged time is local.",
+                    "Barras mostram a capacidade diária usada. A exclamação indica sobrecarga e o traço indica folga. Os registros são deste Mac."
+                ))
+            HStack(spacing: 4) {
+                Color.clear.frame(width: 112, height: 1)
+                ForEach(week.days) { day in
+                    Text(day.id.formatted(.dateTime.locale(uiLocale).weekday(.abbreviated).day()))
+                        .font(.caption).frame(maxWidth: .infinity)
+                }
+            }
+            ForEach(roster) { member in
+                HStack(spacing: 4) {
+                    Text(member.displayName).lineLimit(1).frame(width: 112, alignment: .leading).help(
+                        member.displayName)
+                    ForEach(week.days) { day in assignment(day, member: member) }
+                }
+            }
+        }
+    }
+
+    var body: some View {
+        if view == 2 {
+            team
+        } else {
+            let sorted = view == 3 ? projects : []
+            let top = Array(sorted.prefix(5))
+            let scale = peak
+            VStack(alignment: .leading, spacing: 6) {
+                hint(
+                    l(
+                        "Scheduled above, logged below. Choose a day for details.",
+                        "Agendado acima, registrado abaixo. Selecione um dia para ver os detalhes."))
+                if view == 3 {
+                    LazyVGrid(
+                        columns: [GridItem(.adaptive(minimum: 130), alignment: .leading)], alignment: .leading
+                    ) {
+                        ForEach(top.indices, id: \.self) { index in
+                            Label {
+                                Text(verbatim: project(top[index])).foregroundStyle(Color.ink)
+                            } icon: {
+                                Image(systemName: "circle.fill").foregroundStyle(palette[index])
+                            }.font(.caption).lineLimit(1).help(project(top[index]))
+                        }
+                        if sorted.count > top.count {
+                            Label(l("Other", "Outros"), systemImage: "circle.fill").font(.caption).foregroundStyle(
+                                Color.quiet)
+                        }
+                    }
+                }
+                ForEach(week.days) { day in bars(day, top: top, scale: scale) }
+            }
+        }
     }
 }

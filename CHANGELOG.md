@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Compare scheduled and logged hours by week, see team capacity by day and review stacked project totals.
 - Link local documents to Professional tasks and reveal them in Finder on demand.
 - Add typed fields to planned tasks, search across task details and sort by client, project, priority or due date.
 - Prevent continuous typing from being lost when sampling coincides with the idle deadline.

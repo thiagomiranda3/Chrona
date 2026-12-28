@@ -2347,3 +2347,32 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
     try Data("Other document".utf8).write(to: file)
     #expect(throws: (any Error).self) { try reference.resolve() }
 }
+
+@Test func weeklyWorkCalendarClipsActualAndAssignedTimeAcrossDaylightChanges() throws {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+    cal.firstWeekday = 2
+    for (month, day, hours) in [(3,10,23), (11,3,25)] {
+        let sunday = cal.date(from: DateComponents(year: 2024, month: month, day: day))!
+        let monday = cal.date(byAdding: .day, value: 1, to: sunday)!
+        let start = sunday.addingTimeInterval(-1800)
+        var first = WorkPlan("Task", project: "A", due: sunday, minutes: 60)
+        first.blocks = [PlannedBlock(start: start, minutes: 60)]
+        var second = WorkPlan("Other", project: "B", due: sunday, minutes: 120)
+        let colleague = UUID()
+        second.member = colleague
+        second.blocks = [PlannedBlock(start: sunday, minutes: 60), PlannedBlock(start: monday.addingTimeInterval(-900), minutes: 60)]
+        let entry = WorkEntry(title: "Work", project: "A", start: start, end: sunday.addingTimeInterval(600))
+        let week = WorkCalendar(week: sunday, plans: [first, second], entries: [entry], calendar: cal)
+        let last = try #require(week.days.last)
+        #expect(week.days.count == 7 && week.range.duration == Double(144 + hours) * 3600)
+        #expect(last.id == sunday && week.range.end == monday)
+        #expect(last.assigned == [StaffMember.local: 1800, colleague: 4500])
+        #expect(last.scheduledProjects == ["A": 1800, "B": 4500])
+        #expect(last.loggedProjects == ["A": 600])
+        #expect(week.planned == 8100 && week.logged == 2400)
+        let next = WorkCalendar(week: monday, plans: [first, second], entries: [entry], calendar: cal)
+        #expect(next.logged == 0 && next.planned == 2700)
+        #expect(next.days.first?.assigned[colleague] == 2700)
+    }
+}

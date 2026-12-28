@@ -95,13 +95,37 @@ public struct WorkCalendar: Sendable {
         public var logged: Double = 0
         public var blocks: [Slice] = []
         public var entries: [WorkEntry] = []
+        public private(set) var assigned: [UUID: Double] = [:]
+        public private(set) var scheduledProjects: [String: Double] = [:]
+        public private(set) var loggedProjects: [String: Double] = [:]
+        fileprivate mutating func add(_ slice: Slice) {
+            let seconds = slice.interval.duration
+            blocks.append(slice)
+            planned += seconds
+            assigned[slice.plan.member ?? StaffMember.local, default: 0] += seconds
+            scheduledProjects[slice.plan.project, default: 0] += seconds
+        }
+        fileprivate mutating func add(_ piece: WorkEntry) {
+            entries.append(piece)
+            logged += piece.seconds
+            loggedProjects[piece.project, default: 0] += piece.seconds
+        }
     }
     public let range: DateInterval
     public let days: [Day]
     public var planned: Double { days.reduce(0) { $0 + $1.planned } }
     public var logged: Double { days.reduce(0) { $0 + $1.logged } }
     public init(month: Date, plans: [WorkPlan], entries: [WorkEntry], calendar: Calendar = .current) {
-        let span = calendar.dateInterval(of: .month, for: month)!
+        self.init(
+            span: calendar.dateInterval(of: .month, for: month)!, plans: plans, entries: entries,
+            calendar: calendar)
+    }
+    public init(week: Date, plans: [WorkPlan], entries: [WorkEntry], calendar: Calendar = .current) {
+        self.init(
+            span: calendar.dateInterval(of: .weekOfYear, for: week)!, plans: plans, entries: entries,
+            calendar: calendar)
+    }
+    private init(span: DateInterval, plans: [WorkPlan], entries: [WorkEntry], calendar: Calendar) {
         range = span
         var dates = [Date: Day]()
         var day = span.start
@@ -124,8 +148,7 @@ public struct WorkCalendar: Sendable {
         for plan in plans {
             for block in plan.blocks ?? [] {
                 split(block.start, block.end) { day, segment in
-                    day.blocks.append(Slice(plan: plan, block: block, interval: segment))
-                    day.planned += segment.duration
+                    day.add(Slice(plan: plan, block: block, interval: segment))
                 }
             }
         }
@@ -134,8 +157,7 @@ public struct WorkCalendar: Sendable {
                 var piece = entry
                 piece.start = segment.start
                 piece.end = segment.end
-                day.entries.append(piece)
-                day.logged += segment.duration
+                day.add(piece)
             }
         }
         days = dates.values.sorted { $0.id < $1.id }
