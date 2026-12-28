@@ -47,7 +47,7 @@ public final class PlanWatch {
             database = access.destination
         } else {
             guard access == nil else { throw HistoryError.disabled }
-            _ = try PlanConnection.request(.github, token: "", database: repository.path, cursor: nil)
+            _ = try PlanConnection.request(repository.source, token: "", database: repository.path, cursor: nil)
             token = ""
             database = repository.path
         }

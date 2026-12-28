@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Remember a public GitLab.com project on this Mac for optional hourly checks and review incoming changes before applying them.
 - Review public GitLab.com issues in Professional Planning with optional temporary checks, estimates and due dates.
 - Export a planned deadline and selected work blocks to a local iCalendar file, with a generic event name by default.
 - Share a planned task with a Zapier Catch Hook after reviewing the exact fields, local due date and estimate.

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Optional hourly GitLab.com checks
+
+The public project ID stays on the authorizing Mac. Existing public GitHub and encrypted grants retain their previous behavior. Tests simulated reopening the store, a wrong device, a premature check, a valid refresh, an in-flight revocation and audit redaction. All 348 tests passed with three benchmarks gated, including credential-free reads of GitHub and GitLab.com. Passed narrow previews, 14 keyboard focus cycles, 14 AX checks, mode isolation, smoke, universal build and arm64 runtime. The hourly schedule used simulated time and a fixture. No personal grant was configured.
+
 ## Unreleased · GitLab.com public issues
 
 Added token-free HTTPS reads, a temporary two-hour watch and matching JSON support. Verified a live GET of one public page from gitlab-org/gitlab (50 items) using CHRONA_PUBLIC_GITLAB=1 without credentials or persistence. Synthetic tests cover pagination, numeric paths, wrong projects, confidentiality, duplicates, permissions and review of title changes. Passed 347 tests with three benchmarks gated, mode isolation, smoke, twelve focus cycles and twelve accessibility inspections across five providers and the new review, narrow PT/EN previews, universal build and native runtime. Intel run 52336256479 was dispatched for 6045496.

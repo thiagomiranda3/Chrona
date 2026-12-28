@@ -106,7 +106,7 @@ struct PlanImportView: View {
                 HStack {
                     VStack(alignment: .leading) {
                         let name = saved.needsUnlock
-                            ? saved.source.name + l(" · Locked", " · Bloqueada") : "GitHub · " + saved.path
+                            ? saved.source.name + l(" · Locked", " · Bloqueada") : saved.publicLabel
                         Text(verbatim: name).font(.headline).lineLimit(1).help(name)
                         if saved.device == model.storage.device {
                             hint(l("Next eligible check from ", "Próxima consulta a partir de ") +
@@ -204,8 +204,10 @@ struct PlanImportView: View {
                     model.savedPlanGrant = sample
                     if preview == "unlock" { unlocking = sample }
                 } else if model.preview, ProcessInfo.processInfo.environment["CHRONA_PUBLIC_TRACK"] == "saved" {
-                    source = .github
-                    model.savedPlanGrant = try? SavedPlanSource(path: "sample/repository", device: model.storage.device)
+                    source = ProcessInfo.processInfo.environment["CHRONA_GITLAB_SAVED"] == "1" ? .gitlab : .github
+                    model.savedPlanGrant = try? SavedPlanSource(
+                        path: source == .gitlab ? "12345678" : "sample/repository", device: model.storage.device,
+                        source: source)
                 } else if model.preview, ProcessInfo.processInfo.environment["CHRONA_WATCH_ACTIVE"] != nil {
                     source = .github
                     let data = Data(#"[{"id":1,"number":2,"state":"open","title":"Review"}]"#.utf8)
@@ -540,4 +542,8 @@ struct PlanImportView: View {
                 "Não foi possível salvar. Reabra a importação para revisar as alterações.")
         }
     }
+}
+
+extension SavedPlanSource {
+    var publicLabel: String { (source == .gitlab ? "GitLab" : "GitHub") + " · " + path }
 }

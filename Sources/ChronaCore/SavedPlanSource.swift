@@ -11,7 +11,7 @@ public struct SavedPlanSource: Codable, Sendable, Equatable, Identifiable {
     private let sealed: Data?
 
     public var source: PlanImport.Source { service ?? .github }
-    public var needsUnlock: Bool { service != nil || sealed != nil }
+    public var needsUnlock: Bool { sealed != nil || (service != nil && service != .gitlab) }
 
     private struct Connection: Codable {
         let grant, device: UUID
@@ -19,13 +19,14 @@ public struct SavedPlanSource: Codable, Sendable, Equatable, Identifiable {
         let token, destination: String
     }
 
-    public init(path: String, device: UUID, now: Date = .now) throws {
-        _ = try PlanConnection.request(.github, token: "", database: path, cursor: nil)
+    public init(path: String, device: UUID, now: Date = .now, source: PlanImport.Source = .github) throws {
+        guard source.supportsPublicIssues else { throw HistoryError.disabled }
+        _ = try PlanConnection.request(source, token: "", database: path, cursor: nil)
         self.id = UUID()
         self.device = device
         self.path = path
         next = now.addingTimeInterval(3600)
-        service = nil
+        service = source == .github ? nil : source
         sealed = nil
     }
 
@@ -79,11 +80,12 @@ public struct SavedPlanSource: Codable, Sendable, Equatable, Identifiable {
     }
     fileprivate func validate() throws {
         if needsUnlock {
-            guard service != nil, service != .tasks, path.isEmpty, let sealed,
+            guard service != nil, service != .tasks, service != .gitlab, path.isEmpty, let sealed,
                 sealed.starts(with: Backup.magic), sealed.count <= 16384
             else { throw HistoryError.disabled }
         } else {
-            _ = try PlanConnection.request(.github, token: "", database: path, cursor: nil)
+            guard source.supportsPublicIssues else { throw HistoryError.disabled }
+            _ = try PlanConnection.request(source, token: "", database: path, cursor: nil)
         }
     }
     fileprivate mutating func schedule(after date: Date) { next = date.addingTimeInterval(3600) }

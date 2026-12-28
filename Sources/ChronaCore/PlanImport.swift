@@ -6,6 +6,7 @@ public struct PlanImport: Sendable, Equatable {
     public enum Source: String, CaseIterable, Sendable, Codable {
         case notion, todoist, projects, asana, clickup, github, gitlab, linear, linearProjects, tasks
 
+        public var supportsPublicIssues: Bool { self == .github || self == .gitlab }
         public var importsProjects: Bool { self == .projects || self == .linearProjects }
         public var isLinear: Bool { self == .linear || self == .linearProjects }
     }

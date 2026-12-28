@@ -24,6 +24,8 @@ sheets = {
     "work.protectedSaved": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_PROTECTED_SOURCE": "saved"}),
     "work.protectedUnlock": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_PROTECTED_SOURCE": "unlock"}),
     "work.extended": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "github", "CHRONA_EXTENDED": "1"}),
+    "work.gitlabTrack": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "gitlab", "CHRONA_PUBLIC_TRACK": "enable"}),
+    "work.gitlabSaved": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_GITLAB_SAVED": "1", "CHRONA_PUBLIC_TRACK": "saved"}),
     "work.publicTrack": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "github", "CHRONA_PUBLIC_TRACK": "enable"}),
     "work.publicSaved": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_PUBLIC_TRACK": "saved"}),
     "work.watchTasks": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_WATCH_TASKS": "1", "CHRONA_CONNECT": "github"}),

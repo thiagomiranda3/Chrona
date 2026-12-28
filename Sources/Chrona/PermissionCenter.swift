@@ -201,7 +201,7 @@ struct PermissionCenter: View {
         if let repo = model.savedPlanGrant {
             HStack {
                 let name = repo.needsUnlock
-                    ? repo.source.name + l(" · Encrypted", " · Criptografada") : "GitHub · " + repo.path
+                    ? repo.source.name + l(" · Encrypted", " · Criptografada") : repo.publicLabel
                 Text(verbatim: name).lineLimit(1).help(name)
                 Spacer()
                 Button(l("Revoke", "Revogar")) { change { try model.revokePlanSource(repo) } }

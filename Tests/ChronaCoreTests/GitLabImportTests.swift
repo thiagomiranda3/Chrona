@@ -96,3 +96,50 @@ func readOnePublicGitLabPageWithoutCredentials() async throws {
     #expect(batch.items.count + batch.skipped == issues.count)
     print("Public GitLab page · \(batch.items.count) available · \(batch.skipped) skipped")
 }
+
+@MainActor @Test func gitLabHourlyChecksRememberOnlyThePublicProjectAndStopWhenRevoked() async throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let database = folder.appending(path: "work.sqlite")
+    let store = try Store(url: database, mode: .professional)
+    let device = UUID()
+    let now = Date()
+    let path = "1234157798"
+    let grant = try SavedPlanSource(path: path, device: device, now: now, source: .gitlab)
+    #expect(throws: HistoryError.disabled) {
+        try SavedPlanSource(path: path, device: device, source: .asana)
+    }
+    #expect(throws: PlanConnection.Issue.invalid) {
+        try SavedPlanSource(path: "owner/name", device: device, source: .gitlab)
+    }
+    #expect(throws: PlanConnection.Issue.invalid) {
+        try SavedPlanSource(path: path, device: device, source: .github)
+    }
+    try store.configureRepository(grant, device: device)
+    let fresh = try Store(url: database, mode: .professional)
+    let saved = try #require(try fresh.savedPlanSource())
+    #expect(saved.source == .gitlab && !saved.needsUnlock && saved.path == path)
+    #expect(throws: HistoryError.disabled) { try PlanWatch(store: fresh, repository: saved, device: UUID()) }
+    let watch = try PlanWatch(store: fresh, repository: saved, device: device)
+    #expect(watch.latest == nil && !watch.due(at: now.addingTimeInterval(3599)))
+    let batch = try PlanImport(data: Data("[\(issue(1))]".utf8), source: .gitlab)
+    try await watch.refresh(clock: { grant.next }) { source, token, id in
+        #expect(source == .gitlab && token.isEmpty && id == path)
+        return batch
+    }
+    #expect(watch.changed && watch.latest == batch && !watch.due(at: grant.next))
+    #expect(try fresh.business().plans.isEmpty)
+    let next = grant.next.addingTimeInterval(3600)
+    do {
+        try await watch.refresh(clock: { next }) { _, _, _ in
+            try store.configureRepository(grant, device: device, revoke: true)
+            return batch
+        }
+        Issue.record("Accepted after revocation")
+    } catch HistoryError.disabled {}
+    #expect(watch.latest == nil)
+    #expect(try fresh.savedPlanSource() == nil)
+    let log = try fresh.accesses()
+    #expect(log.allSatisfy { $0.client == "GitLab" && $0.permissions == ["issues.read"] })
+    #expect(!String(decoding: try JSONEncoder().encode(log), as: UTF8.self).contains(path))
+}

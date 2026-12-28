@@ -31,7 +31,7 @@ public enum PlanConnection {
     static func request(_ source: PlanImport.Source, token: String, database: String, cursor: String?) throws
         -> URLRequest
     {
-        guard source == .github || source == .gitlab || (!token.isEmpty && !token.hasPrefix("github_pat_") && !token.hasPrefix("ghp_")),
+        guard source.supportsPublicIssues || (!token.isEmpty && !token.hasPrefix("github_pat_") && !token.hasPrefix("ghp_")),
             (source == .clickup) == token.hasPrefix("pk_"), source.isLinear == token.hasPrefix("lin_api_"),
             token.utf8.count <= 4096,
             token.utf8.allSatisfy({ (33...126).contains($0) }),

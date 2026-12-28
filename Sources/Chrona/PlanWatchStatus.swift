@@ -18,11 +18,11 @@ extension Monitor {
     }
 
     func followPublicIssues(first: PlanImport, path: String) throws {
-        guard allowPlanWatch, planWatch == nil, savedPlanGrant == nil, first.source == .github else {
+        guard allowPlanWatch, planWatch == nil, savedPlanGrant == nil, first.source.supportsPublicIssues else {
             throw HistoryError.disabled
         }
         let device = storage.device
-        let grant = try SavedPlanSource(path: path, device: device)
+        let grant = try SavedPlanSource(path: path, device: device, source: first.source)
         try store.configureRepository(grant, device: device)
         savedPlanGrant = grant
         do {
@@ -112,8 +112,8 @@ extension Monitor {
             } catch {
                 savedPlanGrant = nil
                 errorMessage = l(
-                    "Reopen Planner to check GitHub access.",
-                    "Reabra o planejamento para conferir o acesso ao GitHub.")
+                    "Reopen Planner to check public issue access.",
+                    "Reabra o planejamento para conferir o acesso às issues públicas.")
             }
         }
         guard let watch = planWatch else { return }

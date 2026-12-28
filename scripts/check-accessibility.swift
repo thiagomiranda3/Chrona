@@ -19,7 +19,7 @@ let common = [
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
 let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "weekend", "weekendApps", "weekendCategories", "rules"]
-let complete = common + personal + ["resources", "work.resources", "work.automation", "work.automationCompare", "work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.extended", "work.protectedSetup", "work.protectedSaved", "work.protectedUnlock", "work.publicTrack", "work.publicSaved", "work.watchTasks", "work.watchActive", "work.notionTask", "work.notionReview", "work.todoistTask", "work.todoistReview", "work.asanaTask", "work.clickupTask", "work.asanaReview", "work.clickupReview", "work.ghIssue", "work.ghReview", "work.issue", "work.issueTeam", "work.issueReview", "detours", "work.detours", "scenario", "work.scenario", "phases", "phaseApps", "goalHistory", "work.limitHistory", "goalSelection", "goalRows", "newGoal", "goalSubjects", "work.editGoal", "scenarioDays", "work.scenarioDays", "scenarioLimit", "work.scenarioLimit", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.estimates", "work.accuracy", "work.monthlyCapacity", "work.weeklyCapacity", "work.dayEntries", "work.projectEntries", "work.zap", "work.zapReview", "work.planZap", "work.planZapReview", "work.calendarFile", "work.sendTime", "work.confirmTime", "work.planSearch", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "atlasRace", "atlasCompare", "atlasCategories", "atlasCompareValues", "values", "smart", "commits", "experiments", "work.event", "work.eventDay", "work.eventList", "work.notion", "work.todoist", "work.github", "work.gitlab", "work.gitlabReview", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.feed", "work.intake", "work.quitTimer", "work.browserLaunch", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
+let complete = common + personal + ["resources", "work.resources", "work.automation", "work.automationCompare", "work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.extended", "work.protectedSetup", "work.protectedSaved", "work.protectedUnlock", "work.publicTrack", "work.publicSaved", "work.gitlabTrack", "work.gitlabSaved", "work.watchTasks", "work.watchActive", "work.notionTask", "work.notionReview", "work.todoistTask", "work.todoistReview", "work.asanaTask", "work.clickupTask", "work.asanaReview", "work.clickupReview", "work.ghIssue", "work.ghReview", "work.issue", "work.issueTeam", "work.issueReview", "detours", "work.detours", "scenario", "work.scenario", "phases", "phaseApps", "goalHistory", "work.limitHistory", "goalSelection", "goalRows", "newGoal", "goalSubjects", "work.editGoal", "scenarioDays", "work.scenarioDays", "scenarioLimit", "work.scenarioLimit", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.estimates", "work.accuracy", "work.monthlyCapacity", "work.weeklyCapacity", "work.dayEntries", "work.projectEntries", "work.zap", "work.zapReview", "work.planZap", "work.planZapReview", "work.calendarFile", "work.sendTime", "work.confirmTime", "work.planSearch", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "atlasRace", "atlasCompare", "atlasCategories", "atlasCompareValues", "values", "smart", "commits", "experiments", "work.event", "work.eventDay", "work.eventList", "work.notion", "work.todoist", "work.github", "work.gitlab", "work.gitlabReview", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.feed", "work.intake", "work.quitTimer", "work.browserLaunch", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
     "work.tasks", "work.planning", "work.timesheet", "work.settings",
@@ -93,6 +93,12 @@ func reviewOrder(_ page: String, _ language: String) -> [String] {
     case "work.protectedSaved":
         return [title("Todoist tasks · Locked", "Tarefas do Todoist · Bloqueada"), title("Unlock…", "Desbloquear…"),
                 title("Disconnect", "Desconectar"), cancel]
+    case "work.gitlabTrack":
+        return ["gitlab.com", title("GitLab project ID", "ID do projeto no GitLab"),
+                title("Remember public project on this Mac", "Lembrar projeto público neste Mac"),
+                cancel, title("Save and check hourly", "Salvar e consultar a cada hora")]
+    case "work.gitlabSaved":
+        return ["GitLab · 12345678", title("Disconnect", "Desconectar"), cancel]
     case "work.publicSaved":
         return ["GitHub · sample/repository", title("Disconnect", "Desconectar"), cancel]
     case "work.extended":
@@ -310,6 +316,13 @@ func check(_ page: String, _ language: String) throws -> Bool {
         env["CHRONA_PLANNER"] = "intake"
         env["CHRONA_PROTECTED_SOURCE"] = step
         if step == "setup" { env["CHRONA_CONNECT"] = "todoist" }
+    }
+    if ["work.gitlabTrack", "work.gitlabSaved"].contains(page) {
+        env["CHRONA_PAGE"] = "planning"
+        env["CHRONA_PLANNER"] = "intake"
+        env["CHRONA_PUBLIC_TRACK"] = page == "work.gitlabTrack" ? "enable" : "saved"
+        if page == "work.gitlabTrack" { env["CHRONA_CONNECT"] = "gitlab" }
+        if page == "work.gitlabSaved" { env["CHRONA_GITLAB_SAVED"] = "1" }
     }
     if ["work.publicTrack", "work.publicSaved"].contains(page) {
         env["CHRONA_PAGE"] = "planning"
@@ -546,7 +559,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
         print("Missing secure field")
         return false
     }
-    if page == "work.gitlab" && secure {
+    if ["work.gitlab", "work.gitlabTrack", "work.gitlabSaved"].contains(page) && secure {
         print("Unexpected credential field on public project")
         return false
     }

@@ -125,13 +125,20 @@ struct PlanConnectionView: View {
                     isOn: $watching
                 )
                 .disabled(!model.canRegister || pending != nil || remember || encrypting)
-                if source == .github && !watching && !encrypting && token.isEmpty {
+                if source.supportsPublicIssues && !watching && !encrypting && token.isEmpty {
                     Toggle(
-                        l("Remember public repository on this Mac", "Lembrar repositório público neste Mac"),
+                        source == .gitlab
+                            ? l("Remember public project on this Mac", "Lembrar projeto público neste Mac")
+                            : l("Remember public repository on this Mac", "Lembrar repositório público neste Mac"),
                         isOn: $remember
                     )
                     .disabled(!model.canRegister || pending != nil || !token.isEmpty)
-                    if remember {
+                    if remember && source == .gitlab {
+                        hint(l(
+                            "Save the project ID. Check hourly when tracking and the dashboard are active, even after restart. Review before saving tasks. Disconnect in Planner or Permissions.",
+                            "Salve o ID do projeto. Consulte a cada hora com o painel e o registro ativos, mesmo após reiniciar. Revise antes de salvar. Desconecte no planejamento ou em Permissões."
+                        ))
+                    } else if remember {
                         hint(
                             l(
                                 "Save the repository path. Check hourly without credentials while this dashboard is open and tracking is active, even after restart. Review before saving tasks. Disconnect in Planner or Permissions.",
@@ -202,7 +209,7 @@ struct PlanConnectionView: View {
                     watching = true
                 }
                 if model.preview && ProcessInfo.processInfo.environment["CHRONA_PUBLIC_TRACK"] != nil {
-                    database = "sample/repository"
+                    database = source == .gitlab ? "12345678" : "sample/repository"
                     remember = true
                 }
             }
@@ -241,7 +248,7 @@ struct PlanConnectionView: View {
 
     private func fetch(password: String? = nil) {
         guard pending == nil, allowed,
-            !remember || (!watching && source == .github && token.isEmpty),
+            !remember || (!watching && source.supportsPublicIssues && token.isEmpty),
             !extended || (source != .clickup && !watching && !remember && !encrypting),
             encrypting == (password != nil), !encrypting || (!token.isEmpty && !watching && !remember),
             !(watching || remember || encrypting)
