@@ -206,7 +206,7 @@ struct TasksView: View {
         }
         .onAppear { project = model.selectedProject }
         .task(id: request) { await load(request) }
-        .sheet(item: $sharing) { row in ZapierEntryView(model: model, entry: row) }
+        .sheet(item: $sharing) { row in ZapierEntryView(model: model, item: .time(row)) }
         .sheet(item: $sending) { row in ClickUpTimeView(model: model, entry: row) }
         .sheet(item: $runningDraft) { row in RunningTaskEditor(model: model, row: row) }
         .sheet(item: $editing) { row in

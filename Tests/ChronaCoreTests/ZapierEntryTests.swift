@@ -95,3 +95,90 @@ private func sampleTime() -> WorkEntry {
     #expect(try store.accesses().count == 1)
     #expect(try home.accesses().isEmpty)
 }
+
+@Test func plannedZapierExportsKeepLocalDatesAndShareOnlySelectedFields() async throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = try Store(url: folder.appending(path: "work.sqlite"), mode: .professional)
+    let due = try Date("2026-06-14T23:45:00Z", strategy: .iso8601)
+    var plan = WorkPlan("Prototype", project: "Confidential", due: due, minutes: 75)
+    plan.notes = "Internal"
+    plan.steps = ["Private"]
+    plan.tags = "Hidden"
+    plan.team = "Sensitive"
+    var book = BusinessBook()
+    book.plans = [plan]
+    try store.saveBusiness(book, replacing: BusinessBook())
+    let open = try ZapierEntry(plan, hook: exampleHook, title: false, project: false, due: false, estimate: false)
+    let minimal = try JSONDecoder().decode([String: String].self, from: Data(open.preview.utf8))
+    #expect(minimal == ["event": "chrona.planned_task", "status": "open"])
+    let share = try ZapierEntry(
+        plan, hook: exampleHook, title: true, project: true, due: true, estimate: true,
+        timeZone: try #require(TimeZone(secondsFromGMT: 9 * 3600)))
+    #expect(try store.accesses().isEmpty)
+    try await share.send(in: store) { request in
+        #expect(request.url?.absoluteString == exampleHook)
+        let data = try #require(request.httpBody)
+        #expect(data == Data(share.preview.utf8))
+        let fields = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(Set(fields.keys) == ["event", "status", "title", "project", "due_date", "estimate_minutes"])
+        #expect(fields["title"] as? String == "Prototype")
+        #expect(fields["project"] as? String == "Confidential")
+        #expect(fields["estimate_minutes"] as? Int == 75)
+        #expect(fields["due_date"] as? String == "2026-06-15")
+        return Data()
+    }
+    let events = try store.accesses()
+    #expect(events.first?.operation == "plan.share")
+    #expect(
+        events.first?.permissions == [
+            "due.share", "estimate.share", "project.share", "status.share", "title.share",
+        ])
+    let log = String(decoding: try JSONEncoder().encode(events), as: UTF8.self)
+    for text in ["Internal", "Sensitive", plan.id, "example", "Private", "Hidden"] {
+        #expect(!log.contains(text) && !share.preview.contains(text))
+    }
+    #expect(!log.contains(plan.title) && !log.contains(plan.project))
+}
+
+@Test func plannedZapierExportsCheckTaskOnSendAndConsumeEachReviewOnce() async throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = try Store(url: folder.appending(path: "work.sqlite"), mode: .professional)
+    let home = try Store(url: folder.appending(path: "home.sqlite"))
+    let plan = WorkPlan("Review", project: "", due: .now, minutes: 5)
+    var book = BusinessBook()
+    book.plans = [plan]
+    try store.saveBusiness(book, replacing: BusinessBook())
+    func draft(_ task: WorkPlan) throws -> ZapierEntry {
+        try ZapierEntry(task, hook: exampleHook, title: true, project: false, due: false, estimate: false)
+    }
+    let share = try draft(plan)
+    #expect(throws: ZapierEntry.Failure.invalid) {
+        try ZapierEntry(plan, hook: exampleHook, title: true, project: true, due: false, estimate: false)
+    }
+    #expect(throws: ZapierEntry.Failure.invalid) {
+        try ZapierEntry(plan, hook: exampleHook + "?x=1", title: true, project: false, due: false, estimate: false)
+    }
+    var count = 0
+    func post(_ request: URLRequest) throws -> Data {
+        count += 1
+        throw URLError(.timedOut)
+    }
+    await #expect(throws: ModeError.wrongHistory) { try await share.send(in: home, post: post) }
+    var done = book
+    done.plans[0].done = true
+    try store.saveBusiness(done, replacing: book)
+    await #expect(throws: WorkError.stale) { try await share.send(in: store, post: post) }
+    #expect(count == 0)
+    let complete = try draft(done.plans[0])
+    #expect(complete.preview.contains("\"done\""))
+    await #expect(throws: ZapierEntry.Failure.uncertain) { try await complete.send(in: store, post: post) }
+    await #expect(throws: ZapierEntry.Failure.used) { try await complete.send(in: store, post: post) }
+    let deleted = try draft(done.plans[0])
+    try store.saveBusiness(BusinessBook(), replacing: done)
+    await #expect(throws: WorkError.stale) { try await deleted.send(in: store, post: post) }
+    #expect(count == 1)
+    #expect(try store.accesses().count == 1)
+    #expect(try home.accesses().isEmpty)
+}

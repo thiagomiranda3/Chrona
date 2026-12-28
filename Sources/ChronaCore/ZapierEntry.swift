@@ -12,7 +12,11 @@ public struct ZapierEntry: Sendable {
         }
     }
     private let review = Review()
-    private let entry: WorkEntry
+    private enum Source: Sendable {
+        case time(WorkEntry)
+        case plan(WorkPlan)
+    }
+    private let source: Source
     private let endpoint: URL
     private let body: Data
     private let scopes: [String]
@@ -27,10 +31,18 @@ public struct ZapierEntry: Sendable {
         let project: String?
     }
 
-    public init(_ entry: WorkEntry, hook: String, title: Bool, project: Bool) throws {
+    private struct PlanPayload: Encodable {
+        let event = "chrona.planned_task"
+        let status: String
+        let title: String?
+        let project: String?
+        let due_date: String?
+        let estimate_minutes: Int?
+    }
+
+    private static func destination(_ hook: String) throws -> URL {
         let prefix = "https://hooks.zapier.com/hooks/catch/"
-        guard hook.utf8.count <= 256, hook.hasPrefix(prefix), entry.valid(at: .now),
-            !project || !entry.project.isEmpty, let endpoint = URL(string: hook)
+        guard hook.utf8.count <= 256, hook.hasPrefix(prefix), let endpoint = URL(string: hook)
         else { throw Failure.invalid }
         var parts = hook.dropFirst(prefix.count).split(separator: "/", omittingEmptySubsequences: false)
         if parts.last == "" { parts.removeLast() }
@@ -39,19 +51,60 @@ public struct ZapierEntry: Sendable {
             parts[1].allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") })
         else { throw Failure.invalid }
 
+        return endpoint
+    }
+
+    private static func encode(_ payload: some Encodable) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return try encoder.encode(payload)
+    }
+
+    public init(_ entry: WorkEntry, hook: String, title: Bool, project: Bool) throws {
+        guard entry.valid(at: .now), !project || !entry.project.isEmpty else { throw Failure.invalid }
+        endpoint = try Self.destination(hook)
         let payload = Payload(
             start_utc: entry.start.ISO8601Format(.init(includingFractionalSeconds: true)),
             duration_ms: Int64((entry.seconds * 1000).rounded()), billable: entry.billable == true,
             title: title ? entry.title : nil, project: project ? entry.project : nil)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        body = try encoder.encode(payload)
-        self.entry = entry
-        self.endpoint = endpoint
+        body = try Self.encode(payload)
+        source = .time(entry)
         var permissions = ["time.share", "billable.share"]
         if title { permissions.append("title.share") }
         if project { permissions.append("project.share") }
         scopes = permissions
+    }
+
+    public init(
+        _ plan: WorkPlan, hook: String, title: Bool, project: Bool, due: Bool, estimate: Bool,
+        timeZone: TimeZone = .current
+    ) throws {
+        guard plan.valid, !project || !plan.project.isEmpty else { throw Failure.invalid }
+        endpoint = try Self.destination(hook)
+        source = .plan(plan)
+        var permissions = ["status.share"]
+        if title { permissions.append("title.share") }
+        if project { permissions.append("project.share") }
+        if due { permissions.append("due.share") }
+        if estimate { permissions.append("estimate.share") }
+        scopes = permissions
+
+        // Planner dates are local calendar days. Converting midnight to UTC can change the date.
+        var date: String?
+        if due {
+            var cal = Calendar(identifier: .gregorian)
+            cal.timeZone = timeZone
+            let parts = cal.dateComponents([.era, .year, .month, .day], from: plan.due)
+            guard parts.era == 1, let year = parts.year, (1...9999).contains(year),
+                let month = parts.month, let day = parts.day
+            else { throw Failure.invalid }
+            date = String(format: "%04d-%02d-%02d", year, month, day)
+        }
+        body = try Self.encode(
+            PlanPayload(
+                status: plan.done ? "done" : "open", title: title ? plan.title : nil,
+                project: project ? plan.project : nil, due_date: date,
+                estimate_minutes: estimate ? plan.minutes : nil))
     }
 
     public func send(in store: Store) async throws {
@@ -68,8 +121,17 @@ public struct ZapierEntry: Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = body
         try await store.db.write { db in
-            guard try WorkEntry.fetchOne(db, key: entry.id) == entry else { throw WorkError.stale }
-            try Store.recordAccess(db, client: "Zapier", operation: "time.share", permissions: scopes, now: .now)
+            let operation: String
+            switch source {
+            case .time(let entry):
+                guard try WorkEntry.fetchOne(db, key: entry.id) == entry else { throw WorkError.stale }
+                operation = "time.share"
+            case .plan(let plan):
+                let book = try Store.value(db, "business", BusinessBook())
+                guard book.plans.contains(plan) else { throw WorkError.stale }
+                operation = "plan.share"
+            }
+            try Store.recordAccess(db, client: "Zapier", operation: operation, permissions: scopes, now: .now)
         }
         try Task.checkCancellation()
         do { _ = try await post(request) } catch { throw Failure.uncertain }

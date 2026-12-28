@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Reviewed Zapier task export
+
+Professional Planning can send one open or completed task to a standard Zapier Catch Hook. Simulated requests verified the exact JSON, local dates across time zones, minimal fields, a stale edit, deletion, rejection in Personal, uncertain delivery and single use. Passed 340 tests with three benchmarks gated, modes, smoke, narrow PT-BR and English previews, ten accessibility and ten keyboard focus checks, universal build and arm64 runtime. Live Zap history and downstream checks require a configured account.
+
 ## Unreleased · Selectable activity by day type
 
 Replaced the line across unobserved dates with a bounded bar chart shared with the keyboard-enabled dashboard plot. Passed 338 tests with three benchmarks gated, including a 23-hour day, 31-day boundary, gaps and adjacent pages. Both PT-BR and English keyboard runs selected two days, canceled a first selection and applied a custom period. Six navigation and six AX checks include the day type. Inspected narrow and wide previews, including Quartz rendering. No clipped last date in the reviewed plot. Smoke, modes, universal build and arm64 runtime passed.

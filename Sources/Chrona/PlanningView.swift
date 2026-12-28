@@ -45,6 +45,7 @@ struct PlanningView: View {
     @State private var editing: WorkPlan?
     @State private var issue: WorkPlan?
     @State private var externalTask: TaskDraft?
+    @State private var sharing: WorkPlan?
     @State private var gitHubIssue: WorkPlan?
     @State private var section = 0
     @State private var query = ""
@@ -173,6 +174,9 @@ struct PlanningView: View {
                         else { source = .clickup }
                         externalTask = TaskDraft(plan: task, source: source)
                     }
+                    if model.preview, ProcessInfo.processInfo.environment["CHRONA_ZAP"] != nil {
+                        sharing = book.plans.first
+                    }
                     if model.preview, ProcessInfo.processInfo.environment["CHRONA_GH_ISSUE"] != nil {
                         gitHubIssue = book.plans.first
                     }
@@ -195,6 +199,7 @@ struct PlanningView: View {
             PlanEstimateView(plans: plans, projects: model.projects, seconds: actual, completed: completed)
         }
         .sheet(isPresented: $importing) { PlanImportView(model: model, book: book) }
+        .sheet(item: $sharing) { plan in ZapierEntryView(model: model, item: .plan(plan)) }
         .sheet(item: $externalTask) { TaskDestinationView(model: model, draft: $0) }
         .sheet(item: $gitHubIssue) { plan in GitHubIssueView(model: model, plan: plan) }
         .sheet(item: $issue) { plan in LinearIssueView(model: model, plan: plan) }
@@ -221,6 +226,12 @@ struct PlanningView: View {
                     .foregroundStyle(late ? Color.rose : Color.quiet).font(.callout)
                 }
                 Spacer()
+                Menu {
+                    Button(l("Review for Zapier…", "Revisar para o Zapier…")) { sharing = plan }
+                } label: {
+                    Label(l("Share task", "Compartilhar tarefa"), systemImage: "square.and.arrow.up")
+                        .labelStyle(.iconOnly)
+                }.fixedSize().accessibilityHint(plan.title)
                 if plan.done {
                     Button(l("Details", "Detalhes")) { editing = plan }.accessibilityHint(plan.title)
                 } else {

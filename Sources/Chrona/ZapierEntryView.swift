@@ -3,30 +3,64 @@ import SwiftUI
 
 struct ZapierEntryView: View {
     @ObservedObject var model: Monitor
-    let entry: WorkEntry
+    enum Item {
+        case time(WorkEntry)
+        case plan(WorkPlan)
+
+        var name: String {
+            switch self {
+            case .time(let entry): entry.title
+            case .plan(let plan): plan.title
+            }
+        }
+        var project: String {
+            switch self {
+            case .time(let entry): entry.project
+            case .plan(let plan): plan.project
+            }
+        }
+        var isPlan: Bool {
+            if case .plan = self { return true }
+            return false
+        }
+    }
+
+    let item: Item
     @Environment(\.dismiss) private var dismiss
     @State private var hook = ""
     @State private var title = false
     @State private var project = false
+    @State private var due = false
+    @State private var estimate = false
     @State private var review: ZapierEntry?
     @State private var approved = false
     @State private var operation: Task<Void, Never>?
     @State private var result = ""
 
     private var allowed: Bool {
-        model.professional && model.enabled && model.unlocked && !model.hub.locked && !model.changingHistory
-            && !model.preview && model.workTimer?.id != entry.id
+        if case .time(let entry) = item, model.workTimer?.id == entry.id { return false }
+        return model.professional && model.enabled && model.unlocked && !model.hub.locked
+            && !model.changingHistory && !model.preview
     }
 
     private var draft: ZapierEntry? {
         guard !hook.isEmpty else { return nil }
-        return try? ZapierEntry(entry, hook: hook, title: title, project: project)
+        switch item {
+        case .time(let entry):
+            return try? ZapierEntry(entry, hook: hook, title: title, project: project)
+        case .plan(let plan):
+            return try? ZapierEntry(plan, hook: hook, title: title, project: project, due: due, estimate: estimate)
+        }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label(l("Share time with Zapier", "Enviar tempo ao Zapier"), systemImage: "arrow.up.right.square")
+                let heading =
+                    item.isPlan
+                    ? l("Share a task with Zapier", "Enviar tarefa ao Zapier")
+                    : l("Share time with Zapier", "Enviar tempo ao Zapier")
+                Label(heading, systemImage: "arrow.up.right.square")
                     .font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Text("hooks.zapier.com").font(.caption.monospaced()).foregroundStyle(Color.quiet)
@@ -34,7 +68,11 @@ struct ZapierEntryView: View {
             if !result.isEmpty {
                 Text(result).fixedSize(horizontal: false, vertical: true)
             } else if let review {
-                Text(l("Exact JSON for one entry", "JSON a enviar para um lançamento")).font(.headline)
+                Text(
+                    item.isPlan
+                        ? l("Exact JSON for one task", "JSON a enviar para uma tarefa")
+                        : l("Exact JSON for one entry", "JSON a enviar para um lançamento")
+                ).font(.headline)
                 ScrollView {
                     Text(verbatim: review.preview).font(.callout.monospaced())
                         .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
@@ -48,31 +86,7 @@ struct ZapierEntryView: View {
                 Toggle(l("I checked the Zap and the data", "Conferi o Zap e os dados"), isOn: $approved)
                     .disabled(operation != nil)
             } else {
-                Text(verbatim: entry.title).font(.headline).lineLimit(2).help(entry.title)
-                Text(
-                    entry.start.formatted(.dateTime.locale(uiLocale).day().month().year().hour().minute()) + " · "
-                        + entry.seconds.preciseElapsed
-                )
-                .monospacedDigit()
-                Divider()
-                SecureField(l("Catch Hook URL", "URL do Catch Hook"), text: $hook)
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityLabel(l("Zapier Catch Hook URL", "URL do Catch Hook do Zapier"))
-                if !hook.isEmpty && draft == nil {
-                    Text(l("Check the Zapier Catch Hook URL.", "Confira a URL do Catch Hook do Zapier."))
-                        .foregroundStyle(Color.rose)
-                }
-                Toggle(l("Include task title", "Incluir título da tarefa"), isOn: $title)
-                if !entry.project.isEmpty {
-                    Toggle(isOn: $project) {
-                        Text(l("Include project", "Incluir projeto") + " · " + entry.project).lineLimit(2)
-                    }
-                }
-                hint(
-                    l(
-                        "Includes start in UTC, duration and billing flag. Review is local. The URL is used once and never saved.",
-                        "Inclui início em UTC, duração e indicação de cobrança. A revisão é local. A URL é usada uma vez e não fica salva."
-                    ))
+                editor
             }
             Divider()
             controls
@@ -89,11 +103,54 @@ struct ZapierEntryView: View {
         #if DEBUG
             .onAppear {
                 guard model.preview, ProcessInfo.processInfo.environment["CHRONA_ZAP"] == "review" else { return }
-                review = try? ZapierEntry(
-                    entry, hook: "https://hooks.zapier.com/hooks/catch/0/preview/",
-                    title: true, project: !entry.project.isEmpty)
+                hook = "https://hooks.zapier.com/hooks/catch/0/preview/"
+                title = true
+                project = !item.project.isEmpty
+                due = true
+                estimate = true
+                review = draft
             }
         #endif
+    }
+
+    @ViewBuilder private var editor: some View {
+        Text(verbatim: item.name).font(.headline).lineLimit(2).help(item.name)
+        if case .time(let entry) = item {
+            Text(
+                entry.start.formatted(.dateTime.locale(uiLocale).day().month().year().hour().minute()) + " · "
+                    + entry.seconds.preciseElapsed
+            ).monospacedDigit()
+        }
+        Divider()
+        SecureField(l("Catch Hook URL", "URL do Catch Hook"), text: $hook)
+            .textFieldStyle(.roundedBorder)
+            .accessibilityLabel(l("Zapier Catch Hook URL", "URL do Catch Hook do Zapier"))
+        if !hook.isEmpty && draft == nil {
+            Text(l("Check the Zapier Catch Hook URL.", "Confira a URL do Catch Hook do Zapier."))
+                .foregroundStyle(Color.rose)
+        }
+        Toggle(l("Include task title", "Incluir título da tarefa"), isOn: $title)
+        if !item.project.isEmpty {
+            Toggle(isOn: $project) {
+                Text(l("Include project", "Incluir projeto") + " · " + item.project).lineLimit(2)
+            }
+        }
+        if case .plan(let plan) = item {
+            let date = plan.due.formatted(.dateTime.locale(uiLocale).day().month().year())
+            Toggle(l("Include due date", "Incluir prazo") + " · " + date, isOn: $due)
+            Toggle(l("Include estimate", "Incluir previsão") + " · \(plan.minutes) min", isOn: $estimate)
+            let status = plan.done ? l("Done", "Concluída") : l("Open", "Aberta")
+            hint(l("Shares task status", "Envia o estado da tarefa") + " · " + status)
+        } else {
+            hint(
+                l(
+                    "Includes start in UTC, duration and billing flag.",
+                    "Inclui início em UTC, duração e indicação de cobrança."))
+        }
+        hint(
+            l(
+                "Review is local. The URL is used once and never saved.",
+                "A revisão é local. A URL é usada uma vez e não fica salva."))
     }
 
     private var controls: some View {
@@ -152,8 +209,8 @@ struct ZapierEntryView: View {
                     "Entrega incerta. Confira o histórico do Zap antes de repetir para evitar duplicatas.")
             } catch {
                 result = l(
-                    "Unable to send. Reopen the entry to check it.",
-                    "Não foi possível enviar. Reabra o lançamento para conferir.")
+                    "Unable to send. Reopen the item to check it.",
+                    "Não foi possível enviar. Reabra o item para conferir.")
             }
         }
     }

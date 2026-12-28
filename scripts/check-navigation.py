@@ -63,6 +63,8 @@ sheets = {
     "balanceDays": ("memories", {"CHRONA_BALANCE": "1"}),
     "askDates": ("ask", {"CHRONA_ASK_DATES": "1"}),
     "recentHours": ("ask", {"CHRONA_ASK": "Total last 48 hours", "CHRONA_ASK_CHART": "1"}),
+    "work.planZap": ("planning", {"CHRONA_ZAP": "edit"}),
+    "work.planZapReview": ("planning", {"CHRONA_ZAP": "review"}),
     "work.zap": ("tasks", {"CHRONA_ZAP": "edit"}),
     "work.zapReview": ("tasks", {"CHRONA_ZAP": "review"}),
     "work.sendTime": ("tasks", {"CHRONA_SEND_TIME": "edit"}),
