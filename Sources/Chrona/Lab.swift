@@ -136,13 +136,15 @@ struct LabView: View {
                     ))
             } else {
                 HStack {
-                    Picker("", selection: $cycle) {
+                    Picker(l("Billing cycle", "Ciclo de cobrança"), selection: $cycle) {
                         Text(l("Monthly", "Mensal")).tag(LicenseCost.Cycle.monthly)
                         Text(l("Annual", "Anual")).tag(LicenseCost.Cycle.yearly)
                         Text(l("Lifetime", "Vitalícia")).tag(LicenseCost.Cycle.lifetime)
                     }.pickerStyle(.segmented).labelsHidden()
                     Text(Locale.current.currency?.identifier ?? "USD")
-                    TextField("0", text: $price).frame(width: 92).textFieldStyle(.roundedBorder)
+                    TextField("0", text: $price)
+                        .accessibilityLabel(l("License price", "Preço da licença"))
+                        .frame(width: 92).textFieldStyle(.roundedBorder)
                     Button(l("Save", "Salvar")) {
                         guard let amount else { return }
                         var item = LicenseCost(

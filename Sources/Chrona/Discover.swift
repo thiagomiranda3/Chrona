@@ -412,8 +412,8 @@ struct Discover: View {
                                     height: 120 * b / maxValue)
                             }.frame(maxWidth: .infinity, minHeight: 120, alignment: .bottom)
                             Text(hour % 3 == 0 ? String(hour) : "").font(.caption).foregroundStyle(Color.quiet)
-                        }.contentShape(Rectangle()).help(summary).accessibilityElement(children: .ignore)
-                            .accessibilityLabel(summary)
+                        }.contentShape(Rectangle()).help(summary)
+                            .accessibilityRepresentation { Text(summary) }
                     }
                 }
             }

@@ -1,5 +1,13 @@
 # Implementation ledger
 
+## Unreleased · Stability, accessible controls and chart alternatives
+
+Ran all 185 tests together in Release with a temporary encrypted APFS image and both optional benchmarks on 5843437. The million-session comparison matched the reference, with a 635 ms median versus 2.67 s. A one-app dashboard filter took 194 ms versus 2.65 s loading everything. Single-day comparisons of 500 rows took 0.33–0.35 ms. The compact menu took 5.91 ms on 5,000 synthetic sessions and 6.20 ms with a plot. Upgrade fixtures and recovery tests passed. Mode checks now exercise twelve simulated eight-hour sleep cycles, reordered lock, screen and user events, power-saving and normal sampling, foreground re-entry after input and timer closure. Both histories matched exactly. A physical sleep and wake cycle on other OS versions remains a device check.
+
+The latest debug build passed 182 ordinary tests, one encrypted image test, smoke checks and mode checks. A local accessibility sweep covered the initial narrow views of 25 Personal and 20 Professional pages in two languages. 5,466 instances of the checked controls had names or associated labels. Verified combined activity values and readable transitions after the first inspection found missing values. This does not cover all modal states, offscreen content, focus order or spoken VoiceOver. Scripts now accept a separate package output directory. The test DMG and ZIP passed verification and both architectures launched using isolated data. Native Personal, Professional and dual menu footprints measured 21.4, 21.5 and 21.1 MiB. Under Rosetta they were 26.3, 26.8 and 28.2 MiB. The translated Personal process exceeded the 25 MB goal. Native Intel remains unverified.
+
+GitHub passed ab1531e and 3c1b2b7. The concurrency group kept the active build running and superseded the pending a6b3b7d with 5843437. These changes have no new tag or installation.
+
 ## Unreleased · Optional post-meeting coaching
 
 182 regular tests plus the encrypted image test passed, with universal build and arm64 runtime verification. Confirmed synthetic event boundaries, short meetings, back-to-back suppression and per-day prompt limits. Reviewed the narrow PT-BR and English calendar selection using a mock list. No real calendar authorization, lookup or notification. GitHub reported no runner for 9ee1f1c. The 3c1b2b7 run containing those changes passed Swift tests, smoke and mode isolation and is still packaging.

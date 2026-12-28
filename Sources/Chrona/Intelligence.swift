@@ -43,7 +43,7 @@ struct IntelligenceView: View {
     @State var profile: Behavior?
     @State var forecasting = false
     var body: some View {
-        Picker("", selection: $forecasting) {
+        Picker(l("Analysis", "Análise"), selection: $forecasting) {
             Text(l("Attention", "Atenção")).tag(false)
             Text(l("Simulations", "Simulações")).tag(true)
         }.pickerStyle(.segmented).labelsHidden().frame(width: 310)

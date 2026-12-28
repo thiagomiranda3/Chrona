@@ -177,6 +177,12 @@ In Personal → Daily review → Coach, allow at least one reminder a day, then 
 
 With notifications on, eligible coaching checks at most every five minutes. Current events and events starting within five minutes suppress coaching. During the fifteen minutes after a busy event lasting at least five minutes, Chrona can ask about next steps once per day. All-day, cancelled and free events are excluded. This uses the existing reminder allowance, cooldown, workday, activity and focus checks. A protected dashboard must be unlocked for calendar queries. Disconnect in Coach or the Permission center. The operating system permission is separate.
 
+## Inspecting charts and controls
+
+Open Daily values, Hourly values or Session counts below the corresponding chart for its numbers. Overview summaries combine the metric name, value and sample context. App transitions also expose destinations and counts in the accessibility tree.
+
+For a local developer check, run `swift build --product Chrona` followed by `swift scripts/check-accessibility.swift --all` in an environment with Accessibility permission. The script uses synthetic preview processes, isolated preferences and read-only queries to the windows it launches. The default checks ten pages. Pass individual page names such as `overview work.tasks` or use `--verbose` to inspect roles. Separately test keyboard navigation, VoiceOver, focus indicators and modal editors. Use `CHRONA_PACKAGE_DIR` to put test archives in a separate directory.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

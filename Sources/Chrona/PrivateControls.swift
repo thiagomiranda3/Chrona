@@ -128,7 +128,7 @@ struct DataExplorer: View {
                 TextField(
                     l("App, project, branch, reason or domain", "App, projeto, branch, motivo ou domínio"),
                     text: $text
-                ).textFieldStyle(.roundedBorder)
+                ).textFieldStyle(.roundedBorder).accessibilityLabel(l("Search records", "Buscar registros"))
                 Button {
                     index = max(0, index - 25)
                 } label: {

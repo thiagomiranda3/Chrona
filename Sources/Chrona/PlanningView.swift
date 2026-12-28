@@ -19,7 +19,7 @@ extension WorkPlan.Repeat {
         ForEach(Set(model.projects.compactMap(\.workspace)).filter { !$0.isEmpty }.sorted(), id: \.self) {
             Text($0).tag(Optional($0))
         }
-    }.accessibilityLabel(l("Workspace", "Espaço de trabalho"))
+    }
 }
 
 extension Monitor {

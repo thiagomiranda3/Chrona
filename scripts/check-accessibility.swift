@@ -1,0 +1,119 @@
+#!/usr/bin/env swift  // Run after swift build. Read only synthetic Chrona windows created by this process.
+import ApplicationServices
+import Foundation
+
+guard AXIsProcessTrusted() else {
+    print("Accessibility inspection unavailable in this environment.")
+    exit(2)
+}
+let options = CommandLine.arguments.dropFirst()
+let pages = options.filter { !$0.hasPrefix("--") }
+let common = [
+    "overview", "daily", "timeline", "applications", "categories", "calendar", "focus", "insights",
+    "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
+]
+let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "weekend", "rules"]
+let complete = common + personal + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
+let standard = [
+    "overview", "daily", "applications", "timeline", "categories", "settings",
+    "work.tasks", "work.planning", "work.timesheet", "work.settings",
+]
+let roles = [
+    "AXButton", "AXMenuButton", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXLink", "AXIncrementor",
+    "AXTextField", "AXTextArea", "AXDateTimeArea", "AXSlider", "AXComboBox",
+]
+let systemRoles = ["AXCloseButton", "AXZoomButton", "AXMinimizeButton", "AXFullScreenButton"]
+
+func attribute(_ node: AXUIElement, _ key: String) -> AnyObject? {
+    var result: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(node, key as CFString, &result) == .success else { return nil }
+    return result
+}
+
+func check(_ page: String, _ language: String) throws -> Bool {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let app = Process()
+    app.executableURL = URL(fileURLWithPath: ".build/debug/Chrona").standardizedFileURL
+    let professional = page.hasPrefix("work.")
+    app.arguments =
+        ["--preview", "--check-runtime", "-language", language] + (professional ? ["--professional"] : [])
+    var env = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("CHRONA_") }
+    env["HOME"] = folder.path
+    env["CFFIXED_USER_HOME"] = folder.path
+    env["TMPDIR"] = folder.path + "/"
+    env["CHRONA_PAGE"] = String(page.split(separator: ".").last ?? "overview")
+    env["CHRONA_SMALL"] = "narrow"
+    env["CHRONA_PERIOD"] = "seven"
+    app.environment = env
+    app.standardOutput = FileHandle.nullDevice
+    try app.run()
+    defer {
+        if app.isRunning { app.terminate() }
+        app.waitUntilExit()
+    }
+    let preview = AXUIElementCreateApplication(app.processIdentifier)
+    func windows() -> [AXUIElement] {
+        attribute(preview, "AXWindows") as? [AXUIElement] ?? []
+    }
+    for _ in 0..<60 where app.isRunning && windows().isEmpty {
+        Thread.sleep(forTimeInterval: 0.1)
+    }
+    Thread.sleep(forTimeInterval: 1)
+    guard app.isRunning, let window = windows().first else {
+        print("Missing preview for \(page)")
+        return false
+    }
+    var count = 0
+    var unnamed = 0
+    var total = 0
+    var activeSummary = false
+    func walk(_ node: AXUIElement, _ depth: Int) {
+        guard depth < 50, total < 2500, app.isRunning else { return }
+        total += 1
+        func text(_ key: String) -> String { attribute(node, key) as? String ?? "" }
+        let role = text("AXRole")
+        let subrole = text("AXSubrole")
+        guard role != "AXScrollBar", !systemRoles.contains(subrole) else { return }
+        var label = ["AXTitle", "AXDescription", "AXHelp"].map(text).filter { !$0.isEmpty }
+        if label.isEmpty, let related = attribute(node, "AXTitleUIElement"),
+            CFGetTypeID(related) == AXUIElementGetTypeID(),
+            let linked = attribute(related as! AXUIElement, "AXValue") as? String, !linked.isEmpty
+        {
+            label.append(linked)
+        }
+        let value = text("AXValue")
+        if role == "AXStaticText", value.hasPrefix(language == "en" ? "Active time, " : "Tempo ativo, ") {
+            activeSummary = true
+        }
+        let action = roles.contains(role)
+        let missing = action && label.isEmpty && (role != "AXButton" || value.isEmpty)
+        if action { count += 1 }
+        if missing { unnamed += 1 }
+        if options.contains("--verbose") || missing {
+            print(
+                String(repeating: " ", count: depth), role, subrole, label, value, text("AXIdentifier"),
+                text("AXPlaceholderValue"),
+                missing ? "UNNAMED" : "")
+        }
+        // Named steppers and date pickers own the standard increment buttons.
+        if role == "AXIncrementor" || role == "AXDateTimeArea" { return }
+        for child in attribute(node, "AXChildren") as? [AXUIElement] ?? [] { walk(child, depth + 1) }
+    }
+    walk(window, 0)
+    print("\(page) \(language) · \(total) nodes · \(count) controls · \(unnamed) unnamed")
+    if page == "overview" && !activeSummary {
+        print("Missing combined activity summary")
+        return false
+    }
+    return count > 0 && unnamed == 0 && total < 2500
+}
+var ok = true
+let defaults = options.contains("--all") ? complete : standard
+for page in pages.isEmpty ? defaults : pages {
+    for language in options.contains("--english") ? ["en"] : ["en", "pt-BR"] {
+        if try !check(page, language) { ok = false }
+    }
+}
+exit(ok ? 0 : 1)

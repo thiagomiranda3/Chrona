@@ -130,26 +130,29 @@ private struct ProjectForm: View {
             Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 12) {
                 GridRow {
                     Text(l("Name", "Nome"))
-                    TextField(l("Project", "Projeto"), text: $name).disabled(!original.id.isEmpty)
+                    TextField(l("Project", "Projeto"), text: $name)
+                        .accessibilityLabel(l("Project name", "Nome do projeto")).disabled(!original.id.isEmpty)
                 }
                 GridRow {
                     Text(l("Client", "Cliente"))
-                    TextField(l("Optional", "Opcional"), text: $client)
+                    TextField(l("Optional", "Opcional"), text: $client).accessibilityLabel(l("Client", "Cliente"))
                 }
                 GridRow {
                     Text(
                         l("Hourly rate", "Valor por hora") + " · " + (Locale.current.currency?.identifier ?? "USD")
                     )
-                    TextField("0", text: $rate)
+                    TextField("0", text: $rate).accessibilityLabel(l("Hourly rate", "Valor por hora"))
                 }
                 if model.professional {
                     GridRow {
                         Text(l("Workspace", "Espaço de trabalho"))
                         TextField(l("Default", "Padrão"), text: $workspace)
+                            .accessibilityLabel(l("Workspace", "Espaço de trabalho"))
                     }
                     GridRow {
                         Text(l("Billing budget", "Orçamento"))
                         TextField(l("Optional", "Opcional"), text: $budget)
+                            .accessibilityLabel(l("Billing budget", "Orçamento"))
                     }
                 }
             }.textFieldStyle(.roundedBorder)

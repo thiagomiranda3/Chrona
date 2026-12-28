@@ -7,8 +7,10 @@ if [[ -n "${NOTARY_PROFILE:-}" && "${SIGN_IDENTITY:--}" == "-" ]]; then
   exit 2
 fi
 scripts/build.sh "$version"
-cd dist
-app=.build.noindex/Chrona.app
+app="$PWD/dist/.build.noindex/Chrona.app"
+output="${CHRONA_PACKAGE_DIR:-dist}"
+mkdir -p "$output"
+cd "$output"
 base="Chrona-$version"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT

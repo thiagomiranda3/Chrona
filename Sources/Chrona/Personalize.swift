@@ -110,7 +110,8 @@ struct ReportDesigner: View {
     var body: some View {
         panel(l("Build a share card", "Montar cartão para compartilhar")) {
             HStack {
-                TextField(l("Optional heading", "Título opcional"), text: $heading).textFieldStyle(.roundedBorder)
+                TextField(l("Optional heading", "Título opcional"), text: $heading)
+                    .accessibilityLabel(l("Report heading", "Título do relatório")).textFieldStyle(.roundedBorder)
                 Menu(l("Templates", "Modelos")) {
                     ForEach(CommunityBoard.allCases, id: \.self) { item in
                         Button(item.title) { pending = item.card }

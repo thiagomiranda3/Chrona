@@ -37,7 +37,7 @@ struct SettingsView: View {
     @State var transferring = false
     var body: some View {
         VStack(spacing: 0) {
-            Picker("", selection: $tab) {
+            Picker(l("Settings section", "Seção dos ajustes"), selection: $tab) {
                 Text(l("General", "Geral")).tag(0)
                 Text(l("Schedule", "Horários")).tag(1)
                 Text(l("Privacy", "Privacidade")).tag(2)

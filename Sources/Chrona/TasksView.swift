@@ -60,6 +60,7 @@ struct TasksView: View {
                 } else {
                     HStack {
                         TextField(l("What are you working on?", "Em que está trabalhando?"), text: $title)
+                            .accessibilityLabel(l("Timer task", "Tarefa do cronômetro"))
                             .textFieldStyle(.roundedBorder)
                         projectPicker(model, selection: $project).labelsHidden()
                         Button {

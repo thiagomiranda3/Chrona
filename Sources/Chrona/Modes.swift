@@ -369,6 +369,57 @@ extension ModeChoice {
 
 #if DEBUG
     extension ModeHub {
+        /// Deliver nested sleep, screen lock and user-switch transitions to the real monitors.
+        private func checkWake(_ home: Monitor, _ work: Monitor, app: AppInfo) throws {
+            guard preview, all.count == 2 else { throw HistoryError.invalid }
+            let origin = Date(timeIntervalSince1970: 1_700_000_000)
+            for cycle in 0..<12 {
+                let base = origin.addingTimeInterval(Double(cycle * 86400))
+                func sampleAt(_ seconds: Double, idle: Double = 0) {
+                    let time = base.addingTimeInterval(seconds)
+                    let allowed = gate.allowsTracking(at: time, idle: idle)
+                    for monitor in all {
+                        monitor.process(
+                            now: time, idle: idle, allowed: allowed, front: nil, saving: cycle % 2 == 0,
+                            audio: nil, simulated: app)
+                    }
+                }
+                sampleAt(0)
+                work.beginWork("Synthetic timer", project: "", at: base)
+                sampleAt(20)
+                let keys = ["lock", "sleep", "screen", "user"]
+                for key in keys { gate.suspend(key) }
+                for monitor in all { monitor.hideHistory() }
+                sampleAt(30)
+                guard locked, work.workTimer == nil, all.allSatisfy({ $0.active == nil && !$0.unlocked }) else {
+                    throw HistoryError.invalid
+                }
+                let wake = base.addingTimeInterval(28800)
+                let order = cycle % 2 == 0 ? keys : Array(keys.reversed())
+                for key in order.dropLast() {
+                    gate.resume(key, at: wake)
+                    sampleAt(28800)
+                    guard locked, all.allSatisfy({ $0.active == nil }) else { throw HistoryError.invalid }
+                }
+                gate.resume(order.last!, at: wake)
+                sampleAt(28801, idle: 30)
+                guard !locked, all.allSatisfy({ $0.active == nil && $0.wakeAfter == 3 }) else {
+                    throw HistoryError.invalid
+                }
+                sampleAt(28810)
+                for monitor in all {
+                    guard monitor.active?.start == base.addingTimeInterval(28810) else { throw HistoryError.invalid }
+                    monitor.stop("quit", at: base.addingTimeInterval(28850), elapsed: 0)
+                }
+            }
+            let expected = Array(repeating: [30.0, 40.0], count: 12).flatMap { $0 }
+            guard try home.store.history().sessions.map(\.seconds) == expected,
+                  try work.store.history().sessions.map(\.seconds) == expected,
+                  try work.store.workEntries().map(\.seconds) == Array(repeating: 30.0, count: 12)
+            else { throw HistoryError.invalid }
+            for monitor in all { try monitor.store.clearHistory() }
+        }
+
         /// Exercise the actual mode lifecycle with synthetic events, isolated preferences and temporary files.
         func checkIsolation() throws {
             guard preview, choice == .personal, let home = current else { throw HistoryError.invalid }
@@ -382,6 +433,7 @@ extension ModeChoice {
             let app = AppInfo("fiction.app", "Sample")
             try home.store.save(app)
             try work.store.save(app)
+            try checkWake(home, work, app: app)
             home.reload()
             home.setSearch("app/" + app.id, enabled: true)
             guard let token = home.searchChoices["app/" + app.id] else { throw HistoryError.invalid }

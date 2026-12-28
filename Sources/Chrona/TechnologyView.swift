@@ -64,7 +64,8 @@ struct PriceHistory: View {
                     HStack {
                         DatePicker(
                             l("From", "A partir de"), selection: $date, in: ...Date(), displayedComponents: .date)
-                        TextField("0", text: $input).frame(width: 96).textFieldStyle(.roundedBorder)
+                        TextField("0", text: $input)
+                            .accessibilityLabel(l("Price", "Preço")).frame(width: 96).textFieldStyle(.roundedBorder)
                         Button(l("Save price", "Salvar preço")) {
                             guard let amount = price(input), effective > item.start else { return }
                             var next = item
@@ -120,7 +121,8 @@ struct EquipmentView: View {
                 DatePicker(l("Purchase", "Compra"), selection: $date, in: ...Date(), displayedComponents: .date)
                     .labelsHidden()
                 Text(Locale.current.currency?.identifier ?? "USD")
-                TextField("0", text: $input).textFieldStyle(.roundedBorder).frame(width: 88)
+                TextField("0", text: $input)
+                    .accessibilityLabel(l("Price", "Preço")).textFieldStyle(.roundedBorder).frame(width: 88)
                 Button(l("Save", "Salvar")) {
                     let value = next
                     save(gear.filter { $0.id != value.id } + [value])
@@ -241,7 +243,9 @@ struct TechScenarios: View {
                 l("Annual price change", "Reajuste anual") + " · \(increase)%", value: $increase, in: -50...100)
             HStack {
                 Text(l("New purchases per year", "Compras por ano"))
-                TextField("0", text: $allowance).frame(width: 95).textFieldStyle(.roundedBorder)
+                TextField("0", text: $allowance)
+                    .accessibilityLabel(l("Annual purchase budget", "Orçamento anual de compras"))
+                    .frame(width: 95).textFieldStyle(.roundedBorder)
                 Spacer()
                 Stepper("\(years) " + l("years", "anos"), value: $years, in: 1...20)
             }

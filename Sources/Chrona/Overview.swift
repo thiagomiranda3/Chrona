@@ -288,6 +288,9 @@ struct Metric: View {
                 Text(detail).font(.system(size: 11)).foregroundStyle(Color.faint)
             }.lineLimit(1).minimumScaleFactor(0.77)
         }.frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityRepresentation {
+                Text([title, value, detail].filter { !$0.isEmpty }.joined(separator: ", "))
+            }
     }
 }
 struct CategoryRing: View {

@@ -154,8 +154,7 @@ private struct ProfileHours: View {
                         .onHover { inside in
                             if inside { hover = hour } else if hover == hour { hover = nil }
                         }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(label(hour)).accessibilityValue(value.elapsed)
+                        .accessibilityRepresentation { Text(label(hour) + " · " + value.elapsed) }
                 }
             }
         }.padding(18).surface()

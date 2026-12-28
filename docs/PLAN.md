@@ -113,7 +113,7 @@ Keep every feature free, open source and useful offline. Use only the selected P
 - [ ] **Battery saver.** Adaptive polling now responds to battery, thermal and power conditions. Verify collection accuracy and unplugged energy use on hardware.
 - [x] **Storage diagnostics.** Show database size, growth over time and the effect of retention settings.
 - [ ] **Accessibility.** Verify complete keyboard navigation, visible focus, VoiceOver reading order and accessible alternatives for charts.
-- [ ] **Stability.** Exercise upgrades, recovery, long histories, sleep and wake with temporary stores before release.
+- [x] **Stability.** Exercise upgrades, recovery, long histories, sleep and wake with temporary stores before release.
 
 ### Personal after 3.0
 

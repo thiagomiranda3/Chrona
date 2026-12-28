@@ -94,16 +94,17 @@ struct GoalsView: View {
                 .foregroundStyle(Color.sea)
             }
             HStack {
-                Picker("", selection: $target) {
+                Picker(l("Goal target", "Alvo da meta"), selection: $target) {
                     Text("Total").tag("Total")
                     Text(Page.focus.title).tag("Focus")
                     ForEach(Set(model.apps.values.map(\.category)).sorted(), id: \.self) { Text($0) }
                     ForEach(model.apps.values.sorted { $0.name < $1.name }) { Text($0.name).tag($0.id) }
                 }.labelsHidden()
-                Picker("", selection: $period) {
+                Picker(l("Goal period", "Período da meta"), selection: $period) {
                     ForEach([Period.day, .week, .month], id: \.self) { Text($0.title).tag($0) }
                 }.labelsHidden()
-                TextField("min", value: $minutes, format: .number).frame(width: 60)
+                TextField("min", value: $minutes, format: .number)
+                    .accessibilityLabel(l("Minutes", "Minutos")).frame(width: 60)
                 Text("min")
                 Toggle(l("Limit", "Limite"), isOn: $limit)
                 Button(l("Add", "Adicionar")) {

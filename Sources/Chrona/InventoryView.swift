@@ -155,7 +155,8 @@ struct InventoryView: View {
         let rows = filtered(data)
         return panel(l("Compare tools", "Comparar ferramentas")) {
             HStack {
-                TextField(l("Find app", "Buscar app"), text: $query).textFieldStyle(.roundedBorder)
+                TextField(l("Find app", "Buscar app"), text: $query)
+                    .accessibilityLabel(l("Find app", "Buscar app")).textFieldStyle(.roundedBorder)
                 Picker(l("Function", "Função"), selection: $category) {
                     Text(l("All categories", "Todas as categorias")).tag("")
                     ForEach(groups, id: \.self) { value in Text(categoryName(value)).tag(value) }

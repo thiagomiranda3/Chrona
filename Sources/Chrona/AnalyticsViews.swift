@@ -75,6 +75,7 @@ extension Dashboard {
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(Color.quiet)
                     TextField(l("Find an app, category or tag", "Buscar app, categoria ou tag"), text: $search)
+                        .accessibilityLabel(l("Search apps, categories or tags", "Buscar apps, categorias ou etiquetas"))
                         .textFieldStyle(.plain)
                     if !search.isEmpty {
                         Button {
@@ -238,7 +239,17 @@ extension Dashboard {
                     l("Days off vs workdays · daily average", "Folgas vs dias úteis · média diária"),
                     change.formatted(.percent.precision(.fractionLength(1))), "arrow.up.arrow.down")
             }
-            panel(l("Daily activity · minutes", "Atividade diária · minutos")) { trends }
+            panel(l("Daily activity · minutes", "Atividade diária · minutos")) {
+                trends
+                DisclosureGroup(l("Daily values", "Valores diários")) {
+                    LazyVStack(alignment: .leading, spacing: 6) {
+                        ForEach(data.daily.keys.sorted(), id: \.self) { day in
+                            let label = day.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(uiLocale))
+                            Text(label + " · " + (data.daily[day] ?? 0).preciseElapsed).monospacedDigit()
+                        }
+                    }
+                }
+            }
         }
     }
     var categories: some View {
@@ -372,13 +383,13 @@ extension Dashboard {
                     Chart(data.transitions.sorted { $0.value > $1.value }.prefix(8), id: \.key) { entry in
                         BarMark(x: .value("Count", entry.value), y: .value("Transition", entry.key))
                             .foregroundStyle(Color.wave.gradient)
-                    }.frame(height: 160)
+                    }.frame(height: 160).accessibilityHidden(true)
                     ForEach(data.transitions.sorted { $0.value > $1.value }.prefix(15), id: \.key) { item in
                         HStack {
                             Text(categoryName(item.key))
                             Spacer()
                             Text("\(item.value)")
-                        }
+                        }.accessibilityElement(children: .combine)
                     }
                 }
             }
@@ -389,6 +400,12 @@ extension Dashboard {
                         y: .value("Count", data.histogram[n])
                     ).foregroundStyle(Color.wave)
                 }.frame(height: 140)
+                DisclosureGroup(l("Session counts", "Contagem de sessões")) {
+                    ForEach(0..<5, id: \.self) { n in
+                        let span = ["<10s", "10–59s", "1–5m", "5–25m", "25m+"][n]
+                        LabeledContent(span, value: String(data.histogram[n]))
+                    }
+                }
             }
         }
     }
@@ -782,6 +799,15 @@ struct CategoryHours: View {
             BarMark(x: .value("Hour", p.hour), y: .value("Minutes", p.minutes))
                 .foregroundStyle(shade(p.category))
         }.chartXScale(domain: 0...23).frame(height: 225)
+        DisclosureGroup(l("Hourly values", "Valores por hora")) {
+            LazyVStack(alignment: .leading, spacing: 6) {
+                ForEach(points) { point in
+                    let time = String(format: "%02d:00", point.hour)
+                    let duration = (point.minutes * 60).preciseElapsed
+                    Text(time + " · " + categoryName(point.category) + " · " + duration).monospacedDigit()
+                }
+            }
+        }
     }
 }
 
@@ -811,7 +837,21 @@ struct TransitionFlow: View {
                 }
             }.frame(height: height)
             labels(nodes)
+        }.accessibilityRepresentation {
+            VStack {
+                ForEach(nodes, id: \.self) { source in
+                    if let text = routes(from: source, within: nodes) { Text(text) }
+                }
+            }
         }
+    }
+    private func routes(from source: String, within nodes: [String]) -> String? {
+        let targets: [String] = nodes.compactMap { destination in
+            guard source != destination, let count = data.edges[source]?[destination] else { return nil }
+            return (model.apps[destination]?.name ?? destination) + " (\(count))"
+        }
+        guard !targets.isEmpty else { return nil }
+        return (model.apps[source]?.name ?? source) + " → " + targets.joined(separator: ", ")
     }
     func labels(_ nodes: [String]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -885,7 +925,7 @@ private struct WeeklyPattern: View {
             }.frame(maxWidth: 52).frame(height: height).clipShape(RoundedRectangle(cornerRadius: 5))
             Text(short + " (\(row.days))").font(.system(size: 12)).foregroundStyle(Color.quiet)
         }.frame(maxWidth: .infinity)
-            .accessibilityElement(children: .ignore).accessibilityLabel(detail).help(detail)
+            .accessibilityRepresentation { Text(detail) }.help(detail)
     }
 }
 
