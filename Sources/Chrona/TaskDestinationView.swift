@@ -19,11 +19,13 @@ struct TaskDestinationView: View {
     @State private var acknowledged = false
     @State private var message = ""
     @State private var finished = false
+    private var notion: Bool { draft.source == .notion }
     private var todoist: Bool { draft.source == .todoist }
     private var asana: Bool { draft.source == .asana }
     private var name: String { todoist ? "Todoist" : draft.source.name }
     private var destination: String {
-        asana || todoist ? l("Project ID", "ID do projeto") : l("List ID", "ID da lista")
+        if notion { return l("Data source ID", "ID da fonte de dados") }
+        return asana || todoist ? l("Project ID", "ID do projeto") : l("List ID", "ID da lista")
     }
     private var allowed: Bool {
         model.professional && model.enabled && model.unlocked && !model.hub.locked && !model.changingHistory
@@ -33,8 +35,11 @@ struct TaskDestinationView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label(l("New task", "Nova tarefa") + " · " + name, systemImage: "square.and.arrow.up")
-                    .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Label(
+                    (notion ? l("New page", "Nova página") : l("New task", "Nova tarefa")) + " · " + name,
+                    systemImage: "square.and.arrow.up"
+                )
+                .font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Text(verbatim: draft.source.connectionHost ?? "").font(.callout.monospaced()).foregroundStyle(
                     .secondary)
@@ -62,7 +67,7 @@ struct TaskDestinationView: View {
                 title = draft.plan.title
                 #if DEBUG
                     if model.preview, let key = ProcessInfo.processInfo.environment["CHRONA_TASK_DESTINATION"] {
-                        identifier = "123"
+                        identifier = notion ? "8891ef2a-f013-458c-b622-d7a46830a34e" : "123"
                         if key.hasSuffix("Review") {
                             var sample =
                                 asana
@@ -71,6 +76,10 @@ struct TaskDestinationView: View {
                             if todoist {
                                 sample =
                                     #"{"id":"123","name":"Design","is_archived":false,"is_deleted":false,"is_frozen":false,"is_shared":true}"#
+                            }
+                            if notion {
+                                sample =
+                                    #"{"object":"data_source","id":"8891ef2a-f013-458c-b622-d7a46830a34e","in_trash":false,"parent":{"type":"database_id","database_id":"b986c023-e303-4b20-85ec-9ab12afade43"},"title":[{"plain_text":"Design"}],"properties":{"Task name":{"id":"title","type":"title","title":{}}}}"#
                             }
                             review = try? TaskDestination(
                                 draft.source, id: identifier, response: Data(sample.utf8))
@@ -82,7 +91,13 @@ struct TaskDestinationView: View {
 
     private var setup: some View {
         VStack(alignment: .leading, spacing: 11) {
-            if todoist {
+            if notion {
+                hint(
+                    l(
+                        "Use a Notion connection with read and insert access to this data source. Chrona creates a page containing only the reviewed title.",
+                        "Use uma conexão do Notion com acesso de leitura e inserção na fonte de dados. A nova página terá apenas o título revisado."
+                    ))
+            } else if todoist {
                 hint(
                     l(
                         "Use a Todoist API token and project ID. Remove @ from the title to avoid creating labels.",
@@ -123,27 +138,42 @@ struct TaskDestinationView: View {
     @ViewBuilder private func confirmation(_ value: TaskDestination) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                if let shared = value.shared {
-                    detail(
-                        l("Sharing", "Compartilhamento"),
-                        shared
-                            ? l("Shared project", "Projeto compartilhado")
-                            : l("No sharing reported", "Sem compartilhamento informado"))
-                    if !value.parentID.isEmpty { detail(l("Workspace ID", "ID do espaço"), value.parentID) }
+                if let column = value.titleColumn {
+                    detail(l("Database ID", "ID do banco de dados"), value.parentID)
+                    detail(l("Data source", "Fonte de dados"), value.name + " · " + value.id)
+                    detail(l("Title column", "Coluna de título"), column)
                 } else {
-                    detail(asana ? "Workspace" : l("Space", "Espaço"), value.parent + " · " + value.parentID)
+                    if let shared = value.shared {
+                        detail(
+                            l("Sharing", "Compartilhamento"),
+                            shared
+                                ? l("Shared project", "Projeto compartilhado")
+                                : l("No sharing reported", "Sem compartilhamento informado"))
+                        if !value.parentID.isEmpty { detail(l("Workspace ID", "ID do espaço"), value.parentID) }
+                    } else {
+                        detail(asana ? "Workspace" : l("Space", "Espaço"), value.parent + " · " + value.parentID)
+                    }
+                    detail(
+                        asana || todoist ? l("Project", "Projeto") : l("List", "Lista"),
+                        value.name + " · " + value.id)
                 }
-                detail(
-                    asana || todoist ? l("Project", "Projeto") : l("List", "Lista"), value.name + " · " + value.id)
                 detail(l("Outgoing title", "Título a enviar"), title)
             }.frame(maxWidth: .infinity, alignment: .leading)
-        }.frame(height: 165)
+        }.frame(height: notion ? 206 : 165)
         if !finished {
-            hint(
-                l(
-                    "People with access can see the task and may receive notifications. Only the title and destination are shared. Notes, time and client details stay here.",
-                    "Quem tem acesso pode ver a tarefa e receber notificações. Só o título e o destino são enviados. Notas, tempo e dados do cliente ficam aqui."
-                ))
+            if notion {
+                hint(
+                    l(
+                        "Anyone with access to the destination may see this page. Notes, tracked time and client details stay here.",
+                        "Quem tem acesso ao destino poderá ver a página. Notas, tempo e dados do cliente ficam aqui."
+                    ))
+            } else {
+                hint(
+                    l(
+                        "People with access can see the task and may receive notifications. Only the title and destination are shared. Notes, time and client details stay here.",
+                        "Quem tem acesso pode ver a tarefa e receber notificações. Só o título e o destino são enviados. Notas, tempo e dados do cliente ficam aqui."
+                    ))
+            }
             Toggle(l("I reviewed the destination and title", "Conferi o destino e o título"), isOn: $acknowledged)
                 .disabled(pending != nil)
             if pending != nil {
@@ -177,8 +207,10 @@ struct TaskDestinationView: View {
                         message = ""
                         acknowledged = false
                     }
-                    Button(l("Create task", "Criar tarefa")) { run(review) }
-                        .buttonStyle(.borderedProminent).disabled(!allowed || !acknowledged || token.isEmpty)
+                    Button(notion ? l("Create page", "Criar página") : l("Create task", "Criar tarefa")) {
+                        run(review)
+                    }
+                    .buttonStyle(.borderedProminent).disabled(!allowed || !acknowledged || token.isEmpty)
                 } else {
                     Button(l("Check destination", "Conferir destino")) { run(nil) }
                         .disabled(!allowed || token.isEmpty || identifier.isEmpty || !validTitle)
@@ -237,8 +269,8 @@ struct TaskDestinationView: View {
                 switch error {
                 case IssueCreationFailure.uncertain:
                     message = l(
-                        "The task may already exist. Check the service before trying again.",
-                        "A tarefa pode já existir. Confira no serviço antes de tentar novamente.")
+                        "The item may already exist. Check the service before trying again.",
+                        "O item pode já existir. Confira no serviço antes de tentar novamente.")
                 case IssueCreationFailure.changed:
                     message = l(
                         "The task or destination changed. Review it again.",

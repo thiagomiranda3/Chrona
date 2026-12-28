@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Linked Notion task pages
+
+Reviewed [data source metadata](https://developers.notion.com/reference/retrieve-a-data-source) and [page creation](https://developers.notion.com/reference/post-page). Synthetic schema and receipt checks cover column renaming, trashed tables, changed destinations and exact title-only payloads. No live Notion access. 325 Swift tests with three benchmarks skipped, mode and smoke checks, four PT/EN keyboard and accessibility runs including secure input and confirmation order, universal build and arm64 runtime passed locally. GitHub ARM 52318213323 passed on d3606c7. Intel 52322547576 is still running.
+
 ## Unreleased · Reviewed Todoist creation
 
 Added project checks and single-task creation via the [Todoist API](https://developer.todoist.com/api/v1/). Synthetic tests cover invalid destinations, extra label syntax, changed sharing, archived, deleted and frozen projects, an unmatched response and confirmed linking. 324 tests with three benchmarks skipped, smoke, modes, narrow PT/EN keyboard, secure field and accessibility checks including Asana and ClickUp confirmation regressions, universal build and arm64 runtime passed. No live token or remote write. The preceding Journal fix also passed local universal and native runtime checks. Intel run 52322547576 queued for 27cb193.

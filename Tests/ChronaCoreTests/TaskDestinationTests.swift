@@ -187,3 +187,63 @@ func taskDestinationRejectsChangedArchivedCancelledAndUncertainSubmissions(_ sou
     #expect(receipt.linked && posts == 1)
     #expect(try f.store.business().plans.first?.sourceKey == PlanImport.key(.todoist, "Task01"))
 }
+
+@Test func notionCreationReviewsTheTitleSchemaAndConfirmsTheParent() async throws {
+    let fixture = try DestinationFixture(.asana)
+    defer { fixture.finish() }
+    let table = UUID().uuidString.lowercased()
+    let database = UUID().uuidString.lowercased()
+    let page = UUID().uuidString.lowercased()
+    let schema = """
+        {"object":"data_source","id":"\(table)","in_trash":false,"parent":{"type":"database_id","database_id":"\(database)"},
+        "title":[{"plain_text":"Design"}],"properties":{"Tarefa":{"type":"title","id":"title","title":{}},"Status":{"id":"test","type":"status"}}}
+        """
+    let response = """
+        {"object":"page","id":"\(page)","in_trash":false,"parent":{"type":"data_source_id","data_source_id":"\(table)","database_id":"\(database)"},
+        "properties":{"Tarefa":{"type":"title","id":"title","title":[{"plain_text":"Revi"},{"plain_text":"são"}]}}}
+        """
+    let plan = fixture.plan
+    let value = try await TaskDestination.check(
+        .notion, id: table, plan: plan, store: fixture.store, token: "ntn_example"
+    ) { request in
+        #expect(request.url?.absoluteString == "https://api.notion.com/v1/data_sources/" + table)
+        #expect(request.httpMethod == "GET" && request.httpBody == nil)
+        #expect(request.value(forHTTPHeaderField: "Notion-Version") == "2026-12-01")
+        return Data(schema.utf8)
+    }
+    #expect(value.titleColumn == "Tarefa" && value.name == "Design" && value.parentID == database)
+    #expect(throws: IssueCreationFailure.changed) {
+        try TaskDestination(
+            .notion, id: table, response: Data(schema.replacingOccurrences(of: "false", with: "true").utf8))
+    }
+    await #expect(throws: IssueCreationFailure.changed) {
+        try await value.create(plan, title: "Revisão", store: fixture.store, token: "ntn_example") { request in
+            #expect(request.httpMethod == "GET")
+            return Data(schema.replacingOccurrences(of: "Tarefa", with: "New name").utf8)
+        }
+    }
+    await #expect(throws: IssueCreationFailure.uncertain) {
+        try await value.create(plan, title: "Revisão", store: fixture.store, token: "ntn_example") { request in
+            if request.httpMethod == "GET" { return Data(schema.utf8) }
+            return Data(response.replacingOccurrences(of: table, with: database).utf8)
+        }
+    }
+    #expect(try fixture.store.business().plans.first?.sourceKey == nil)
+    let receipt = try await value.create(plan, title: "Revisão", store: fixture.store, token: "ntn_example") {
+        request in
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer ntn_example")
+        if request.httpMethod == "GET" { return Data(schema.utf8) }
+        #expect(request.url?.absoluteString == "https://api.notion.com/v1/pages")
+        let body = try #require(request.httpBody)
+        let expected = """
+            {"parent":{"type":"data_source_id","data_source_id":"\(table)"},
+            "properties":{"Tarefa":{"title":[{"type":"text","text":{"content":"Revisão"}}]}}}
+            """
+        let object = try #require(JSONSerialization.jsonObject(with: body) as? NSDictionary)
+        let wanted = try #require(JSONSerialization.jsonObject(with: Data(expected.utf8)) as? NSDictionary)
+        #expect(object == wanted)
+        return Data(response.utf8)
+    }
+    #expect(receipt.id == page && receipt.linked)
+    #expect(try fixture.store.business().plans.first?.sourceKey == PlanImport.key(.notion, page))
+}

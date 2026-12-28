@@ -166,7 +166,11 @@ struct PlanningView: View {
                     }
                     if model.preview, let task = book.plans.first,
                         let key = ProcessInfo.processInfo.environment["CHRONA_TASK_DESTINATION"] {
-                        let source: PlanImport.Source = key.hasPrefix("asana") ? .asana : (key.hasPrefix("todoist") ? .todoist : .clickup)
+                        let source: PlanImport.Source
+                        if key.hasPrefix("asana") { source = .asana }
+                        else if key.hasPrefix("todoist") { source = .todoist }
+                        else if key.hasPrefix("notion") { source = .notion }
+                        else { source = .clickup }
                         externalTask = TaskDraft(plan: task, source: source)
                     }
                     if model.preview, ProcessInfo.processInfo.environment["CHRONA_GH_ISSUE"] != nil {
@@ -290,6 +294,7 @@ struct PlanningView: View {
                         Spacer()
                         Menu(l("Create issue", "Criar issue")) {
                             Button("Asana…") { externalTask = TaskDraft(plan: plan, source: .asana) }
+                            Button("Notion…") { externalTask = TaskDraft(plan: plan, source: .notion) }
                             Button("Todoist…") { externalTask = TaskDraft(plan: plan, source: .todoist) }
                             Button("ClickUp…") { externalTask = TaskDraft(plan: plan, source: .clickup) }
                             Button("GitHub…") { gitHubIssue = plan }

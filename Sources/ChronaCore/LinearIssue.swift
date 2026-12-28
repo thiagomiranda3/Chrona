@@ -184,15 +184,17 @@ extension Store {
             switch source {
             case .linear: (client, read) = ("Linear", "teams")
             case .github: (client, read) = ("GitHub", "metadata")
+            case .notion: (client, read) = ("Notion", "data_sources")
             case .todoist: (client, read) = ("Todoist", "projects")
             case .asana: (client, read) = ("Asana", "projects")
             case .clickup: (client, read) = ("ClickUp", "lists")
             default: throw IssueCreationFailure.invalid
             }
             let task = source == .asana || source == .clickup || source == .todoist
-            try Self.recordAccess(
-                db, client: client, operation: writing ? (task ? "task.create" : "issue.create") : read + ".check",
-                permissions: writing ? [task ? "tasks.create" : "issues.create"] : [read + ".read"], now: Date())
+            let operation = source == .notion ? "page.create" : (task ? "task.create" : "issue.create")
+            let permission = source == .notion ? "pages.create" : (task ? "tasks.create" : "issues.create")
+            try Self.recordAccess(db, client: client, operation: writing ? operation : read + ".check",
+                permissions: writing ? [permission] : [read + ".read"], now: Date())
         }
     }
 

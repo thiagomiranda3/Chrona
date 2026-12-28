@@ -9,6 +9,7 @@ public struct TaskDestination: Sendable, Equatable {
     public let parent: String
     public let parentID: String
     public let shared: Bool?
+    public let titleColumn: String?
     private let creator: String?
 
     private struct TodoistProject: Decodable {
@@ -44,7 +45,21 @@ public struct TaskDestination: Sendable, Equatable {
         let decoder = JSONDecoder()
         var sharing: Bool?
         var author: String?
+        var column: String?
         switch source {
+        case .notion:
+            let table = try decoder.decode(NotionTable.self, from: response)
+            let columns = table.properties.filter { $0.value.type == "title" }
+            guard table.object == "data_source", !table.in_trash, table.database_type == nil,
+                table.parent.type == "database_id", let database = table.parent.database_id,
+                UUID(uuidString: database) != nil, Self.sameTable(table.id, id),
+                columns.count == 1, let key = columns.first?.key, Self.label(key),
+                columns.first?.value.id == "title"
+            else { throw Failure.changed }
+            parentID = database
+            parent = "Notion"
+            name = table.title.map(\.plain_text).joined()
+            column = key
         case .todoist:
             let project = try decoder.decode(TodoistProject.self, from: response)
             guard !project.is_archived, !project.is_deleted, !project.is_frozen, project.id == id else {
@@ -74,14 +89,55 @@ public struct TaskDestination: Sendable, Equatable {
         }
         self.id = id
         self.source = source
+        titleColumn = column
         shared = sharing
         creator = author
-        guard source == .todoist || Self.numeric(parentID), Self.label(name), Self.label(parent) else {
+        guard source == .notion || source == .todoist || Self.numeric(parentID), Self.label(name),
+            Self.label(parent)
+        else {
             throw Failure.changed
         }
     }
 
+    private struct NotionSpan: Decodable { let plain_text: String }
+    private struct NotionParent: Decodable {
+        let type: String
+        let database_id, data_source_id: String?
+    }
+    private struct NotionColumn: Decodable {
+        let id, type: String
+        let title: [NotionSpan]?
+        enum CodingKeys: String, CodingKey { case id, type, title }
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            id = try values.decode(String.self, forKey: .id)
+            type = try values.decode(String.self, forKey: .type)
+            // The schema uses an object here. A page carries an array of text fragments.
+            title = try? values.decode([NotionSpan].self, forKey: .title)
+        }
+    }
+    private struct NotionTable: Decodable {
+        let object, id: String
+        let in_trash: Bool
+        let database_type: String?
+        let title: [NotionSpan]
+        let properties: [String: NotionColumn]
+        let parent: NotionParent
+    }
+    private static func sameTable(_ reference: String, _ requested: String) -> Bool {
+        UUID(uuidString: reference) != nil
+            && reference.replacingOccurrences(of: "-", with: "").lowercased()
+                == requested.replacingOccurrences(of: "-", with: "").lowercased()
+    }
+
     private static func validID(_ value: String, source: PlanImport.Source) -> Bool {
+        if source == .notion {
+            return UUID(uuidString: value) != nil
+                || (value.utf8.count == 32
+                    && value.utf8.allSatisfy {
+                        (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0)
+                    })
+        }
         if source == .todoist {
             return (1...64).contains(value.utf8.count)
                 && value.utf8.allSatisfy {
@@ -100,12 +156,15 @@ public struct TaskDestination: Sendable, Equatable {
             && value.unicodeScalars.allSatisfy { !$0.properties.isBidiControl }
     }
 
-    private static func request(_ source: PlanImport.Source, id: String, token: String, title: String? = nil)
+    private static func request(
+        _ source: PlanImport.Source, id: String, token: String, title: String? = nil, column: String? = nil
+    )
         throws -> URLRequest
     {
-        guard [.clickup, .asana, .todoist].contains(source), validID(id, source: source) else {
+        guard [.clickup, .asana, .todoist, .notion].contains(source), validID(id, source: source) else {
             throw Failure.invalid
         }
+        if source == .notion && !(token.hasPrefix("ntn_") || token.hasPrefix("secret_")) { throw Failure.invalid }
         var request = try PlanConnection.request(source, token: token, database: id, cursor: nil)
         guard let url = request.url, var path = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             throw Failure.invalid
@@ -115,7 +174,14 @@ public struct TaskDestination: Sendable, Equatable {
             guard Self.label(title), title.count <= 175 else { throw Failure.invalid }
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            if source == .todoist {
+            if source == .notion {
+                guard let column, Self.label(column) else { throw Failure.invalid }
+                path.path = "/v1/pages"
+                let parent = ["type": "data_source_id", "data_source_id": id]
+                let text: [String: Any] = ["type": "text", "text": ["content": title]]
+                let object: [String: Any] = ["parent": parent, "properties": [column: ["title": [text]]]]
+                request.httpBody = try JSONSerialization.data(withJSONObject: object)
+            } else if source == .todoist {
                 // Todoist turns @name into a label and removes it from the title.
                 guard !title.contains("@") else { throw Failure.invalid }
                 request.httpBody = try JSONSerialization.data(withJSONObject: ["project_id": id, "content": title])
@@ -130,6 +196,10 @@ public struct TaskDestination: Sendable, Equatable {
                     "name": title, "check_required_custom_fields": true,
                 ])
             }
+        } else if source == .notion {
+            request.httpBody = nil
+            request.httpMethod = "GET"
+            path.path = "/v1/data_sources/" + id
         } else if source == .todoist {
             path.path = "/api/v1/projects/" + id
         } else if source == .asana {
@@ -183,7 +253,7 @@ public struct TaskDestination: Sendable, Equatable {
         send: (URLRequest) async throws -> Data
     ) async throws -> Receipt {
         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let post = try Self.request(source, id: id, token: token, title: clean)
+        let post = try Self.request(source, id: id, token: token, title: clean, column: titleColumn)
         try await IssueCreation.pending.reserve(plan.id)
         do {
             let current = try await Self.check(source, id: id, plan: plan, store: store, token: token, send: send)
@@ -229,6 +299,22 @@ public struct TaskDestination: Sendable, Equatable {
                 throw Failure.uncertain
             }
             return task.gid
+        }
+        if source == .notion {
+            struct Page: Decodable {
+                let object, id: String
+                let in_trash: Bool
+                let parent: NotionParent
+                let properties: [String: NotionColumn]
+            }
+            let page = try decoder.decode(Page.self, from: data)
+            guard page.object == "page", !page.in_trash, UUID(uuidString: page.id) != nil,
+                page.parent.type == "data_source_id", let reference = page.parent.data_source_id,
+                Self.sameTable(reference, id), page.parent.database_id.map({ $0 == parentID }) ?? true,
+                let key = titleColumn, let column = page.properties[key], column.type == "title",
+                column.id == "title", column.title?.map(\.plain_text).joined() == title
+            else { throw Failure.uncertain }
+            return page.id
         }
         if source == .todoist {
             struct Todoist: Decodable {
