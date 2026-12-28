@@ -7,6 +7,11 @@ public enum Presence: String, Sendable {
     }
 }
 public enum TrackingPolicy {
+    public static func conservesPower(lowPower: Bool, thermalPressure: Bool, onBattery: Bool, adapt: Bool) -> Bool
+    {
+        lowPower || thermalPressure || (adapt && onBattery)
+    }
+
     public static func threshold(minutes: Int, reader: Bool, app: String?) -> Double {
         let readers = [
             "com.apple.iBooksX", "com.apple.Preview", "com.adobe.Reader", "net.sourceforge.skim-app.skim",

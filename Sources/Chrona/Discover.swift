@@ -73,7 +73,7 @@ struct Discover: View {
         let work = Task.detached(priority: .userInitiated) {
             let now = Date()
             func report(_ range: DateInterval) throws -> Report {
-                let raw = try db.history(range)
+                let raw = try db.dashboard(range)
                 if key.tab != 3 { return Report(raw, in: range, focusMinutes: key.focus) }
                 let allowed = raw.apps.filter { !$0.ignored && $0.id != Confidential.id }
                 return Report(Archive(apps: allowed, sessions: raw.sessions), in: range, focusMinutes: key.focus)

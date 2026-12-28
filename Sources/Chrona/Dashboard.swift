@@ -238,11 +238,8 @@ struct Dashboard: View {
             }
             .sheet(item: $editing) { AppEditor(model: model, app: $0) }
             .sheet(item: $editingSession) { SessionEditor(model: model, session: $0) }
-            .task(
-                id:
-                    "\(model.revision)\(range.debugDescription)\(String(describing: filter))\(period.rawValue)\(model.unlocked)\(language)\(needsAppReport)"
-            ) {
-                await load()
+            .task(id: reportRequest) {
+                await load(reportRequest)
             }
             .onChange(of: model.revision, initial: true) {
                 if let target = model.requestedPage {
@@ -262,8 +259,10 @@ struct Dashboard: View {
                         {
                             period = choice
                         }
-                        if model.preview && target == .daily && ProcessInfo.processInfo.environment["CHRONA_ROUTINE"] == "4" {
-                            anchor = Calendar.current.date(byAdding:.day,value:-1,to:.now)!
+                        if model.preview && target == .daily
+                            && ProcessInfo.processInfo.environment["CHRONA_ROUTINE"] == "4"
+                        {
+                            anchor = Calendar.current.date(byAdding: .day, value: -1, to: .now)!
                             period = .day
                         }
                         if model.preview && target == .applications && profileID == nil {
@@ -474,50 +473,57 @@ struct Dashboard: View {
         let base = period == .seven || period == .thirty ? anchor : (range?.start ?? anchor)
         anchor = min(Date(), cal.date(byAdding: period.unit, value: n * multiplier, to: base) ?? anchor)
     }
-    private var needsAppReport: Bool {
-        page != .routine && page != .planning && page != .timesheet && page != .ask
+    private struct ReportRequest: Equatable {
+        let enabled: Bool
+        let mode: TrackingMode
+        let revision: Int
+        let range: DateInterval?
+        let filter: UsageFilter?
+        let period: Period
+        let language: String
+        let chart: Bool
+        let workdays: Set<Int>
+        let focus: Int
     }
-    func load() async {
-        guard model.unlocked else { return }
-        guard needsAppReport else {
+    private var reportRequest: ReportRequest {
+        ReportRequest(
+            enabled: model.unlocked && isDated && page != .timesheet, mode: model.mode,
+            revision: model.revision, range: range, filter: filter, period: period, language: language,
+            chart: (page ?? .overview) == .overview, workdays: model.workdays, focus: model.focus)
+    }
+    private func load(_ key: ReportRequest) async {
+        guard key.enabled else {
             loading = false
             loadedRange = nil
             data = Report(Archive(apps: [], sessions: []))
+            prior = Report(Archive(apps: [], sessions: []))
+            baselineRange = nil
             bins = []
-            if model.preview { model.signalPreview("dashboard") }
+            if model.preview && model.unlocked { model.signalPreview("dashboard") }
             return
         }
         loading = true
         let db = model.store
-        let current = range
-        let chosen = filter
-        let days = model.workdays
-        let minutes = model.focus
-        let singleDay = period == .day
+        let current = key.range
+        let chosen = key.filter
+        let days = key.workdays
+        let minutes = key.focus
+        let singleDay = key.period == .day
         let snapshot = Date()
         do {
             let work = Task.detached(priority: .userInitiated) {
+                let input = try db.dashboard(current, filter: chosen)
                 try Task.checkCancellation()
-                let archive = try db.history(current)
-                let matching: [Session]
-                if let chosen {
-                    let ids = Set(archive.apps.filter(chosen.matches).map(\.id))
-                    matching = archive.sessions.filter { ids.contains($0.app) }
-                } else {
-                    matching = archive.sessions
-                }
-                try Task.checkCancellation()
-                let input = Archive(apps: archive.apps, sessions: matching)
                 let report = Report(input, in: current, workdays: days, focusMinutes: minutes)
                 try Task.checkCancellation()
-                return (report, TimeBin.series(report, interval: current, isDay: singleDay))
+                return (report, key.chart ? TimeBin.series(report, interval: current, isDay: singleDay) : [])
             }
             let result = try await withTaskCancellationHandler {
                 try await work.value
             } onCancel: {
                 work.cancel()
             }
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, key == reportRequest else { return }
             bins = result.1
             data = result.0
             reportDate = snapshot
@@ -531,7 +537,10 @@ struct Dashboard: View {
                 }
             #endif
             if model.preview { model.signalPreview("dashboard") }
-        } catch is CancellationError { return } catch { model.errorMessage = error.localizedDescription }
+        } catch is CancellationError { return } catch {
+            guard !Task.isCancelled, key == reportRequest else { return }
+            model.errorMessage = error.localizedDescription
+        }
         loading = false
     }
     @ViewBuilder var content: some View {
@@ -556,7 +565,7 @@ struct Dashboard: View {
                 TasksView(model: model, report: data, range: range, revision: loadedRevision)
             }
         case .intelligence: IntelligenceView(model: model, data: data, revision: loadedRevision)
-        case .memories: Memories(model: model, revision: loadedRevision)
+        case .memories: Memories(model: model, revision: model.revision)
         case .atlas:
             AtlasView(
                 model: model, data: data, revision: loadedRevision, anchor: anchor, range: range, filter: filter,

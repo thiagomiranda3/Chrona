@@ -40,7 +40,7 @@ public struct DayMap: Sendable {
         else { throw HistoryError.invalid }
         day = span
         let interval = DateInterval(start: start, end: span.end)
-        let raw = try store.history(interval)
+        let raw = try store.dashboard(interval)
         let apps = raw.apps.filter { !$0.ignored && $0.id != Confidential.id }
         let info = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0) })
         let report = Report(

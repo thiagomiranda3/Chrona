@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Load filtered dashboards more efficiently and adapt periodic checks to battery power.
 - Preview retention changes, review database growth and apply cleanup atomically.
 - Customize the menu, pinned shortcuts and floating panel separately in each mode.
 - Group related apps and categories, label individual visits and review new apps and category coverage.

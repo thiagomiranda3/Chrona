@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Query cost and power
+
+Dashboard filter selection now runs before decoding, checks cancellation during the read and skips unrelated settings and business data. Standalone pages avoid building an unused report. A local debug benchmark on a synthetic million-session history measured the median filtered read at 346 ms versus 5,114 ms for the old path, with identical sessions. For 5,000 visits the menu snapshot measured 15.3 ms versus 41.4 ms for a full report. These are component timings, not end-to-end UI latency. The power policy reuses the monitor cycle and preserves immediate foreground events. 136 regular tests and the mode checks passed. The two optional benchmarks ran separately. Measurements on a real unplugged Mac and extended idle profiling remain open.
+
 ## Unreleased · Storage
 
 Added bounded database size readings and a preview of retention impact. Daily cleanup uses one transaction with bulk deletes and clips instead of decoding and deleting old sessions one at a time. Verified rollback with a simulated write failure, retained IDs and clipped times, separate Personal and Professional previews, mode-local readings and deletion on clearing history. Reviewed the narrow Data preview. 133 regular tests passed with two benchmarks skipped. Split the family ranking expression after Xcode 26.3 timed out in CI.

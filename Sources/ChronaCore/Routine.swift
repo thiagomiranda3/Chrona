@@ -345,7 +345,7 @@ public struct RoutineInsights: Sendable {
             guard let date = cal.date(byAdding: .day, value: -index, to: today),
                 let span = cal.dateInterval(of: .day, for: date)
             else { continue }
-            let raw = try store.history(span)
+            let raw = try store.dashboard(span)
             if raw.sessions.isEmpty { continue }
             let allowed = raw.apps.filter { !$0.ignored && $0.id != Confidential.id }
             let filtered = Archive(apps: allowed, sessions: raw.sessions)
@@ -379,7 +379,7 @@ public struct RoutineInsights: Sendable {
         var current = 0.0
         if now > today {
             let range = DateInterval(start: today, end: now)
-            let raw = try store.history(range)
+            let raw = try store.dashboard(range)
             let allowed = raw.apps.filter { !$0.ignored && $0.id != Confidential.id }
             current = Report(Archive(apps: allowed, sessions: raw.sessions), in: range, calendar: cal).total
         }

@@ -691,3 +691,58 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(try db.storageTrend().isEmpty)
     }
 }
+
+@Test func dashboardCursorFiltersBeforeDecodingAndOmitsPrivateLedgers() throws {
+    try stores { db, work in
+        let id = "a?'Test"
+        var app = AppInfo(id, "First", category: "Art")
+        app.tags = "Hot,Cold"
+        let other = AppInfo("b", "B", category: "Music")
+        let rows = [
+            Session(id, stamp(-200000), stamp(15)), Session("b", stamp(15), stamp(60)),
+            Session(id, stamp(60), stamp(120)),
+        ]
+        try db.restore(Archive(apps: [other, app], sessions: rows))
+        let interval = DateInterval(start: stamp(1), end: stamp(61))
+        let selected = try db.dashboard(interval, filter: .app(id))
+        #expect(selected.sessions == [rows[0], rows[2]])
+        #expect(Report(selected, in: interval).total == 15)
+        #expect(try db.dashboard(nil, filter: .tag("Cold")).sessions == selected.sessions)
+        #expect(try db.dashboard(nil, filter: .category("Music")).sessions == [rows[1]])
+        #expect(try db.dashboard(nil, filter: .app("unknown")).sessions.isEmpty)
+        #expect(try db.dashboard(nil).sessions == rows)
+        #expect(try db.dashboard(nil).routine == nil)
+        #expect(try work.dashboard(nil).business == nil)
+        #expect(try work.dashboard(nil).mode == .professional)
+        #expect(try work.dashboard(nil, filter: .app("none")).mode == .professional)
+        let many = (0...905).map { AppInfo("sample.\($0)", "Sample \($0)", category: "Art") }
+        try db.restore(Archive(apps: [app, other] + many, sessions: rows))
+        #expect(try db.dashboard(interval, filter: .category("Art")).sessions == selected.sessions)
+    }
+}
+
+@Test func cancellingDashboardReadDoesNotPublishAPartialReport() async throws {
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = try Store(url: root.appending(path: "cancel.sqlite"))
+    let cancelled = Task.detached {
+        withUnsafeCurrentTask { $0?.cancel() }
+        return try store.dashboard(nil)
+    }
+    await #expect(throws: CancellationError.self) { try await cancelled.value }
+}
+
+@Test func batteryPolicyPreservesDeadlinesAndRespectsPerModeChoice() {
+    #expect(TrackingPolicy.conservesPower(lowPower: false, thermalPressure: false, onBattery: true, adapt: true))
+    #expect(!TrackingPolicy.conservesPower(lowPower: false, thermalPressure: false, onBattery: true, adapt: false))
+    #expect(!TrackingPolicy.conservesPower(lowPower: false, thermalPressure: false, onBattery: false, adapt: true))
+    #expect(TrackingPolicy.conservesPower(lowPower: true, thermalPressure: false, onBattery: false, adapt: false))
+    #expect(TrackingPolicy.conservesPower(lowPower: false, thermalPressure: true, onBattery: false, adapt: false))
+    for saving in [true, false] {
+        for context in [true, false] {
+            let interval = TrackingPolicy.interval(
+                away: false, contextual: context, media: true, saving: saving, remaining: 2)
+            #expect(interval == 2)
+        }
+    }
+}

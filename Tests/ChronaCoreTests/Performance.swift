@@ -36,6 +36,20 @@ func comparisonBenchmark() throws {
         #expect(actual.total == Double(count * perDay * 60))
         #expect(actual.total == expected.total)
         #expect(actual.categories == expected.categories)
+        if count == days {
+            let id = apps[0].id
+            var before = [Duration]()
+            var after = [Duration]()
+            for _ in 0..<3 {
+                var all = [Session]()
+                var subset = [Session]()
+                before.append(
+                    try clock.measure { all = try store.history(range).sessions.filter { $0.app == id } })
+                after.append(try clock.measure { subset = try store.dashboard(range, filter: .app(id)).sessions })
+                #expect(all == subset)
+            }
+            print("Filtered dashboard median before=\(before.sorted()[1]) after=\(after.sorted()[1])")
+        }
         var baseline = [Duration]()
         var optimized = [Duration]()
         for _ in 0..<5 {

@@ -2,6 +2,10 @@
 
 The current scope is macOS. Keep the [Personal roadmap](PLAN.md#personal-after-240) and [implementation ledger](STATUS.md) in sync. Skip work requiring iPhone, iPad, Watch, TV or Vision Pro. Desktop widgets, Siri, Spotlight, Shortcuts and optional Mac integrations are in scope. Work through remaining items, then revisit measured reliability, accessibility, resource use and new workflow improvements.
 
+## Power
+
+Battery adaptation is on by default and optional in each mode. It reduces periodic idle, context and media checks. App switches still arrive through the workspace observer. Low Power Mode or thermal pressure always use the slower cadence. Power source checks reuse the existing tracker cycle.
+
 ## Database and cleanup
 
 Settings → Data shows allocated database space, reusable pages and changes in used space across up to 30 readings on different days when opened. Journal and backup files are separate. Choose a retention period to preview the number of rows that would be deleted or truncated, removed time, and affected check-ins or tasks. Previewing does not change the policy. Apply saves the policy for automatic cleanup. The financial ledger and plans remain. Removing sessions can free database pages for reuse without shrinking the file.

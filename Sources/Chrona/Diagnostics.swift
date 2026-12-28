@@ -4,6 +4,7 @@ import SwiftUI
 
 struct Diagnostics: View {
     @ObservedObject var model: Monitor
+    @AppStorage("batterySaver") private var batterySaver = true
     @State private var measurement: Task<Void, Never>?
     @State private var duration = 3
     private var running: Bool { measurement != nil }
@@ -72,6 +73,19 @@ struct Diagnostics: View {
     }
     var body: some View {
         Section(l("Local diagnostics", "Diagnóstico local")) {
+            Toggle(
+                l("Reduce background checks on battery", "Reduzir verificações na bateria"), isOn: $batterySaver
+            )
+            .onChange(of: batterySaver) { model.sample() }
+            LabeledContent(
+                l("Sampling", "Amostragem"),
+                value: model.hub.conservesPower(model.defaults)
+                    ? l("Economy", "Econômica") : l("Standard", "Padrão"))
+            hint(
+                l(
+                    "App changes still register immediately. Economy mode checks idle, media and optional context less often. Low Power Mode and thermal pressure always enable it.",
+                    "As trocas de app continuam imediatas. A economia reduz consultas de inatividade, mídia e contexto opcional. Pouca energia ou aquecimento também ativam a economia."
+                ))
             LabeledContent(
                 l("Low power mode", "Modo de pouca energia"),
                 value: ProcessInfo.processInfo.isLowPowerModeEnabled ? l("On", "Ativo") : l("Off", "Inativo"))

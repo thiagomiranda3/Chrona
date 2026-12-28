@@ -1,5 +1,6 @@
 import AppKit
 import ChronaCore
+import IOKit.ps
 import SwiftUI
 
 extension TrackingMode {
@@ -18,6 +19,27 @@ extension ModeChoice {
     let shortcut = PauseShortcut()
     private var observers: [NSObjectProtocol] = []
     private var timer: Timer?
+    private var lastPowerCheck: TimeInterval = -.infinity
+    private(set) var onBattery = false
+
+    private func updatePower() {
+        let uptime = ProcessInfo.processInfo.systemUptime
+        guard uptime - lastPowerCheck >= 60 else { return }
+        lastPowerCheck = uptime
+        guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue() else {
+            onBattery = false
+            return
+        }
+        let source = IOPSGetProvidingPowerSourceType(info)?.takeUnretainedValue() as String?
+        onBattery = source == kIOPSBatteryPowerValue
+    }
+
+    func conservesPower(_ defaults: UserDefaults) -> Bool {
+        let system = ProcessInfo.processInfo
+        return TrackingPolicy.conservesPower(
+            lowPower: system.isLowPowerModeEnabled, thermalPressure: system.thermalState.rawValue >= 2,
+            onBattery: onBattery, adapt: defaults.object(forKey: "batterySaver") as? Bool != false)
+    }
     private var gate = ActivityGate()
     private var choiceWindow: NSWindow?
     private var previewRoot = URL.temporaryDirectory.appending(path: UUID().uuidString).appending(
@@ -183,11 +205,12 @@ extension ModeChoice {
             .combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!)
         let allowed = gate.allowsTracking(at: now, idle: idle)
         let front = allowed ? NSWorkspace.shared.frontmostApplication : nil
-        let saving =
-            ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.thermalState.rawValue >= 2
+        updatePower()
         lazy var audio = front.flatMap { ForegroundAudio.signal($0.processIdentifier) }
         for monitor in all {
-            monitor.process(now: now, idle: idle, allowed: allowed, front: front, saving: saving, audio: audio)
+            monitor.process(
+                now: now, idle: idle, allowed: allowed, front: front, saving: conservesPower(monitor.defaults),
+                audio: audio)
         }
         guard let seconds = all.compactMap(\.wakeAfter).min() else { return }
         let next = Timer(timeInterval: max(0.25, seconds), repeats: false) { [weak self] _ in
@@ -273,6 +296,10 @@ extension ModeChoice {
         listen(NotificationCenter.default, NSApplication.willTerminateNotification) { [weak self] in
             for monitor in self?.all ?? [] { monitor.stop("quit") }
             UpdateService.shared.finishUpdate()
+        }
+        listen(NotificationCenter.default, .NSProcessInfoPowerStateDidChange) { [weak self] in
+            self?.lastPowerCheck = -.infinity
+            self?.sample()
         }
         listen(NotificationCenter.default, .NSSystemTimeZoneDidChange) { [weak self] in self?.sample() }
         listen(NotificationCenter.default, .NSSystemClockDidChange) { [weak self] in self?.sample() }

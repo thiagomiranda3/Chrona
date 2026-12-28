@@ -152,6 +152,39 @@ public final class Store: Sendable {
         guard let interval else { return try Session.order(Column("start")).fetchAll(db) }
         return try Session.fetchAll(db, sql: overlapping + " ORDER BY start", arguments: bounds(interval))
     }
+    /// Dashboard reads never need invoices, plans, licenses, goals or other
+    /// settings. Select relevant rows before decoding sessions and honor
+    /// cancellation as the user changes pages and periods.
+    public func dashboard(_ interval: DateInterval?, filter: UsageFilter? = nil) throws -> Archive {
+        try db.read { db in
+            try Task.checkCancellation()
+            let apps = try AppInfo.fetchAll(db)
+            var sql = interval == nil ? "SELECT * FROM sessions" : "SELECT * FROM (\(Self.overlapping))"
+            var arguments: StatementArguments = interval.map(Self.bounds) ?? []
+            var fallback: Set<String>?
+            if let filter {
+                let ids = apps.filter(filter.matches).map(\.id)
+                if ids.isEmpty { return Archive(apps: apps, sessions: [], mode: self.mode) }
+                if ids.count <= 900 {
+                    sql += " WHERE app IN (" + Array(repeating: "?", count: ids.count).joined(separator: ",") + ")"
+                    arguments += StatementArguments(ids)
+                } else {
+                    fallback = Set(ids)
+                }
+            }
+            let cursor = try Session.fetchCursor(db, sql: sql + " ORDER BY start", arguments: arguments)
+            var rows = [Session]()
+            var index = 0
+            while let row = try cursor.next() {
+                if index.isMultiple(of: 256) { try Task.checkCancellation() }
+                if fallback?.contains(row.app) != false { rows.append(row) }
+                index += 1
+            }
+            try Task.checkCancellation()
+            return Archive(apps: apps, sessions: rows, mode: self.mode)
+        }
+    }
+
     public func history(_ interval: DateInterval? = nil, mcp: Bool = false) throws -> Archive {
         try db.read { db in
             if mcp, try !Self.value(db, "mcp", false) { throw HistoryError.disabled }

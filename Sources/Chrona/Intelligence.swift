@@ -405,10 +405,11 @@ struct Memories: View {
             let focus = model.focus
             do {
                 let result = try await Task.detached {
-                    let raw = try db.history()
+                    let raw = try db.dashboard(nil)
                     let apps = raw.apps.filter { !$0.ignored && $0.id != Confidential.id }
                     let r = Report(Archive(apps: apps, sessions: raw.sessions), focusMinutes: focus)
-                    return (r, MemoryBook(r, plan: raw.routine))
+                    let plan = db.mode == .personal ? try db.routine() : nil
+                    return (r, MemoryBook(r, plan: plan))
                 }.value
                 guard !Task.isCancelled else { return }
                 (report, book) = result
