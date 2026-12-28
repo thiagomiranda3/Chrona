@@ -44,6 +44,7 @@ struct PlanningView: View {
     @State private var loadedRevision: Int?
     @State private var editing: WorkPlan?
     @State private var issue: WorkPlan?
+    @State private var externalTask: TaskDraft?
     @State private var gitHubIssue: WorkPlan?
     @State private var section = 0
     @State private var query = ""
@@ -163,6 +164,10 @@ struct PlanningView: View {
                     if model.preview, ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "intake" {
                         importing = true
                     }
+                    if model.preview, let task = book.plans.first,
+                        let key = ProcessInfo.processInfo.environment["CHRONA_TASK_DESTINATION"] {
+                        externalTask = TaskDraft(plan: task, source: key.hasPrefix("asana") ? .asana : .clickup)
+                    }
                     if model.preview, ProcessInfo.processInfo.environment["CHRONA_GH_ISSUE"] != nil {
                         gitHubIssue = book.plans.first
                     }
@@ -185,6 +190,7 @@ struct PlanningView: View {
             PlanEstimateView(plans: plans, projects: model.projects, seconds: actual, completed: completed)
         }
         .sheet(isPresented: $importing) { PlanImportView(model: model, book: book) }
+        .sheet(item: $externalTask) { TaskDestinationView(model: model, draft: $0) }
         .sheet(item: $gitHubIssue) { plan in GitHubIssueView(model: model, plan: plan) }
         .sheet(item: $issue) { plan in LinearIssueView(model: model, plan: plan) }
         .sheet(item: $editing) { plan in
@@ -282,6 +288,8 @@ struct PlanningView: View {
                     if plan.sourceKey == nil {
                         Spacer()
                         Menu(l("Create issue", "Criar issue")) {
+                            Button("Asana…") { externalTask = TaskDraft(plan: plan, source: .asana) }
+                            Button("ClickUp…") { externalTask = TaskDraft(plan: plan, source: .clickup) }
                             Button("GitHub…") { gitHubIssue = plan }
                             Button("Linear…") { issue = plan }
                         }.fixedSize().accessibilityHint(plan.title)

@@ -188,16 +188,29 @@ public enum PlanConnection {
         return try await readOnce(request, session: session)
     }
 
+    static func createTask(_ request: URLRequest, source: PlanImport.Source) async throws -> Data {
+        guard request.httpMethod == "POST", let url = request.url, url.scheme == "https",
+            url.host == source.connectionHost, url.port == nil, url.user == nil, url.password == nil,
+            (source == .asana && url.path == "/api/1.0/tasks")
+                || (source == .clickup && url.path.wholeMatch(of: /\/api\/v2\/list\/[0-9]+\/task/) != nil)
+        else { throw Issue.invalid }
+        let session = ephemeralSession()
+        defer { session.invalidateAndCancel() }
+        return try await readOnce(request, session: session, expected: source == .asana ? 201 : 200)
+    }
+
     static func createGitHubIssue(_ request: URLRequest) async throws -> Data {
         guard request.httpMethod == "POST", request.url?.host == PlanImport.Source.github.connectionHost,
-              request.url?.scheme == "https", request.url?.path.hasSuffix("/issues") == true
+            request.url?.scheme == "https", request.url?.path.hasSuffix("/issues") == true
         else { throw Issue.invalid }
         let session = ephemeralSession()
         defer { session.invalidateAndCancel() }
         return try await readOnce(request, session: session, expected: 201)
     }
 
-    private static func readOnce(_ request: URLRequest, session: URLSession, expected: Int = 200) async throws -> Data {
+    private static func readOnce(_ request: URLRequest, session: URLSession, expected: Int = 200) async throws
+        -> Data
+    {
         try Task.checkCancellation()
         let (bytes, response) = try await session.bytes(for: request)
         guard let http = response as? HTTPURLResponse, response.url == request.url else {

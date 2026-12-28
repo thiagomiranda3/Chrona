@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Create tasks in Asana and ClickUp
+
+Added two reviewed destinations sharing the existing cross-provider reservation. Confirmed the current Asana project and task and ClickUp list and task documentation. Tested parent changes, cancellation, mismatched confirmations, title-only sharing, import keys, mode isolation and concurrent requests with simulated providers. Local 318-test suite passed with APFS and TLS, public read and benchmarks skipped. Smoke, modes, narrow English and PT-BR previews, ten focus and accessibility checks, secure field and review order checks, universal build and arm64 runtime passed. No live task creation.
+
 ## Unreleased · Edit existing goals safely
 
 Reworked Goals with individual progress, goal and limit filters, a searchable target chooser, editable durations and confirmation before removal. Stale edits fail without overwriting other rows. Goals powering an enabled shortcut require disconnecting in Rules first. Propagated cancellation into the goal summary task. Local 316-test suite passed with APFS and TLS, benchmarks and public read skipped. Narrow PT-BR and English previews, ten focus and accessibility checks, smoke, modes, universal build and arm64 runtime passed.
