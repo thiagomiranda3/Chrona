@@ -219,6 +219,8 @@ public final class Store: Sendable {
                 goals: try Self.value(db, "goals", []),
                 workdays: try Self.value(db, "workdays", Set([2, 3, 4, 5, 6])),
                 focusMinutes: try Self.value(db, "focus", 25), mode: self.mode,
+                equipment: interval == nil && !mcp && self.mode == .personal
+                    ? try Self.value(db, "equipment", []) : nil,
                 licenses: interval == nil && !mcp && self.mode == .personal
                     ? try Self.value(db, "licenses", []) : nil,
                 experiments: interval == nil && !mcp && self.mode == .personal
@@ -302,13 +304,14 @@ public final class Store: Sendable {
                     && ($0.restDayMinutes == nil
                         || ($0.period == "day" && (1...1440).contains($0.restDayMinutes ?? 0)))
             }),
-            mode == .personal || (archive.licenses == nil && archive.experiments == nil && archive.routine == nil),
+            mode == .personal
+                || (archive.equipment == nil && archive.licenses == nil && archive.experiments == nil
+                    && archive.routine == nil),
             archive.routine?.valid != false,
             Set((archive.licenses ?? []).map(\.id)).count == (archive.licenses ?? []).count,
-            (archive.licenses ?? []).allSatisfy({
-                !$0.id.isEmpty && (0.01...1e10).contains($0.amount) && $0.start >= Date(timeIntervalSince1970: 0)
-                    && $0.start <= latest
-            }),
+            (archive.licenses ?? []).allSatisfy({ $0.valid(at: latest) }),
+            Set((archive.equipment ?? []).map(\.id)).count == (archive.equipment ?? []).count,
+            (archive.equipment ?? []).allSatisfy({ $0.valid(at: latest) }),
             Set((archive.experiments ?? []).map(\.id)).count == (archive.experiments ?? []).count,
             (archive.experiments ?? []).allSatisfy({
                 (1...90).contains($0.days) && (1...24).contains($0.hour) && (0...1440).contains($0.limit)
@@ -336,6 +339,7 @@ public final class Store: Sendable {
                 try Self.put(db, "routine", JSONEncoder().encode(routine))
                 try Self.put(db, "timeOff", JSONEncoder().encode(routine.breaks ?? []))
             }
+            if let gear = archive.equipment { try Self.put(db, "equipment", JSONEncoder().encode(gear)) }
             if let licenses = archive.licenses { try Self.put(db, "licenses", JSONEncoder().encode(licenses)) }
             if let experiments = archive.experiments {
                 try Self.put(db, "experiments", JSONEncoder().encode(experiments))

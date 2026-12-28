@@ -46,6 +46,12 @@ Choose Appearance in the overview editor. Preview seven themes and optionally sc
 
 Personal offers study, work, leisure and travel profiles. Apply one, undo the last switch or save the current layout, future timer durations and menu symbol. Profiles do not switch data stores or restart timers. The running app icon is shared. Menu symbols are per mode and retain pause and schedule indicators. Finder keeps the signed application icon.
 
+## Personal technology costs
+
+Open Personal → Lab to enter software prices, rate usefulness and record equipment or upgrades. Changes take effect at the next renewal on or after the entered date. The annual ledger includes purchases and renewals through today for the current year. Cost per hour uses retained time since purchase, across this Personal timeline for Mac hardware and within each app for software. Missing or deleted history can increase these estimates.
+
+Simulate a reduction for selected subscriptions, set annual price growth and a yearly equipment budget and compare future calendar years. The simulation leaves saved rates untouched. Use one currency for all prices. Personal full backups include equipment and dated rates. Partial history sharing excludes them.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

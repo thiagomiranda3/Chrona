@@ -157,6 +157,16 @@ enum Demo {
                     try db.saveJournal(.init(.phase, start: middle, end: today, text: l("Building", "Construção")))
                 }
             #endif
+            #if DEBUG
+                if ProcessInfo.processInfo.environment["CHRONA_LAB"] != nil {
+                    try db.set(
+                        "equipment",
+                        [
+                            Equipment("MacBook", kind: .mac, date: first, amount: 7500),
+                            Equipment("Studio", kind: .accessory, date: first, amount: 840),
+                        ])
+                }
+            #endif
             try db.set(
                 "licenses",
                 [

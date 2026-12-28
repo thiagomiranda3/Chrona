@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Personal technology costs
+
+160 regular tests passed locally, with two optional benchmarks skipped. Temporary stores covered dated renewal prices, leap years, purchase dates, retained hours, partial visits, filtered simulations, duplicate rejection, mode isolation and full encrypted restore. Reviewed the lab and spending views at narrow widths in Portuguese and English. The Mac hourly estimate uses retained Personal hours on this timeline, without device attribution.
+
 ## Unreleased · Themes and profiles
 
 158 regular tests passed with two optional benchmarks skipped. Tested overnight schedules, invalid times, optional style fields and aligned chart bins across measures. Reviewed compact light and dark theme previews, focus line chart and profile settings in PT-BR and English. Alternate app icons affect the running process and in-app mark only. The layout build passed local universal compilation and arm64 runtime scenarios. GitHub completed the inventory job.

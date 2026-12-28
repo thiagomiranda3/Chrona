@@ -1403,3 +1403,71 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
     #expect(focused.reduce(0.0) { $0 + $1.total } == data.focusSeconds)
     #expect(regular.reduce(0.0) { $0 + $1.total } == 3040)
 }
+
+@Test func historicalRatesHonorLeapDaysAndSelectedScenarioReductions() throws {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+    func at(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        cal.date(from: DateComponents(year: year, month: month, day: day))!
+    }
+    var monthly = LicenseCost(app: "A", amount: 10, cycle: .monthly, start: at(2023, 12, 31))
+    monthly.changes = [.init(at(2024, 2, 1), amount: 16), .init(at(2024, 3, 31), amount: 20)]
+    #expect(monthly.cumulative(at: at(2024, 2, 28), calendar: cal) == 20)
+    #expect(monthly.cumulative(at: at(2024, 2, 29), calendar: cal) == 36)
+    #expect(monthly.cumulative(at: at(2024, 3, 30), calendar: cal) == 36)
+    #expect(monthly.cumulative(at: at(2024, 3, 31), calendar: cal) == 56)
+    var annual = LicenseCost(app: "B", amount: 48, cycle: .yearly, start: at(2024, 2, 29))
+    annual.changes = [.init(at(2025, 2, 28), amount: 60)]
+    #expect(annual.cumulative(at: at(2025, 2, 28), calendar: cal) == 108)
+    let lifetime = LicenseCost(app: "C", amount: 80, cycle: .lifetime, start: at(2023, 10, 1))
+    let gear = Equipment("Mac", kind: .mac, date: at(2024, 1, 1), amount: 2000)
+    let data = TechSpending(
+        licenses: [monthly, annual, lifetime], equipment: [gear], now: at(2024, 3, 31), calendar: cal)
+    #expect(data.years.map(\.total) == [2094, 90])
+    #expect(data.annual == 288)
+    let plan = data.project(years: 3, growth: 10, purchases: 100, selected: ["A", "C"], reduction: 50)
+    #expect(plan.first?.difference == 120 && plan.first?.standard == 388)
+    #expect(abs(plan[2].difference - 145.2) < 0.001)
+    #expect(data.project(years: 30, growth: 5, purchases: 0, selected: [], reduction: 50).isEmpty)
+    #expect(gear.hourly(seconds: 72000) == 100 && gear.hourly(seconds: 0) == nil)
+}
+
+@Test func spendingUsesVisibleHoursAndPrivateBackupWithAtomicRollback() throws {
+    try stores { home, work in
+        let app = AppInfo("a", "Paint")
+        try home.save(app)
+        try home.save(AppInfo("b", "Other"))
+        try home.save(Session("a", stamp(-300), stamp(300)))
+        try home.save(Session("b", stamp(300), stamp(600)))
+        var license = LicenseCost(app: "a", amount: 10, cycle: .monthly, start: origin)
+        license.usefulness = 4
+        license.changes = [.init(stamp(50), amount: 20)]
+        let gear = Equipment("Mac", kind: .mac, date: stamp(100), amount: 3000)
+        try home.updateSpending(licenses: [license], equipment: [gear], previous: [], previousGear: [])
+        #expect(throws: ProtectionError.self) {
+            try home.updateSpending(licenses: [], equipment: [], previous: [], previousGear: [])
+        }
+        #expect(throws: ModeError.self) {
+            try work.updateSpending(licenses: [license], equipment: [gear], previous: [], previousGear: [])
+        }
+        let view = try CostUsage(
+            store: home, licenses: [license], equipment: [gear], excluding: ["b"], now: stamp(600))
+        #expect(view.recent == ["a": 600] && view.period == ["a": 300])
+        #expect(view.computers[gear.id] == 200)
+        try home.set("mcp", true)
+        let shared = try home.history(mcp: true)
+        #expect(shared.equipment == nil && shared.licenses == nil)
+        let password = "not a real credential"
+        let full = try Backup.encode(home.history(), password: password)
+        var snapshot = try Backup.decode(full, password: password)
+        try home.restore(snapshot)
+        #expect(try home.equipment() == [gear] && home.get("licenses", [LicenseCost]()) == [license])
+        snapshot.licenses?[0].usefulness = 12
+        #expect(throws: HistoryError.self) { try home.restore(snapshot) }
+        #expect(try home.get("licenses", [LicenseCost]()) == [license])
+        snapshot.licenses = nil
+        snapshot.equipment?[0].amount = -1
+        #expect(throws: HistoryError.self) { try home.restore(snapshot) }
+        #expect(try home.equipment() == [gear])
+    }
+}

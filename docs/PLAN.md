@@ -187,13 +187,13 @@ Let people enable, test and disable individual rules. Respect pauses, exclusions
 
 #### 3.7 · Personal technology costs
 
-- [ ] Summarize annual costs across software purchases and subscriptions.
-- [ ] Estimate Mac cost per recorded hour using a user-entered purchase price.
-- [ ] Track spending on equipment and upgrades.
-- [ ] Extend app cost comparisons with the user's own assessment of usefulness.
-- [ ] Simulate reducing selected subscriptions and show potential savings.
-- [ ] Project technology expenses over several years with editable assumptions.
-- [ ] Keep a dated history of user-entered price changes so past totals retain their original rates.
+- [x] Summarize annual costs across software purchases and subscriptions.
+- [x] Estimate Mac cost per recorded hour using a user-entered purchase price.
+- [x] Track spending on equipment and upgrades.
+- [x] Extend app cost comparisons with the user's own assessment of usefulness.
+- [x] Simulate reducing selected subscriptions and show potential savings.
+- [x] Project technology expenses over several years with editable assumptions.
+- [x] Keep a dated history of user-entered price changes so past totals retain their original rates.
 
 #### 3.8 · Apple ecosystem
 

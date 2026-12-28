@@ -174,18 +174,6 @@ extension Store {
     }
 }
 
-extension LicenseCost {
-    public func cumulative(at now: Date, calendar cal: Calendar = .current) -> Double {
-        guard now >= start else { return 0 }
-        if cycle == .lifetime { return amount }
-        let unit: Calendar.Component = cycle == .yearly ? .year : .month
-        var n = max(0, cal.dateComponents([unit], from: start, to: now).value(for: unit) ?? 0)
-        while let next = cal.date(byAdding: unit, value: n + 1, to: start), next <= now { n += 1 }
-        while n > 0, let current = cal.date(byAdding: unit, value: n, to: start), current > now { n -= 1 }
-        return amount * Double(n + 1)
-    }
-}
-
 public struct InventoryReport: Sendable {
     public struct Item: Identifiable, Sendable {
         public let app: InstalledApp

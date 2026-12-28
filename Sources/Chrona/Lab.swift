@@ -6,7 +6,10 @@ struct LabView: View {
     @ObservedObject var model: Monitor
     @State private var costs = [LicenseCost]()
     @State private var tests = [Experiment]()
-    @State private var test = false
+    @State private var section = 0
+    private var test: Bool { section == 1 }
+    @State private var equipment = [Equipment]()
+    @State private var removing: LicenseCost?
     @State private var app = ""
     @State private var price = ""
     @State private var cycle = LicenseCost.Cycle.monthly
@@ -15,7 +18,7 @@ struct LabView: View {
     @State private var days = 14
     @State private var hour = 12
     @State private var minutes = 0
-    @State private var report: Report?
+    @State private var report: CostUsage?
     @AppStorage("lowMinutes") var cutoff = 60
     @AppStorage("lowNotice") var lowNotice = false
     @State private var alternative = 20
@@ -28,121 +31,169 @@ struct LabView: View {
     }
     var amount: Double? { try? Double(price, format: .number.locale(uiLocale), lenient: false) }
     var body: some View {
-        Picker("", selection: $test) {
-            Text(l("Software costs", "Assinaturas")).tag(false)
-            Text(l("Experiments", "Experimentos")).tag(true)
-        }.pickerStyle(.segmented).labelsHidden().frame(width: 340)
-            .task(id: model.revision) {
-                let db = model.store
-                let focus = model.focus
-                do {
-                    let result = try await Task.detached {
-                        (
-                            try db.get("licenses", [LicenseCost]()), try db.get("experiments", [Experiment]()),
-                            Report(try db.history(), focusMinutes: focus)
-                        )
-                    }.value
-                    guard !Task.isCancelled else { return }
-                    (costs, tests, report) = result
-                } catch { model.errorMessage = error.localizedDescription }
+        Picker(l("View", "Seção"), selection: $section) {
+            Text(l("Software costs", "Assinaturas")).tag(0)
+            Text(l("Equipment", "Equipamentos")).tag(2)
+            Text(l("Scenarios", "Simulações")).tag(3)
+            Text(l("Experiments", "Experimentos")).tag(1)
+        }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 580)
+            .onAppear {
+                #if DEBUG
+                    if model.preview {
+                        section = Int(ProcessInfo.processInfo.environment["CHRONA_LAB"] ?? "") ?? 0
+                    }
+                #endif
+            }
+            .task(id: model.revision) { await load() }
+            .confirmationDialog(
+                l("Delete this license and its price history?", "Excluir esta licença e o histórico de preços?"),
+                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                presenting: removing
+            ) { item in
+                Button(title(item.id), role: .destructive) { saveCosts(costs.filter { $0.id != item.id }) }
             }
         if let report {
-            panel(
-                test
-                    ? l("Try a change", "Teste uma mudança")
-                    : l("Add or update a license", "Adicionar ou editar licença")
-            ) {
-                if test {
-                    TextField(l("Hypothesis or habit", "Hipótese ou hábito"), text: $name).textFieldStyle(
-                        .roundedBorder)
-                }
-                HStack {
-                    Picker(l("App", "App"), selection: $app) {
-                        Text(l("Select…", "Selecionar…")).tag("")
-                        ForEach(model.apps.values.sorted { $0.name < $1.name }) { item in
-                            Text(item.name).tag(item.id)
-                        }
-                    }
-                    DatePicker(
-                        l("Start", "Início"), selection: $start, in: Date(timeIntervalSince1970: 0)...Date(),
-                        displayedComponents: .date)
-                }
-                if test {
-                    HStack {
-                        Stepper("\(days) " + l("days", "dias"), value: $days, in: 1...90)
-                        Spacer()
-                        Stepper(l("Before", "Antes de") + " \(hour)h", value: $hour, in: 1...24)
-                        Spacer()
-                        Stepper(l("Limit", "Limite") + " · \(minutes) min", value: $minutes, in: 0...1440, step: 5)
-                        Button(l("Start", "Iniciar")) {
-                            let next =
-                                tests + [
-                                    Experiment(
-                                        name, app: app, start: start, days: days, hour: hour, limit: minutes)
-                                ]
-                            model.attempt {
-                                try model.store.set("experiments", next)
-                                tests = next
-                                name = ""
-                            }
-                        }.disabled(app.isEmpty || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                    hint(
-                        l(
-                            "Compare with the same elapsed portion of the preceding interval. Adherence measures the chosen app limit. Other changes are self-directed. Associations cannot prove a cause.",
-                            "Compare com a mesma parte do intervalo anterior. A adesão mede o limite escolhido para o app. Outras mudanças dependem de você. Correlações não comprovam causas."
-                        ))
-                } else {
-                    HStack {
-                        Picker("", selection: $cycle) {
-                            Text(l("Monthly", "Mensal")).tag(LicenseCost.Cycle.monthly)
-                            Text(l("Annual", "Anual")).tag(LicenseCost.Cycle.yearly)
-                            Text(l("Lifetime", "Vitalícia")).tag(LicenseCost.Cycle.lifetime)
-                        }.pickerStyle(.segmented).labelsHidden()
-                        Text(Locale.current.currency?.identifier ?? "USD")
-                        TextField("0", text: $price).frame(width: 92).textFieldStyle(.roundedBorder)
-                        Button(l("Save", "Salvar")) {
-                            guard let amount else { return }
-                            saveCosts(
-                                costs.filter { $0.id != app } + [
-                                    LicenseCost(
-                                        app: app, amount: amount, cycle: cycle,
-                                        start: Calendar.current.startOfDay(for: start))
-                                ])
-                        }.disabled(app.isEmpty || !(0.01...1e10).contains(amount ?? 0))
-                    }
-                }
-            }
-            if test {
-                ForEach(tests) { item in
-                    StudyView(model: model, item: item)
-                    Button(l("Remove experiment", "Excluir experimento"), role: .destructive) {
-                        let next = tests.filter { $0.id != item.id }
-                        model.attempt {
-                            try model.store.set("experiments", next)
-                            tests = next
-                        }
-                    }
-                }
+            if section == 2 {
+                EquipmentView(gear: equipment, seconds: report.computers) { saveCosts(costs, gear: $0) }
+            } else if section == 3 {
+                TechScenarios(licenses: costs, gear: equipment, apps: model.apps)
             } else {
-                economics(report)
+                forms(report)
             }
         } else {
             ProgressView()
         }
     }
-    func saveCosts(_ next: [LicenseCost]) {
-        model.attempt {
-            try model.store.set("licenses", next)
-            costs = next
-            app = ""
-            price = ""
+    private func load() async {
+        guard !model.professional else { return }
+        let db = model.store
+        let excluded = model.inventoryExclusions
+        let work = Task.detached(priority: .userInitiated) {
+            let costs = try db.get("licenses", [LicenseCost]())
+            let gear = try db.equipment()
+            let report = try CostUsage(store: db, licenses: costs, equipment: gear, excluding: excluded)
+            return (costs, try db.get("experiments", [Experiment]()), gear, report)
+        }
+        do {
+            let result = try await withTaskCancellationHandler {
+                try await work.value
+            } onCancel: {
+                work.cancel()
+            }
+            guard !Task.isCancelled, model.unlocked else { return }
+            (costs, tests, equipment, report) = result
+        } catch { if !Task.isCancelled { model.errorMessage = error.localizedDescription } }
+    }
+    @ViewBuilder private func forms(_ report: CostUsage) -> some View {
+        panel(
+            test
+                ? l("Try a change", "Teste uma mudança")
+                : l("Add or update a license", "Adicionar ou editar licença")
+        ) {
+            if test {
+                TextField(l("Hypothesis or habit", "Hipótese ou hábito"), text: $name).textFieldStyle(
+                    .roundedBorder)
+            }
+            HStack {
+                Picker(l("App", "App"), selection: $app) {
+                    Text(l("Select…", "Selecionar…")).tag("")
+                    ForEach(
+                        model.apps.values.filter { !$0.ignored && $0.id != Confidential.id }.sorted {
+                            $0.name < $1.name
+                        }
+                    ) { item in
+                        Text(item.name).tag(item.id)
+                    }
+                }
+                DatePicker(
+                    l("Start", "Início"), selection: $start, in: Date(timeIntervalSince1970: 0)...Date(),
+                    displayedComponents: .date)
+            }
+            if test {
+                HStack {
+                    Stepper("\(days) " + l("days", "dias"), value: $days, in: 1...90)
+                    Spacer()
+                    Stepper(l("Before", "Antes de") + " \(hour)h", value: $hour, in: 1...24)
+                    Spacer()
+                    Stepper(l("Limit", "Limite") + " · \(minutes) min", value: $minutes, in: 0...1440, step: 5)
+                    Button(l("Start", "Iniciar")) {
+                        let next =
+                            tests + [
+                                Experiment(
+                                    name, app: app, start: start, days: days, hour: hour, limit: minutes)
+                            ]
+                        model.attempt {
+                            try model.store.set("experiments", next)
+                            tests = next
+                            name = ""
+                        }
+                    }.disabled(app.isEmpty || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                hint(
+                    l(
+                        "Compare with the same elapsed portion of the preceding interval. Adherence measures the chosen app limit. Other changes are self-directed. Associations cannot prove a cause.",
+                        "Compare com a mesma parte do intervalo anterior. A adesão mede o limite escolhido para o app. Outras mudanças dependem de você. Correlações não comprovam causas."
+                    ))
+            } else {
+                HStack {
+                    Picker("", selection: $cycle) {
+                        Text(l("Monthly", "Mensal")).tag(LicenseCost.Cycle.monthly)
+                        Text(l("Annual", "Anual")).tag(LicenseCost.Cycle.yearly)
+                        Text(l("Lifetime", "Vitalícia")).tag(LicenseCost.Cycle.lifetime)
+                    }.pickerStyle(.segmented).labelsHidden()
+                    Text(Locale.current.currency?.identifier ?? "USD")
+                    TextField("0", text: $price).frame(width: 92).textFieldStyle(.roundedBorder)
+                    Button(l("Save", "Salvar")) {
+                        guard let amount else { return }
+                        var item = LicenseCost(
+                            app: app, amount: amount, cycle: cycle, start: Calendar.current.startOfDay(for: start))
+                        if let original = costs.first(where: { $0.id == app }) {
+                            item.usefulness = original.usefulness
+                            item.changes = original.changes
+                            if original.changes?.isEmpty == false
+                                && (cycle != original.cycle || item.start != original.start)
+                            {
+                                model.errorMessage = l(
+                                    "Remove price changes before changing the cycle or start.",
+                                    "Remova os reajustes antes de mudar o ciclo ou o início.")
+                                return
+                            }
+                        }
+                        saveCosts(costs.filter { $0.id != app } + [item])
+                    }.disabled(app.isEmpty || !(0.01...1e10).contains(amount ?? 0))
+                }
+            }
+        }
+        if test {
+            ForEach(tests) { item in
+                StudyView(model: model, item: item)
+                Button(l("Remove experiment", "Excluir experimento"), role: .destructive) {
+                    let next = tests.filter { $0.id != item.id }
+                    model.attempt {
+                        try model.store.set("experiments", next)
+                        tests = next
+                    }
+                }
+            }
+        } else {
+            economics(report)
         }
     }
-    @ViewBuilder func economics(_ report: Report) -> some View {
-        let recent = Calendar.current.date(byAdding: .day, value: -30, to: .now)!
+    func saveCosts(_ next: [LicenseCost], gear: [Equipment]? = nil) {
+        model.attempt {
+            let newGear = gear ?? equipment
+            try model.store.updateSpending(
+                licenses: next, equipment: newGear, previous: costs, previousGear: equipment)
+            costs = next
+            equipment = newGear
+            app = ""
+            price = ""
+            model.revision += 1
+        }
+    }
+    @ViewBuilder func economics(_ report: CostUsage) -> some View {
         let annual = costs.reduce(0) { $0 + $1.annual }
-        let times = usage(report, recent)
+        let times = report.recent
         let savings = costs.filter { times[$0.id, default: 0] < Double(cutoff) * 60 }.reduce(0) { $0 + $1.annual }
         HStack {
             stat(l("Annual spend", "Custo anual"), money(annual), "calendar")
@@ -176,9 +227,7 @@ struct LabView: View {
                 }
             ) { item in
                 if let period = item.period(now: .now) {
-                    let total = report.sessions.lazy.filter { $0.app == item.id }.compactMap {
-                        $0.clipped(to: period)?.seconds
-                    }.reduce(0, +)
+                    let total = report.period[item.id, default: 0]
                     let low = times[item.id, default: 0] < Double(cutoff) * 60
                     Divider()
                     HStack {
@@ -186,7 +235,9 @@ struct LabView: View {
                             Label(
                                 title(item.id), systemImage: low ? "exclamationmark.triangle" : "checkmark.circle"
                             ).foregroundStyle(low ? Color.apricot : Color.sea).fontWeight(.semibold)
-                            Text(categoryName(model.apps[item.id]?.category ?? "") + " · " + money(item.amount))
+                            Text(
+                                categoryName(model.apps[item.id]?.category ?? "") + " · " + money(item.currentRate)
+                            )
                             hint(
                                 item.cycle == .lifetime
                                     ? l("Lifetime", "Vitalícia")
@@ -210,10 +261,13 @@ struct LabView: View {
                             Image(systemName: "pencil")
                         }.accessibilityLabel(l("Edit", "Editar"))
                         Button(role: .destructive) {
-                            saveCosts(costs.filter { $0.id != item.id })
+                            removing = item
                         } label: {
                             Image(systemName: "trash")
                         }.accessibilityLabel(l("Remove", "Excluir"))
+                    }
+                    PriceHistory(item: item) { changed in
+                        saveCosts(costs.map { $0.id == changed.id ? changed : $0 })
                     }
                     if item.cycle == .lifetime {
                         let n = Calendar.current.dateComponents([.month], from: item.start, to: Date()).month ?? 0
@@ -242,14 +296,6 @@ struct LabView: View {
                 }
             }
         }
-    }
-    func usage(_ report: Report, _ from: Date) -> [String: Double] {
-        var result = [String: Double]()
-        for s in report.sessions.reversed() {
-            if s.end <= from { break }
-            result[s.app, default: 0] += s.end.timeIntervalSince(max(s.start, from))
-        }
-        return result
     }
 }
 struct StudyView: View {

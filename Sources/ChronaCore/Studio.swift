@@ -313,6 +313,8 @@ public struct LicenseCost: Codable, Identifiable, Sendable, Equatable {
     public var id: String
     public var amount: Double
     public var cycle: Cycle
+    public var changes: [Change]?
+    public var usefulness: Int?
     public var start: Date
     public init(app: String, amount: Double, cycle: Cycle, start: Date) {
         id = app
@@ -320,7 +322,7 @@ public struct LicenseCost: Codable, Identifiable, Sendable, Equatable {
         self.cycle = cycle
         self.start = start
     }
-    public var annual: Double { cycle == .monthly ? amount * 12 : cycle == .yearly ? amount : 0 }
+    public var annual: Double { annual(at: .now) }
     public func period(now: Date, calendar cal: Calendar = .current) -> DateInterval? {
         guard start <= now else { return nil }
         if cycle == .lifetime { return DateInterval(start: start, end: now) }
@@ -332,7 +334,7 @@ public struct LicenseCost: Codable, Identifiable, Sendable, Equatable {
         else { return nil }
         return DateInterval(start: a, end: b)
     }
-    public func hourly(seconds: Double) -> Double? { seconds > 0 ? amount * 3600 / seconds : nil }
+    public func hourly(seconds: Double) -> Double? { seconds > 0 ? currentRate * 3600 / seconds : nil }
 }
 extension Report {
     public func redacted() -> Report {

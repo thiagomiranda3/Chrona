@@ -242,6 +242,7 @@ public struct Archive: Codable, Sendable {
     public let sessions: [Session]
     public var projects: [Project]
     public var goals: [Goal]
+    public var equipment: [Equipment]?
     public var licenses: [LicenseCost]?
     public var experiments: [Experiment]?
     public var routine: Routine?
@@ -254,13 +255,15 @@ public struct Archive: Codable, Sendable {
     public init(
         apps: [AppInfo], sessions: [Session], projects: [Project] = [], goals: [Goal] = [],
         workdays: Set<Int>? = nil, focusMinutes: Int? = nil, mode: TrackingMode? = nil,
-        licenses: [LicenseCost]? = nil, experiments: [Experiment]? = nil, workEntries: [WorkEntry]? = nil,
+        equipment: [Equipment]? = nil, licenses: [LicenseCost]? = nil, experiments: [Experiment]? = nil,
+        workEntries: [WorkEntry]? = nil,
         business: BusinessBook? = nil, routine: Routine? = nil, journal: [JournalEntry]? = nil
     ) {
         self.journal = journal
         self.routine = routine
         self.business = business
         self.workEntries = workEntries
+        self.equipment = equipment
         self.licenses = licenses
         self.experiments = experiments
         self.mode = mode

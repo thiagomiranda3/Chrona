@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Compare technology spending by year, rate apps, record equipment, track renewal prices and estimate savings with adjustable projections.
 - Preview and schedule themes, switch Personal profiles, change chart measures and choose app and menu symbols.
 - Place and resize dashboard components independently and share layouts without activity history.
 - Set Personal rules for focus, category breaks, displays, meeting silence, approved shortcuts and local weekly reports.
