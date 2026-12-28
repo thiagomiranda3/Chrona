@@ -176,10 +176,10 @@ Let people enable, test and disable individual rules. Respect pauses, exclusions
 
 #### 3.6 · Advanced personalization
 
-- [ ] Extend the overview editor with free placement of dashboard components.
-- [ ] Resize components independently.
+- [x] Extend the overview editor with free placement of dashboard components.
+- [x] Resize components independently.
 - [ ] Browse and preview a theme library.
-- [ ] Import and export layouts without including activity history.
+- [x] Import and export layouts without including activity history.
 - [ ] Schedule theme changes by time of day.
 - [ ] Create profiles for study, work, leisure and travel within Personal.
 - [ ] Customize chart appearance and displayed measures.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Place and resize dashboard components independently and share layouts without activity history.
 - Set Personal rules for focus, category breaks, displays, meeting silence, approved shortcuts and local weekly reports.
 - Scan local apps on demand, compare space, cost and usage, and opt into version history.
 - Draft editable recurring blocks from priorities, availability and recent activity.

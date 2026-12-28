@@ -360,7 +360,8 @@ extension Dashboard {
             Metric(
                 title: l("App switches", "Trocas de app"), value: String(data.switches), detail: switches,
                 icon: "arrow.left.arrow.right", hue: .apricot)
-        }.padding(.horizontal, 21).padding(.vertical, compact ? 12 : 19).surface()
+        }.padding(.horizontal, 21).padding(.vertical, compact ? 12 : 19).frame(minHeight: tileHeight(.summary))
+            .surface()
     }
     var chartPanel: some View {
         VStack(spacing: 17) {
@@ -404,7 +405,7 @@ extension Dashboard {
                     last = span.displayEnd
                     period = .custom
                 }
-            }.frame(height: (compact ? 120 : 158) + min(240, max(-32, chartExtraHeight)))
+            }.frame(height: plotHeight)
                 .help(
                     l(
                         "Click a bar or drag across the chart to explore a range.",
@@ -447,7 +448,7 @@ extension Dashboard {
                     }
             }
             Spacer(minLength: 0)
-        }.padding(20).frame(height: breakdownHeight).surface()
+        }.padding(20).frame(height: cardHeight(.apps)).surface()
     }
     private var busiestHours: some View {
         let hours = data.hourly.keys.sorted { a, b in
@@ -471,7 +472,7 @@ extension Dashboard {
                     .accessibilityElement(children: .combine)
             }
             Spacer(minLength: 0)
-        }.padding(20).frame(maxWidth: .infinity).frame(height: breakdownHeight).surface()
+        }.padding(20).frame(maxWidth: .infinity).frame(height: cardHeight(.hours)).surface()
     }
     private var emptyOverview: some View {
         let filtered = filter != nil
@@ -516,42 +517,94 @@ extension Dashboard {
     @ViewBuilder var overview: some View {
         if data.sessions.isEmpty {
             if !loading { emptyOverview }
+        } else if arrangement.enabled {
+            let canvas = arrangement
+            PanelGrid(canvas: canvas) {
+                ForEach(canvas.tiles) { tile in
+                    canvasPanel(tile.id).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+            }
         } else {
             summary
             ForEach(OverviewSection.visible(overviewSections), id: \.self) { section in
-                switch section {
-                case .rhythm:
-                    HStack {
-                        stat(l("Active days", "Dias ativos"), String(data.daily.count), "calendar")
-                        stat(l("Switches", "Trocas"), String(data.switches), "arrow.triangle.swap")
-                        stat(
-                            l("After midnight", "Madrugada"),
-                            (0..<6).reduce(0.0) { $0 + data.hourly[$1, default: 0] }.elapsed, "moon")
-                    }
-                case .timer: FocusControls(model: model, clock: model.clock)
-                case .activity: chartPanel
-                case .breakdown:
-                    HStack(spacing: 16) {
-                        topApps
-                        VStack(alignment: .leading, spacing: 12) {
-                            Heading(title: Page.categories.title, action: l("Details", "Detalhes")) {
-                                page = .categories
-                            }
-                            CategoryRing(report: data, filter: $filter).frame(maxHeight: .infinity)
-                        }.padding(20).frame(height: breakdownHeight).surface()
-                        if wide { busiestHours }
-                    }
-                case .sessions:
-                    HStack {
-                        stat(l("Longest session", "Maior sessão"), data.longest.elapsed, "timer")
-                        stat(
-                            l("Average session", "Sessão média"),
-                            (data.total / Double(max(1, data.sessions.count))).elapsed, "hourglass")
-                        stat(l("Sessions", "Sessões"), String(data.sessions.count), "rectangle.stack")
-                    }
-                case .comparison: comparison
-                }
+                overviewPanel(section)
             }
+        }
+    }
+    private var arrangement: DashboardCanvas { DashboardCanvas.read(canvasBytes) }
+    private func tileHeight(_ id: DashboardCanvas.Panel) -> CGFloat? {
+        let config = arrangement
+        guard config.enabled, let tile = config.position(id) else { return nil }
+        return CGFloat(tile.height * 44 - 12)
+    }
+    private var plotHeight: CGFloat {
+        if arrangement.enabled, let tile = arrangement.position(.activity) {
+            return CGFloat(tile.height * 44 - 100)
+        }
+        return (compact ? 120 : 158) + min(240, max(-32, chartExtraHeight))
+    }
+    private func cardHeight(_ id: DashboardCanvas.Panel) -> CGFloat {
+        if arrangement.enabled, let tile = arrangement.position(id) {
+            return max(breakdownHeight, CGFloat(tile.height * 44 - 12))
+        }
+        return breakdownHeight
+    }
+    @ViewBuilder private func canvasPanel(_ panel: DashboardCanvas.Panel) -> some View {
+        switch panel {
+        case .summary: summary
+        case .apps: topApps
+        case .hours: busiestHours
+        case .categories:
+            VStack(alignment: .leading, spacing: 12) {
+                Heading(title: Page.categories.title, action: l("Details", "Detalhes")) { page = .categories }
+                CategoryRing(report: data, filter: $filter).frame(maxHeight: .infinity)
+            }.padding(20).frame(height: cardHeight(.categories)).surface()
+        default:
+            if let section = OverviewSection(rawValue: panel.rawValue) { overviewPanel(section) }
+        }
+    }
+    @ViewBuilder private func overviewPanel(_ section: OverviewSection) -> some View {
+        switch section {
+        case .rhythm:
+            HStack {
+                stat(
+                    l("Active days", "Dias ativos"), String(data.daily.count), "calendar",
+                    minHeight: tileHeight(.rhythm))
+                stat(
+                    l("Switches", "Trocas"), String(data.switches), "arrow.triangle.swap",
+                    minHeight: tileHeight(.rhythm))
+                stat(
+                    l("After midnight", "Madrugada"),
+                    (0..<6).reduce(0.0) { $0 + data.hourly[$1, default: 0] }.elapsed, "moon",
+                    minHeight: tileHeight(.rhythm))
+            }
+        case .timer: FocusControls(model: model, clock: model.clock)
+        case .activity: chartPanel
+        case .breakdown:
+            HStack(spacing: 16) {
+                topApps
+                VStack(alignment: .leading, spacing: 12) {
+                    Heading(title: Page.categories.title, action: l("Details", "Detalhes")) {
+                        page = .categories
+                    }
+                    CategoryRing(report: data, filter: $filter).frame(maxHeight: .infinity)
+                }.padding(20).frame(height: breakdownHeight).surface()
+                if wide { busiestHours }
+            }
+        case .sessions:
+            HStack {
+                stat(
+                    l("Longest session", "Maior sessão"), data.longest.elapsed, "timer",
+                    minHeight: tileHeight(.sessions))
+                stat(
+                    l("Average session", "Sessão média"),
+                    (data.total / Double(max(1, data.sessions.count))).elapsed, "hourglass",
+                    minHeight: tileHeight(.sessions))
+                stat(
+                    l("Sessions", "Sessões"), String(data.sessions.count), "rectangle.stack",
+                    minHeight: tileHeight(.sessions))
+            }
+        case .comparison: comparison
         }
     }
 }
@@ -635,32 +688,64 @@ struct OverviewEditor: View {
     @AppStorage("breakdownExtraRows") var rows = 0
     @Binding var saved: String
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("boardCanvas") private var canvas = Data()
+    @State private var tab = 0
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(l("Customize overview", "Personalizar visão geral")).sectionTitle()
-            Text(l("The summary stays at the top.", "O resumo fica sempre no topo."))
-                .font(.callout).foregroundStyle(Color.quiet)
-            BoardOptions(sections: $saved)
-            Divider()
-            OverviewEditorContent(saved: $saved)
-            Divider()
+        VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label(l("Chart height", "Altura do gráfico"), systemImage: "arrow.up.and.down")
-                Slider(value: $extra, in: -32...240, step: 8).accessibilityLabel(
-                    l("Chart height", "Altura do gráfico"))
+                Text(l("Customize overview", "Personalizar visão geral")).sectionTitle()
+                Spacer()
+                Button(l("Done", "Concluir")) { dismiss() }.keyboardShortcut(.defaultAction)
             }
-            Stepper(l("App rows", "Linhas de apps") + " · " + String(5 + rows), value: $rows, in: 0...5)
-            Divider()
-            HStack {
+            Picker(l("Layout", "Layout"), selection: $tab) {
+                Text(l("Sections", "Seções")).tag(0)
+                Text(l("Free placement", "Posição livre")).tag(1)
+                Text(l("Presets", "Painéis")).tag(2)
+            }.pickerStyle(.segmented).labelsHidden()
+            if tab == 1 {
+                CanvasEditor(data: $canvas)
+            } else if tab == 2 {
+                BoardOptions(sections: $saved)
+                Divider()
+                hint(
+                    l(
+                        "Export a layout without apps, history or preset names. Import replaces the current layout.",
+                        "Exporte sem apps, histórico ou nomes dos painéis. Importar substitui o layout atual."))
+                LayoutTransfer(sections: $saved)
+            } else {
+                Toggle(
+                    l("Use the section list", "Usar a lista de seções"),
+                    isOn: Binding(
+                        get: { !DashboardCanvas.read(canvas).enabled },
+                        set: { flag in
+                            var value = DashboardCanvas.read(canvas)
+                            value.enabled = !flag
+                            canvas = value.encoded()
+                        }))
+                OverviewEditorContent(saved: $saved).disabled(DashboardCanvas.read(canvas).enabled)
+                Divider()
+                HStack {
+                    Label(l("Chart height", "Altura do gráfico"), systemImage: "arrow.up.and.down")
+                    Slider(value: $extra, in: -32...240, step: 8).accessibilityLabel(
+                        l("Chart height", "Altura do gráfico"))
+                }.disabled(DashboardCanvas.read(canvas).enabled)
+                Stepper(l("App rows", "Linhas de apps") + " · " + String(5 + rows), value: $rows, in: 0...5)
                 Button(l("Restore defaults", "Restaurar padrão")) {
                     saved = OverviewSection.defaults
                     extra = 0
                     rows = 0
+                    canvas = Data()
                 }
-                .disabled(saved == OverviewSection.defaults && extra == 0 && rows == 0)
-                Spacer()
-                Button(l("Done", "Concluir")) { dismiss() }.keyboardShortcut(.defaultAction)
             }
-        }.frame(width: 325).padding(18)
+            Spacer(minLength: 0)
+        }.frame(width: 632, height: 500, alignment: .topLeading).padding(22)
+            .foregroundStyle(Color.ink).background(Color.page)
+            .onAppear {
+                #if DEBUG
+                    if CommandLine.arguments.contains("--preview") {
+                        tab = Int(ProcessInfo.processInfo.environment["CHRONA_CANVAS"] ?? "") ?? 0
+                    }
+                #endif
+            }
     }
 }

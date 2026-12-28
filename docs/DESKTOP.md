@@ -34,6 +34,12 @@ Use named layouts for external display connection and optional disconnection. Ch
 
 A Shortcut needs confirmation for its name and selected goal. Chrona uses the [Apple Shortcuts command line](https://support.apple.com/guide/shortcuts-mac/run-shortcuts-from-the-command-line-apd455c82f02/mac) with no input or activity history. Listing names is optional. A shortcut may have its own side effects. The first measurement establishes a baseline. Later threshold crossings fire at most once per period. Changing a pair requires confirmation. History replacement disables the grant.
 
+## Customizing the overview
+
+Select the sliders next to Overview. Use the standard list or turn on Free placement. Drag each tile or use its column, row, width and height controls. The miniature shows a reference desktop width. A smaller window may widen tiles to keep controls usable. Overlaps flow downwards. Add or remove individual panels from the component menu.
+
+Presets save the canvas and chart selection. Import and export use bounded, validated JSON with presentation options only. Import replaces the current presentation. Named presets are unchanged.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

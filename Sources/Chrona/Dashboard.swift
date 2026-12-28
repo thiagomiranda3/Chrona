@@ -196,6 +196,7 @@ struct Dashboard: View {
     @AppStorage("startHour") var startHour = 9
     @AppStorage("endHour") var endHour = 18
     @AppStorage("overviewSections") var overviewSections = OverviewSection.defaults
+    @AppStorage("boardCanvas") var canvasBytes = Data()
     @AppStorage("boardCompact") var dense = false
     @AppStorage("boardTint") var accent = -1
     @State var presenting = false
@@ -261,6 +262,17 @@ struct Dashboard: View {
             .foregroundStyle(Color.ink).tint(boardColor(accent, model.mode.color))
             .environment(\.locale, language == "auto" ? Locale.current : Locale(identifier: language))
             .preferredColorScheme(appearance == "auto" ? nil : appearance == "dark" ? .dark : .light)
+            .onAppear {
+                #if DEBUG
+                if model.preview,let raw = ProcessInfo.processInfo.environment["CHRONA_CANVAS"] {
+                    if raw == "live" {
+                        var board = DashboardCanvas()
+                        board.enabled = true
+                        canvasBytes = board.encoded()
+                    } else { layoutOpen = true }
+                }
+                #endif
+            }
             .sheet(isPresented: $jump) {
                 PageSearch(professional: model.professional) { target in
                     profileID = nil
@@ -462,7 +474,7 @@ struct Dashboard: View {
                 }.buttonStyle(HoverButton())
                     .help(l("Customize overview", "Personalizar visão geral"))
                     .accessibilityLabel(l("Customize overview", "Personalizar visão geral"))
-                    .popover(isPresented: $layoutOpen, arrowEdge: .bottom) {
+                    .sheet(isPresented: $layoutOpen) {
                         OverviewEditor(saved: $overviewSections)
                     }
             }

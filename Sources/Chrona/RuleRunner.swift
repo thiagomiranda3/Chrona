@@ -85,6 +85,8 @@ extension Monitor {
         guard let name = rules.layout(connected: external, prior: boardAttached),
             let board = savedBoards.first(where: { $0.id == name })
         else { return }
+        defaults.set(board.canvas ?? Data(), forKey: "boardCanvas")
+        defaults.set(board.stacked ?? true, forKey: "stack")
         defaults.set(board.sections, forKey: "overviewSections")
         defaults.set(board.extra, forKey: "chartExtraHeight")
         defaults.set(board.rows, forKey: "breakdownExtraRows")

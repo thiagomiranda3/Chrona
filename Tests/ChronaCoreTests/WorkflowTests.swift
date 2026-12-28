@@ -1337,3 +1337,35 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(try home.localRecap() == nil)
     }
 }
+
+@Test func freeLayoutResolvesCollisionsAndRejectsAmbiguousDocuments() throws {
+    var canvas = DashboardCanvas()
+    canvas.enabled = true
+    canvas.adjust(.init(.hours, x: 6, y: 9, width: 6))
+    let normal = canvas.placement(width: 1250)
+    #expect(normal[.apps]?.minY == normal[.categories]?.minY)
+    #expect(normal[.hours]!.minY > normal[.categories]!.maxY)
+    for w in [300.0, 550, 790, 1024, 1660] {
+        let placements = canvas.placement(width: w, minimums: [.summary: 305, .comparison: 820])
+        #expect(placements.count == canvas.tiles.count)
+        for (id, rect) in placements {
+            #expect(rect.minX >= 0 && rect.maxX <= w + 0.01 && rect.minY >= 0)
+            for (other, frame) in placements where other != id { #expect(!frame.intersects(rect)) }
+        }
+    }
+    let before = canvas
+    canvas.adjust(.init(.summary, x: Int.max, y: 1))
+    #expect(canvas == before)
+    let file = LayoutFile(
+        canvas: canvas, sections: ["sessions", "activity"], compact: true, accent: -1, extra: 32, rows: 4,
+        stacked: false)
+    let data = try file.export()
+    #expect(try LayoutFile.read(data) == file)
+    #expect(throws: HistoryError.self) { try LayoutFile.read(Data(repeating: 0, count: 32769)) }
+    let wrong = LayoutFile(
+        canvas: canvas, sections: ["private label"], compact: true, accent: -1, extra: 32, rows: 4, stacked: false)
+    #expect(throws: HistoryError.self) { try wrong.export() }
+    canvas.tiles.append(.init(.summary, y: 0))
+    #expect(!canvas.valid)
+    #expect(DashboardCanvas.read(canvas.encoded()) == DashboardCanvas())
+}

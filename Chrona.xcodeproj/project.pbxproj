@@ -46,6 +46,7 @@
 		B5B1F68FCFFF2A5DDA377171 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19116D452B55A389FFCC204 /* Studio.swift */; };
 		B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */; };
 		F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */; };
+		EC4B08884210A475C724CFFC /* CanvasEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2723928206044756A59FEFA2 /* CanvasEditor.swift */; };
 		71362D54763F2A420DB870CB /* RulesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C6D15C513FA78FFE0EB0F46 /* RulesView.swift */; };
 		4083088F3BFD432A156D08E7 /* RuleRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24B90F6D51B77D721D42CD5C /* RuleRunner.swift */; };
 		D3D235FDBAA96A67FCDE815C /* InventoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4918BB4C7D26F0F5BCD15867 /* InventoryView.swift */; };
@@ -79,6 +80,7 @@
 		00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */; };
 		0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5ED777FD5F8B686879FEA /* WorkLedger.swift */; };
 		E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8802553068A9648D8279DE3 /* DailyReview.swift */; };
+		04FF62B337B2554002B6DD25 /* DashboardCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5266D9862A6EF9BF4F786504 /* DashboardCanvas.swift */; };
 		8891B84CF0F03DE073781619 /* PersonalRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE5FF473A09BF91600B81EF3 /* PersonalRules.swift */; };
 		ADFCEC40475BE2AE32D5062C /* Inventory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 535B8FAC94135B8F8B222FCB /* Inventory.swift */; };
 		0CE4DD5E7B46BCB35BBED64A /* WeeklyBrief.swift in Sources */ = {isa = PBXBuildFile; fileRef = 787718F3C197083C0AF4BF3C /* WeeklyBrief.swift */; };
@@ -180,6 +182,7 @@
 		8BCC679EC7A23711A66754FE /* Lab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lab.swift; sourceTree = "<group>"; };
 		7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewView.swift; sourceTree = "<group>"; };
+		2723928206044756A59FEFA2 /* CanvasEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasEditor.swift; sourceTree = "<group>"; };
 		0C6D15C513FA78FFE0EB0F46 /* RulesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulesView.swift; sourceTree = "<group>"; };
 		24B90F6D51B77D721D42CD5C /* RuleRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuleRunner.swift; sourceTree = "<group>"; };
 		4918BB4C7D26F0F5BCD15867 /* InventoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InventoryView.swift; sourceTree = "<group>"; };
@@ -210,6 +213,7 @@
 		6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSnapshot.swift; sourceTree = "<group>"; };
 		30E5ED777FD5F8B686879FEA /* WorkLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkLedger.swift; sourceTree = "<group>"; };
 		D8802553068A9648D8279DE3 /* DailyReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReview.swift; sourceTree = "<group>"; };
+		5266D9862A6EF9BF4F786504 /* DashboardCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardCanvas.swift; sourceTree = "<group>"; };
 		FE5FF473A09BF91600B81EF3 /* PersonalRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalRules.swift; sourceTree = "<group>"; };
 		535B8FAC94135B8F8B222FCB /* Inventory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Inventory.swift; sourceTree = "<group>"; };
 		787718F3C197083C0AF4BF3C /* WeeklyBrief.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyBrief.swift; sourceTree = "<group>"; };
@@ -293,6 +297,7 @@
 				2E619E8E009DAC0AC2D1B08E /* Discover.swift */,
 				7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */,
 				8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */,
+				2723928206044756A59FEFA2 /* CanvasEditor.swift */,
 				0C6D15C513FA78FFE0EB0F46 /* RulesView.swift */,
 				24B90F6D51B77D721D42CD5C /* RuleRunner.swift */,
 				4918BB4C7D26F0F5BCD15867 /* InventoryView.swift */,
@@ -349,6 +354,7 @@
 				6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */,
 				30E5ED777FD5F8B686879FEA /* WorkLedger.swift */,
 				D8802553068A9648D8279DE3 /* DailyReview.swift */,
+				5266D9862A6EF9BF4F786504 /* DashboardCanvas.swift */,
 				FE5FF473A09BF91600B81EF3 /* PersonalRules.swift */,
 				535B8FAC94135B8F8B222FCB /* Inventory.swift */,
 				787718F3C197083C0AF4BF3C /* WeeklyBrief.swift */,
@@ -621,6 +627,7 @@
 				00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */,
 				0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */,
 				E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */,
+				04FF62B337B2554002B6DD25 /* DashboardCanvas.swift in Sources */,
 				8891B84CF0F03DE073781619 /* PersonalRules.swift in Sources */,
 				ADFCEC40475BE2AE32D5062C /* Inventory.swift in Sources */,
 				0CE4DD5E7B46BCB35BBED64A /* WeeklyBrief.swift in Sources */,
@@ -690,6 +697,7 @@
 				56D7F92B1DAC8C66D8EA21AF /* Discover.swift in Sources */,
 				B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */,
 				F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */,
+				EC4B08884210A475C724CFFC /* CanvasEditor.swift in Sources */,
 				71362D54763F2A420DB870CB /* RulesView.swift in Sources */,
 				4083088F3BFD432A156D08E7 /* RuleRunner.swift in Sources */,
 				D3D235FDBAA96A67FCDE815C /* InventoryView.swift in Sources */,

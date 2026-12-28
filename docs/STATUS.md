@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Free placement
+
+157 regular tests passed with optional benchmarks skipped. Checked normal and free placement, collision handling at five widths, duplicate and out-of-bounds tiles, large input rejection and presentation-only JSON. Reviewed the editor in Portuguese and English and actual narrow and wide canvases. The rules build passed local universal compilation and arm64 runtime checks. Inventory and rules passed the test steps on GitHub and entered packaging.
+
 ## Unreleased · Personal rules
 
 156 regular tests and mode isolation passed. Tested exclusion and timer guards, category thresholds, matching displays, meeting signals, schedule cutoffs, no replay after corrections, mode-specific summaries and expiry. Reviewed PT-BR and English controls. Shortcut execution, real calls, notification delivery and hardware displays were not exercised. The preceding inventory build passed local universal and arm64 runtime checks. GitHub's inventory job passed tests and entered packaging. The original Ask job failed to acquire a runner.

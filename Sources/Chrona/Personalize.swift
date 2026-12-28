@@ -3,6 +3,8 @@ import SwiftUI
 
 struct BoardPreset: Codable, Identifiable {
     var id: String, sections: String, extra: Double, rows: Int, accent: Int, compact: Bool
+    var canvas: Data?
+    var stacked: Bool?
 }
 func boardColor(_ hex: Int, _ fallback: Color) -> Color {
     guard hex >= 0 else { return fallback }
@@ -14,6 +16,8 @@ struct BoardOptions: View {
     @AppStorage("breakdownExtraRows") var rows = 0
     @AppStorage("boardTint") var accent = -1
     @AppStorage("boardCompact") var compact = false
+    @AppStorage("boardCanvas") var canvas = Data()
+    @AppStorage("stack") var stacked = true
     @AppStorage("boards") var stored = Data()
     @State private var name = ""
     var presets: [BoardPreset] { (try? JSONDecoder().decode([BoardPreset].self, from: stored)) ?? [] }
@@ -50,7 +54,7 @@ struct BoardOptions: View {
                     presets.filter { $0.id != name } + [
                         BoardPreset(
                             id: name, sections: sections, extra: extra, rows: rows, accent: accent,
-                            compact: compact)
+                            compact: compact, canvas: canvas, stacked: stacked)
                     ]
                 if let encoded = try? JSONEncoder().encode(next) {
                     stored = encoded
@@ -65,6 +69,8 @@ struct BoardOptions: View {
                         rows = preset.rows
                         accent = preset.accent
                         compact = preset.compact
+                        canvas = preset.canvas ?? Data()
+                        stacked = preset.stacked ?? true
                         name = preset.id
                     }
                 }

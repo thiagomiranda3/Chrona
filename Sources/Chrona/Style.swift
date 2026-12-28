@@ -110,12 +110,12 @@ struct HoverButton: ButtonStyle {
         content()
     }.padding(20).surface()
 }
-@MainActor func stat(_ name: String, _ value: String, _ icon: String) -> some View {
+@MainActor func stat(_ name: String, _ value: String, _ icon: String, minHeight: CGFloat? = nil) -> some View {
     VStack(alignment: .leading, spacing: 10) {
         Label(name, systemImage: icon).foregroundStyle(Color.quiet).lineLimit(1)
         Text(value).font(.system(size: 25, weight: .semibold, design: .rounded)).monospacedDigit()
             .minimumScaleFactor(0.6).lineLimit(1)
-    }.padding(18).surface().accessibilityElement(children: .combine)
+    }.padding(18).frame(minHeight: minHeight).surface().accessibilityElement(children: .combine)
 }
 
 struct Brand: View {
