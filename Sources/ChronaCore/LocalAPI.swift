@@ -220,10 +220,12 @@ extension Store {
 }
 
 public enum IntegrationUse: String, Sendable {
-    case calendar, reminderLists, reminders, domainBridge, timerBridge, browser, editor, developer, widget
+    case calendarList, meetingTimes, calendar, reminderLists, reminders, domainBridge, timerBridge, browser, editor, developer, widget
     case backup, sync, shortcuts, siri, focus, macro, spotlight, inventory, signedReview
     public var scopes: [String] {
         switch self {
+        case .calendarList: ["calendar.list"]
+        case .meetingTimes: ["calendar.busy"]
         case .calendar: ["calendar.events"]
         case .reminderLists: ["reminders.lists"]
         case .reminders: ["reminders.selected"]

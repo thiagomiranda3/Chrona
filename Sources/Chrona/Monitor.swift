@@ -484,6 +484,7 @@ final class Monitor: NSObject, ObservableObject {
                 defaults.set(try JSONEncoder().encode(rules), forKey: "personalRules")
                 defaults.removeObject(forKey: "ruleThreshold")
                 defaults.removeObject(forKey: "coachDelivery")
+                defaults.removeObject(forKey: "coachCalendar")
                 defaults.removeObject(forKey: "coachSnooze")
                 defaults.set(Date(), forKey: "ruleReportSince")
                 defaults.removeObject(forKey: "ruleLastReport")

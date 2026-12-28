@@ -47,6 +47,7 @@
 		B5B1F68FCFFF2A5DDA377171 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19116D452B55A389FFCC204 /* Studio.swift */; };
 		B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */; };
 		F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */; };
+		4E05A19D129C3CDE9056B895 /* MeetingCoach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 036C20BAB5EFB123B4BAB38B /* MeetingCoach.swift */; };
 		2FF97EBF62516A0B5F327516 /* TimerAutomationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10A4F6DE87EB31C1C3307ABC /* TimerAutomationView.swift */; };
 		DB26A6A12B372BF1150935A3 /* PeriodicReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 291EC30FFC0BE9B9F8C42F34 /* PeriodicReportView.swift */; };
 		C78A32036041527B2C9DECAD /* SignedReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D6AE61266BFA359F3E082E9 /* SignedReviewView.swift */; };
@@ -213,6 +214,7 @@
 		8BCC679EC7A23711A66754FE /* Lab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lab.swift; sourceTree = "<group>"; };
 		7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewView.swift; sourceTree = "<group>"; };
+		036C20BAB5EFB123B4BAB38B /* MeetingCoach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetingCoach.swift; sourceTree = "<group>"; };
 		10A4F6DE87EB31C1C3307ABC /* TimerAutomationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerAutomationView.swift; sourceTree = "<group>"; };
 		291EC30FFC0BE9B9F8C42F34 /* PeriodicReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeriodicReportView.swift; sourceTree = "<group>"; };
 		5D6AE61266BFA359F3E082E9 /* SignedReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignedReviewView.swift; sourceTree = "<group>"; };
@@ -357,6 +359,7 @@
 				2E619E8E009DAC0AC2D1B08E /* Discover.swift */,
 				7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */,
 				8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */,
+				036C20BAB5EFB123B4BAB38B /* MeetingCoach.swift */,
 				10A4F6DE87EB31C1C3307ABC /* TimerAutomationView.swift */,
 				291EC30FFC0BE9B9F8C42F34 /* PeriodicReportView.swift */,
 				5D6AE61266BFA359F3E082E9 /* SignedReviewView.swift */,
@@ -802,6 +805,7 @@
 				56D7F92B1DAC8C66D8EA21AF /* Discover.swift in Sources */,
 				B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */,
 				F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */,
+				4E05A19D129C3CDE9056B895 /* MeetingCoach.swift in Sources */,
 				2FF97EBF62516A0B5F327516 /* TimerAutomationView.swift in Sources */,
 				DB26A6A12B372BF1150935A3 /* PeriodicReportView.swift in Sources */,
 				C78A32036041527B2C9DECAD /* SignedReviewView.swift in Sources */,

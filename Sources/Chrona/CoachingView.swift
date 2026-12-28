@@ -10,6 +10,7 @@ extension CoachDelivery.Prompt {
         case .returnToGoal: 4
         case .reflect: 8
         case .progress: 16
+        case .meeting: 32
         }
     }
     fileprivate var label: String {
@@ -18,6 +19,7 @@ extension CoachDelivery.Prompt {
         case .pause: l("Take a break", "Fazer uma pausa")
         case .returnToGoal: l("Refocus", "Retomar o foco")
         case .reflect: l("Check in", "Registrar como me sinto")
+        case .meeting: l("After a meeting", "Depois de uma reunião")
         case .progress: l("Recognize progress", "Reconhecer progresso")
         }
     }
@@ -43,6 +45,12 @@ extension CoachDelivery.Prompt {
             direct
                 ? l("Record your energy in Daily review.", "Registre sua energia na Revisão diária.")
                 : l("How is your energy this afternoon?", "Como está sua energia agora?")
+        case .meeting:
+            direct
+                ? l("Write down the next step from your meeting.", "Anote o próximo passo da reunião.")
+                : l(
+                    "What do you want to follow up on after your meeting?",
+                    "O que você quer acompanhar depois da reunião?")
         case .progress:
             direct
                 ? l("Pause to recognize what you finished.", "Reserve um momento para reconhecer o que avançou.")
@@ -77,14 +85,22 @@ extension Monitor {
             defaults.double(forKey: "coachSnooze") <= now.timeIntervalSince1970,
             active?.id == current.id, !inventoryExclusions.contains(current.app)
         else { return }
+        let calendarID = defaults.string(forKey: "coachCalendar") ?? ""
+        let moment = await checkMeetingCalendar(calendarID, at: now)
+        guard rulesAllowed, canNotify, !clock.running, defaults.integer(forKey: "coachDaily") == limit,
+            defaults.double(forKey: "coachSnooze") <= now.timeIntervalSince1970,
+            calendarID == (defaults.string(forKey: "coachCalendar") ?? ""),
+            active?.id == current.id, !inventoryExclusions.contains(current.app)
+        else { return }
         let mask = defaults.object(forKey: "coachTopics") as? Int ?? 31
         var topics = Set(CoachDelivery.Prompt.allCases.filter { $0.bit & mask != 0 })
+        if !calendarID.isEmpty { topics.insert(.meeting) }
         if defaults.integer(forKey: "breakMinutes") > 0 || rules.suggestBreak { topics.remove(.pause) }
         let distracted = apps[current.app]?.rating == "Distracting" ? current.seconds : 0
         guard
             let tip = state.next(
                 at: now, limit: limit, routine: plan, run: today.runSeconds,
-                focus: today.focusSeconds, distraction: distracted, allowed: topics)
+                focus: today.focusSeconds, distraction: distracted, allowed: topics, meeting: moment)
         else { return }
         let message = UNMutableNotificationContent()
         message.title = l("Chrona · Daily review", "Chrona · Revisão diária")
@@ -215,10 +231,11 @@ struct CoachingView: View {
             }
             if limit > 0 {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), alignment: .leading)]) {
-                    ForEach(CoachDelivery.Prompt.allCases, id: \.self) { topic in
+                    ForEach(CoachDelivery.Prompt.allCases.filter { $0 != .meeting }, id: \.self) { topic in
                         Toggle(topic.label, isOn: enabled(topic)).toggleStyle(.checkbox)
                     }
                 }
+                MeetingCoach(model: model)
                 if !notifications {
                     hint(
                         l(
@@ -245,11 +262,24 @@ struct CoachingView: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            intention
-            guidance
-            preferences
+            #if DEBUG
+                if model.preview && ProcessInfo.processInfo.environment["CHRONA_MEETING"] != nil {
+                    preferences
+                } else {
+                    intention
+                    guidance
+                    preferences
+                }
+            #else
+                intention
+                guidance
+                preferences
+            #endif
         }
         .onAppear {
+            #if DEBUG
+                if model.preview && ProcessInfo.processInfo.environment["CHRONA_MEETING"] != nil { limit = 2 }
+            #endif
             baseline = reflection
             text = reflection.intention ?? ""
             done = reflection.completed ?? false

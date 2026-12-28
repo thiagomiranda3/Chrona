@@ -3,12 +3,13 @@ import EventKit
 import SwiftUI
 
 enum Permission: String, CaseIterable, Identifiable {
-    case mcp, sync, backup, shareWidget, searchLinks, shortcutTotals, spokenTotals, spokenFocus, shortcutEnabled
+    case coachCalendar, mcp, sync, backup, shareWidget, searchLinks, shortcutTotals, spokenTotals, spokenFocus, shortcutEnabled
     case handoffClock, domainBridge, timerBridge, web, editor, devInsights, macSignals, focusLabels, reading, detectMedia,
         notifications
     var id: String { rawValue }
     var title: String {
         switch self {
+        case .coachCalendar: l("Meeting prompts","Lembretes de reunião")
         case .mcp: "MCP"
         case .sync: l("Mac sync", "Sincronização entre Macs")
         case .backup: l("Daily backups", "Backups diários")
@@ -36,6 +37,7 @@ enum Permission: String, CaseIterable, Identifiable {
 extension Monitor {
     func granted(_ permission: Permission) -> Bool {
         switch permission {
+        case .coachCalendar: !professional && !(defaults.string(forKey:"coachCalendar") ?? "").isEmpty
         case .mcp: mcp
         case .sync: storage.folder(.sync) != nil
         case .backup: storage.folder(.backup) != nil
@@ -50,6 +52,7 @@ extension Monitor {
             throw HistoryError.invalid
         }
         switch permission {
+        case .coachCalendar: defaults.removeObject(forKey:"coachCalendar")
         case .mcp:
             try store.set("mcp", false)
             mcp = false

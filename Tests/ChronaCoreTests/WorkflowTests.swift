@@ -2112,3 +2112,26 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(record.permissions == totals.scopes.sorted() && record.operation == "timer.saved")
     }
 }
+
+@Test func coachWrapsUpOnceAndRespectsBackToBackMeetings() throws {
+    let now = stamp(9 * 3600)
+    var utc = Calendar(identifier:.iso8601)
+    utc.timeZone = try #require(TimeZone(secondsFromGMT:0))
+    let ended = DateInterval(start:now.addingTimeInterval(-1800),end:now)
+    let next = DateInterval(start:now.addingTimeInterval(300),duration:600)
+    #expect(MeetingMoment([ended,next],now:now) == .busy)
+    #expect(MeetingMoment([ended],now:now.addingTimeInterval(901)) == .none)
+    #expect(MeetingMoment([DateInterval(start:now.addingTimeInterval(-60),end:now)],now:now) == .none)
+    #expect(MeetingMoment([ended],now:now) == .wrapUp)
+    var coach = CoachDelivery()
+    func check(_ moment:MeetingMoment, at date:Date, topics:Set<CoachDelivery.Prompt>) -> CoachDelivery.Prompt? {
+        coach.next(at:date,limit:3,routine:Routine(),run:0,focus:0,distraction:0,
+                   allowed:topics,meeting:moment,calendar:utc)
+    }
+    #expect(check(.busy,at:now,topics:[.meeting,.intention]) == nil)
+    #expect(check(.wrapUp,at:now,topics:[.intention]) == .intention)
+    #expect(check(.none,at:now,topics:[.meeting]) == nil)
+    #expect(check(.wrapUp,at:now,topics:[.meeting,.intention]) == .meeting)
+    coach.record(.meeting,at:now,calendar:utc)
+    #expect(check(.wrapUp,at:now.addingTimeInterval(3800),topics:[.meeting]) == nil)
+}

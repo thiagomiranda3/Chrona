@@ -188,9 +188,26 @@ public struct Reflection: Codable, Sendable, Equatable {
     }
 }
 
+/// Only date intervals from the explicitly selected calendars reach the coaching policy.
+public enum MeetingMoment: Equatable, Sendable {
+    case none, busy, wrapUp
+
+    public init(_ intervals: [DateInterval], now: Date) {
+        if intervals.contains(where: { $0.start <= now.addingTimeInterval(300) && $0.end > now }) {
+            self = .busy
+        } else if intervals.contains(where: {
+            $0.duration >= 300 && $0.end <= now && now.timeIntervalSince($0.end) <= 900
+        }) {
+            self = .wrapUp
+        } else {
+            self = .none
+        }
+    }
+}
+
 public struct CoachDelivery: Sendable, Codable {
     public enum Prompt: String, CaseIterable, Codable, Sendable {
-        case intention, pause, returnToGoal, reflect, progress
+        case intention, pause, returnToGoal, reflect, progress, meeting
     }
     public private(set) var sent: Set<Prompt> = []
     public private(set) var last: Date?
@@ -208,9 +225,9 @@ public struct CoachDelivery: Sendable, Codable {
     }
     public func next(
         at now: Date, limit: Int, routine: Routine, run: Double, focus: Double,
-        distraction: Double, allowed: Set<Prompt>, calendar: Calendar = .current
+        distraction: Double, allowed: Set<Prompt>, meeting: MeetingMoment = .none, calendar: Calendar = .current
     ) -> Prompt? {
-        guard available(at: now, limit: limit, calendar: calendar),
+        guard meeting != .busy, available(at: now, limit: limit, calendar: calendar),
             routine.breaks?.contains(where: { $0.contains(now, calendar: calendar) }) != true
         else { return nil }
         let hour = calendar.component(.hour, from: now)
@@ -218,6 +235,7 @@ public struct CoachDelivery: Sendable, Codable {
         let today = routine.reflection(on: now, period: 0, calendar: calendar)
         let already = last.map { calendar.isDate($0, inSameDayAs: now) } == true ? sent : []
         let possible = allowed.subtracting(already)
+        if meeting == .wrapUp && possible.contains(.meeting) { return .meeting }
         let period = hour < 12 ? 1 : hour < 18 ? 2 : 3
         let current = routine.reflection(on: now, period: period, calendar: calendar)
         let energy = current.energy > 0 ? current.energy : today.energy

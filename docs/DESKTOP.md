@@ -171,6 +171,12 @@ In Professional → Settings → Integrations, connect an [Apple shortcut](https
 
 By default the shortcut receives no input. Optional JSON on standard input includes version, event, seconds and billable status. A separate option adds the task title and project. Review the sample and the shortcut's own permissions. It may contact other services. A second event of the same type is skipped while the first invocation is running. Failures leave the time entry intact. Revoking in Integrations or the Permission center stops future invocations. A shortcut already running may still finish. Permissions are local and reset on history replacement or clear.
 
+## Optional meeting follow-up
+
+In Personal → Daily review → Coach, allow at least one reminder a day, then choose a calendar and confirm the selection. The system permission allows full event access. This feature uses a [time-limited calendar query](https://developer.apple.com/documentation/eventkit/ekeventstore/predicateforevents%28withstart%3Aend%3Acalendars%3A%29) for the selected calendar. Chrona stores its local identifier. Titles, attendees and event times are excluded from history and the access log.
+
+With notifications on, eligible coaching checks at most every five minutes. Current events and events starting within five minutes suppress coaching. During the fifteen minutes after a busy event lasting at least five minutes, Chrona can ask about next steps once per day. All-day, cancelled and free events are excluded. This uses the existing reminder allowance, cooldown, workday, activity and focus checks. A protected dashboard must be unlocked for calendar queries. Disconnect in Coach or the Permission center. The operating system permission is separate.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -280,7 +286,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, plus timer triggers for Shortcuts | Live connector checks and additional service integrations |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, drag scheduling, recurring calendar blocks, month and day comparisons, editable work drafts and independent browser actions | Live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements, offline client dashboard, partial payment ledger and QuickBooks/Xero invoice CSVs | Hosted dashboard with revocable access, payment providers and live accounting sync |
-| [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review and optional local coaching | Live reminder delivery verification and optional meeting prompts |
+| [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |
 | [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts per-client billing reports, role-based signed approvals and scheduled activity CSVs | End-to-end validation of file exchange between Macs |
 
 ## Delivery rules

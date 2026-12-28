@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Optional post-meeting coaching
+
+182 regular tests plus the encrypted image test passed, with universal build and arm64 runtime verification. Confirmed synthetic event boundaries, short meetings, back-to-back suppression and per-day prompt limits. Reviewed the narrow PT-BR and English calendar selection using a mock list. No real calendar authorization, lookup or notification. GitHub reported no runner for 9ee1f1c. The 3c1b2b7 run containing those changes passed Swift tests, smoke and mode isolation and is still packaging.
+
 ## Unreleased · Manual timer integrations
 
 181 regular tests plus the encrypted image test, smoke, mode checks, universal build and arm64 runtime passed. Tested project selection, rejected names, event filtering, independent permissions and exact JSON fields. A temporary stand-in received a full 4096-byte input and a separate empty stream through the same pipe setup. Reviewed the narrow Professional settings panel in Portuguese and English. No real shortcuts were listed or run. Verification against the live Shortcuts app is pending.

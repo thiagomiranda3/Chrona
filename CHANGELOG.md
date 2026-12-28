@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Personal coaching can silence prompts during calendar events and ask about next steps afterward.
 - Connect manually started and saved Professional timers to optional Mac shortcuts with separate, reviewable data permissions.
 - Schedule daily, weekly or monthly activity reports for authorized Professional projects in a selected folder.
 - Chrome, Edge and Brave now have a timer-only extension package and per-browser setup from source.

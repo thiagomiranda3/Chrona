@@ -207,6 +207,7 @@ extension Monitor {
         if professional { clearTimerAutomations() }
         defaults.removeObject(forKey:"coachDaily")
         defaults.removeObject(forKey:"coachDelivery")
+        defaults.removeObject(forKey: "coachCalendar")
         defaults.removeObject(forKey:"coachSnooze")
         retentionPolicy = RetentionPolicy()
         for key in [
