@@ -156,7 +156,8 @@ enum Demo {
                     let item = try Invoice(entries: billed, projects: projects, currency: "BRL")
                     var next = book
                     try next.issue(item)
-                    try next.recordPayment(item.id, amount: 30)
+                    let mode = ProcessInfo.processInfo.environment["CHRONA_ACCOUNT"] ?? ""
+                    if !["draftReview","xeroDraft"].contains(mode) { try next.recordPayment(item.id, amount: 30) }
                     try db.saveBusiness(next, replacing: book)
                 }
             }

@@ -50,6 +50,7 @@
 		F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */; };
 		4D247C50A698E73B617B48FC /* StaffReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58F9FE269A26302F04A5B8D1 /* StaffReviewView.swift */; };
 		F3B85D5E42958DD3DE03A251 /* InvoiceComparisonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D69E166F36F20116426E1F56 /* InvoiceComparisonView.swift */; };
+		46A8BE41E3F710A7298C0B72 /* XeroDraftView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC6A1A21708B31A5B57B10BA /* XeroDraftView.swift */; };
 		4A717B7C7AD0F8AE89D4D031 /* AtlasValues.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81C60BC76130C7BB4F87F0E /* AtlasValues.swift */; };
 		EC8D1216FBBCFE869B213A79 /* PlanFeedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFEB983974515F9E328144BE /* PlanFeedView.swift */; };
 		6A4441B8FA99775FACD206FE /* SmartReminderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B4C2A0C5F003BCAA9E7C5D4 /* SmartReminderView.swift */; };
@@ -118,6 +119,7 @@
 		0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5ED777FD5F8B686879FEA /* WorkLedger.swift */; };
 		E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8802553068A9648D8279DE3 /* DailyReview.swift */; };
 		640B393427F2ACC935C9DD79 /* InvoiceComparison.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDA24F42783D0B33D7CB1BC9 /* InvoiceComparison.swift */; };
+		5BAE83A1C9649C7D43EF0018 /* XeroDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5128CBC6FCF6A7323B4EECDC /* XeroDraft.swift */; };
 		3EBF16484BBC1A933794AECB /* PlanFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 664792C731E83F707E5D5523 /* PlanFeed.swift */; };
 		8EBD66A9D1F7D47A14845A8C /* SmartReminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1EBA07CBE1002EB5F9F5465 /* SmartReminder.swift */; };
 		4B0C6ECD41A20DFE2A39C804 /* GitActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8E348BDAC7681E03CF9465E /* GitActivity.swift */; };
@@ -254,6 +256,7 @@
 		8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewView.swift; sourceTree = "<group>"; };
 		58F9FE269A26302F04A5B8D1 /* StaffReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StaffReviewView.swift; sourceTree = "<group>"; };
 		D69E166F36F20116426E1F56 /* InvoiceComparisonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvoiceComparisonView.swift; sourceTree = "<group>"; };
+		AC6A1A21708B31A5B57B10BA /* XeroDraftView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XeroDraftView.swift; sourceTree = "<group>"; };
 		E81C60BC76130C7BB4F87F0E /* AtlasValues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AtlasValues.swift; sourceTree = "<group>"; };
 		DFEB983974515F9E328144BE /* PlanFeedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanFeedView.swift; sourceTree = "<group>"; };
 		3B4C2A0C5F003BCAA9E7C5D4 /* SmartReminderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartReminderView.swift; sourceTree = "<group>"; };
@@ -319,6 +322,7 @@
 		30E5ED777FD5F8B686879FEA /* WorkLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkLedger.swift; sourceTree = "<group>"; };
 		D8802553068A9648D8279DE3 /* DailyReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReview.swift; sourceTree = "<group>"; };
 		CDA24F42783D0B33D7CB1BC9 /* InvoiceComparison.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvoiceComparison.swift; sourceTree = "<group>"; };
+		5128CBC6FCF6A7323B4EECDC /* XeroDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XeroDraft.swift; sourceTree = "<group>"; };
 		664792C731E83F707E5D5523 /* PlanFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanFeed.swift; sourceTree = "<group>"; };
 		D1EBA07CBE1002EB5F9F5465 /* SmartReminder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartReminder.swift; sourceTree = "<group>"; };
 		A8E348BDAC7681E03CF9465E /* GitActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitActivity.swift; sourceTree = "<group>"; };
@@ -435,6 +439,7 @@
 				8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */,
 				58F9FE269A26302F04A5B8D1 /* StaffReviewView.swift */,
 				D69E166F36F20116426E1F56 /* InvoiceComparisonView.swift */,
+				AC6A1A21708B31A5B57B10BA /* XeroDraftView.swift */,
 				E81C60BC76130C7BB4F87F0E /* AtlasValues.swift */,
 				DFEB983974515F9E328144BE /* PlanFeedView.swift */,
 				3B4C2A0C5F003BCAA9E7C5D4 /* SmartReminderView.swift */,
@@ -526,6 +531,7 @@
 				30E5ED777FD5F8B686879FEA /* WorkLedger.swift */,
 				D8802553068A9648D8279DE3 /* DailyReview.swift */,
 				CDA24F42783D0B33D7CB1BC9 /* InvoiceComparison.swift */,
+				5128CBC6FCF6A7323B4EECDC /* XeroDraft.swift */,
 				664792C731E83F707E5D5523 /* PlanFeed.swift */,
 				D1EBA07CBE1002EB5F9F5465 /* SmartReminder.swift */,
 				A8E348BDAC7681E03CF9465E /* GitActivity.swift */,
@@ -835,6 +841,7 @@
 				0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */,
 				E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */,
 				640B393427F2ACC935C9DD79 /* InvoiceComparison.swift in Sources */,
+				5BAE83A1C9649C7D43EF0018 /* XeroDraft.swift in Sources */,
 				3EBF16484BBC1A933794AECB /* PlanFeed.swift in Sources */,
 				8EBD66A9D1F7D47A14845A8C /* SmartReminder.swift in Sources */,
 				4B0C6ECD41A20DFE2A39C804 /* GitActivity.swift in Sources */,
@@ -937,6 +944,7 @@
 				F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */,
 				4D247C50A698E73B617B48FC /* StaffReviewView.swift in Sources */,
 				F3B85D5E42958DD3DE03A251 /* InvoiceComparisonView.swift in Sources */,
+				46A8BE41E3F710A7298C0B72 /* XeroDraftView.swift in Sources */,
 				4A717B7C7AD0F8AE89D4D031 /* AtlasValues.swift in Sources */,
 				EC8D1216FBBCFE869B213A79 /* PlanFeedView.swift in Sources */,
 				6A4441B8FA99775FACD206FE /* SmartReminderView.swift in Sources */,

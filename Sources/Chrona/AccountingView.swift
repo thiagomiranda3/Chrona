@@ -13,6 +13,7 @@ struct AccountingView: View {
     @State private var selection = Set<UUID>()
     @State private var error = ""
     @State private var comparing = false
+    @State private var draft: Invoice?
     private var selected: [Invoice] { statement.invoices.filter { selection.contains($0.id) } }
 
     private func load() {
@@ -131,6 +132,13 @@ struct AccountingView: View {
                     "Includes the client name, invoice numbers, dates and full amounts. Payments are excluded. Check for duplicates before importing.",
                     "Inclui cliente, números de fatura, datas e valores integrais. Pagamentos ficam de fora. Verifique duplicatas antes de importar."
                 ))
+            if format == .xero {
+                HStack {
+                    Button(l("Prepare Xero draft…","Preparar rascunho no Xero…")) { draft = selected.first }
+                        .disabled(selected.count != 1 || selected.first?.received != 0)
+                    hint(l("Select one unpaid invoice.", "Selecione uma fatura sem pagamentos."))
+                }
+            }
             if !error.isEmpty { Text(error).foregroundStyle(Color.rose) }
             HStack {
                 Button(l("Close", "Fechar")) { dismiss() }.keyboardShortcut(.cancelAction)
@@ -143,6 +151,9 @@ struct AccountingView: View {
             }
         }.padding(20).frame(width: 540, height: 525)
             .onChange(of: format) { error = "" }
+            .sheet(item:$draft) { invoice in
+                XeroDraftView(model:model,invoice:invoice,terms:terms)
+            }
             .sheet(isPresented: $comparing) {
                 if let request = try? InvoiceComparison(format: format, invoices: selected) {
                     InvoiceComparisonView(request: request, model: model)
@@ -155,8 +166,10 @@ struct AccountingView: View {
                 .onAppear {
                     if model.preview, let name = ProcessInfo.processInfo.environment["CHRONA_ACCOUNT"] {
                         selection = Set(statement.invoices.prefix(20).map(\.id))
-                        format = name == "xero" ? .xero : .quickBooks
-                        comparing = name != "export"
+                        let prepare = name == "draftReview" || name == "xeroDraft"
+                        format = name == "xero" || prepare ? .xero : .quickBooks
+                        if prepare { draft = statement.invoices.first }
+                        else { comparing = name != "export" }
                     }
                 }
             #endif

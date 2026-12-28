@@ -20,6 +20,8 @@ sheets = {
     "tagRanks": ("ask", {"CHRONA_ASK": "Top tags last week"}),
     "planValues": ("routine", {"CHRONA_PLAN_VALUES": "1"}),
     "work.account": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_ACCOUNT": "export"}),
+    "work.xeroDraft": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_ACCOUNT": "xeroDraft"}),
+    "work.draftReview": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_ACCOUNT": "draftReview"}),
     "work.xero": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_ACCOUNT": "xero"}),
     "work.quickBooks": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_ACCOUNT": "quickBooks"}),
     "pixels": ("atlas", {"CHRONA_ATLAS": "pixels"}),
