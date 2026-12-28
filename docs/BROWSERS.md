@@ -12,3 +12,11 @@ On Chrona 2.2 and later, pair the extension with the dashboard that should recei
 The key stays in the local preferences of Chrona and the extension. Treat it as private. Native messages carry AES-GCM ciphertext. The recipient checks the foreground app, timestamp and exclusions. Heartbeats renew the host every ten seconds while the extension background is running. Signals expire after fourteen seconds, checked at the next sample. Browser suspension can leave gaps. A missed tab transition can briefly retain the previous public domain. Firefox native relay mode never opens the MCP database. The helper accepts one bounded frame and exits.
 
 Run `scripts/smoke.sh` with Node 20+ for synthetic tab, message and helper checks. Normal browser installation, delivery in the Safari sandbox and private-window transitions still require device testing with explicit consent.
+
+## Professional timer
+
+In Professional → Settings → Integrations → Safari · Firefox, enable browser timer control and reveal its timer key. Use Pair work timer in the popup. This key is independent from the domain key. Leave domain pairing off to use the buttons alone. Use a normal, focused HTTP or HTTPS tab, enter a task and optionally the exact name of an existing project. No project list is returned to the extension.
+
+Start requests a non-billable timer in the running Professional mode. Stop and save only affects a timer started with this grant from the same browser app. The popup confirms relay delivery. Check the timer in Chrona for the actual result. A busy timer, unknown project, pause, screen lock, locked protected dashboard, out-of-schedule or private time can prevent a request. Controls never switch modes or change another running timer.
+
+The encrypted packet contains the command, browser app ID, timestamp, typed task and project. The popup skips private, unknown and internal pages. No tab title, URL, page text or domain is included in a timer command. The integration log contains the timer permission and time. Turn the switch off in Chrona or revoke browser timer access under Settings → Privacy, then use Forget key in the popup. Revocation leaves the active timer under manual control.

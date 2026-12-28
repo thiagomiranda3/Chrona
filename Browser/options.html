@@ -1,8 +1,31 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><title>Chrona Domains</title>
-<style>body{color-scheme:light dark;font:14px system-ui;min-width:280px;max-width:420px;margin:1.4rem}input,button{padding:6px;margin:4px 0}input{width:90%}</style>
-<h2>Chrona Domains</h2>
-<p>Share only the hostname of the focused, non-private HTTP(S) tab on this Mac. Get a pairing key in Chrona → Settings → Integrations.</p>
-<input id="key" type="password" autocomplete="off" placeholder="Pairing key" aria-label="Pairing key">
-<div><button id="pair">Pair</button> <button id="forget">Forget key</button></div>
+<html lang="en"><meta charset="utf-8"><title>Chrona</title>
+<style>
+:root{color-scheme:light dark;font:13px/1.45 system-ui;--shade:light-dark(#e3e8ea,#414548);--accent:light-dark(#006d62,#6bddc7)}
+body{width:320px;margin:18px auto;padding:0 16px}header,section,details{margin-bottom:14px}
+header{font-size:19px;font-weight:650;color:var(--accent)}section,details{border:1px solid var(--shade);border-radius:14px;padding:12px}
+summary,strong{font-weight:600;cursor:pointer}label{display:block}input,button{font:inherit;padding:7px 9px;margin:4px 0 9px;border-radius:8px;border:1px solid var(--shade)}
+input{width:100%;box-sizing:border-box}button{cursor:pointer;font-weight:500}button:first-child{background:var(--accent);color:light-dark(white,#07352e)}
+p{margin:7px 0}#status{font-size:12px}button:disabled{opacity:.5}
+</style>
+<header>Chrona</header>
+<section id="controls" hidden>
+<strong data-pt="Cronômetro profissional">Professional timer</strong>
+<p data-pt="Tarefa não faturável. O título da aba e a URL ficam no navegador.">Non-billable task. The tab title and URL stay in the browser.</p>
+<label><span data-pt="Tarefa">Task</span><input id="task" maxlength="200" autocomplete="off"></label>
+<label><span data-pt="Projeto existente (opcional)">Existing project (optional)</span><input id="project" maxlength="200" autocomplete="off"></label>
+<div><button id="start" data-pt="Iniciar">Start</button> <button id="stop" data-pt="Parar e salvar">Stop and save</button></div>
+</section>
+<details id="work">
+<summary data-pt="Parear cronômetro">Pair work timer</summary>
+<p data-pt="No modo Profissional, abra Ajustes → Integrações e ative o controle pelo navegador. Domínios são opcionais.">Enable browser timer controls in Professional → Settings → Integrations. Domains are optional.</p>
+<label><span data-pt="Chave do cronômetro">Timer key</span><input id="timerKey" type="password" autocomplete="off"></label>
+<div><button id="pairTimer" data-pt="Parear">Pair</button> <button id="forgetTimer" data-pt="Esquecer chave">Forget key</button></div>
+</details>
+<details id="domains">
+<summary data-pt="Parear domínios">Pair domains</summary>
+<p data-pt="Compartilhe o domínio da aba HTTP(S) ativa e não privada neste Mac. Use a chave de domínios em Ajustes → Integrações.">Share the hostname of the active non-private HTTP(S) tab on this Mac. Use the domain key in Settings → Integrations.</p>
+<label><span data-pt="Chave de domínios">Domain key</span><input id="key" type="password" autocomplete="off"></label>
+<div><button id="pair" data-pt="Parear">Pair</button> <button id="forget" data-pt="Esquecer chave">Forget key</button></div>
+</details>
 <p id="status" role="status"></p><script src="options.js"></script></html>

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Chrona Domains",
   "version": "2.4.0",
-  "description": "Send the focused public tab's hostname to Chrona on this Mac.",
+  "description": "Optional hostname sharing and Professional timer controls for Chrona on this Mac.",
   "permissions": ["tabs", "nativeMessaging", "storage"],
   "background": {"scripts": ["background.js"], "persistent": false},
   "options_ui": {"page": "options.html", "open_in_tab": true},

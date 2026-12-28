@@ -203,6 +203,7 @@ extension Monitor {
         refreshSearch(clear: true)
         if widgetEnabled { setWidget(false) }
         defaults.removeObject(forKey: "domainPairing")
+        resetBrowserTimer()
         retentionPolicy = RetentionPolicy()
         for key in [
             "shortcutTotals", "spokenTotals", "spokenFocus", "notifications", "handoffClock", "web", "editor",

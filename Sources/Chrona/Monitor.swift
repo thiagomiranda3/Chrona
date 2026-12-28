@@ -156,6 +156,7 @@ final class Monitor: NSObject, ObservableObject {
         if finish {
             endAbsence(now)
             workTimer = nil
+            browserTimer = nil
         }
         guard now > row.end, now.timeIntervalSince(row.start) >= 0.001 else { return }
         row.end = now
@@ -209,6 +210,7 @@ final class Monitor: NSObject, ObservableObject {
     let preview = CommandLine.arguments.contains("--preview")
     var browserSignal: DomainSignal?
     var lastPacket: Double = 0
+    var browserTimer: (id:String, app:String)?
     var currentDomain = ""
     var detectedProject = ""
     var contextRevision: UInt64 = 0

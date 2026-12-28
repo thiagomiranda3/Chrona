@@ -30,3 +30,30 @@ public struct DomainSignal: Codable, Sendable {
         return ContextPolicy.host(of: "https://" + host, exclusions: exclusions)
     }
 }
+
+/// Separate consent and keys keep active timer commands independent of passive hostname signals.
+public struct BrowserTimerSignal: Codable, Sendable, Equatable {
+    public enum Action: String, Codable, Sendable { case start, stop }
+    public let action: Action
+    public let app: String
+    public let timestamp: Double
+    public let title: String
+    public let project: String
+
+    public static func read(_ packet: String, key: String, now: Date, after: Double, front: String) throws -> Self
+    {
+        guard DomainSignal.browsers.contains(front), packet.utf8.count < 1024, packet.hasPrefix("timer."),
+            let data = Data(base64Encoded: String(packet.dropFirst(6))),
+            let raw = Data(base64Encoded: key), raw.count == 32
+        else { throw HistoryError.invalid }
+        let json = try AES.GCM.open(AES.GCM.SealedBox(combined: data), using: SymmetricKey(data: raw))
+        let signal = try JSONDecoder().decode(Self.self, from: json)
+        let age = now.timeIntervalSince1970 - signal.timestamp / 1000
+        guard signal.app == front, age >= -1, age <= 5, signal.timestamp > after,
+            signal.project.count <= 200,
+            (signal.title + signal.project).rangeOfCharacter(from: .controlCharacters) == nil,
+            signal.action == .start ? signal.title.isWorkLabel : (signal.title.isEmpty && signal.project.isEmpty)
+        else { throw HistoryError.invalid }
+        return signal
+    }
+}

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Independent Safari and Firefox task controls
+
+175 regular tests plus the optional encrypted image test, smoke suite and isolated mode check passed locally. Exercised native start, other-browser stop refusal, manual timer protection, fresh command validation and revocation. Simulated private, unknown and local tabs in JavaScript, checked the fields on both commands and exercised Firefox helper framing with random test keys. Reviewed Portuguese and English settings and popup layouts. The earlier statement build passed universal compilation and arm64 startup checks (20.8–22.0 MB menu and 55.3–56.8 MB dashboard). GitHub passed the calendar commit. Signed browser installation and live delivery remain unverified.
+
 ## Unreleased · Client dashboards and invoice files
 
 174 regular tests and the opt-in encrypted image test passed locally. Checked partial payments, date selection, exact totals, CSV quoting, sample exclusion, client isolation, malformed headers, formula-like customer names, project hiding and HTML escaping. Reviewed synthetic statements in Portuguese and English, rendered the HTML at 440 and 660 points in non-persistent WebKit. The staffing build passed universal compilation and arm64 runtime checks (20.5–21.6 MB menu, 55.6–57.3 MB dashboard). GitHub verified 56317fb. Real accounting accounts, payment processing and hosting remain untested.

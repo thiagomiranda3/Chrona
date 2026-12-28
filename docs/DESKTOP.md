@@ -129,6 +129,10 @@ Accounting exports up to 100 selected invoices as CSV. Choose the date order and
 - [QuickBooks Online US](https://quickbooks.intuit.com/learn-support/en-us/help-article/import-export-data-files/import-multiple-invoices/L7E9Xrd8l_US_en_US) uses a five-field mapping for accounts without sales tax. Set the customer currency in QuickBooks.
 - For [Xero](https://central.xero.com/0/article/Import-customer-invoices-US), download your customer invoice template. Chrona takes only the header, preserves column order and fills the invoice fields. Use the date order of your Xero region. Review drafts and complete account and tax details there.
 
+## Browser task controls
+
+See [browser setup](BROWSERS.md#professional-timer) to pair the Professional timer independently of domain collection. The popup sends a manually entered task and optional project to the running Mac app. A switch in Privacy revokes the timer grant.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -235,8 +239,8 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 
 | Product | Chrona already has | Remaining desktop workflows |
 | --- | --- | --- |
-| [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions | Browser controls and automation connectors |
-| [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, drag scheduling, recurring calendar blocks, month and day comparisons, editable work drafts | Browser actions |
+| [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and Safari/Firefox timer controls | Chromium controls and automation connectors |
+| [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, drag scheduling, recurring calendar blocks, month and day comparisons, editable work drafts and independent browser actions | Chromium toolbar controls and live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements, offline client dashboard, partial payment ledger and QuickBooks/Xero invoice CSVs | Hosted dashboard with revocable access, payment providers and live accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily activity drafts and precise pauses | Task and tag suggestions, coaching and review before sharing |
 | [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts and per-client billing reports | Role-based approvals and scheduled activity reports |

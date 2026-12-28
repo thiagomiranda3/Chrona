@@ -1,5 +1,8 @@
 import AppKit
 import ChronaCore
+#if DEBUG
+import CryptoKit
+#endif
 import IOKit.ps
 import SwiftUI
 
@@ -566,6 +569,33 @@ extension ModeChoice {
                 try restored.updateRunningTask(draft)
                 throw HistoryError.invalid
             } catch WorkError.stale {}
+            let key = DomainSignal.newKey()
+            let browser = "org.mozilla.firefox"
+            func command(_ action:String, _ offset:Double, app:String = "org.mozilla.firefox") throws {
+                let time = base.addingTimeInterval(offset)
+                let payload: [String: Any] = ["action":action,"app":app,"title": action == "start" ? "Review" : "",
+                                             "project":"","timestamp":time.timeIntervalSince1970*1000]
+                let bytes = try JSONSerialization.data(withJSONObject:payload)
+                let box = try AES.GCM.seal(bytes,using:SymmetricKey(data:Data(base64Encoded:key)!))
+                restored.browserCommand("timer." + box.combined!.base64EncodedString(),front:app,now:time)
+            }
+            restored.defaults.set(key, forKey:"timerPairing")
+            restored.defaults.set(true, forKey:"timerBridge")
+            try command("start",92)
+            guard restored.workTimer?.title == "Review", restored.browserTimer?.app == browser,
+                restored.workTimer?.billable == false else { throw HistoryError.invalid }
+            try command("stop",93,app:"com.apple.Safari")
+            guard restored.workTimer != nil else { throw HistoryError.invalid }
+            try command("stop",94)
+            try command("start",92)
+            guard restored.workTimer == nil, try restored.store.workEntries().last?.seconds == 2 else { throw HistoryError.invalid }
+            restored.beginWork("Native",project:"",at:base.addingTimeInterval(95))
+            try command("stop",96)
+            guard restored.workTimer?.title == "Native" else { throw HistoryError.invalid }
+            restored.saveTimer(at:base.addingTimeInterval(97))
+            try restored.revokePermission(.timerBridge)
+            try command("start",98)
+            guard restored.workTimer == nil, restored.defaults.string(forKey:"timerPairing") == nil else { throw HistoryError.invalid }
             home.defaults.set(true, forKey: "domainBridge")
             restored.defaults.set(true, forKey: "domainBridge")
             restored.defaults.set("synthetic", forKey: "domainPairing")

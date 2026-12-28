@@ -4,7 +4,7 @@ import SwiftUI
 
 enum Permission: String, CaseIterable, Identifiable {
     case mcp, sync, backup, shareWidget, searchLinks, shortcutTotals, spokenTotals, spokenFocus, shortcutEnabled
-    case handoffClock, domainBridge, web, editor, devInsights, macSignals, focusLabels, reading, detectMedia,
+    case handoffClock, domainBridge, timerBridge, web, editor, devInsights, macSignals, focusLabels, reading, detectMedia,
         notifications
     var id: String { rawValue }
     var title: String {
@@ -19,6 +19,7 @@ enum Permission: String, CaseIterable, Identifiable {
         case .spokenFocus: l("Siri focus timer", "Foco pela Siri")
         case .shortcutEnabled: l("Goal shortcut", "Atalho de meta")
         case .handoffClock: "Handoff"
+        case .timerBridge: l("Browser timer","Cronômetro do navegador")
         case .domainBridge: "Safari · Firefox"
         case .web: "Chrome · Edge · Brave"
         case .editor: l("IDE projects", "Projetos do editor")
@@ -62,6 +63,7 @@ extension Monitor {
             try configure(next)
         default:
             defaults.set(false, forKey: permission.rawValue)
+            if permission == .timerBridge { resetBrowserTimer() }
             if permission == .domainBridge { defaults.removeObject(forKey: "domainPairing") }
             if permission == .focusLabels { defaults.removeObject(forKey: "focusLabel") }
             if permission == .handoffClock { clock.stopSharing() }

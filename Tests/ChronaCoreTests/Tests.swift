@@ -1346,3 +1346,30 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     #expect(TimerHandoff(payload: payload, now: start) == nil)
     #expect(TimerHandoff(payload: nil, now: start) == nil)
 }
+
+@Test func browserTimerRequiresFreshFrontBrowserAndSeparatePairing() throws {
+    let key = DomainSignal.newKey()
+    let app = "com.apple.Safari"
+    let time = start.timeIntervalSince1970 * 1000
+    func seal(_ action:BrowserTimerSignal.Action, _ title:String) throws -> String {
+        let signal = BrowserTimerSignal(action:action,app:app,timestamp:time,title:title,project:"")
+        let data = try JSONEncoder().encode(signal)
+        let box = try AES.GCM.seal(data,using:SymmetricKey(data:Data(base64Encoded:key)!))
+        return "timer." + box.combined!.base64EncodedString()
+    }
+    let packet = try seal(.start,"Prototype")
+    func decode(_ value:String, offset:Double=0, after:Double=0, front:String="com.apple.Safari") throws -> BrowserTimerSignal {
+        try BrowserTimerSignal.read(value,key:key,now:start.addingTimeInterval(offset),after:after,front:front)
+    }
+    #expect(try decode(packet).action == .start)
+    #expect(try decode(seal(.stop,"")).action == .stop)
+    #expect(throws: HistoryError.invalid) { try decode(packet,after:time) }
+    #expect(throws: HistoryError.invalid) { try decode(packet,offset:6) }
+    #expect(throws: HistoryError.invalid) { try decode(packet,front:"org.mozilla.firefox") }
+    #expect(throws: HistoryError.invalid) { try decode(seal(.start,"  ")) }
+    #expect(throws: HistoryError.invalid) { try decode(seal(.stop,"unexpected")) }
+    #expect(throws: HistoryError.invalid) { try decode(seal(.start,"A\nB")) }
+    #expect(throws:(any Error).self) {
+        try BrowserTimerSignal.read(packet,key:DomainSignal.newKey(),now:start,after:0,front:app)
+    }
+}

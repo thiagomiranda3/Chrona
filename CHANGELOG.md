@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Start and stop Professional tasks from Safari or Firefox with a separate optional timer grant.
 - Preview a local client dashboard with optional project and payment details, save offline HTML and prepare invoice files for QuickBooks Online or Xero.
 - Plan staffing across workspaces, account for time off and compare recorded hours with future assignments and billable capacity.
 - Review project suggestions and save non-billable timesheet drafts from uncovered Professional activity.
