@@ -89,7 +89,7 @@ struct PermissionCenter: View {
     @State private var error = ""
     private var grantCount: Int {
         let extra = model.foregroundRules.count + model.timerAutomations.count + model.deliveries.count
-        return active.count + grants.count + reviewers.count + extra
+        return active.count + grants.count + reviewers.count + extra + (model.planFeed == nil ? 0 : 1)
     }
     private var matches: [AccessEvent] {
         guard !query.isEmpty else { return log }
@@ -189,6 +189,18 @@ struct PermissionCenter: View {
                 Spacer()
                 Button(l("Revoke", "Revogar"), role: .destructive) {
                     change { try model.changeTimerAutomation(action, authorize:false) }
+                }.disabled(model.preview || model.changingHistory)
+            }
+        }
+        if let feed = model.planFeed {
+            HStack {
+                VStack(alignment: .leading) {
+                    Text(l("Automatic import", "Importação automática") + " · " + feed.source.name)
+                    hint(feed.filename)
+                }
+                Spacer()
+                Button(l("Revoke", "Revogar")) {
+                    change { try model.changePlanFeed(feed, remove: true) }
                 }.disabled(model.preview || model.changingHistory)
             }
         }

@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension PlanImport.Source {
-    fileprivate var name: String {
+    var name: String {
         switch self {
         case .notion: "Notion"
         case .todoist: l("Todoist tasks", "Tarefas do Todoist")
@@ -58,6 +58,7 @@ struct PlanImportView: View {
                     Text(verbatim: #"{"results":[{"id":"123","title":"Review","day":"2027-01-25","minutes":30}]}"#)
                         .textSelection(.enabled).font(.caption.monospaced())
                 }
+                PlanFeedView(model: model, source: source).disabled(reading)
             }
             if !message.isEmpty { Text(message).foregroundStyle(Color.rose) }
             Divider()
@@ -83,7 +84,8 @@ struct PlanImportView: View {
                 if model.preview, let provider = ProcessInfo.processInfo.environment["CHRONA_CONNECT"] {
                     source = provider == "todoist" ? .todoist : .notion
                     connecting = true
-                } else if model.preview, ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "intake" {
+                } else if model.preview, ProcessInfo.processInfo.environment["CHRONA_FEED"] == nil,
+                    ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "intake" {
                     let json = """
                         {"results":[{"object":"page","id":"a","properties":{"Name":{"type":"title","title":[{"plain_text":"Orbit Studio"}]}}},
                           {"object":"page","id":"b","properties":{"Name":{"type":"title","title":[{"plain_text":"Chrona Desktop"}]}}},

@@ -333,6 +333,14 @@ In Personal → Rules → Reminders, create up to 20 local reminders. Choose wee
 
 Rules run once per local day. Skip today or snooze for one hour to allow another check. Smart alerts are spaced at least a minute apart. Preview sends nothing. Only opt in to showing custom text if it can appear in Notification Center. Protected history always hides the message. Deleting usage preserves these settings. Replacing history from a portable archive clears them and Mac transfer includes the rules with notifications and message previews disabled. Full open JSON exports include reminder text. No access to Apple Reminders is required.
 
+## Automatic planning intake
+
+In Professional → Planner → Import, select a source, choose automatic import, select one local JSON file and review the destination. Any app able to replace this filename in the original directory can add records. Trust only a dedicated file you control. For example, a Shortcut can atomically replace a file in the Other apps format. Start with `{"results":[]}` and add rows with stable unique IDs. Use a complete page of at most 500 rows and 2 MiB.
+
+The first read remembers current eligible IDs without importing their contents. Chrona checks for changes every five minutes during active, eligible work on this Mac. A protected dashboard must be unlocked. Use Check now to request an immediate read during allowed hours. Automatic import accepts up to 50 new IDs per read and 5,000 total, including the baseline. Replayed IDs, including edits and items deleted locally after import, stay skipped for the life of this authorization. The file is read-only. Missing dates default to the day of import. New projects start with zero rates and no client. This workflow adds no time or charges.
+
+Revoke in Import or the permissions center. Imported items stay in the planner. The filename, grant and baseline are excluded from portable history. After revocation or a directory replacement, choose the file again to start with a new baseline.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -443,7 +451,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, selected file copies, search, client and project sorting, drag scheduling, recurring calendar blocks, stacked project weeks, team capacity by day, month and day comparisons, editable work drafts and independent browser actions and optional inline task review | Live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, hourly and fixed-fee profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, temporary on-device client view, offline dashboard with reviewed Stripe and Square links, local Stripe event matching, partial payment ledger and QuickBooks/Xero invoice CSVs | Revocable remote hosting, live payment reconciliation and accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |
-| [Rize](https://rize.io/) | One-time Notion and Todoist reads, reviewed task and project JSON imports, app and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts, local 30-day budget warnings, per-client billing reports, role-based signed approvals, scheduled activity CSVs and automation opportunities with editable savings scenarios | Live provider checks, automatic intake and file exchange between Macs |
+| [Rize](https://rize.io/) | One-time Notion and Todoist reads, reviewed task and project JSON imports, automatic local intake, app and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts, local 30-day budget warnings, per-client billing reports, role-based signed approvals, scheduled activity CSVs and automation opportunities with editable savings scenarios | Live provider checks and file exchange between Macs |
 
 ## Delivery rules
 

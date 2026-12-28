@@ -362,7 +362,7 @@ public final class Store: Sendable {
         try db.write { db in
             try db.execute(
                 sql:
-                    "DELETE FROM sessions; DELETE FROM settings WHERE key IN ('categoryCheckpoints','storageTrend','inventory','ruleRecap','access.v1','clients.v1','reviewReceipts.v1','periodicReports.v1')"
+                    "DELETE FROM sessions; DELETE FROM settings WHERE key IN ('categoryCheckpoints','storageTrend','inventory','ruleRecap','access.v1','clients.v1','reviewReceipts.v1','periodicReports.v1','planFeed.v1')"
             )
             if self.mode == .personal {
                 var routine = try Self.value(db, "routine", Routine())

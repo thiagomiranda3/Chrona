@@ -20,6 +20,7 @@ sheets = {
     "work.event": ("tasks", {"CHRONA_EVENTS": "1", "CHRONA_QUEUE": "1"}),
     "work.notion": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "notion"}),
     "work.todoist": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "todoist"}),
+    "work.feed": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_FEED": "1"}),
     "work.intake": ("planning", {"CHRONA_PLANNER": "intake"}),
     "work.appTimer": ("settings", {"CHRONA_SETTINGS": "3", "CHRONA_AUTO_TIMER": "1"}),
     "work.copies": ("planning", {"CHRONA_PLANNER": "files", "CHRONA_COPIES": "1"}),

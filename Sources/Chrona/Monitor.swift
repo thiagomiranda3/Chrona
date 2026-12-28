@@ -45,6 +45,11 @@ final class Monitor: NSObject, ObservableObject {
     let storage: StorageController
     @Published var deliveries = [PeriodicReport]()
     @Published var deliveryIssues = Set<UUID>()
+    @Published var planFeed: PlanFeed?
+    @Published var feedStatus = ""
+    var nextFeedCheck = Date.distantPast
+    var feedStamp: PlanFeed.Stamp?
+    var feedJob: Task<PlanFeed.Update?, Error>?
     var deliveryJob: Task<Set<UUID>, Never>?
     var deliveryRetry = Date.distantPast
     var enabled = false
@@ -359,7 +364,10 @@ final class Monitor: NSObject, ObservableObject {
             workdays = try store.get("workdays", [2, 3, 4, 5, 6])
             focus = try store.get("focus", 25)
             mcp = try store.get("mcp", false)
-            if professional { try refreshPeriodicReports() }
+            if professional {
+                try refreshPeriodicReports()
+                planFeed = try store.planFeed()
+            }
             if !professional {
                 smartReminders = try store.smartReminders()
                 inventoryEnabled = try store.inventoryLog() != nil
@@ -460,6 +468,7 @@ final class Monitor: NSObject, ObservableObject {
             .combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!)
     }
     func stop(_ reason: String, at now: Date = .now, elapsed: Double? = nil) {
+        feedJob?.cancel()
         deliveryJob?.cancel()
         if widgetEnabled && lastWidget != .distantPast { clearWidget() }
         if !automaticTimer { saveTimer(at: now) }
@@ -668,6 +677,7 @@ final class Monitor: NSObject, ObservableObject {
         if hasScheduledRules { runPeriodicRules(at: now) }
         storage.tick(now, db: store)
         if professional && !deliveries.isEmpty { exportDueReports(now) }
+        if professional && planFeed != nil { checkPlanFeed(now) }
         if now.timeIntervalSince(lastCategoryScan) >= 604800 { refreshCategories(unresolvedOnly: true) }
         if now.timeIntervalSince(lastPrune) >= 86400 {
             UpdateService.shared.checkForUpdates()

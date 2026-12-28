@@ -3,7 +3,7 @@ import Foundation
 import GRDB
 
 public struct PlanImport: Sendable {
-    public enum Source: String, CaseIterable, Sendable { case notion, todoist, projects, tasks }
+    public enum Source: String, CaseIterable, Sendable, Codable { case notion, todoist, projects, tasks }
     public enum Issue: Error { case malformed, large, stale, duplicate }
     public static let limit = 2 * 1024 * 1024
 
@@ -164,25 +164,37 @@ extension Store {
             throw PlanImport.Issue.malformed
         }
         try db.write { db in
-            var book: BusinessBook = try Self.value(db, "business", BusinessBook())
-            var projects: [Project] = try Self.value(db, "projects", [])
-            guard projects == expectedProjects, project.isEmpty || projects.contains(where: { $0.id == project })
-            else { throw PlanImport.Issue.stale }
-            let chosen = batch.available(book: book, projects: projects).filter { selection.contains($0.id) }
-            guard chosen.count == selection.count else { throw PlanImport.Issue.stale }
-            if batch.source == .projects {
-                projects += chosen.map { Project($0.title, client: "", rate: 0) }
-                try Self.put(db, "projects", JSONEncoder().encode(projects))
-            } else {
-                for item in chosen {
-                    var plan = WorkPlan(
-                        item.title, project: project, due: item.due ?? due, minutes: item.minutes ?? minutes)
-                    plan.sourceKey = item.id
-                    book.plans.append(plan)
-                }
-                guard book.valid else { throw PlanImport.Issue.malformed }
-                try Self.put(db, "business", JSONEncoder().encode(book))
-            }
+            _ = try Self.appendPlans(
+                batch, selection: selection, project: project, due: due, minutes: minutes,
+                expectedProjects: expectedProjects, db: db)
         }
+    }
+
+    static func appendPlans(
+        _ batch: PlanImport, selection: Set<String>, project: String, due: Date,
+        minutes: Int, expectedProjects: [Project]?, db: Database
+    ) throws -> Int {
+        var book: BusinessBook = try Self.value(db, "business", BusinessBook())
+        var projects: [Project] = try Self.value(db, "projects", [])
+        guard expectedProjects == nil || projects == expectedProjects,
+            project.isEmpty || projects.contains(where: { $0.id == project })
+        else { throw PlanImport.Issue.stale }
+        let chosen = batch.available(book: book, projects: projects).filter { selection.contains($0.id) }
+        guard expectedProjects == nil || chosen.count == selection.count else { throw PlanImport.Issue.stale }
+        if chosen.isEmpty { return 0 }
+        if batch.source == .projects {
+            projects += chosen.map { Project($0.title, client: "", rate: 0) }
+            try Self.put(db, "projects", JSONEncoder().encode(projects))
+        } else {
+            for item in chosen {
+                var plan = WorkPlan(
+                    item.title, project: project, due: item.due ?? due, minutes: item.minutes ?? minutes)
+                plan.sourceKey = item.id
+                book.plans.append(plan)
+            }
+            guard book.valid else { throw PlanImport.Issue.malformed }
+            try Self.put(db, "business", JSONEncoder().encode(book))
+        }
+        return chosen.count
     }
 }

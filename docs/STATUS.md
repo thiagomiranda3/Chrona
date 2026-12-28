@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Automatic planning intake
+
+Professional can watch one JSON path on this Mac for new tasks or zero-rate projects. The initial read establishes a baseline. The next read and previous stamp comparison run at utility priority. The transaction checks the current grant and destination, handles manual duplicates and logs scope. Tests cover rollback, folder replacement, symbolic links, device mismatch, revocation, manual and automatic overlap, partial pages, history deletion and restoration. 227 local tests with three optional benchmarks skipped, encrypted APFS, isolation and smoke checks passed. The setup, reviewed import and both provider dialogs passed keyboard and AX label checks in PT and EN. Real provider accounts and Shortcuts were not used. Universal packaging and ARM launch checks passed. All 227 release tests passed including the three benchmarks. On one million synthetic sessions, median comparison took 679 ms versus 2.79 s for the reference and app filtering took 205 ms versus 2.73 s for full loading. Both comparisons checked equal output. These are query timings, separate from dashboard launch.
+
 ## Native Intel verification
 
 [Run 52276350331](https://github.com/thiagomiranda3/Chrona/actions/runs/52276350331) passed on a hosted Intel Mac at c201123. Tests, mode isolation, the universal package and disk image, MCP, all three menu configurations and both dashboards completed. This exercises the Intel chart fallback after the earlier dashboard crash. Changes after c201123 still need CI.

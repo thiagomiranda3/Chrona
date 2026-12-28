@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add opt-in, revocable import of new Professional tasks or projects from one local JSON file.
 - Create local smart reminders by weekday, time, session length, app or category, with private previews and snooze controls.
 - Compare local Git commit timing with recorded workspace intervals in an accessible daily chart.
 - Speed up Personal experiment scoring, release detailed history after comparison and cancel obsolete reads.
