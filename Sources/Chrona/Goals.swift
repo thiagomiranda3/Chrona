@@ -172,6 +172,23 @@ extension Monitor {
             }
             defaults.set(week.start, forKey: "lastWeekly")
         }
+        if !professional, enabled, active != nil, defaults.bool(forKey: "restReminder"),
+            let bedtime = defaults.object(forKey: "bedtime") as? Int,
+            let target = WindDown.reminder(
+                at: now, bedtime: bedtime, last: defaults.object(forKey: "lastRest") as? Date)
+        {
+            let content = UNMutableNotificationContent()
+            content.title = l("Time to wind down", "Hora de desacelerar")
+            if !needsAuth {
+                content.body = l(
+                    "Your bedtime is approaching. Wrap up when ready.",
+                    "Seu horário de dormir está chegando. Encerre quando puder.")
+            }
+            try await center.add(
+                UNNotificationRequest(identifier: "windDown" + mode.namespace, content: content, trigger: nil))
+            defaults.set(target, forKey: "lastRest")
+            return
+        }
         let minutes = defaults.integer(forKey: "breakMinutes")
         let hour = cal.component(.hour, from: now)
         let last = defaults.object(forKey: "lastBreak") as? Date ?? .distantPast
@@ -179,9 +196,9 @@ extension Monitor {
             workdays: workdays, start: defaults.integer(forKey: "startHour"),
             end: defaults.integer(forKey: "endHour"))
         if enabled, minutes > 0, schedule.contains(weekday: cal.component(.weekday, from: now), hour: hour),
-            let end = today.end, let from = today.runStart, now.timeIntervalSince(end) < 65
+            active != nil
         {
-            if now.timeIntervalSince(max(last, from)) >= Double(minutes) * 60 {
+            if today.breakDue(minutes: minutes, now: now, last: last) {
                 let content = UNMutableNotificationContent()
                 if hub.dual { content.subtitle = mode.title }
                 content.title = l("Time for a break", "Hora de uma pausa")

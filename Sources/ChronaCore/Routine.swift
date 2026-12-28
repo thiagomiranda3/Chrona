@@ -27,7 +27,7 @@ public struct Habit: Codable, Sendable, Identifiable, Equatable {
         return (c.year ?? 0) * 10000 + (c.month ?? 0) * 100 + (c.day ?? 0)
     }
 
-    private static func validDate(_ key: Int) -> Bool {
+    fileprivate static func validDate(_ key: Int) -> Bool {
         guard (19_000_101...99_991_231).contains(key) else { return false }
         return DateComponents(
             calendar: Calendar(identifier: .gregorian), year: key / 10000, month: key / 100 % 100, day: key % 100
@@ -133,6 +133,20 @@ public struct IdealBlock: Codable, Sendable, Identifiable, Equatable {
 
 public struct Routine: Codable, Equatable, Sendable {
     public var habits: [Habit] = []
+    public private(set) var reflections: [Int: Reflection]?
+
+    public func reflection(on date: Date, period: Int, calendar: Calendar = .current) -> Reflection {
+        guard (0...3).contains(period) else { return Reflection() }
+        return reflections?[Habit.key(date, calendar) * 10 + period] ?? Reflection()
+    }
+
+    public mutating func reflect(_ value: Reflection, on date: Date, period: Int, calendar: Calendar = .current) {
+        guard (0...3).contains(period), value.valid else { return }
+        let key = Habit.key(date, calendar) * 10 + period
+        if reflections == nil { reflections = [:] }
+        reflections?[key] = value == Reflection() ? nil : value
+        if reflections?.isEmpty == true { reflections = nil }
+    }
     public var blocks: [IdealBlock] = []
     public enum Choice: Sendable { case accept, dismiss, skip }
     public struct Preference: Codable, Sendable, Equatable {
@@ -206,6 +220,9 @@ public struct Routine: Codable, Equatable, Sendable {
 
     public var valid: Bool {
         guard
+            reflections?.allSatisfy({
+                Habit.validDate($0.key / 10) && (0...3).contains($0.key % 10) && $0.value.valid
+            }) != false,
             feedback?.allSatisfy({
                 (0..<24).contains($0.key) && (-4...4).contains($0.value.score)
                     && [1, 3, 14].contains($0.value.delay)
@@ -229,7 +246,20 @@ public struct Routine: Codable, Equatable, Sendable {
         return true
     }
 
+    mutating func prune(before cutoff: Date, calendar: Calendar = .current) {
+        let key = Habit.key(cutoff, calendar)
+        reflections = reflections?.filter { $0.key / 10 >= key }
+        feedback = feedback?.filter { $0.value.last >= cutoff }
+        if reflections?.isEmpty == true { reflections = nil }
+        if feedback?.isEmpty == true { feedback = nil }
+        for index in habits.indices {
+            habits[index].minutes = habits[index].minutes.filter { $0.key >= key }
+            habits[index].rest = habits[index].rest.filter { $0 >= key }
+        }
+    }
+
     mutating func clearCheckIns() {
+        reflections = nil
         resetFeedback()
         for i in habits.indices {
             habits[i].minutes.removeAll()
@@ -243,6 +273,16 @@ extension Store {
         guard mode == .personal else { throw ModeError.wrongHistory }
         return try get("routine", Routine())
     }
+    public func pruneRoutine(before cutoff: Date) throws {
+        guard mode == .personal else { throw ModeError.wrongHistory }
+        try db.write { db in
+            let old = try Self.value(db, "routine", Routine())
+            var next = old
+            next.prune(before: cutoff)
+            if old != next { try Self.put(db, "routine", JSONEncoder().encode(next)) }
+        }
+    }
+
     public func saveRoutine(_ next: Routine, replacing old: Routine) throws {
         guard mode == .personal else { throw ModeError.wrongHistory }
         guard next.valid else { throw HistoryError.invalid }

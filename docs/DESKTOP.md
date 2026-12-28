@@ -16,6 +16,12 @@ Open Patterns in My routine for today's estimate. It adds the range of remaining
 
 Only free slots are proposed for the current weekday. Acceptance adds the weekly block. Dismissal hides this hour for 14 days. Leaving a suggestion viewed for ten seconds unanswered reduces its weight and hides the hour for three days. Decisions are local and resettable. No suggestion notifications. Ask Chrona compares app, category or total use with the previous day, week, month or three months ago. The cutoffs match the shorter period.
 
+## Personal well-being
+
+Rate time quality, mood and energy in Daily review. Each day has four independent entries for the entire day, morning, afternoon and evening. A dash clears a single rating. Clearing the period removes all three. Ratings and habit logs follow history retention by local calendar day. Visit counts use the busiest ten minutes with three or more visits of up to one minute to the same app. Continuous context splits count once.
+
+Settings → Schedule can show the hour before bedtime in Daily review. A time before 06:00 ends the previous evening. With notifications enabled, you can opt into one reminder while active in the last 15 minutes. Break reminders now accumulate recorded usage only. A gap reaching the configured idle threshold restarts the count.
+
 ## Professional timers
 
 Use the play button in the Professional menu or start without a title in Tasks. A new task is non-billable by default. The play button on a saved entry starts a new timer with its title, project, billing flag and linked plan. Use Add time directly from Timesheet to record past work. Completed timers include idle time by default. Tasks offers a review of detected idle intervals for the last 20 affected timers in the current app session. Removing these intervals requires confirmation and may split the task. Invoiced entries are locked. Closing the app keeps the original time and drops pending review prompts.
@@ -29,7 +35,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, focus rounds, post-timer idle review, reports | Browser and calendar controls, project-linked focus, team and tag filters, automation connectors |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities and recorded work | Drag to arrange planned work on a calendar, month and day comparison, recurring calendar blocks, task details and browser actions |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets and invoices | Unbilled work queue, client statement, payment ledger and partial payments, opt-in client portal and accounting integrations |
-| [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions | Day-end drafts with task and tag suggestions, optional check-ins on mood and energy, coaching, precise pause intervals, review before sharing |
+| [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins | Day-end drafts with task and tag suggestions, coaching, precise pause intervals, review before sharing |
 | [Rize](https://rize.io/) | App and optional domain summaries, dashboards and file-based timesheet review | Reviewable project attribution, draft timesheets, capacity, utilization and staffing forecasts, role-based approvals and client-level reporting |
 
 ## Delivery rules

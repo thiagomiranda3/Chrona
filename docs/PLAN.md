@@ -65,11 +65,11 @@ Keep every feature free, open source and useful offline. Use only the selected P
 
 #### 2.7.0 · Digital well-being and balance
 
-- [ ] **Repeated checking.** Highlight short cycles of reopening the same apps. Show observable activity without inferring intent or diagnosing behavior.
-- [ ] **Smart breaks.** Suggest a pause based on continuous use and breaks already taken.
-- [ ] **Evening wind-down.** Show usage near a bedtime chosen by the user.
-- [ ] **Rest mode.** Offer optional reminders to wrap up Mac use at a chosen time.
-- [ ] **Time quality.** Let people rate whether a period felt well spent and revisit those ratings in Daily review.
+- [x] **Repeated checking.** Highlight short cycles of reopening the same apps. Show observable activity without inferring intent or diagnosing behavior.
+- [x] **Smart breaks.** Suggest a pause based on continuous use and breaks already taken.
+- [x] **Evening wind-down.** Show usage near a bedtime chosen by the user.
+- [x] **Rest mode.** Offer optional reminders to wrap up Mac use at a chosen time.
+- [x] **Time quality.** Let people rate whether a period felt well spent and revisit those ratings in Daily review.
 
 #### 2.8.0 · Visualizations and retrospectives
 

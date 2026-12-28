@@ -455,6 +455,7 @@ final class Monitor: NSObject, ObservableObject {
                 attempt {
                     try store.remove(DateInterval(start: Date(timeIntervalSince1970: 0), end: cutoff))
                     if professional { try store.pruneWork(before: cutoff) }
+                    else { try store.pruneRoutine(before: cutoff) }
                 }
             }
         }

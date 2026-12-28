@@ -8,6 +8,14 @@ public struct MenuSnapshot: Sendable {
     public private(set) var hourly = [Int: Double]()
     public private(set) var apps = [String: Double]()
     public private(set) var bins = [TimeBin]()
+    public private(set) var runSeconds = 0.0
+
+    public func breakDue(minutes: Int, now: Date, last: Date) -> Bool {
+        guard minutes > 0, let end, now >= end, now.timeIntervalSince(end) < 65 else { return false }
+        let threshold = Double(minutes) * 60
+        return runSeconds >= threshold && now.timeIntervalSince(last) >= threshold
+    }
+
     public private(set) var runStart: Date?
     public private(set) var end: Date?
     private var liveID: String?
@@ -49,7 +57,11 @@ public struct MenuSnapshot: Sendable {
             apps[appID, default: 0] += seconds
             let key = app.groupName.isEmpty ? appID : app.groupName
             let gap = end.map { a.timeIntervalSince($0) } ?? .infinity
-            if gap >= Double(idle) * 60 { runStart = a }
+            if gap >= Double(idle) * 60 {
+                runStart = a
+                runSeconds = 0
+            }
+            runSeconds += seconds
             if gap >= 1 || key != group {
                 finishBlock()
                 blockStart = a

@@ -258,3 +258,93 @@ private func calendarForPlan() -> Calendar {
     plan.clearCheckIns()
     #expect(plan.feedback == nil && plan.blocks.count == 1)
 }
+
+@Test func shortVisitPeaksMergeSplitsAndExcludePrivateActivity() {
+    let start = Date()
+    func row(_ id: String, _ offset: Double, _ seconds: Double = 10) -> Session {
+        Session(id, start.addingTimeInterval(offset), start.addingTimeInterval(offset + seconds))
+    }
+    let sessions = [row("a", 0), row("a", 10), row("b", 20), row("a", 60), row("b", 70), row("a", 590)]
+    let peak = VisitBurst.peaks(sessions)
+    #expect(peak.count == 1 && peak.first?.count == 3)
+    #expect(VisitBurst.peaks(sessions, excluding: ["a"]).isEmpty)
+    #expect(VisitBurst.peaks([row("a", 0), row("a", 90), row("a", 591)]).isEmpty)
+    #expect(VisitBurst.peaks([row("a", 0), row("a", 90, 61), row("a", 200)]).isEmpty)
+    #expect(
+        VisitBurst.peaks([row(Confidential.id, 0), row(Confidential.id, 100), row(Confidential.id, 200)]).isEmpty)
+}
+
+@Test func windDownCoversMidnightOnlyOnceAndExcludesPrivateApps() throws {
+    let cal = calendarForPlan()
+    let day = cal.date(from: DateComponents(year: 2025, month: 11, day: 25, hour: 12))!
+    let span = try #require(WindDown.window(evening: day, bedtime: 5, calendar: cal))
+    #expect(cal.component(.day, from: span.end) == 26)
+    #expect(cal.component(.day, from: span.start) == 25)
+    let target = WindDown.reminder(at: span.end.addingTimeInterval(-899), bedtime: 5, last: nil, calendar: cal)
+    #expect(target == span.end)
+    #expect(
+        WindDown.reminder(at: span.end.addingTimeInterval(-11), bedtime: 5, last: target, calendar: cal) == nil)
+    #expect(
+        WindDown.reminder(at: span.end.addingTimeInterval(-3), bedtime: 5, last: nil, calendar: cal) == span.end)
+    #expect(WindDown.reminder(at: span.end, bedtime: 5, last: nil, calendar: cal) == nil)
+    #expect(WindDown.window(evening: day, bedtime: -1, calendar: cal) == nil)
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = try Store(url: root.appending(path: "wind.sqlite"))
+    try store.save(AppInfo("public", "Public"))
+    var secret = AppInfo("hidden", "Hidden")
+    secret.ignored = true
+    try store.save(secret)
+    try store.save(Session("hidden", span.start, span.start.addingTimeInterval(1200)))
+    try store.save(Session("public", span.end.addingTimeInterval(-360), span.end.addingTimeInterval(60)))
+    let review = try DailyReview(
+        store: store, day: day, report: Report(try store.history()), active: nil, now: span.end, calendar: cal,
+        bedtime: 5)
+    #expect(review.eveningSeconds == 360)
+}
+
+@Test func reflectionsAreIndependentAndRemovedWithPersonalHistory() throws {
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = try Store(url: root.appending(path: "ratings.sqlite"))
+    var plan = Routine()
+    var value = Reflection()
+    value.mood = 4
+    value.energy = 5
+    let day = Date()
+    plan.reflect(value, on: day, period: 2)
+    #expect(plan.reflection(on: day, period: 0) == Reflection())
+    try store.saveRoutine(plan, replacing: Routine())
+    #expect(try store.history().routine?.reflection(on: day, period: 2) == value)
+    try store.clearHistory()
+    #expect(try store.routine().reflections == nil)
+    try store.saveRoutine(plan, replacing: Routine())
+    try store.pruneRoutine(before: day)
+    #expect(try store.routine() == plan)
+    try store.pruneRoutine(before: day.addingTimeInterval(172800))
+    #expect(try store.routine().reflections == nil)
+    plan.reflect(Reflection(), on: day, period: 2)
+    #expect(plan.reflections == nil)
+}
+
+@Test func shortGapsDoNotCountAsActiveBreakTime() throws {
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = try Store(url: root.appending(path: "break.sqlite"))
+    let app = AppInfo("a", "A")
+    try store.save(app)
+    let cal = calendarForPlan()
+    let start = cal.date(from: DateComponents(year: 2025, month: 11, day: 25, hour: 12))!
+    func t(_ seconds: Double) -> Date { start.addingTimeInterval(seconds) }
+    try store.save(Session("a", t(0), t(720)))
+    try store.save(Session("a", t(840), t(1620)))
+    try store.save(Session("a", t(1800), t(2100)))
+    func due(_ time: Double) throws -> Bool {
+        let data = try store.menu(
+            at: t(time), current: nil, apps: [app.id: app], focus: 15, idle: 3, chart: false, calendar: cal)
+        return data.breakDue(minutes: 25, now: t(time), last: .distantPast)
+    }
+    #expect(try !due(1500))
+    #expect(try due(1620))
+    #expect(try !due(2100))
+}

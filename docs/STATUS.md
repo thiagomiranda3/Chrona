@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Well-being
+
+Daily review includes short-visit peaks, optional wind-down time, quality, mood and energy. Reminders count recorded activity and reset after an idle gap. Tested 122 regular cases, with two opt-in benchmarks skipped. Checks cover midnight windows, privacy exclusions, reminders, short gaps, context splits, deletion and retention. Rendered both languages in an isolated preview. Real notification delivery needs manual verification with consent.
+
 ## Unreleased · Local insights
 
 Patterns in My routine now estimates remaining use from matching weekdays, ranks focus hours, compares paired days, suggests recurring focus blocks and relates habit completion to first use and interruptions. Ask Chrona supports matched periods including three months ago. The 118 regular tests include sparse history, unequal months, habit groups, feedback and scheduling conflicts. Two opt-in benchmarks were skipped. Reviewed narrow previews in both languages.

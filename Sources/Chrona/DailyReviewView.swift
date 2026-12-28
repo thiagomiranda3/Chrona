@@ -8,6 +8,7 @@ struct DailyReviewView: View {
     let revision: Int
     let showApp: (String) -> Void
     let showTimeline: () -> Void
+    @AppStorage("bedtime") private var bedtime = -1
     @State private var review: DailyReview?
     @State private var editing: ReviewItem?
     @State private var showCompleted = false
@@ -17,11 +18,15 @@ struct DailyReviewView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if !failure.isEmpty { Text(failure).foregroundStyle(Color.rose) }
-            if let review {
+            if let review, Calendar.current.isDate(review.reviewedDay, inSameDayAs: day) {
                 HStack {
                     stat(l("Recorded", "Registrado"), report.total.elapsed, "clock")
                     stat(l("Focus blocks", "Blocos de foco"), report.focusSeconds.elapsed, "scope")
                     stat(l("Quick returns", "Voltas rápidas"), String(report.quickReturns), "arrow.uturn.backward")
+                }
+                if let plan = review.plan {
+                    ReflectionPanel(model: model, day: day, plan: plan).id(review.reviewedDay)
+                    observations(review)
                 }
                 if report.total > 0 {
                     insights(review)
@@ -35,9 +40,47 @@ struct DailyReviewView: View {
                 ProgressView()
             }
         }
-        .task(id: revision) { await load() }
+        .task(id: "\(day)-\(revision)-\(bedtime)") { await load() }
         .sheet(item: $editing) { item in
             SessionEditor(model: model, session: item.session, reviewReason: item.reason)
+        }
+    }
+
+    @ViewBuilder private func observations(_ review: DailyReview) -> some View {
+        if let window = review.evening {
+            panel(l("Before bed", "Antes de dormir")) {
+                let times =
+                    window.start.formatted(.dateTime.locale(uiLocale).hour().minute()) + " – "
+                    + window.end.formatted(.dateTime.locale(uiLocale).hour().minute())
+                studioValue(times, review.eveningSeconds?.elapsed ?? l("Upcoming", "Em breve"), "moon.stars")
+                hint(
+                    l(
+                        "Recorded activity only. Bedtimes before 6 am belong to the previous evening.",
+                        "Apenas uso registrado. Horários antes das 6h contam para a noite anterior."))
+            }
+        }
+        if !review.peaks.isEmpty {
+            panel(l("Repeated visits", "Visitas repetidas")) {
+                ForEach(review.peaks.prefix(5)) { peak in
+                    Button {
+                        showApp(peak.id)
+                    } label: {
+                        HStack {
+                            AppBadge(id: peak.id, model: model)
+                            Spacer()
+                            Text(
+                                peak.start.formatted(date: .omitted, time: .shortened) + " – "
+                                    + peak.end.formatted(date: .omitted, time: .shortened)
+                            ).foregroundStyle(Color.quiet)
+                            Text("\(peak.count)×").monospacedDigit().bold()
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(HoverButton())
+                }
+                hint(
+                    l(
+                        "Most visits of up to a minute within ten minutes. At least three visits are required.",
+                        "Maior número de visitas de até um minuto em dez minutos. São necessárias três visitas."))
+            }
         }
     }
 
@@ -165,8 +208,9 @@ struct DailyReviewView: View {
         failure = ""
         let db = model.store
         let active = model.active?.id
+        let target = bedtime
         let work = Task.detached(priority: .userInitiated) {
-            try DailyReview(store: db, day: day, report: report, active: active)
+            try DailyReview(store: db, day: day, report: report, active: active, bedtime: target)
         }
         do {
             let result = try await withTaskCancellationHandler {
@@ -176,5 +220,72 @@ struct DailyReviewView: View {
             }
             if !Task.isCancelled { review = result }
         } catch is CancellationError { return } catch { failure = error.localizedDescription }
+    }
+}
+
+private struct ReflectionPanel: View {
+    @ObservedObject var model: Monitor
+    let day: Date
+    let plan: Routine
+    @State private var period = 0
+    @State private var failure = ""
+    private var current: Reflection { plan.reflection(on: day, period: period) }
+
+    var body: some View {
+        panel(l("How did it feel?", "Como foi?")) {
+            Picker(l("Period", "Período"), selection: $period) {
+                Text(l("All day", "Dia todo")).tag(0)
+                Text(l("Morning", "Manhã")).tag(1)
+                Text(l("Afternoon", "Tarde")).tag(2)
+                Text(l("Evening", "Noite")).tag(3)
+            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 400)
+            HStack(spacing: 15) {
+                rating(l("Time well spent", "Tempo bem gasto"), \.quality)
+                rating(l("Mood", "Humor"), \.mood)
+                rating(l("Energy", "Energia"), \.energy)
+            }
+            HStack {
+                hint(
+                    l(
+                        "Optional · 1 low to 5 high · Saved locally",
+                        "Opcional · 1 baixo a 5 alto · Salvo neste Mac"))
+                Spacer()
+                if current != Reflection() {
+                    Button(l("Clear period", "Limpar período")) { save { $0 = Reflection() } }.buttonStyle(.link)
+                }
+            }
+            if !failure.isEmpty { Text(failure).foregroundStyle(Color.rose) }
+        }
+    }
+
+    private func rating(_ title: String, _ path: WritableKeyPath<Reflection, Int>) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title).fontWeight(.medium)
+            Picker(
+                title,
+                selection: Binding(
+                    get: { current[keyPath: path] },
+                    set: { score in
+                        save { $0[keyPath: path] = score }
+                    })
+            ) {
+                Text("–").tag(0)
+                ForEach(1...5, id: \.self) { score in Text("\(score)").tag(score) }
+            }.labelsHidden().pickerStyle(.segmented)
+        }
+    }
+
+    private func save(_ edit: (inout Reflection) -> Void) {
+        guard model.enabled, model.unlocked, !model.professional, !model.changingHistory else { return }
+        do {
+            let original = try model.store.routine()
+            var next = original
+            var value = original.reflection(on: day, period: period)
+            edit(&value)
+            next.reflect(value, on: day, period: period)
+            try model.store.saveRoutine(next, replacing: original)
+            model.revision += 1
+            failure = ""
+        } catch { failure = error.localizedDescription }
     }
 }

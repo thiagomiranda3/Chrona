@@ -19,6 +19,8 @@ struct SettingsView: View {
     @AppStorage("endHour") var endHour = 18
     @AppStorage("scheduledTracking") var scheduledTracking = false
     @AppStorage("weekly") var weekly = false
+    @AppStorage("bedtime") var bedtime = -1
+    @AppStorage("restReminder") var restReminder = false
     @AppStorage("breakMinutes") var breaks = 0
     @ObservedObject private var updateService = UpdateService.shared
     @AppStorage("automaticUpdates", store: .standard) var automaticUpdates = false
@@ -109,6 +111,45 @@ struct SettingsView: View {
                     }
                 }
                 if tab == 1 {
+                    if !model.professional {
+                        Section(l("Wind-down", "Fim do dia")) {
+                            Toggle(
+                                l("Review the last hour before bed", "Revisar a última hora antes de dormir"),
+                                isOn: Binding(
+                                    get: { bedtime >= 0 },
+                                    set: {
+                                        bedtime = $0 ? 1380 : -1
+                                        restReminder = false
+                                    }))
+                            if bedtime >= 0 {
+                                DatePicker(
+                                    l("Bedtime", "Hora de dormir"),
+                                    selection: Binding(
+                                        get: {
+                                            Calendar.current.date(
+                                                bySettingHour: bedtime / 60, minute: bedtime % 60, second: 0,
+                                                of: .now) ?? .now
+                                        },
+                                        set: {
+                                            bedtime =
+                                                Calendar.current.component(.hour, from: $0) * 60
+                                                + Calendar.current.component(.minute, from: $0)
+                                        }
+                                    ), displayedComponents: .hourAndMinute)
+                                if notices {
+                                    Toggle(
+                                        l(
+                                            "Remind me in the last 15 minutes of use",
+                                            "Lembrar se eu usar o Mac nos 15 minutos finais"), isOn: $restReminder)
+                                } else {
+                                    Text(
+                                        l(
+                                            "Enable notifications in General for a reminder.",
+                                            "Ative as notificações em Geral para receber um lembrete."))
+                                }
+                            }
+                        }
+                    }
                     if notices {
                         Section(l("Reminders", "Lembretes")) {
                             Toggle(l("Weekly recap", "Resumo semanal"), isOn: $weekly)
