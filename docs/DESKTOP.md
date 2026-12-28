@@ -661,6 +661,10 @@ The local accessibility script checks that destination, controls and confirmatio
 
 In the optional browser timer, save an exact site with a task in [Favorites](BROWSERS.md#favorite-tasks). This works with regular HTTPS tabs on sites without a built-in suggestion. Click Suggest task to fill an empty draft. The browser holds the hostname with your favorite. The timer receives only the reviewed task and project alongside its normal command metadata.
 
+## Stop an extension timer on browser exit
+
+In Professional → Settings → Integrations → Browser extensions, enable Stop new browser timers when the browser quits. This applies only to new timers started with the extension. Quitting the originating browser process saves its timer. Closing a tab, closing a window or exiting a different browser leaves it running. Disabling integration hands control back to Chrona. No domain permission is needed.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

@@ -311,6 +311,9 @@ extension ModeChoice {
                     guard let self else { return }
                     let id = app.bundleIdentifier ?? app.bundleURL?.lastPathComponent ?? app.localizedName
                     if let id {
+                        if let work = self.monitors[.professional], work.browserTimer?.quitPID != nil {
+                            work.browserQuit(id, pid: app.processIdentifier, now: Date())
+                        }
                         for monitor in self.all where monitor.icons[id] != nil {
                             monitor.icons.removeValue(forKey: id)
                         }
@@ -806,7 +809,7 @@ extension ModeChoice {
                                              "project":"","timestamp":time.timeIntervalSince1970*1000]
                 let bytes = try JSONSerialization.data(withJSONObject:payload)
                 let box = try AES.GCM.seal(bytes,using:SymmetricKey(data:Data(base64Encoded:key)!))
-                restored.browserCommand("timer." + box.combined!.base64EncodedString(),front:app,now:time)
+                restored.browserCommand("timer." + box.combined!.base64EncodedString(), front: app, now: time, pid: 42)
             }
             guard restored.indicator.state == .active else { throw HistoryError.invalid }
             restored.outsideSchedule = true
@@ -821,17 +824,34 @@ extension ModeChoice {
             try command("start",92)
             guard restored.workTimer?.title == "Review", restored.browserTimer?.app == browser,
                 restored.workTimer?.billable == false else { throw HistoryError.invalid }
+            restored.defaults.set(true, forKey: "timerStopOnQuit")
+            restored.browserQuit(browser, pid: 42, now: base.addingTimeInterval(92.5))
             try command("stop",93,app:"com.apple.Safari")
             guard restored.workTimer != nil else { throw HistoryError.invalid }
             try command("stop",94)
             try command("start",92)
             guard restored.workTimer == nil, try restored.store.workEntries().last?.seconds == 2 else { throw HistoryError.invalid }
             restored.beginWork("Native",project:"",at:base.addingTimeInterval(95))
+            restored.browserQuit(browser, pid: 42, now: base.addingTimeInterval(95.5))
             try command("stop",96)
             guard restored.workTimer?.title == "Native" else { throw HistoryError.invalid }
             restored.saveTimer(at:base.addingTimeInterval(97))
+            try command("start", 97.1)
+            restored.browserQuit("com.apple.Safari", pid: 42, now: base.addingTimeInterval(97.2))
+            restored.browserQuit(browser, pid: 43, now: base.addingTimeInterval(97.3))
+            guard restored.browserTimer?.quitPID == 42, restored.workTimer != nil else { throw HistoryError.invalid }
+            restored.browserQuit(browser, pid: 42, now: base.addingTimeInterval(97.6))
+            guard restored.workTimer == nil, try restored.store.workEntries().last?.seconds == 0.5 else {
+                throw HistoryError.invalid
+            }
+            try command("start", 98)
             try restored.revokePermission(.timerBridge)
-            try command("start",98)
+            restored.browserQuit(browser, pid: 42, now: base.addingTimeInterval(98.2))
+            guard restored.workTimer != nil, !restored.defaults.bool(forKey: "timerStopOnQuit") else {
+                throw HistoryError.invalid
+            }
+            restored.saveTimer(at: base.addingTimeInterval(98.5))
+            try command("start",99)
             guard restored.workTimer == nil, restored.defaults.string(forKey:"timerPairing") == nil else { throw HistoryError.invalid }
             home.defaults.set(true, forKey: "domainBridge")
             restored.defaults.set(true, forKey: "domainBridge")

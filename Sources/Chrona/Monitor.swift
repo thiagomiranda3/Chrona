@@ -294,7 +294,7 @@ final class Monitor: NSObject, ObservableObject {
     var verifiedEvent: String?
     var timedApp: String?
     var suppressedApp: String?
-    var browserTimer: (id:String, app:String)?
+    var browserTimer: (id: String, app: String, quitPID: pid_t?)?
     var currentDomain = ""
     var detectedProject = ""
     var contextRevision: UInt64 = 0

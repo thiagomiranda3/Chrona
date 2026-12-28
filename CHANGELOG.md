@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Optionally save a task started by the browser extension when the originating browser process quits.
 - Associate an optional exact HTTPS site with a browser favorite and fill an empty timer draft on demand.
 - Remove repeated picker names and verify reading order for twelve more desktop workflows in English and Brazilian Portuguese.
 - Suggest service names for Slack and Teams messages, Google and Outlook mail, chat and calendars without copying conversation details.

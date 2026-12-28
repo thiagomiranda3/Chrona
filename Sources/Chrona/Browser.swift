@@ -4,11 +4,22 @@ import SwiftUI
 extension Monitor {
     func resetBrowserTimer() {
         defaults.set(false, forKey: "timerBridge")
+        defaults.removeObject(forKey: "timerStopOnQuit")
         defaults.removeObject(forKey: "timerPairing")
         defaults.removeObject(forKey: "timerLast")
         browserTimer = nil
     }
-    func browserCommand(_ packet: String, front: String, now: Date) {
+
+    func browserQuit(_ app: String, pid: pid_t, now: Date) {
+        guard professional, pid > 0, let owner = browserTimer, owner.app == app,
+            owner.quitPID == pid, workTimer?.id == owner.id, defaults.bool(forKey: "timerBridge"),
+            defaults.bool(forKey: "timerStopOnQuit")
+        else { return }
+        saveTimer(at: now)
+        logUse(.timerBridge)
+    }
+
+    func browserCommand(_ packet: String, front: String, now: Date, pid: pid_t? = nil) {
         guard professional, canRegister, !hub.locked, !changingHistory, !needsAuth || unlocked,
             defaults.bool(forKey: "timerBridge"), let key = defaults.string(forKey: "timerPairing"),
             let signal = try? BrowserTimerSignal.read(
@@ -21,7 +32,7 @@ extension Monitor {
             else { return }
             beginWork(signal.title, project: signal.project, at: now)
             guard let timer = workTimer else { return }
-            browserTimer = (timer.id, front)
+            browserTimer = (timer.id, front, defaults.bool(forKey: "timerStopOnQuit") ? pid : nil)
         case .stop:
             guard let started = browserTimer, started.app == front, workTimer?.id == started.id else { return }
             saveTimer(at: now)
@@ -30,8 +41,9 @@ extension Monitor {
     }
     func receiveDomain(_ packet: String) {
         if packet.hasPrefix("timer.") {
-            guard !preview, let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier else { return }
-            browserCommand(packet, front: front, now: Date())
+            guard !preview, let app = NSWorkspace.shared.frontmostApplication,
+                let front = app.bundleIdentifier else { return }
+            browserCommand(packet, front: front, now: Date(), pid: app.processIdentifier)
             return
         }
         guard !preview, pausedUntil == nil, defaults.bool(forKey: "domainBridge"),
@@ -91,24 +103,43 @@ private struct BrowserTimerSetup: View {
     @ObservedObject var model: Monitor
     @AppStorage("timerBridge") private var enabled = false
     @AppStorage("timerPairing") private var pairing = ""
+    @AppStorage("timerStopOnQuit") private var stopOnQuit = false
+    private var previewTimer: Bool {
+        #if DEBUG
+            return model.preview && ProcessInfo.processInfo.environment["CHRONA_QUIT_TIMER"] != nil
+        #else
+            return false
+        #endif
+    }
     @State private var reveal = false
     var body: some View {
         Toggle(
             l("Control the work timer from the browser", "Controlar cronômetro de trabalho pelo navegador"),
-            isOn: $enabled
+            isOn: previewTimer ? .constant(true) : $enabled
         )
         .disabled(model.preview)
         .onChange(of: enabled) {
             reveal = false
             if enabled { pairing = DomainSignal.newKey() } else { model.resetBrowserTimer() }
         }
-        if enabled {
+        if enabled || previewTimer {
             Text(
                 l(
                     "Use a separate timer key. Safari, Firefox, Chrome, Brave or Edge can start a non-billable task and stop its own timer. No domain access needed. Disabling keeps the current timer in Chrona.",
                     "Use uma chave separada para o cronômetro. Safari, Firefox, Chrome, Brave ou Edge podem iniciar uma tarefa não faturável e parar o próprio cronômetro. Domínios são opcionais. Ao desativar, a tarefa atual continua no Chrona."
                 )
             ).font(.caption)
+            Toggle(
+                l("Stop new browser timers when the browser quits", "Parar novos cronômetros ao sair do navegador"),
+                isOn: $stopOnQuit
+            )
+            .disabled(model.preview)
+            .onChange(of: stopOnQuit) {
+                if !stopOnQuit { model.browserTimer?.quitPID = nil }
+            }
+            hint(l(
+                "Only timers started from that extension. Closing a tab or window keeps the timer running.",
+                "Só vale para tarefas iniciadas pela extensão. Fechar uma aba ou janela mantém o cronômetro ativo."))
             Button(
                 reveal
                     ? l("Hide timer key", "Ocultar chave do cronômetro")

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Browser-initiated timer on quit
+
+The Professional browser integration can bind each new timer to the browser process that sent Start. Added isolated mode checks for opt-in timing, different processes, other browsers, manual ownership, saving and revocation. Passed 334 tests with three benchmarks gated, smoke, mode checks, PT/EN previews, keyboard and ordered accessibility checks, universal build and native startup. Browser termination was simulated. No personal browser session was closed.
+
 ## Unreleased · Browser favorites by exact site
 
 Optional manually typed hostname for a task and project. Preserved legacy favorites, private-tab exclusions and the built-in references. Synthetic tests cover different hosts and subdomains, HTTPS, draft protection, invalid names, duplicate associations, precedence and removal. Verified ten Chromium popup and inline combinations with intercepted fixtures, two simulated Firefox inline runs, browser packaging, smoke, mode isolation, 334 Swift tests with three benchmarks gated, universal build and native runtime. No browser profile installed or live site accessed by the tests.
