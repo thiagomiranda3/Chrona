@@ -130,9 +130,10 @@ final class Monitor: NSObject, ObservableObject {
         if start < now { awayGaps.append(DateInterval(start: start, end: now)) }
     }
 
+    private var manualTimerID: String?
     func beginWork(
         _ title: String, project: String, billable: Bool = false, planID: String? = nil, tags: String? = nil,
-        team: String? = nil, at now: Date = .now
+        team: String? = nil, at now: Date = .now, manual: Bool = false
     ) {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = trimmed.isEmpty ? l("Untitled task", "Tarefa sem título") : trimmed
@@ -149,7 +150,9 @@ final class Monitor: NSObject, ObservableObject {
             errorMessage = workMessage(WorkError.invalid)
             return
         }
+        manualTimerID = manual ? new.id : nil
         workTimer = new
+        runTimerShortcut(.started, row: new, manual: manual)
     }
 
     func updateRunningTask(_ draft: WorkEntry) throws {
@@ -167,13 +170,15 @@ final class Monitor: NSObject, ObservableObject {
         if current.seconds > 0 { next = try store.saveWork(next, replacing: current) }
         workTimer = next
     }
-    func saveTimer(at now: Date = .now, finish: Bool = true) {
+    func saveTimer(at now: Date = .now, finish: Bool = true, manual: Bool = false) {
         guard var row = workTimer else { return }
+        let manuallyStarted = manualTimerID == row.id
         let previous = row.seconds > 0 ? row : nil
         if !finish && now.timeIntervalSince(row.end) < 60 { return }
         if finish {
             endAbsence(now)
             workTimer = nil
+            manualTimerID = nil
             browserTimer = nil
         }
         guard now > row.end, now.timeIntervalSince(row.start) >= 0.001 else { return }
@@ -187,6 +192,7 @@ final class Monitor: NSObject, ObservableObject {
                 }
                 awayGaps.removeAll()
                 revision += 1
+                runTimerShortcut(.saved, row: saved, manual: manual && manuallyStarted)
             } else {
                 workTimer = saved
             }
@@ -231,6 +237,9 @@ final class Monitor: NSObject, ObservableObject {
     let preview = CommandLine.arguments.contains("--preview")
     var browserSignal: DomainSignal?
     var lastPacket: Double = 0
+    @Published var timerAutomations = [TimerAutomation]()
+    @Published var timerAutomationStatus = ""
+    var runningAutomations = Set<TimerAutomation.Event>()
     var browserTimer: (id:String, app:String)?
     var currentDomain = ""
     var detectedProject = ""
@@ -247,6 +256,11 @@ final class Monitor: NSObject, ObservableObject {
         storage = StorageController(mode: store.mode, preferences: preferences)
         super.init()
         defaults.register(defaults: ["idleMinutes": 3, "startHour": 9, "endHour": 18])
+        if professional, let data = defaults.data(forKey: "timerAutomations"),
+            let actions = try? JSONDecoder().decode([TimerAutomation].self, from:data),
+            actions.allSatisfy(\.valid), Set(actions.map(\.event)).count == actions.count {
+            timerAutomations = actions
+        }
         reload()
         pausedUntil = defaults.object(forKey: "pause") as? Date
         indicator.update(paused:pausedUntil != nil, outside:outsideSchedule)
@@ -464,6 +478,7 @@ final class Monitor: NSObject, ObservableObject {
                 if let archive { try db.restore(archive) } else { try db.clearHistory() }
             }.value
             if archive != nil { selectedProject = "" }
+            if professional { clearTimerAutomations() }
             if !professional {
                 rules.shortcutEnabled = false
                 defaults.set(try JSONEncoder().encode(rules), forKey: "personalRules")

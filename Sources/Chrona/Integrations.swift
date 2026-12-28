@@ -332,7 +332,7 @@ struct CalendarMatching: View {
                         note = l("Event ended. Read the day again.", "O evento terminou. Leia o dia novamente.")
                         return
                     }
-                    model.beginWork(event.title, project: project)
+                    model.beginWork(event.title, project: project, manual: true)
                 }.disabled(!model.canRegister || model.workTimer != nil || !model.unlocked)
                     .help(
                         l(

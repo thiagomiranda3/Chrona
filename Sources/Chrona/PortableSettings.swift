@@ -204,6 +204,7 @@ extension Monitor {
         if widgetEnabled { setWidget(false) }
         defaults.removeObject(forKey: "domainPairing")
         resetBrowserTimer()
+        if professional { clearTimerAutomations() }
         defaults.removeObject(forKey:"coachDaily")
         defaults.removeObject(forKey:"coachDelivery")
         defaults.removeObject(forKey:"coachSnooze")

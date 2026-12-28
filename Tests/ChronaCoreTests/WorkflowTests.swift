@@ -2082,3 +2082,33 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
     #expect(try previous(.weekly).duration == 167 * 3600)
     #expect(try previous(.monthly).duration == 28 * 86400)
 }
+
+@Test func timerShortcutsOnlyAcceptManualEventsAndGrantedFields() throws {
+    let row = WorkEntry(title:"Private",project:"Orion",start:origin,end:stamp(75.125),timed:true,
+                       billable:true,tags:"hidden",team:"Confidential")
+    let totals = try TimerAutomation(event:.saved,name:"Demo",input:.totals,project:"Orion")
+    #expect(!totals.accepts(row,at:.saved,manual:false))
+    #expect(!totals.accepts(row,at:.started,manual:true))
+    #expect(throws:HistoryError.self) { try TimerAutomation(event:.started,name:"-flag",input:.none) }
+    let wrong = try TimerAutomation(event:.saved,name:"Demo",input:.task,project:"Wrong")
+    #expect(throws:HistoryError.disabled) { try wrong.payload(row) }
+    let totalsJSON = try #require(try totals.payload(row))
+    let limited = try #require(JSONSerialization.jsonObject(with:totalsJSON) as? [String:Any])
+    #expect(limited.keys.sorted() == ["billable","event","seconds","version"])
+    #expect(limited["seconds"] as? Double == 75.125)
+    let details = try TimerAutomation(event:.saved,name:"Demo",input:.task)
+    let detailsJSON = try #require(try details.payload(row))
+    let message = try #require(JSONSerialization.jsonObject(with:detailsJSON) as? [String:Any])
+    #expect(message.keys.sorted() == ["billable","event","project","seconds","title","version"])
+    let start = try TimerAutomation(event:.started,name:"Demo",input:.none)
+    var active = row
+    active.end = origin
+    #expect(try start.payload(active) == nil)
+    #expect(!totals.accepts(active,at:.saved,manual:true))
+    try stores { home,work in
+        #expect(throws:HistoryError.disabled) { try home.auditTimerAutomation(details) }
+        try work.auditTimerAutomation(totals)
+        let record = try #require(work.accesses().first)
+        #expect(record.permissions == totals.scopes.sorted() && record.operation == "timer.saved")
+    }
+}

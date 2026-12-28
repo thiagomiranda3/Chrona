@@ -3,11 +3,19 @@ import ChronaCore
 import UserNotifications
 
 enum MacShortcut {
-    static func invoke(_ name: String?) throws -> [String] {
+    static func invoke(_ name: String?, input: Data? = nil) throws -> [String] {
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/bin/shortcuts")
         let pipe = Pipe()
-        task.standardInput = FileHandle.nullDevice
+        if let input {
+            guard name != nil, input.count <= 4096 else { throw HistoryError.invalid }
+            let source = Pipe()
+            try source.fileHandleForWriting.write(contentsOf: input)
+            try source.fileHandleForWriting.close()
+            task.standardInput = source
+        } else {
+            task.standardInput = FileHandle.nullDevice
+        }
         task.standardError = FileHandle.nullDevice
         if let name {
             guard PersonalRules.safeName(name) else { throw HistoryError.invalid }

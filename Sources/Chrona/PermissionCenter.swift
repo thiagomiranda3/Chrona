@@ -84,6 +84,10 @@ struct PermissionCenter: View {
     @State private var section = 0
     @State private var query = ""
     @State private var error = ""
+    private var grantCount: Int {
+        let extra = model.timerAutomations.count + model.deliveries.count
+        return active.count + grants.count + reviewers.count + extra
+    }
     private var matches: [AccessEvent] {
         guard !query.isEmpty else { return log }
         return log.filter { row in
@@ -119,7 +123,7 @@ struct PermissionCenter: View {
                 Button(l("Refresh", "Atualizar")) { refresh() }
             } label: {
                 Label(
-                    model.mode.title + " · \(active.count + grants.count + reviewers.count + model.deliveries.count) "
+                    model.mode.title + " · \(grantCount) "
                         + l("active grants", "permissões ativas"),
                     systemImage: "checkmark.shield")
             }
@@ -145,7 +149,7 @@ struct PermissionCenter: View {
         .onChange(of: model.searchGeneration) { refresh() }
     }
     @ViewBuilder private var permissions: some View {
-        if model.deliveries.isEmpty && reviewers.isEmpty && active.isEmpty && grants.isEmpty {
+        if grantCount == 0 {
             hint(l("No continuing grants for this mode.", "Nenhuma permissão contínua para este modo."))
         }
         ForEach(active) { item in
@@ -165,6 +169,15 @@ struct PermissionCenter: View {
         ) { item in
             Button(l("Revoke", "Revogar") + " · " + item.title, role: .destructive) {
                 change { try model.revokePermission(item) }
+            }
+        }
+        ForEach(model.timerAutomations) { action in
+            HStack {
+                Text(action.event.label + " → " + action.name)
+                Spacer()
+                Button(l("Revoke", "Revogar"), role: .destructive) {
+                    change { try model.changeTimerAutomation(action, authorize:false) }
+                }.disabled(model.preview || model.changingHistory)
             }
         }
         ForEach(model.deliveries) { report in

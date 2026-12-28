@@ -49,7 +49,7 @@ struct TasksView: View {
                         Spacer()
                         Text(active.start, style: .timer).font(.title2.monospacedDigit())
                         Button(l("Edit", "Editar")) { runningDraft = active }
-                        Button(l("Stop and save", "Parar e salvar")) { model.saveTimer() }
+                        Button(l("Stop and save", "Parar e salvar")) { model.saveTimer(manual: true) }
                             .buttonStyle(.borderedProminent)
                     }
                     hint(
@@ -63,7 +63,7 @@ struct TasksView: View {
                             .textFieldStyle(.roundedBorder)
                         projectPicker(model, selection: $project).labelsHidden()
                         Button {
-                            model.beginWork(title, project: project, billable: billable, tags: tags, team: team)
+                            model.beginWork(title, project: project, billable: billable, tags: tags, team: team, manual: true)
                             if model.workTimer != nil {
                                 title = ""
                                 tags = ""
@@ -156,7 +156,7 @@ struct TasksView: View {
                     Button {
                         model.beginWork(
                             entry.title, project: entry.project, billable: entry.billable == true,
-                            planID: entry.planID, tags: entry.tags, team: entry.team)
+                            planID: entry.planID, tags: entry.tags, team: entry.team, manual: true)
                     } label: {
                         Image(systemName: "play.circle").font(.title2)
                     }

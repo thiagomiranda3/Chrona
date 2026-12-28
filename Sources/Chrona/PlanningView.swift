@@ -141,7 +141,7 @@ struct PlanningView: View {
                     Button(l("Start", "Iniciar")) {
                         model.beginWork(
                             plan.title, project: plan.project, billable: billable, planID: plan.id,
-                            tags: plan.tags, team: plan.team)
+                            tags: plan.tags, team: plan.team, manual: true)
                         if model.workTimer != nil { showTimer() }
                     }.disabled(plan.member != nil || model.workTimer != nil || !model.canRegister)
                         .accessibilityHint(plan.title)

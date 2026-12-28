@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Manual timer integrations
+
+181 regular tests plus the encrypted image test, smoke, mode checks, universal build and arm64 runtime passed. Tested project selection, rejected names, event filtering, independent permissions and exact JSON fields. A temporary stand-in received a full 4096-byte input and a separate empty stream through the same pipe setup. Reviewed the narrow Professional settings panel in Portuguese and English. No real shortcuts were listed or run. Verification against the live Shortcuts app is pending.
+
 ## Unreleased · Professional report schedules and build queue
 
 180 regular tests plus the encrypted image test, smoke, mode checks, universal build and arm64 runtime passed locally. Temporary stores and directories covered project changes, scope, missing and replaced folders, conflicts, wrong Mac, active timers, replays, empty periods, midnight splitting, revocation, clear history and a week containing a 23-hour day. Reviewed the narrow panel in both languages. No real folder was authorized. A multi-day background soak is pending.

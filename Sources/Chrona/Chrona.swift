@@ -477,9 +477,9 @@ struct QuickView: View {
                             }.buttonStyle(HoverButton()).accessibilityHint(l("Open tasks", "Abrir tarefas"))
                             Button {
                                 if model.workTimer == nil {
-                                    model.beginWork("", project: model.selectedProject)
+                                    model.beginWork("", project: model.selectedProject, manual: true)
                                 } else {
-                                    model.saveTimer()
+                                    model.saveTimer(manual: true)
                                 }
                             } label: {
                                 Image(systemName: model.workTimer == nil ? "play.circle.fill" : "stop.circle.fill")

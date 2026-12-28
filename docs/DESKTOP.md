@@ -165,6 +165,12 @@ The first report is due at the end of the period containing setup. Delivery runs
 
 A schedule ID and period start identify each file. Conflicts and replaced folders block delivery. Inspect the schedule for the next date, last result and pending issues. Delivery errors retry during eligible use. Revoke in Export or the Permission center. Clearing or replacing history also removes schedules. Already written files and any copies remain. No email is sent.
 
+## Professional timer shortcuts
+
+In Professional → Settings → Integrations, connect an [Apple shortcut](https://support.apple.com/guide/shortcuts-mac/run-shortcuts-from-the-command-line-apd455c82f02/mac) by exact name. Authorize one per event, optionally limited to one project. A new authorization replaces the previous action for that event. Start runs for a manual timer started inside Chrona. Stop runs only after a successful manual save of such a timer. Automatic stops, checkpoints, browser commands, time edits and offline reports are excluded.
+
+By default the shortcut receives no input. Optional JSON on standard input includes version, event, seconds and billable status. A separate option adds the task title and project. Review the sample and the shortcut's own permissions. It may contact other services. A second event of the same type is skipped while the first invocation is running. Failures leave the time entry intact. Revoking in Integrations or the Permission center stops future invocations. A shortcut already running may still finish. Permissions are local and reset on history replacement or clear.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -271,7 +277,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 
 | Product | Chrona already has | Remaining desktop workflows |
 | --- | --- | --- |
-| [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave | Automation connectors |
+| [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, plus timer triggers for Shortcuts | Live connector checks and additional service integrations |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, drag scheduling, recurring calendar blocks, month and day comparisons, editable work drafts and independent browser actions | Live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements, offline client dashboard, partial payment ledger and QuickBooks/Xero invoice CSVs | Hosted dashboard with revocable access, payment providers and live accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review and optional local coaching | Live reminder delivery verification and optional meeting prompts |
