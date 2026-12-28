@@ -765,6 +765,10 @@ Open Personal → Explore → Weekly review → Compare weeks. Choose a category
 
 In Professional → Timesheet → Financials, choose a group in Profit and margin. Sort by the most time, highest revenue, or highest or lowest profit or margin. Use Lowest profit to find losses first. Missing estimates appear last in either direction. A zero-revenue row can have a loss even when its margin is unavailable. Changing the order leaves the total and fixed fee allocation unchanged.
 
+## Compare two periods by hour
+
+Choose Personal → Explore → Time Machine. Set A and B and open Hourly details. Each row shows the total at that local clock hour across all days of each period, followed by B minus A. Hours repeated at a clock change contribute twice. A period with no activity is labeled separately. Choose any active hour and Compare apps to see the largest changes first. Select a category to narrow the comparison. All hours returns to the selected time.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

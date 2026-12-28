@@ -267,3 +267,59 @@ private struct CancellationProbe {
     }
     await #expect(throws: CancellationError.self) { try await task.value }
 }
+
+@Test func hourComparisonDistinguishesMissingPeriodsFromQuietHours() {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(secondsFromGMT: 0)!
+    let first = cal.startOfDay(for: origin)
+    let info = [AppInfo("a", "Editor", category: "Studio"), AppInfo("b", "Browser", category: "Web")]
+    func range(_ name: String, _ start: Double, _ end: Double) -> Session {
+        Session(name, first.addingTimeInterval(start), first.addingTimeInterval(end))
+    }
+    func report(_ rows: [Session]) -> Report {
+        var data = Report(Archive(apps: info, sessions: rows), calendar: cal)
+        data.sessions = []
+        return data
+    }
+    let a = report([range("a", 3500, 3700), range("b", 3800, 3850)])
+    let b = report([range("a", 100, 108), range("b", 3800, 3810)])
+    let hours = HourComparison.hours(before: a, after: b)
+    #expect(hours.count == 24)
+    #expect(hours[0].difference == -92)
+    #expect(hours[1].difference == -140)
+    #expect(hours[2].difference == 0)
+    #expect(hours[1].maximum == 150)
+    let studio = HourComparison.hours(before: a, after: b, category: "Studio")
+    #expect(studio[1].current == 0)
+    #expect(studio[1].difference == -100)
+    let missing = HourComparison.hours(before: report([]), after: b)
+    #expect(missing.allSatisfy { $0.baseline == nil && $0.difference == nil })
+    #expect(missing[1].current == 10)
+    let apps = b.changes(since: a, hour: 1)
+    #expect(apps.map(\.id) == ["a", "b"])
+    #expect(apps.map(\.current) == [0, 10])
+    #expect(apps.map(\.baseline) == [100, 50])
+    #expect(b.changes(since: a, hour: 1, category: "Web").map(\.id) == ["b"])
+    #expect(b.changes(since: a, hour: 24).isEmpty)
+    #expect(b.changes(since: a, hour: -1).isEmpty)
+}
+
+@Test func hourComparisonIncludesBothOccurrencesOfTheRepeatedLocalHour() throws {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+    func wholeDay(_ month: Int, _ day: Int) throws -> Report {
+        let date = try #require(cal.date(from: DateComponents(year: 2024, month: month, day: day)))
+        let interval = try #require(cal.dateInterval(of: .day, for: date))
+        let data = Archive(apps: [AppInfo("a", "Editor", category: "Studio")],
+                           sessions: [Session("a", interval.start, interval.end)])
+        return Report(data, calendar: cal)
+    }
+    let spring = try wholeDay(3, 10)
+    let autumn = try wholeDay(11, 3)
+    let pairs = HourComparison.hours(before: spring, after: autumn, category: "Studio")
+    #expect(pairs[1].current == 7200)
+    #expect(pairs[2].baseline == 0)
+    #expect(pairs.compactMap(\.baseline).reduce(0, +) == 23 * 3600)
+    #expect(pairs.compactMap(\.current).reduce(0, +) == 25 * 3600)
+    #expect(autumn.changes(since: spring, hour: 1).first?.current == 7200)
+}

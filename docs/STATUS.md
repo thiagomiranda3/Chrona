@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Time Machine hour and app detail
+
+The hourly sheet uses existing aggregates even after releasing sessions. Tested 24 local hours, missing periods, category filters, transitions across hour boundaries and the repeated autumn hour. Passed 385 tests with three gated benchmarks, smoke, mode isolation, ten focused navigation and ten AX checks, including all 24 value rows in PT and EN. Narrow previews verified. Built both architectures locally. Isolated arm64 startup passed for MCP, three menu configurations and two dashboards. Hosted ARM run 52348269613 had no runner. Intel 52350079778 on deb589f passed swift test including the GitLab receipt cases, smoke and modes. Packaging continues.
+
 ## Unreleased · Ranked profit breakdowns
 
 Professional now cancels superseded report work, including grouping, splits, imported days, sorting and totals. Sorting by a new metric reuses the calculated groups. Added missing-rate, zero-revenue, stable ordering and cancellation checks across six dimensions with a 520-entry fee fixture. All 383 tests passed with three gated benchmarks, plus smoke and modes. Checked compact EN and PT views and eight keyboard cycles. AX inspection initially exposed only the row title. Switched to text representations and required spoken metric names in the tree. Rebuilt and passed all eight AX checks. Intel 52350079778 started testing deb589f. Universal verification pending.

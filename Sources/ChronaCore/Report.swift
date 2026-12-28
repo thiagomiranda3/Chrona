@@ -388,6 +388,30 @@ extension Report {
     }
 }
 
+/// Foreground totals for a local clock hour across all dates of each period.
+/// A missing period has no baseline. An inactive hour in a recorded period has zero.
+public struct HourComparison: Identifiable, Sendable {
+    public let id: Int
+    public let baseline: Double?
+    public let current: Double?
+    public var difference: Double? {
+        guard let current, let baseline else { return nil }
+        return current - baseline
+    }
+    public var maximum: Double { max(baseline ?? 0, current ?? 0) }
+
+    public static func hours(before: Report, after: Report, category: String? = nil) -> [Self] {
+        func value(_ report: Report, _ hour: Int) -> Double? {
+            guard report.total > 0 else { return nil }
+            if let category { return report.categoryHours[hour]?[category] ?? 0 }
+            return report.hourly[hour] ?? 0
+        }
+        return (0..<24).map { hour in
+            Self(id: hour, baseline: value(before, hour), current: value(after, hour))
+        }
+    }
+}
+
 public struct CategoryChange: Identifiable, Sendable {
     public let id: String
     public let baseline: Double
@@ -431,6 +455,26 @@ extension Report {
     public func changes(since baseline: Report, byApp: Bool = false) -> [CategoryChange] {
         let before = byApp ? baseline.apps : baseline.categories
         let after = byApp ? apps : categories
+        return Self.changes(before: before, after: after, byApp: byApp)
+    }
+
+    /// Use hourly app aggregates already available in the dashboard, even after sessions are released.
+    public func changes(since baseline: Report, hour: Int, category: String? = nil) -> [CategoryChange] {
+        guard (0..<24).contains(hour) else { return [] }
+        func values(_ report: Report) -> [String: Double] {
+            var result = [String: Double]()
+            for (id, hours) in report.appHours {
+                guard let seconds = hours[hour], category == nil || report.appCategories[id] == category else { continue }
+                result[id] = seconds
+            }
+            return result
+        }
+        return Self.changes(before: values(baseline), after: values(self), byApp: true)
+    }
+
+    private static func changes(
+        before: [String: Double], after: [String: Double], byApp: Bool
+    ) -> [CategoryChange] {
         return Set(after.keys).union(before.keys).map { key in
             CategoryChange(id: key, baseline: before[key, default: 0], current: after[key, default: 0])
         }.sorted { a, b in

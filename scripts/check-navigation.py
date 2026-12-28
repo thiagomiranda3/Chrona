@@ -62,6 +62,8 @@ sheets = {
     "weeklyValues": ("discover", {"CHRONA_DISCOVER": "1", "CHRONA_DISCOVER_VALUES": "1"}),
     "wrappedValues": ("discover", {"CHRONA_DISCOVER": "3", "CHRONA_DISCOVER_VALUES": "1"}),
     "wrappedReview": ("discover", {"CHRONA_DISCOVER": "3"}),
+    "hourValues": ("discover", {"CHRONA_DISCOVER": "2", "CHRONA_HOUR_VALUES": "hours"}),
+    "hourApps": ("discover", {"CHRONA_DISCOVER": "2", "CHRONA_HOUR_VALUES": "apps", "CHRONA_VALUE_CATEGORY": "Development"}),
     "timeMachine": ("discover", {"CHRONA_DISCOVER": "2"}),
     "journeyValues": ("journey", {"CHRONA_JOURNEY": "streak", "CHRONA_JOURNEY_SEARCH": "Safari", "CHRONA_JOURNEY_VALUES": "1"}),
     "journeyReturns": ("journey", {"CHRONA_JOURNEY": "returns", "CHRONA_JOURNEY_SEARCH": "Safari", "CHRONA_JOURNEY_RETURNS": "1"}),

@@ -244,10 +244,20 @@ private struct JourneyCard: View {
 }
 
 struct IntervalCategoryMenu: View {
-    let bins: [TimeBin]
+    let categories: Set<String>
     @Binding var category: String?
+
+    init(bins: [TimeBin], category: Binding<String?>) {
+        self.init(categories: Set(bins.flatMap { $0.values.keys }), category: category)
+    }
+
+    init(categories: Set<String>, category: Binding<String?>) {
+        self.categories = categories
+        _category = category
+    }
+
     private var names: [String] {
-        Set(bins.flatMap { $0.values.keys }).sorted {
+        categories.sorted {
             categoryName($0).localizedStandardCompare(categoryName($1)) == .orderedAscending
         }
     }

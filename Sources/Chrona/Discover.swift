@@ -447,15 +447,29 @@ struct Discover: View {
                     Label("A", systemImage: "circle.fill").foregroundStyle(Color.lilac)
                     Label("B", systemImage: "circle.fill").foregroundStyle(Color.sea)
                     Spacer()
-                    Text(l("Total for each hour", "Total em cada hora")).font(.caption).foregroundStyle(
-                        Color.quiet)
+                    Button(l("Hourly details", "Detalhes por hora")) { showingValues = true }
+                        .sheet(isPresented: $showingValues) {
+                            HourComparisonView(
+                                model: model, before: s.previous, after: s.current,
+                                first: label(before), second: label(s.request.range))
+                        }
+                        #if DEBUG
+                        .onAppear {
+                            if model.preview && ProcessInfo.processInfo.environment["CHRONA_HOUR_VALUES"] != nil {
+                                showingValues = true
+                            }
+                        }
+                        #endif
                 }
-                let maxValue = max(1, max(s.current.hourly.values.max() ?? 0, s.previous.hourly.values.max() ?? 0))
+                let pairs = HourComparison.hours(before: s.previous, after: s.current)
+                let maxValue = max(1, pairs.map(\.maximum).max() ?? 0)
                 HStack(alignment: .bottom, spacing: 3) {
-                    ForEach(0..<24, id: \.self) { hour in
-                        let a = s.previous.hourly[hour, default: 0]
-                        let b = s.current.hourly[hour, default: 0]
-                        let summary = clock(hour) + " · A " + a.elapsed + " · B " + b.elapsed
+                    ForEach(pairs) { row in
+                        let hour = row.id
+                        let a = row.baseline ?? 0
+                        let b = row.current ?? 0
+                        let summary = clock(hour) + " · A " + comparisonTime(row.baseline)
+                            + " · B " + comparisonTime(row.current)
                         VStack {
                             HStack(alignment: .bottom, spacing: 1) {
                                 RoundedRectangle(cornerRadius: 2).fill(Color.lilac).frame(
@@ -833,5 +847,164 @@ private struct WeekComparisonView: View {
                 }
             }
             #endif
+    }
+}
+
+private func comparisonTime(_ value: Double?) -> String {
+    guard let value else { return l("No record", "Sem registro") }
+    return value == 0 ? "0s" : value.preciseElapsed
+}
+
+private struct HourComparisonView: View {
+    @ObservedObject var model: Monitor
+    let before: Report
+    let after: Report
+    let first: String
+    let second: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var category: String?
+    @State private var selection: Int?
+    @State private var showingApps = false
+
+    private var hours: [HourComparison] {
+        HourComparison.hours(before: before, after: after, category: category)
+    }
+    private var categories: Set<String> { Set(before.categories.keys).union(after.categories.keys) }
+    private func clock(_ hour: Int) -> String { String(format: "%02d:00", hour) }
+    private func bestHour() -> Int? {
+        hours.filter { $0.maximum > 0 }.max { left, right in
+            let a = abs(left.difference ?? 0)
+            let b = abs(right.difference ?? 0)
+            return a == b ? left.maximum < right.maximum : a < b
+        }?.id
+    }
+
+    private func column(_ value: String) -> some View {
+        Text(value).lineLimit(1).minimumScaleFactor(0.8).monospacedDigit()
+            .frame(width: 116, alignment: .trailing)
+    }
+
+    private func valueColumn(_ value: String, seconds: Double?, maximum: Double?, color: Color) -> some View {
+        VStack(alignment: .trailing, spacing: 5) {
+            column(value)
+            if let maximum, let seconds {
+                Track(ratio: seconds / max(maximum, 0.001), color: color).frame(width: 100)
+            }
+        }
+    }
+
+    private func record(
+        _ title: String, app: String? = nil, a: Double?, b: Double?, maximum: Double? = nil
+    ) -> some View {
+        let firstTime = comparisonTime(a)
+        let secondTime = comparisonTime(b)
+        let delta: String
+        if let a, let b {
+            let change = b - a
+            delta = abs(change) < 0.0005 ? "0s" : (change < 0 ? "−" : "+") + abs(change).preciseElapsed
+        } else {
+            delta = "—"
+        }
+        let change = delta == "—" ? l("No comparison", "Sem comparação") : delta
+        let spoken = [title, "A " + firstTime, "B " + secondTime, l("Change ", "Variação ") + change]
+        return HStack(spacing: 8) {
+            if let app { AppGlyph(id: app, model: model, size: 20) }
+            Text(title).fontWeight(.medium).lineLimit(1).help(title)
+            Spacer(minLength: 0)
+            valueColumn(firstTime, seconds: a, maximum: maximum, color: .lilac)
+            valueColumn(secondTime, seconds: b, maximum: maximum, color: .sea)
+            column(delta).fontWeight(.semibold)
+        }.padding(.vertical, 4).contentShape(Rectangle())
+            .accessibilityRepresentation { Text(spoken.joined(separator: ", ")) }
+    }
+
+    private var hourly: some View {
+        ScrollViewReader { proxy in
+            List(hours, selection: $selection) { row in
+                record(clock(row.id), a: row.baseline, b: row.current).tag(row.id)
+            }.listStyle(.inset).accessibilityLabel(l("Hourly totals", "Totais por hora"))
+                .onAppear { if let selection { proxy.scrollTo(selection, anchor: .center) } }
+                .onChange(of: category) {
+                    selection = bestHour()
+                    if let selection { proxy.scrollTo(selection, anchor: .center) }
+                }
+        }
+    }
+
+    @ViewBuilder private func apps(_ hour: Int) -> some View {
+        let rows = after.changes(since: before, hour: hour, category: category)
+        if rows.isEmpty {
+            ContentUnavailableView(l("No activity in this hour", "Sem atividade nesta hora"), systemImage: "clock")
+        } else {
+            let peak = rows.map(\.maximum).max()
+            List(rows) { row in
+                record(
+                    model.apps[row.id]?.name ?? row.id, app: row.id,
+                    a: before.total > 0 ? row.baseline : nil, b: after.total > 0 ? row.current : nil,
+                    maximum: peak)
+            }.listStyle(.inset).accessibilityLabel(l("Apps by change", "Apps por variação"))
+        }
+    }
+
+    var body: some View {
+        let selected = hours.first { $0.id == selection }
+        let title = showingApps ? "Apps · " + clock(selection ?? 0) : l("Hourly details", "Detalhes por hora")
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label(title, systemImage: "clock").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Spacer()
+                IntervalCategoryMenu(categories: categories, category: $category)
+            }
+            HStack(spacing: 26) {
+                Text("A · " + first).foregroundStyle(Color.lilac)
+                Text("B · " + second).foregroundStyle(Color.sea)
+            }.font(.callout.weight(.semibold))
+            HStack(spacing: 8) {
+                Text(showingApps ? "App" : l("Hour", "Hora"))
+                Spacer()
+                column("A")
+                column("B")
+                column("B − A")
+            }.font(.headline).padding(.horizontal, 15)
+                .padding(.trailing, !showingApps && NSScroller.preferredScrollerStyle == .legacy
+                    ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0)
+            if showingApps, let selected {
+                record(l("Hour total", "Total da hora"), a: selected.baseline, b: selected.current)
+                    .fontWeight(.semibold).padding(.horizontal, 15).padding(.vertical, 6)
+                    .background(Color.control, in: RoundedRectangle(cornerRadius: 9))
+                apps(selected.id)
+            } else {
+                hourly
+            }
+            hint(showingApps
+                ? l("Apps are ordered by the largest absolute change.", "Apps em ordem de maior variação absoluta.")
+                : l("Totals across all days in each period. Select an hour to compare apps.",
+                    "Totais de todos os dias de cada período. Selecione uma hora para comparar os apps."))
+            HStack {
+                if showingApps {
+                    Button(l("All hours", "Todas as horas")) { showingApps = false }.keyboardShortcut(.cancelAction)
+                }
+                Spacer()
+                if showingApps {
+                    Button(l("Close", "Fechar")) { dismiss() }.keyboardShortcut(.defaultAction)
+                } else {
+                    Button(l("Close", "Fechar")) { dismiss() }.keyboardShortcut(.cancelAction)
+                    Button(l("Compare apps", "Comparar apps")) { showingApps = true }
+                        .disabled((selected?.maximum ?? 0) <= 0).keyboardShortcut(.defaultAction)
+                }
+            }
+        }.padding(20).frame(width: 634, height: 514).background(Color.surface)
+            .onAppear {
+                #if DEBUG
+                if model.preview, let name = ProcessInfo.processInfo.environment["CHRONA_VALUE_CATEGORY"],
+                    categories.contains(name) { category = name }
+                #endif
+                selection = bestHour()
+                #if DEBUG
+                if model.preview && ProcessInfo.processInfo.environment["CHRONA_HOUR_VALUES"] == "apps" {
+                    showingApps = selection != nil
+                }
+                #endif
+            }
     }
 }
