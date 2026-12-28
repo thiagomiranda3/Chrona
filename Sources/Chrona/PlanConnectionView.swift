@@ -12,6 +12,8 @@ struct PlanConnectionView: View {
     @State private var message = ""
     @State private var watching = false
     @State private var remember = false
+    @State private var encrypting = false
+    @State private var configuring = false
 
     private var allowed: Bool {
         model.enabled && model.professional && !model.preview && model.unlocked && !model.hub.locked
@@ -95,13 +97,13 @@ struct PlanConnectionView: View {
                     .accessibilityLabel(field)
                     .disabled(pending != nil || remember)
             }
-            if model.planWatch == nil && model.savedRepository == nil {
+            if model.planWatch == nil && model.savedPlanGrant == nil {
                 Toggle(
                     l("Check every 15 minutes for two hours", "Consultar a cada 15 minutos por duas horas"),
                     isOn: $watching
                 )
-                .disabled(!model.canRegister || pending != nil || remember)
-                if source == .github && !watching {
+                .disabled(!model.canRegister || pending != nil || remember || encrypting)
+                if source == .github && !watching && !encrypting && token.isEmpty {
                     Toggle(
                         l("Remember public repository on this Mac", "Lembrar repositório público neste Mac"),
                         isOn: $remember
@@ -114,6 +116,12 @@ struct PlanConnectionView: View {
                                 "Salve o caminho do repositório. Consulte a cada hora sem credenciais com o painel aberto e o registro ativo, mesmo após reiniciar. Revise antes de salvar tarefas. Desconecte no planejamento ou em Permissões."
                             ))
                     }
+                }
+                if !watching && !remember && (!token.isEmpty || source != .github || encrypting) {
+                    Toggle(
+                        l("Encrypt connection on this Mac", "Criptografar conexão neste Mac"), isOn: $encrypting
+                    )
+                    .disabled(!model.canRegister || pending != nil)
                 }
                 if watching {
                     hint(
@@ -134,13 +142,13 @@ struct PlanConnectionView: View {
                 Button(
                     watching
                         ? l("Connect for two hours", "Conectar por duas horas")
-                        : remember
-                            ? l("Save and check hourly", "Salvar e consultar a cada hora")
-                            : l("Fetch for review", "Consultar para revisão"), action: fetch
-                )
+                        : actionTitle
+                ) {
+                    if encrypting { configuring = true } else { fetch() }
+                }
                 .disabled(
-                    !allowed || pending != nil || ((watching || remember) && !model.canRegister)
-                        || (source != .github && token.isEmpty)
+                    !allowed || pending != nil || ((watching || remember || encrypting) && !model.canRegister)
+                        || ((source != .github || encrypting) && token.isEmpty)
                         || ((source == .notion || source == .asana || source == .clickup || source == .github)
                             && database.isEmpty)
                 )
@@ -149,8 +157,17 @@ struct PlanConnectionView: View {
         .textFieldStyle(.roundedBorder)
         .padding(22).frame(width: 460).fixedSize(horizontal: false, vertical: true)
         .background(Color.surface)
+        .sheet(isPresented: $configuring) {
+            PlanSourcePassword(model: model, source: source, grant: nil) { password in
+                fetch(password: password)
+            }
+        }
         #if DEBUG
             .onAppear {
+                if model.preview && ProcessInfo.processInfo.environment["CHRONA_PROTECTED_SOURCE"] == "setup" {
+                    encrypting = true
+                    configuring = true
+                }
                 if model.preview && ProcessInfo.processInfo.environment["CHRONA_WATCH_TASKS"] != nil {
                     watching = true
                 }
@@ -185,13 +202,25 @@ struct PlanConnectionView: View {
         database = ""
     }
 
-    private func fetch() {
+    private var actionTitle: String {
+        if encrypting { return l("Set password…", "Definir senha…") }
+        if remember { return l("Save and check hourly", "Salvar e consultar a cada hora") }
+        return l("Fetch for review", "Consultar para revisão")
+    }
+
+    private func fetch(password: String? = nil) {
         guard pending == nil, allowed,
             !remember || (!watching && source == .github && token.isEmpty),
-            !(watching || remember)
-                || (model.planWatch == nil && model.savedRepository == nil && model.canRegister)
+            encrypting == (password != nil), !encrypting || (!token.isEmpty && !watching && !remember),
+            !(watching || remember || encrypting)
+                || (model.planWatch == nil && model.savedPlanGrant == nil && model.canRegister)
         else { return }
+        guard password != token else {
+            message = l("Use a different password from the API token.", "Use uma senha diferente do token da API.")
+            return
+        }
         message = ""
+        let current = model.store
         let credential = token
         token = ""
         pending = Task {
@@ -201,6 +230,12 @@ struct PlanConnectionView: View {
                 try model.store.auditPlanRead(source)
                 let result = try await PlanConnection.read(source, token: credential, database: database)
                 guard !Task.isCancelled, allowed else { return }
+                guard model.store === current else { throw HistoryError.disabled }
+                if let password {
+                    try await model.followProtectedSource(
+                        first: result, token: credential, path: database, password: password)
+                }
+                guard !Task.isCancelled, allowed else { return }
                 if watching {
                     guard model.canRegister, model.planWatch == nil else { throw HistoryError.disabled }
                     try model.beginPlanWatch(first: result, token: credential, database: database)
@@ -209,11 +244,11 @@ struct PlanConnectionView: View {
                     guard credential.isEmpty else { throw HistoryError.disabled }
                     try model.followPublicIssues(first: result, path: database)
                 }
-                guard !result.items.isEmpty || watching || remember else {
+                guard !result.items.isEmpty || watching || remember || encrypting else {
                     message = l("No eligible items in these results.", "Nenhum item compatível nos resultados.")
                     return
                 }
-                receive(result, (watching || remember) ? model.planWatch?.id : nil)
+                receive(result, (watching || remember || encrypting) ? model.planWatch?.id : nil)
                 dismiss()
             } catch {
                 guard !Task.isCancelled, allowed else { return }
@@ -240,6 +275,110 @@ struct PlanConnectionView: View {
                         "Could not read the results. Nothing was imported.",
                         "Falha ao ler os resultados. Nada foi importado.")
                 }
+            }
+        }
+    }
+}
+
+struct PlanSourcePassword: View {
+    @ObservedObject var model: Monitor
+    let source: PlanImport.Source
+    let grant: SavedPlanSource?
+    let confirm: @MainActor (String) async throws -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var password = ""
+    @State private var repeatPassword = ""
+    @State private var pending: Task<Void, Never>?
+    @State private var failed = false
+
+    private var allowed: Bool {
+        model.professional && model.enabled && !model.preview && model.canRegister && !model.changingHistory
+            && model.unlocked && !model.hub.locked && model.savedPlanGrant == grant && model.planWatch == nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label(source.name, systemImage: "lock").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Text(source.connectionHost ?? "").font(.callout.monospaced()).foregroundStyle(Color.quiet)
+            if grant == nil {
+                hint(
+                    l(
+                        "Save the encrypted token and destination in this Mac’s Professional history. The service name stays visible. Use a separate password of 12 or more characters. Chrona cannot recover it.",
+                        "Salve o token e o destino criptografados no histórico Profissional deste Mac. O nome do serviço fica visível. Use uma senha separada de pelo menos 12 caracteres. O Chrona não poderá recuperá-la."
+                    ))
+            }
+            hint(
+                l(
+                    "Read now or when due, then hourly during active tracking. Closing the dashboard, pausing or locking ends access until you unlock again. Review results before importing.",
+                    "Consulte agora ou no horário previsto e depois a cada hora durante o registro ativo. Fechar o painel, pausar ou bloquear exige novo desbloqueio. Revise os resultados antes de importar."
+                ))
+            field(l("Connection password", "Senha da conexão"), $password)
+            if grant == nil { field(l("Repeat password", "Repita a senha"), $repeatPassword) }
+            if failed {
+                Text(
+                    l(
+                        "Could not unlock this connection. Check the password.",
+                        "Não foi possível desbloquear a conexão. Confira a senha.")
+                ).foregroundStyle(Color.rose)
+            }
+            HStack {
+                Button(l("Cancel", "Cancelar")) {
+                    clear()
+                    dismiss()
+                }.keyboardShortcut(.cancelAction)
+                Spacer()
+                if pending != nil { ProgressView().controlSize(.small) }
+                Button(
+                    grant == nil
+                        ? l("Save and check hourly", "Salvar e consultar a cada hora")
+                        : l("Unlock and resume", "Desbloquear e retomar")
+                ) {
+                    submit()
+                }.buttonStyle(.borderedProminent)
+                    .disabled(
+                        !allowed || pending != nil || !SavedPlanSource.accepts(password)
+                            || (grant == nil && password != repeatPassword))
+            }
+        }.padding(20).frame(width: 460).background(Color.page)
+            .onDisappear { clear() }
+            .onChange(of: allowed) {
+                if !allowed {
+                    clear()
+                    dismiss()
+                }
+            }
+    }
+
+    private func field(_ label: String, _ text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.headline).accessibilityHidden(true)
+            SecureField("", text: text).accessibilityLabel(label).disabled(pending != nil)
+        }
+    }
+
+    private func clear() {
+        pending?.cancel()
+        pending = nil
+        password = ""
+        repeatPassword = ""
+    }
+
+    private func submit() {
+        guard allowed, pending == nil, SavedPlanSource.accepts(password),
+            grant != nil || repeatPassword == password
+        else { return }
+        let key = password
+        password = ""
+        repeatPassword = ""
+        failed = false
+        pending = Task {
+            defer { pending = nil }
+            guard !Task.isCancelled, allowed else { return }
+            do {
+                try await confirm(key)
+                if !Task.isCancelled { dismiss() }
+            } catch {
+                if !Task.isCancelled { failed = true }
             }
         }
     }

@@ -298,9 +298,19 @@ public enum PlanConnection {
 extension Store {
     public func auditPlanRead(_ source: PlanImport.Source, at now: Date = .now) throws {
         guard mode == .professional, source != .tasks else { throw HistoryError.disabled }
+        let (client, permission) = try source.readScope()
+        try db.write { db in
+            try Self.recordAccess(
+                db, client: client, operation: "planning.request", permissions: [permission], now: now)
+        }
+    }
+}
+
+extension PlanImport.Source {
+    func readScope() throws -> (String, String) {
         let client: String
         let permission: String
-        switch source {
+        switch self {
         case .notion: (client, permission) = ("Notion", "pages.read")
         case .asana: (client, permission) = ("Asana", "tasks.read")
         case .todoist: (client, permission) = ("Todoist", "tasks.read")
@@ -311,9 +321,6 @@ extension Store {
         case .github: (client, permission) = ("GitHub", "issues.read")
         case .tasks: throw HistoryError.disabled
         }
-        try db.write { db in
-            try Self.recordAccess(
-                db, client: client, operation: "planning.request", permissions: [permission], now: now)
-        }
+        return (client, permission)
     }
 }

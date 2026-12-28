@@ -7,7 +7,7 @@ extension Monitor {
     }
 
     func beginPlanWatch(first: PlanImport, token: String, database: String) throws {
-        guard planWatch == nil, savedRepository == nil, allowPlanWatch else { throw HistoryError.disabled }
+        guard planWatch == nil, savedPlanGrant == nil, allowPlanWatch else { throw HistoryError.disabled }
         let watch = try PlanWatch(store: store, first: first, token: token, database: database)
         planWatch = watch
         planWatchExpiry = Task { [weak self, id = watch.id] in
@@ -18,28 +18,75 @@ extension Monitor {
     }
 
     func followPublicIssues(first: PlanImport, path: String) throws {
-        guard allowPlanWatch, planWatch == nil, savedRepository == nil, first.source == .github else {
+        guard allowPlanWatch, planWatch == nil, savedPlanGrant == nil, first.source == .github else {
             throw HistoryError.disabled
         }
         let device = storage.device
-        let grant = try PublicRepository(path: path, device: device)
+        let grant = try SavedPlanSource(path: path, device: device)
         try store.configureRepository(grant, device: device)
-        savedRepository = grant
+        savedPlanGrant = grant
         do {
             planWatch = try PlanWatch(store: store, repository: grant, device: device, first: first)
         } catch {
-            try revokePublicIssues(grant)
+            try revokePlanSource(grant)
             throw error
         }
     }
 
-    func revokePublicIssues(_ grant: PublicRepository) throws {
+    func followProtectedSource(first: PlanImport, token: String, path: String, password: String) async throws {
+        guard allowPlanWatch, planWatch == nil, savedPlanGrant == nil else { throw HistoryError.disabled }
+        let current = store
+        let device = storage.device
+        let job = Task.detached(priority: .userInitiated) {
+            let grant = try SavedPlanSource(
+                source: first.source, token: token, destination: path, password: password, device: device)
+            let access = try grant.unlock(password: password, device: device)
+            return (grant, access)
+        }
+        let (grant, access) = try await withTaskCancellationHandler {
+            try await job.value
+        } onCancel: {
+            job.cancel()
+        }
+        try Task.checkCancellation()
+        guard allowPlanWatch, planWatch == nil, savedPlanGrant == nil, current === store, storage.device == device
+        else { throw HistoryError.disabled }
+        try store.configureRepository(grant, device: device)
+        savedPlanGrant = grant
+        do {
+            planWatch = try PlanWatch(
+                store: store, repository: grant, device: device, first: first, access: access)
+        } catch {
+            try revokePlanSource(grant)
+            throw error
+        }
+    }
+
+    func unlockPlanSource(_ grant: SavedPlanSource, password: String) async throws {
+        guard allowPlanWatch, planWatch == nil, savedPlanGrant == grant else { throw HistoryError.disabled }
+        let current = store
+        let device = storage.device
+        let job = Task.detached(priority: .userInitiated) { try grant.unlock(password: password, device: device) }
+        let access = try await withTaskCancellationHandler {
+            try await job.value
+        } onCancel: {
+            job.cancel()
+        }
+        try Task.checkCancellation()
+        guard allowPlanWatch, planWatch == nil, savedPlanGrant == grant, store === current,
+            storage.device == device
+        else { throw HistoryError.disabled }
+        planWatch = try PlanWatch(store: store, repository: grant, device: device, access: access)
+        checkPlanWatch(.now)
+    }
+
+    func revokePlanSource(_ grant: SavedPlanSource) throws {
         guard enabled, professional, !preview, unlocked, !hub.locked, !changingHistory else {
             throw HistoryError.disabled
         }
         try store.configureRepository(grant, device: storage.device, revoke: true)
         endPlanWatch()
-        savedRepository = nil
+        savedPlanGrant = nil
     }
 
     func endPlanWatch() {
@@ -53,16 +100,17 @@ extension Monitor {
     }
 
     func checkPlanWatch(_ now: Date) {
-        if planWatch == nil, let saved = savedRepository, now >= saved.next, now >= repositoryRetryAfter,
+        if planWatch == nil, let saved = savedPlanGrant, !saved.needsUnlock, now >= saved.next,
+            now >= repositoryRetryAfter,
             allowPlanWatch, let active, active.app != Confidential.id, saved.device == storage.device
         {
             do {
                 // A cancellation can leave our in-memory deadline behind the committed one.
-                savedRepository = try store.publicRepository()
-                guard let grant = savedRepository, grant.id == saved.id, now >= grant.next else { return }
+                savedPlanGrant = try store.savedPlanSource()
+                guard let grant = savedPlanGrant, grant.id == saved.id, now >= grant.next else { return }
                 planWatch = try PlanWatch(store: store, repository: grant, device: storage.device, now: now)
             } catch {
-                savedRepository = nil
+                savedPlanGrant = nil
                 errorMessage = l(
                     "Reopen Planner to check GitHub access.",
                     "Reabra o planejamento para conferir o acesso ao GitHub.")
@@ -89,7 +137,7 @@ extension Monitor {
                     endPlanWatch()
                     return
                 }
-                if watch.repository != nil { savedRepository = try store.publicRepository() }
+                if watch.repository != nil { savedPlanGrant = try store.savedPlanSource() }
                 objectWillChange.send()
             } catch {
                 guard !Task.isCancelled, planWatch?.id == watch.id else { return }
@@ -97,10 +145,12 @@ extension Monitor {
                 if watch.repository != nil {
                     // A storage error before claiming the hour must not retry on every tracking tick.
                     repositoryRetryAfter = Date().addingTimeInterval(60)
-                    savedRepository = try? store.publicRepository()
-                    errorMessage = l(
-                        "GitHub check failed. Review access or disconnect in Planner.",
-                        "Falha ao consultar o GitHub. Confira o acesso ou desconecte no planejamento.")
+                    savedPlanGrant = try? store.savedPlanSource()
+                    errorMessage =
+                        watch.source.name + " · "
+                        + l(
+                            "Check failed. Review access or disconnect in Planner.",
+                            "Falha na consulta. Confira o acesso ou desconecte no planejamento.")
                     return
                 }
                 errorMessage = l(
@@ -125,9 +175,18 @@ struct PlanWatchStatus: View {
                     systemImage: "arrow.triangle.2.circlepath"
                 ).font(.headline)
                 if let grant = watch.repository {
-                    let label = watch.latest == nil ? l("Checking", "Consultando") : l("Hourly", "A cada hora")
-                    Text(verbatim: label + " · " + grant.path).lineLimit(1).help(grant.path)
-                        .font(.callout).foregroundStyle(.secondary)
+                    if grant.needsUnlock {
+                        let next = model.savedPlanGrant?.next ?? grant.next
+                        let status =
+                            watch.fetching
+                            ? l("Checking", "Consultando")
+                            : l("Next check from ", "Próxima consulta a partir de ") + time(next)
+                        Text(status).font(.callout).foregroundStyle(.secondary)
+                    } else {
+                        let label = watch.latest == nil ? l("Checking", "Consultando") : l("Hourly", "A cada hora")
+                        Text(verbatim: label + " · " + grant.path).lineLimit(1).help(grant.path)
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
                 } else {
                     Text(
                         l("Checked ", "Consulta ") + time(watch.checked) + l(" · Ends ", " · Fim ")
@@ -142,9 +201,12 @@ struct PlanWatchStatus: View {
                     if watch.available(at: .now), let incoming = watch.latest { review(incoming) }
                 }
             }
+            if watch.repository?.needsUnlock == true {
+                Button(l("Lock", "Bloquear")) { model.endPlanWatch() }
+            }
             Button(l("Disconnect", "Desconectar")) {
                 if let grant = watch.repository {
-                    model.attempt { try model.revokePublicIssues(grant) }
+                    model.attempt { try model.revokePlanSource(grant) }
                 } else {
                     model.endPlanWatch()
                 }

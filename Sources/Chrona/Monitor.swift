@@ -46,7 +46,7 @@ final class Monitor: NSObject, ObservableObject {
     @Published var deliveries = [PeriodicReport]()
     @Published var deliveryIssues = Set<UUID>()
     @Published var planFeed: PlanFeed?
-    @Published var savedRepository: PublicRepository?
+    @Published var savedPlanGrant: SavedPlanSource?
     @Published var planWatch: PlanWatch?
     var planWatchExpiry: Task<Void, Never>?
     var repositoryRetryAfter = Date.distantPast
@@ -395,8 +395,8 @@ final class Monitor: NSObject, ObservableObject {
             if professional {
                 try refreshPeriodicReports()
                 planFeed = try store.planFeed()
-                savedRepository = try store.publicRepository()
-                if let grant = planWatch?.repository, grant.id != savedRepository?.id { endPlanWatch() }
+                savedPlanGrant = try store.savedPlanSource()
+                if let grant = planWatch?.repository, grant.id != savedPlanGrant?.id { endPlanWatch() }
             }
             if !professional {
                 smartReminders = try store.smartReminders()
@@ -710,7 +710,7 @@ final class Monitor: NSObject, ObservableObject {
         storage.tick(now, db: store)
         if professional && !deliveries.isEmpty { exportDueReports(now) }
         if professional && planFeed != nil { checkPlanFeed(now) }
-        if planWatch != nil || savedRepository != nil { checkPlanWatch(now) }
+        if planWatch != nil || savedPlanGrant != nil { checkPlanWatch(now) }
         if now.timeIntervalSince(lastCategoryScan) >= 604800 { refreshCategories(unresolvedOnly: true) }
         if now.timeIntervalSince(lastPrune) >= 86400 {
             UpdateService.shared.checkForUpdates()

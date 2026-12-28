@@ -31,6 +31,7 @@ struct PlanImportView: View {
     @State private var message = ""
     @State private var reading = false
     @State private var watchedID: UUID?
+    @State private var unlocking: SavedPlanSource?
     @State private var connecting = false
     @State private var choosingSource = false
     @State private var project = ""
@@ -94,10 +95,12 @@ struct PlanImportView: View {
                     watch.reviewed(incoming)
                     model.objectWillChange.send()
                 }
-            } else if let saved = model.savedRepository {
+            } else if let saved = model.savedPlanGrant {
                 HStack {
                     VStack(alignment: .leading) {
-                        Text(verbatim: "GitHub · " + saved.path).font(.headline).lineLimit(1).help(saved.path)
+                        let name = saved.needsUnlock
+                            ? saved.source.name + l(" · Locked", " · Bloqueada") : "GitHub · " + saved.path
+                        Text(verbatim: name).font(.headline).lineLimit(1).help(name)
                         if saved.device == model.storage.device {
                             hint(l("Next eligible check from ", "Próxima consulta a partir de ") +
                                  saved.next.formatted(.dateTime.day().month().hour().minute().locale(uiLocale)))
@@ -106,7 +109,10 @@ struct PlanImportView: View {
                         }
                     }
                     Spacer()
-                    Button(l("Disconnect", "Desconectar")) { model.attempt { try model.revokePublicIssues(saved) } }
+                    if saved.needsUnlock && saved.device == model.storage.device {
+                        Button(l("Unlock…", "Desbloquear…")) { unlocking = saved }.disabled(!allowed || !model.canRegister)
+                    }
+                    Button(l("Disconnect", "Desconectar")) { model.attempt { try model.revokePlanSource(saved) } }
                         .disabled(!allowed)
                 }.padding(10).surface()
             }
@@ -166,6 +172,11 @@ struct PlanImportView: View {
                 "Tasks changed. Review your selections again.",
                 "As tarefas mudaram. Revise sua seleção novamente.")
         }
+        .sheet(item: $unlocking) { grant in
+            PlanSourcePassword(model: model, source: grant.source, grant: grant) { password in
+                try await model.unlockPlanSource(grant, password: password)
+            }
+        }
         .sheet(isPresented: $connecting) {
             PlanConnectionView(model: model, source: source) { incoming, origin in
                 guard allowed, incoming.source == source else { return }
@@ -176,9 +187,15 @@ struct PlanImportView: View {
         }
         #if DEBUG
             .onAppear {
-                if model.preview, ProcessInfo.processInfo.environment["CHRONA_PUBLIC_TRACK"] == "saved" {
+                if model.preview, let preview = ProcessInfo.processInfo.environment["CHRONA_PROTECTED_SOURCE"], preview != "setup" {
+                    source = .todoist
+                    let sample = try? SavedPlanSource(source: .todoist, token: "demo", destination: "",
+                        password: "preview password", device: model.storage.device)
+                    model.savedPlanGrant = sample
+                    if preview == "unlock" { unlocking = sample }
+                } else if model.preview, ProcessInfo.processInfo.environment["CHRONA_PUBLIC_TRACK"] == "saved" {
                     source = .github
-                    model.savedRepository = try? PublicRepository(path: "sample/repository", device: model.storage.device)
+                    model.savedPlanGrant = try? SavedPlanSource(path: "sample/repository", device: model.storage.device)
                 } else if model.preview, ProcessInfo.processInfo.environment["CHRONA_WATCH_ACTIVE"] != nil {
                     source = .github
                     let data = Data(#"[{"id":1,"number":2,"state":"open","title":"Review"}]"#.utf8)

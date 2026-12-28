@@ -91,7 +91,7 @@ struct PermissionCenter: View {
     @State private var error = ""
     private var grantCount: Int {
         let extra = model.foregroundRules.count + model.timerAutomations.count + model.deliveries.count
-            + (model.planWatch == nil && model.savedRepository == nil ? 0 : 1)
+            + (model.planWatch == nil && model.savedPlanGrant == nil ? 0 : 1)
         return active.count + grants.count + reviewers.count + extra + (model.planFeed == nil ? 0 : 1)
     }
     private var matches: [AccessEvent] {
@@ -195,11 +195,13 @@ struct PermissionCenter: View {
                 }.disabled(model.preview || model.changingHistory)
             }
         }
-        if let repo = model.savedRepository {
+        if let repo = model.savedPlanGrant {
             HStack {
-                Text(verbatim: "GitHub · " + repo.path).lineLimit(1).help(repo.path)
+                let name = repo.needsUnlock
+                    ? repo.source.name + l(" · Encrypted", " · Criptografada") : "GitHub · " + repo.path
+                Text(verbatim: name).lineLimit(1).help(name)
                 Spacer()
-                Button(l("Revoke", "Revogar")) { change { try model.revokePublicIssues(repo) } }
+                Button(l("Revoke", "Revogar")) { change { try model.revokePlanSource(repo) } }
                     .disabled(model.preview || model.changingHistory)
             }
         } else if let watch = model.planWatch {

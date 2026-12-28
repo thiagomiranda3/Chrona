@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Encrypted hourly Planner reads
+
+Extended one device-bound slot across supported task and project sources. Authenticated grants require explicit opt-in and local password unlock. Only encrypted destination and token plus nonsecret scheduling metadata enter Professional settings. No new automatic writes. Tested with temporary stores, synthetic Asana results, simulated restart, wrong passwords, device and mode checks, legacy public grants, cancellation and revocation, archive exclusion, restore cleanup, 14 PT/EN keyboard and 14 accessibility checks, secure inputs and narrow previews. 327 tests with three benchmarks skipped, smoke, mode isolation, universal build and arm64 startup passed. No live private account. Intel 52322547576 passed the earlier compiler failure and Swift tests, workflow still running.
+
 ## Unreleased · Linked Notion task pages
 
 Reviewed [data source metadata](https://developers.notion.com/reference/retrieve-a-data-source) and [page creation](https://developers.notion.com/reference/post-page). Synthetic schema and receipt checks cover column renaming, trashed tables, changed destinations and exact title-only payloads. No live Notion access. 325 Swift tests with three benchmarks skipped, mode and smoke checks, four PT/EN keyboard and accessibility runs including secure input and confirmation order, universal build and arm64 runtime passed locally. GitHub ARM 52318213323 passed on d3606c7. Intel 52322547576 is still running.

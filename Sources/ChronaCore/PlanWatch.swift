@@ -1,11 +1,11 @@
 import Foundation
 
-/// A live review session. Credentials and results never enter the saved grant.
+/// A live review session. Only protected grants retain an encrypted connection. Results stay in memory.
 @MainActor
 public final class PlanWatch {
     public let id = UUID()
     public let source: PlanImport.Source
-    public let repository: PublicRepository?
+    public let repository: SavedPlanSource?
     private var closed = false
     public let started: Date
     public let expires: Date
@@ -35,17 +35,25 @@ public final class PlanWatch {
     }
 
     public init(
-        store: Store, repository: PublicRepository, device: UUID, first: PlanImport? = nil, now: Date = .now
+        store: Store, repository: SavedPlanSource, device: UUID, first: PlanImport? = nil, now: Date = .now,
+        access: SavedPlanSource.Access? = nil
     ) throws {
-        guard store.mode == .professional, repository.device == device, try store.publicRepository() == repository,
-            first == nil || first?.source == .github
+        guard store.mode == .professional, repository.device == device, try store.savedPlanSource() == repository,
+            first == nil || first?.source == repository.source
         else { throw HistoryError.disabled }
-        _ = try PlanConnection.request(.github, token: "", database: repository.path, cursor: nil)
+        if repository.needsUnlock {
+            guard let access, repository == access.grant else { throw HistoryError.disabled }
+            token = access.token
+            database = access.destination
+        } else {
+            guard access == nil else { throw HistoryError.disabled }
+            _ = try PlanConnection.request(.github, token: "", database: repository.path, cursor: nil)
+            token = ""
+            database = repository.path
+        }
         self.store = store
         self.repository = repository
-        self.token = ""
-        self.database = repository.path
-        source = .github
+        source = repository.source
         latest = first
         started = now
         checked = now
@@ -96,7 +104,7 @@ public final class PlanWatch {
         guard due(at: start) else { return }
         if let repository {
             let claimed = try store.claimRepository(repository.id, device: repository.device, at: start)
-            guard claimed.path == database else {
+            guard claimed.sameAccess(as: repository) else {
                 close()
                 throw HistoryError.disabled
             }
@@ -125,7 +133,9 @@ public final class PlanWatch {
             let end = clock()
             guard !request.isCancelled, available(at: end), end >= start, value.source == source
             else { throw HistoryError.disabled }
-            if let repository, try store.publicRepository()?.id != repository.id { throw HistoryError.disabled }
+            if let repository, try store.savedPlanSource()?.sameAccess(as: repository) != true {
+                throw HistoryError.disabled
+            }
             changed = changed || latest != value
             latest = value
             checked = end
