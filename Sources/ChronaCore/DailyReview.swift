@@ -166,6 +166,66 @@ public struct Reflection: Codable, Sendable, Equatable {
     public var quality = 0
     public var mood = 0
     public var energy = 0
+    public private(set) var intention: String?
+    public private(set) var completed: Bool?
+    public var rated: Bool { quality > 0 || mood > 0 || energy > 0 }
+    public mutating func outcome(_ text: String, done: Bool) throws {
+        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard name.count <= 180, name.rangeOfCharacter(from: .controlCharacters) == nil else {
+            throw HistoryError.invalid
+        }
+        intention = name.isEmpty ? nil : name
+        completed = name.isEmpty ? nil : done
+    }
     public init() {}
-    public var valid: Bool { [quality, mood, energy].allSatisfy { (0...5).contains($0) } }
+    public var valid: Bool {
+        guard [quality, mood, energy].allSatisfy({ (0...5).contains($0) }) else { return false }
+        if let intention {
+            return intention.isWorkLabel && intention.count <= 180 && completed != nil
+                && intention.rangeOfCharacter(from: .controlCharacters) == nil
+        }
+        return completed == nil
+    }
+}
+
+public struct CoachDelivery: Sendable, Codable {
+    public enum Prompt: String, CaseIterable, Codable, Sendable {
+        case intention, pause, returnToGoal, reflect, progress
+    }
+    public private(set) var sent: Set<Prompt> = []
+    public private(set) var last: Date?
+    public init() {}
+    public func available(at now: Date, limit: Int, calendar: Calendar = .current) -> Bool {
+        guard (1...4).contains(limit) else { return false }
+        guard let last else { return true }
+        guard now.timeIntervalSince(last) >= 3600 else { return false }
+        return !calendar.isDate(last, inSameDayAs: now) || sent.count < limit
+    }
+    public mutating func record(_ prompt: Prompt, at now: Date, calendar: Calendar = .current) {
+        if let last, !calendar.isDate(last, inSameDayAs: now) { sent.removeAll() }
+        sent.insert(prompt)
+        last = now
+    }
+    public func next(
+        at now: Date, limit: Int, routine: Routine, run: Double, focus: Double,
+        distraction: Double, allowed: Set<Prompt>, calendar: Calendar = .current
+    ) -> Prompt? {
+        guard available(at: now, limit: limit, calendar: calendar),
+            routine.breaks?.contains(where: { $0.contains(now, calendar: calendar) }) != true
+        else { return nil }
+        let hour = calendar.component(.hour, from: now)
+        guard (7..<21).contains(hour) else { return nil }
+        let today = routine.reflection(on: now, period: 0, calendar: calendar)
+        let already = last.map { calendar.isDate($0, inSameDayAs: now) } == true ? sent : []
+        let possible = allowed.subtracting(already)
+        let period = hour < 12 ? 1 : hour < 18 ? 2 : 3
+        let current = routine.reflection(on: now, period: period, calendar: calendar)
+        let energy = current.energy > 0 ? current.energy : today.energy
+        if possible.contains(.pause), run >= ((1...2).contains(energy) ? 2700 : 5400) { return .pause }
+        if hour < 12, possible.contains(.intention), today.intention == nil { return .intention }
+        if possible.contains(.returnToGoal), today.completed == false, distraction >= 300 { return .returnToGoal }
+        if possible.contains(.progress), today.completed == true || focus >= 1800 { return .progress }
+        if hour >= 14, possible.contains(.reflect), !today.rated, !current.rated { return .reflect }
+        return nil
+    }
 }

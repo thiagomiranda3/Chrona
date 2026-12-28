@@ -194,6 +194,7 @@ final class Monitor: NSObject, ObservableObject {
     @Published var status = ""
     @Published var errorMessage = ""
     @Published var searchGeneration = 0
+    var lastCoachEvaluation = Date.distantPast
     var samples = 0
     private var logged = [IntegrationUse: Date]()
     func logUse(_ activity: IntegrationUse, frequent: Bool = false) {
@@ -461,6 +462,8 @@ final class Monitor: NSObject, ObservableObject {
                 rules.shortcutEnabled = false
                 defaults.set(try JSONEncoder().encode(rules), forKey: "personalRules")
                 defaults.removeObject(forKey: "ruleThreshold")
+                defaults.removeObject(forKey: "coachDelivery")
+                defaults.removeObject(forKey: "coachSnooze")
                 defaults.set(Date(), forKey: "ruleReportSince")
                 defaults.removeObject(forKey: "ruleLastReport")
             }

@@ -204,6 +204,9 @@ extension Monitor {
         if widgetEnabled { setWidget(false) }
         defaults.removeObject(forKey: "domainPairing")
         resetBrowserTimer()
+        defaults.removeObject(forKey:"coachDaily")
+        defaults.removeObject(forKey:"coachDelivery")
+        defaults.removeObject(forKey:"coachSnooze")
         retentionPolicy = RetentionPolicy()
         for key in [
             "shortcutTotals", "spokenTotals", "spokenFocus", "notifications", "handoffClock", "web", "editor",

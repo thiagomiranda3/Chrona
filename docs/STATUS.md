@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Personal coach and menu redraws
+
+177 regular tests plus the encrypted image test and mode checks passed. Verified per-day outcomes, retention, recovery, a one-hour cooldown, opt-in limits, topic suppression and days off with synthetic data. Reviewed a narrow coaching screen in Portuguese and English. No real notifications were requested or sent. The menu icon now observes pause and schedule changes separately from the live readout. Mode tests cover both transitions. The first pair of 125-second Personal menu runs with eight synthetic switches measured 0.240% CPU before and 0.024% after, with final footprints of 21.4 MiB in both runs. More runs are underway. GitHub confirmed the standalone b1df6b0 runner timed out before allocation.
+
 ## Unreleased · Personal activity suggestions and review
 
 176 regular tests plus the encrypted image test passed locally. Checked explicit selection, excluded and private activity, purpose overrides, mixed categories, minimum tag weight, redaction, text contents, note duration and mode isolation. Reviewed Portuguese and English activity cards in narrow windows. The first 125-second synthetic Personal menu run measured 0.24% CPU with eight transitions and 20.8–21.4 MiB footprint. This exceeds the CPU goal and is under investigation.

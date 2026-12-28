@@ -161,7 +161,7 @@ public struct Routine: Codable, Equatable, Sendable {
     }
 
     public mutating func reflect(_ value: Reflection, on date: Date, period: Int, calendar: Calendar = .current) {
-        guard (0...3).contains(period), value.valid else { return }
+        guard (0...3).contains(period), value.valid, period == 0 || value.intention == nil else { return }
         let key = Habit.key(date, calendar) * 10 + period
         if reflections == nil { reflections = [:] }
         reflections?[key] = value == Reflection() ? nil : value
@@ -244,6 +244,7 @@ public struct Routine: Codable, Equatable, Sendable {
             dismissedReturns?.allSatisfy({ !$0.key.isEmpty && $0.value.timeIntervalSince1970 >= 0 }) != false,
             reflections?.allSatisfy({
                 Habit.validDate($0.key / 10) && (0...3).contains($0.key % 10) && $0.value.valid
+                    && ($0.key % 10 == 0 || $0.value.intention == nil)
             }) != false,
             feedback?.allSatisfy({
                 (0..<24).contains($0.key) && (-4...4).contains($0.value.score)

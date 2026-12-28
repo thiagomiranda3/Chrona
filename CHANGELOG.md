@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Choose a daily intention, review local coaching suggestions and opt into occasional check-ins. Reduce menu redraws on foreground changes.
 - Draft Personal activities from session purposes, categories and tags, then review exactly what enters a text file or journal note.
 - Start and stop Professional tasks from Safari or Firefox with a separate optional timer grant.
 - Preview a local client dashboard with optional project and payment details, save offline HTML and prepare invoice files for QuickBooks Online or Xero.

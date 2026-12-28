@@ -44,6 +44,7 @@ extension Monitor {
                 try await suggestCategoryBreak()
                 try await checkReminders()
                 try await renewals()
+                try await coachCheckIn()
                 guard !goals.isEmpty else { return }
                 let values = try await goalValues()
                 guard canNotify else { return }

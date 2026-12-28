@@ -1899,3 +1899,49 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(throws: ModeError.self) { try work.saveJournal(note) }
     }
 }
+
+@Test func coachLimitsDailyTopicsRespectsRestAndRetainsOnlyPersonalOutcomes() throws {
+    var calendar = Calendar(identifier:.gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT:0)!
+    let morning = stamp(9*3600)
+    let topics = Set(CoachDelivery.Prompt.allCases)
+    var delivery = CoachDelivery()
+    var routine = Routine()
+    func tip(_ date:Date,run:Double=0,distraction:Double=0,limit:Int=2) -> CoachDelivery.Prompt? {
+        delivery.next(at:date,limit:limit,routine:routine,run:run,focus:0,
+                      distraction:distraction,allowed:topics,calendar:calendar)
+    }
+    #expect(tip(morning,limit:0) == nil)
+    #expect(tip(stamp(6*3600)) == nil)
+    #expect(tip(morning) == .intention)
+    delivery.record(.intention,at:morning,calendar:calendar)
+    #expect(tip(morning.addingTimeInterval(3599),run:8000) == nil)
+    var check = Reflection()
+    try check.outcome("Finish article",done:false)
+    check.energy = 2
+    routine.reflect(check,on:morning,period:0,calendar:calendar)
+    routine.reflect(check,on:morning,period:2,calendar:calendar)
+    #expect(routine.reflection(on:morning,period:2,calendar:calendar) == Reflection())
+    let later = stamp(10*3600)
+    #expect(tip(later,distraction:299) == nil)
+    #expect(tip(later,distraction:300) == .returnToGoal)
+    #expect(tip(later,run:2700) == .pause)
+    delivery.record(.pause,at:later,calendar:calendar)
+    #expect(tip(stamp(11*3600),distraction:300) == nil)
+    #expect(tip(stamp(11*3600),run:9000,limit:4) == nil)
+    let tomorrow = stamp(33*3600)
+    #expect(tip(tomorrow) == .intention)
+    routine.breaks = [TimeOff(from:tomorrow,through:tomorrow,calendar:calendar)]
+    #expect(tip(tomorrow,run:9000) == nil)
+    #expect(throws: HistoryError.invalid) { try check.outcome("A\nB",done:true) }
+    try stores { home, work in
+        try home.saveRoutine(routine,replacing:Routine())
+        try home.restore(home.history())
+        #expect(try home.routine().reflection(on:morning,period:0,calendar:calendar) == check)
+        #expect(try work.history().routine == nil)
+        var policy = RetentionPolicy()
+        policy.periods["ratings"] = 1
+        _ = try home.retention(policy,at:stamp(3*86400),calendar:calendar,apply:true)
+        #expect(try home.routine().reflections == nil)
+    }
+}

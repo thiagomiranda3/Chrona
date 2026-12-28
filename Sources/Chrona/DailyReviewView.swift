@@ -9,7 +9,8 @@ struct DailyReviewView: View {
     let showApp: (String) -> Void
     let showTimeline: () -> Void
     @AppStorage("bedtime") private var bedtime = -1
-    @State private var mapVisible = false
+    @State private var section = 0
+    private var mapVisible: Bool { section == 1 }
     @State private var review: DailyReview?
     @State private var editing: ReviewItem?
     @State private var showCompleted = false
@@ -19,13 +20,25 @@ struct DailyReviewView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if !model.professional {
-                Picker(l("View", "Seção"), selection: $mapVisible) {
-                    Text(l("Review", "Revisão")).tag(false)
-                    Text(l("Day map", "Mapa do dia")).tag(true)
-                }.labelsHidden().pickerStyle(.segmented).frame(width: 245)
+                Picker(l("View", "Seção"), selection: $section) {
+                    Text(l("Review", "Revisão")).tag(0)
+                    Text(l("Day map", "Mapa do dia")).tag(1)
+                    Text(l("Coach", "Orientação")).tag(2)
+                }.labelsHidden().pickerStyle(.segmented).frame(width: 330)
             }
             if mapVisible && !model.professional {
                 DayMapView(model: model, day: day, revision: revision)
+            } else if section == 2 && !model.professional {
+                if let review, let plan = review.plan,
+                    Calendar.current.isDate(review.reviewedDay, inSameDayAs: day)
+                {
+                    CoachingView(model: model, day: day, plan: plan, report: report, review: review).id(
+                        review.reviewedDay)
+                } else if !failure.isEmpty {
+                    Text(failure)
+                } else {
+                    ProgressView()
+                }
             } else {
                 summary
             }
@@ -33,8 +46,9 @@ struct DailyReviewView: View {
         .onAppear {
             #if DEBUG
                 if model.preview && ProcessInfo.processInfo.environment["CHRONA_ROUTINE"] == "4" {
-                    mapVisible = true
+                    section = 1
                 }
+                if model.preview && ProcessInfo.processInfo.environment["CHRONA_COACH"] == "1" { section = 2 }
             #endif
         }
         .task(id: "\(day)-\(revision)-\(bedtime)-\(mapVisible)") {
@@ -274,8 +288,14 @@ private struct ReflectionPanel: View {
                         "Optional · 1 low to 5 high · Saved locally",
                         "Opcional · 1 baixo a 5 alto · Salvo neste Mac"))
                 Spacer()
-                if current != Reflection() {
-                    Button(l("Clear period", "Limpar período")) { save { $0 = Reflection() } }.buttonStyle(.link)
+                if current.rated {
+                    Button(l("Clear period", "Limpar período")) {
+                        save {
+                            $0.quality = 0
+                            $0.mood = 0
+                            $0.energy = 0
+                        }
+                    }.buttonStyle(.link)
                 }
             }
             if !failure.isEmpty { Text(failure).foregroundStyle(Color.rose) }

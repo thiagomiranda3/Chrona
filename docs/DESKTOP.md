@@ -139,6 +139,12 @@ Personal → Journal → Day → Review activities and tags creates one editable
 
 Check individual items and edit the labels. A preview contains only checked titles and recorded durations by default. Times, apps and tags each require a separate choice. Edit the final text before saving a plain text file or a Personal interval note. Notes keep the interval boundaries. Nothing is delivered automatically. See [DoneThat](https://donethat.ai/) for the workflow comparison.
 
+## Daily coaching
+
+Open Personal → Daily review → Coach. Set a short outcome for that day, mark it complete or clear it and save. The outcome follows personal ratings retention. It remains separate from time goals and journal exports. Choose questions or direct suggestions. During the current day you can start a short break or focus timer.
+
+Reminders start off. Turn notifications on separately and choose one to four prompts a day. Each topic is eligible once per day, with an hour between prompts, during scheduled working hours between 07:00 and 21:00. Days off and active focus timers suppress coaching. The check uses the existing reminders path. Break prompts give way to other break reminders. A low self-reported energy score shortens the continuous activity threshold from 90 to 45 minutes. A refocus prompt requires an unfinished intention and five minutes in an app marked distracting. No personal text or app names appear in a notification. See [DoneThat’s coaching controls](https://donethat.ai/features/coach) for the comparison.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -248,7 +254,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and Safari/Firefox timer controls | Chromium controls and automation connectors |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, drag scheduling, recurring calendar blocks, month and day comparisons, editable work drafts and independent browser actions | Chromium toolbar controls and live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements, offline client dashboard, partial payment ledger and QuickBooks/Xero invoice CSVs | Hosted dashboard with revocable access, payment providers and live accounting sync |
-| [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions and sharing review | Adaptive local coaching |
+| [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review and optional local coaching | Live reminder delivery verification and optional meeting prompts |
 | [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts and per-client billing reports | Role-based approvals and scheduled activity reports |
 
 ## Delivery rules
