@@ -55,6 +55,13 @@ struct PlanConnectionView: View {
                     l(
                         "Use a personal API key limited to reading the teams you need.",
                         "Use uma chave pessoal de API com acesso de leitura só às equipes necessárias."))
+            } else if source == .clickup {
+                entry(l("ClickUp list ID", "ID da lista do ClickUp"), example: "123456789")
+                hint(
+                    l(
+                        "Use a personal token for open tasks in this list. Check dates in your Mac’s time zone. Chrona skips subtasks and ignores descriptions and tracked hours.",
+                        "Use um token pessoal para as tarefas abertas desta lista. Confira os prazos no fuso do Mac. O Chrona ignora subtarefas, descrições e horas registradas."
+                    ))
             } else if source == .asana {
                 entry(l("Asana project ID", "ID do projeto no Asana"), example: "123456789")
                 hint(
@@ -97,7 +104,9 @@ struct PlanConnectionView: View {
                 Button(l("Fetch for review", "Consultar para revisão"), action: fetch)
                     .disabled(
                         !allowed || pending != nil || (source != .github && token.isEmpty)
-                            || ((source == .notion || source == .asana || source == .github) && database.isEmpty))
+                            || ((source == .notion || source == .asana || source == .clickup || source == .github)
+                                && database.isEmpty)
+                    )
             }
         }
         .textFieldStyle(.roundedBorder)

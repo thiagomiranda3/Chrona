@@ -30,6 +30,7 @@ sheets = {
     "work.event": ("tasks", {"CHRONA_EVENTS": "1", "CHRONA_QUEUE": "1"}),
     "work.draft": ("projects", {"CHRONA_PROJECT_DRAFT": "1"}),
     "work.routes": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_DESTINATIONS": "1"}),
+    "work.clickup": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "clickup"}),
     "work.linear": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "linear"}),
     "work.linearProjects": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "linearProjects"}),
     "work.github": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "github"}),

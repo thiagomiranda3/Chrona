@@ -4,7 +4,7 @@ import GRDB
 
 public struct PlanImport: Sendable {
     public enum Source: String, CaseIterable, Sendable, Codable {
-        case notion, todoist, projects, asana, github, linear, linearProjects, tasks
+        case notion, todoist, projects, asana, clickup, github, linear, linearProjects, tasks
 
         public var importsProjects: Bool { self == .projects || self == .linearProjects }
         public var isLinear: Bool { self == .linear || self == .linearProjects }
@@ -58,6 +58,67 @@ public struct PlanImport: Sendable {
 
     private static func key(_ source: Source, _ identifier: String) -> String {
         Data(SHA256.hash(data: Data((source.rawValue + "/" + identifier).utf8))).base64EncodedString()
+    }
+
+    struct ClickUpPage: Decodable {
+        struct TaskRow: Decodable {
+            struct Status: Decodable { let type: String }
+            struct ListInfo: Decodable { let name: String? }
+            let id: String
+            let name: String
+            let status: Status
+            let archived: Bool?
+            let date_closed: String?
+            let date_done: String?
+            let parent: String?
+            let due_date: String?
+            let list: ListInfo?
+            let time_estimate: Int64?
+        }
+        let tasks: [TaskRow]
+        let last_page: Bool?
+        var more: Bool { last_page.map { !$0 } ?? (tasks.count == 100) }
+    }
+
+    private init(clickUp pages: [Data], calendar: Calendar) throws {
+        var seen = Set<String>()
+        var rows = [Item]()
+        var more = false
+        var count = 0
+        for data in pages {
+            guard data.count <= Self.limit else { throw Issue.large }
+            let page = try JSONDecoder().decode(ClickUpPage.self, from: data)
+            more = page.more
+            count += page.tasks.count
+            guard count <= 500 else { throw Issue.large }
+            for task in page.tasks {
+                guard task.archived != true, task.parent == nil, task.date_closed == nil, task.date_done == nil,
+                    ["open", "custom"].contains(task.status.type),
+                    let title = Self.validName(task.name), task.id.isWorkLabel
+                else { continue }
+                let digest = Self.key(.clickup, task.id)
+                guard seen.insert(digest).inserted else { throw Issue.duplicate }
+                var date: Date?
+                if let raw = task.due_date {
+                    guard let ms = Int64(raw), (0..<253_402_300_800_000).contains(ms) else {
+                        throw Issue.malformed
+                    }
+                    date = calendar.startOfDay(for: Date(timeIntervalSince1970: Double(ms) / 1000))
+                }
+                var minutes: Int?
+                if let ms = task.time_estimate, ms > 0 {
+                    guard ms <= 600000 * 60000 else { throw Issue.malformed }
+                    minutes = Int((ms + 59999) / 60000)
+                }
+                var item = Item(id: digest, title: title, due: date, minutes: minutes)
+                item.sourceProject = Self.validName(task.list?.name)
+                rows.append(item)
+            }
+        }
+        self.more = more
+        source = .clickup
+        items = rows
+        skipped = count - rows.count
     }
 
     struct LinearPage: Decodable {
@@ -210,6 +271,10 @@ public struct PlanImport: Sendable {
 
     init(pages: [Data], source: Source, calendar: Calendar = .current) throws {
         guard (1...5).contains(pages.count) else { throw Issue.large }
+        if source == .clickup {
+            self = try Self(clickUp: pages, calendar: calendar)
+            return
+        }
         if source.isLinear {
             self = try Self(linear: pages, source: source, calendar: calendar)
             return
@@ -252,7 +317,7 @@ public struct PlanImport: Sendable {
             var minutes: Int?
             let name: String?
             switch source {
-            case .github, .linear, .linearProjects: throw Issue.malformed
+            case .clickup, .github, .linear, .linearProjects: throw Issue.malformed
             case .notion:
                 if record.object != "page" { continue }
                 guard let properties = record.properties,
@@ -310,7 +375,7 @@ public struct PlanImport: Sendable {
 
     /// Only one matching local project can receive a suggestion. Never create projects here.
     public func matchingProjects(in projects: [Project]) -> [String: String] {
-        guard source == .linear || source == .tasks else { return [:] }
+        guard source == .linear || source == .tasks || source == .clickup else { return [:] }
         let grouped = Dictionary(grouping: projects) { $0.id.lowercased() }
         var matches = [String: String]()
         for item in items {

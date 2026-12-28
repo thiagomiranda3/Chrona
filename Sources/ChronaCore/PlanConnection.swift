@@ -4,6 +4,7 @@ extension PlanImport.Source {
     public var connectionHost: String? {
         switch self {
         case .github: "api.github.com"
+        case .clickup: "api.clickup.com"
         case .linear, .linearProjects: "api.linear.app"
         case .asana: "app.asana.com"
         case .notion: "api.notion.com"
@@ -30,13 +31,31 @@ public enum PlanConnection {
         -> URLRequest
     {
         guard source == .github || (!token.isEmpty && !token.hasPrefix("github_pat_") && !token.hasPrefix("ghp_")),
-            source.isLinear == token.hasPrefix("lin_api_"), token.utf8.count <= 4096,
+            (source == .clickup) == token.hasPrefix("pk_"), source.isLinear == token.hasPrefix("lin_api_"),
+            token.utf8.count <= 4096,
             token.utf8.allSatisfy({ (33...126).contains($0) }),
             (cursor?.utf8.count ?? 0) <= 2048
         else { throw Issue.invalid }
         guard let host = source.connectionHost else { throw Issue.invalid }
         var request: URLRequest
         switch source {
+        case .clickup:
+            guard token.count > 3, (1...40).contains(database.utf8.count),
+                database.utf8.allSatisfy({ (48...57).contains($0) }),
+                let page = Int(cursor ?? "0"), (0...4).contains(page)
+            else { throw Issue.invalid }
+            var components = URLComponents()
+            components.scheme = "https"
+            components.host = host
+            components.path = "/api/v2/list/\(database)/task"
+            components.queryItems = [
+                URLQueryItem(name: "page", value: String(page)), URLQueryItem(name: "archived", value: "false"),
+                URLQueryItem(name: "include_closed", value: "false"),
+                URLQueryItem(name: "subtasks", value: "false"),
+                URLQueryItem(name: "order_by", value: "id"),
+            ]
+            guard let url = components.url else { throw Issue.invalid }
+            request = URLRequest(url: url)
         case .linear, .linearProjects:
             guard token.count > 8, database.isEmpty, let url = URL(string: "https://\(host)/graphql") else {
                 throw Issue.invalid
@@ -133,7 +152,9 @@ public enum PlanConnection {
         case .tasks: throw Issue.invalid
         }
         if !token.isEmpty {
-            request.setValue(source.isLinear ? token : "Bearer " + token, forHTTPHeaderField: "Authorization")
+            request.setValue(
+                (source.isLinear || source == .clickup) ? token : "Bearer " + token,
+                forHTTPHeaderField: "Authorization")
         }
         request.setValue(
             source == .github ? "application/vnd.github+json" : "application/json", forHTTPHeaderField: "Accept")
@@ -225,6 +246,13 @@ public enum PlanConnection {
             try Task.checkCancellation()
             guard data.count <= PlanImport.limit else { throw PlanImport.Issue.large }
             pages.append(data)
+            if source == .clickup {
+                let result = try JSONDecoder().decode(PlanImport.ClickUpPage.self, from: data)
+                guard result.tasks.count <= 100 else { throw Issue.response }
+                guard result.more else { break }
+                cursor = String(pages.count)
+                continue
+            }
             if source.isLinear {
                 let result = try JSONDecoder().decode(PlanImport.LinearPage.self, from: data).connection(source)
                 guard result.nodes.count <= 50 else { throw Issue.response }
@@ -253,6 +281,7 @@ extension Store {
         case .asana: (client, permission) = ("Asana", "tasks.read")
         case .todoist: (client, permission) = ("Todoist", "tasks.read")
         case .projects: (client, permission) = ("Todoist", "projects.read")
+        case .clickup: (client, permission) = ("ClickUp", "tasks.read")
         case .linear: (client, permission) = ("Linear", "issues.read")
         case .linearProjects: (client, permission) = ("Linear", "projects.read")
         case .github: (client, permission) = ("GitHub", "issues.read")

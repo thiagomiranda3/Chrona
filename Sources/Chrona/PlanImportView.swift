@@ -7,6 +7,7 @@ extension PlanImport.Source {
         switch self {
         case .notion: "Notion"
         case .asana: "Asana"
+        case .clickup: "ClickUp"
         case .github: "GitHub Issues"
         case .linear: l("Linear issues", "Tarefas do Linear")
         case .linearProjects: l("Linear projects", "Projetos do Linear")

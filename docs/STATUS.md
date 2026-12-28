@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · ClickUp task review
+
+Open home-list tasks can come from a single read, a JSON response or the existing local file intake. Tests used synthetic responses for time zone conversion, estimate rounding, closed and nested work, optional list matching and capped pagination. Verified the 257-test local suite with three benchmarks and public repository check skipped. The encrypted volume, proxy, smoke, mode isolation, narrow English and PT-BR dialogs, keyboard cycles, universal build and arm64 runtime passed. No live account was used.
+
 ## Unreleased · Choose project destinations per task
 
 Task imports support manual overrides and optional matching for explicit project names. Automatic local feeds keep their fixed destination. Reviewed narrow PT-BR and English fixtures, corrected clipped dates and tested the routes, intake and feed keyboard loops. All 150 existing focus cycles passed across two languages, with the new sheets checked separately. Accessibility tree checks remain blocked by the locked session. The local 255-test suite passed excluding benchmarks and public network fixture. Encrypted APFS, HTTPS proxy, smoke, mode isolation, universal build and arm64 runtime passed. GitHub run 52290003373 verified Intel packaging and launch for 42ac996.

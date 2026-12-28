@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Review open ClickUp tasks, deadlines, estimates and project suggestions before importing.
 - Choose a project per imported task and optionally match unique names from Linear or JSON.
 - Import Linear projects and assigned issues into Professional planning from JSON or a one-time read.
 - Firefox’s optional inline timer variant adds a removable task review button with session-only pairing.
