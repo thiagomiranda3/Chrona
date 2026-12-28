@@ -239,3 +239,18 @@ import Testing
     #expect(Set(try work.apps()) == Set(review.apps))
     #expect(throws: HistoryError.self) { try home.applyCategories(changes, review: review) }
 }
+
+@Test func categoriesForCompatibilityToolsAndSystemPanels() {
+    for (id, name) in [
+        ("steam.exe", "Launcher"), ("wineloader", "SteamWebHelper.EXE"),
+        ("com.codeweavers.CrossOver.fiction", "DOTA 2"), ("wine", "eldenring.exe"),
+    ] {
+        #expect(AppInfo.classify(id, name) == "Games")
+    }
+    #expect(AppInfo.classify("com.apple.SecurityAgent", "Panel") == "System")
+    #expect(AppInfo.classify("wine", "EXCEL.exe") == "Productivity")
+    #expect(AppInfo.classify("steam.exe", "Launcher", declared: "public.app-category.education") == "Education")
+    #expect(AppInfo.classify("com.codeweavers.CrossOver.fiction", "Unknown") == AppInfo.otherApps)
+    #expect(AppInfo.classify("wine", "notsteam.exe") == AppInfo.otherApps)
+    #expect(AppInfo.classify("excel.exe", "steam.exe") == AppInfo.otherApps)
+}

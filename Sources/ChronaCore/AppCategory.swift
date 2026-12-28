@@ -96,7 +96,40 @@ public struct CategorySuggestion: Sendable, Equatable {
         let matches = Set(indexed.compactMap(categoryType))
         if matches.count == 1, let category = matches.first { return Self(category: category, source: .spotlight) }
         guard matches.isEmpty else { return nil }
-        return known(id) ?? hint(name)
+        if let match = known(id) { return match }
+        if let match = executable(id, name) { return match }
+        return hint(name)
+    }
+
+    // Compatibility layers can put the Windows filename in either field. Never infer
+    // a game just from a Wine host, an arbitrary executable, or a bottle name.
+    private static func executable(_ id: String, _ name: String) -> Self? {
+        let key = id.lowercased()
+        let display = name.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        guard
+            key.hasSuffix(".exe") || display.hasSuffix(".exe") || key.hasPrefix("com.codeweavers.crossover.")
+                || key.hasPrefix("org.winehq.")
+        else { return nil }
+        func match(_ file: String) -> String? {
+            switch file {
+            case "steam.exe", "steamwebhelper.exe", "steamservice.exe", "epicgameslauncher.exe",
+                "goggalaxy.exe", "galaxyclient.exe", "battle.net.exe", "eaapp.exe", "eadesktop.exe",
+                "ubisoftconnect.exe", "steamclient.exe", "rockstargameslauncher.exe",
+                "darksouls.exe", "darksoulsii.exe", "darksoulsiii.exe", "darksoulsremastered.exe",
+                "eldenring.exe", "sekiro.exe", "bg3.exe", "bg3_dx11.exe", "witcher3.exe", "skyrimse.exe",
+                "gta5.exe", "rdr2.exe", "cyberpunk2077.exe", "cs2.exe", "dota2.exe", "hades.exe",
+                "fallout4.exe", "stardew valley.exe", "terraria.exe", "rocketleague.exe":
+                return "Games"
+            case "winword.exe", "excel.exe", "powerpnt.exe", "onenote.exe": return "Productivity"
+            case "outlook.exe", "discord.exe": return "Communication"
+            case "devenv.exe", "notepad++.exe", "code.exe": return "Development"
+            case "msedge.exe", "chrome.exe", "firefox.exe": return "Browsing"
+            default: return nil
+            }
+        }
+        let labels = Set([key, display].compactMap(match))
+        guard labels.count == 1, let label = labels.first else { return nil }
+        return Self(category: label, source: .catalog)
     }
 
     private static func indexedCategories(_ url: URL) -> [String] {
@@ -136,6 +169,9 @@ public struct CategorySuggestion: Sendable, Equatable {
         // Some installers append the release number to the display name (e.g. "Tool-4.2.1").
         // Only remove a complete numeric suffix, never words from a longer app name.
         var key = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if ["dota 2", "baldur’s gate 3", "cyberpunk 2077", "the witcher 3", "counter-strike 2"].contains(key) {
+            return key
+        }
         if key.hasSuffix(".app") { key.removeLast(4) }
         if let separator = key.lastIndex(where: { $0 == " " || $0 == "-" }) {
             var version = key[key.index(after: separator)...]
@@ -268,6 +304,11 @@ public struct CategorySuggestion: Sendable, Equatable {
         case "audacity", "logic pro", "ableton live", "reaper", "fl studio", "pro tools", "musescore",
             "plexamp", "soundcloud", "amazon music", "qobuz", "bandcamp", "voicemod", "rekordbox":
             category = "Music"
+        case "dark souls", "dark souls ii", "dark souls iii", "dark souls™ ii", "dark souls™ iii",
+            "dark souls™ ii: scholar of the first sin", "dark souls ii: scholar of the first sin",
+            "elden ring", "elden ring™", "baldur’s gate 3", "cyberpunk 2077", "stardew valley", "terraria",
+            "the witcher 3", "hades", "dota 2", "counter-strike 2", "minecraft", "roblox player":
+            category = "Games"
         case "steam", "epic games launcher", "gog galaxy", "battle.net", "minecraft launcher", "roblox",
             "openmw", "geforce now", "ea app", "playcover":
             category = "Games"
@@ -407,6 +448,12 @@ public struct CategorySuggestion: Sendable, Equatable {
                 "com.cisco.webexmeetingsapp", "com.cisco.webex2", "com.skype.skype",
             ],
             "System": [
+                "com.apple.usernotificationcenter", "com.apple.securityagent", "com.apple.accessibilityuiserver",
+                "com.apple.notificationcenterui", "com.apple.coreauthui", "com.apple.systemuiserver",
+                "com.apple.systemevents", "com.apple.installer", "com.apple.archiveutility",
+                "com.apple.softwareupdate", "com.apple.expandinwindow", "com.apple.screencaptureui",
+                "com.apple.print.printcenter", "com.apple.diagnostics", "com.apple.diskimagemounter",
+                "com.apple.networkutility", "com.apple.wirelessdiagnostics", "com.apple.bluetoothsetupassistant",
                 "com.apple.finder", "com.apple.systempreferences", "com.apple.activitymonitor",
                 "com.apple.appstore", "com.apple.diskutility", "com.apple.console", "com.apple.systemprofiler",
                 "com.apple.audio.audiomidisetup", "com.apple.keychainaccess", "com.apple.passwords",

@@ -12,6 +12,14 @@ extension CategoryReview {
 }
 
 extension CategorySuggestion.Source {
+    fileprivate var confidence: String {
+        switch self {
+        case .catalog, .declaration, .spotlight: l("High", "Alta")
+        case .name, .capabilities, .learned: l("Review", "Revisar")
+        case .manual, .fallback: ""
+        }
+    }
+
     fileprivate var title: String {
         switch self {
         case .learned: l("Your past choices", "Suas escolhas anteriores")
@@ -141,8 +149,12 @@ struct CategoryReviewView: View {
                         .lineLimit(1)
                 }
                 .accessibilityLabel(l("Category for ", "Categoria de ") + app.name)
-                Text(suggestion?.source.title ?? l("No match", "Sem sugestão"))
-                    .font(.caption).foregroundStyle(Color.quiet).padding(.leading, 6)
+                Text(
+                    suggestion.map {
+                        [$0.source.title, $0.source.confidence].filter { !$0.isEmpty }.joined(separator: " · ")
+                    } ?? l("No match", "Sem sugestão")
+                )
+                .font(.caption).foregroundStyle(Color.quiet).padding(.leading, 6)
             }.frame(width: 180, alignment: .leading)
         }
     }

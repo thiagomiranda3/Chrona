@@ -36,9 +36,199 @@ These are development milestones. Release tags require tested deliverables. Keep
 
 - [x] **Expand automatic app categorization.** Aim to classify nearly every Mac app, including apps already marked as Uncategorized. Expand the local catalog of bundle identifiers and app families. Build on the existing `LSApplicationCategoryType` lookup and use other reliable category metadata available from macOS when present. Preserve manual choices and rules independently in Personal and Professional. Allow manual choices for unresolved apps directly in the review list. Keep ambiguous evidence out of automatic matches. Measure coverage before and after by unique app count and share of tracked time, and test apps with and without macOS metadata.
 
+### Personal after 2.4.0
+
+These are proposed priorities for Personal alongside the shared roadmap below. Version numbers are planning targets. Start with the ideal day, custom habits and time budgets. Build on the [existing Personal tools](STUDIO.md) and [2.4.0 features](STATUS.md).
+
+Keep every feature free, open source and useful offline. Use only the selected Personal history, respect exclusions and private hours, and request separate consent for optional integrations. Prefer existing records over extra background collection. Support English and Brazilian Portuguese, keyboard navigation and VoiceOver throughout.
+
+#### 2.5.0 · Personal habits, goals and time budgets
+
+- [ ] **Ideal day.** Let people plan blocks for their day and compare planned and recorded time side by side. Show gaps where there is no record.
+- [ ] **Custom habits.** Support manual check-ins for activities away from the Mac, including reading, exercise, study and personal projects.
+- [ ] **Time budgets.** Allocate available time across study, work, entertainment and other chosen areas. Show time used and remaining per area.
+- [ ] **Flexible goals.** Extend goals and limits with separate workday and weekend targets.
+- [ ] **Consistency.** Show streaks and weekly completion rates. Allow planned rest days without breaking a streak or counting a completion.
+- [ ] **Challenges.** Extend the weekly challenge to offer 7, 14, 30 and 90-day options.
+- [ ] **Long-term goals.** Show time accumulated and remaining toward a personal target.
+
+#### 2.6.0 · Personalized insights and local questions
+
+- [ ] **Best focus hours.** Rank time windows by sustained focus blocks on comparable days. Show the number of days behind each estimate.
+- [ ] **Routine changes.** Highlight meaningful shifts in app use, categories and daily schedules across several weeks.
+- [ ] **End-of-day forecast.** Estimate total Mac time by the end of today from elapsed use and similar days. Show uncertainty when data is sparse.
+- [ ] **Adaptive suggestions.** Use local feedback on accepted, dismissed and ignored suggestions to adjust their relevance and frequency.
+- [ ] **Ask Chrona.** Support comparisons across periods and categories, including “Am I using social media more than three months ago?”
+- [ ] **Habit patterns.** Explore associations between habits, time of day and interruptions. Explain the evidence and avoid causal claims.
+
+#### 2.7.0 · Digital well-being and balance
+
+- [ ] **Repeated checking.** Highlight short cycles of reopening the same apps. Show observable activity without inferring intent or diagnosing behavior.
+- [ ] **Smart breaks.** Suggest a pause based on continuous use and breaks already taken.
+- [ ] **Evening wind-down.** Show usage near a bedtime chosen by the user.
+- [ ] **Rest mode.** Offer optional reminders to wrap up Mac use at a chosen time.
+- [ ] **Time quality.** Let people rate whether a period felt well spent and revisit those ratings in Daily review.
+
+#### 2.8.0 · Visualizations and retrospectives
+
+**New views**
+
+- [ ] **24-hour clock.** Show daily activity on a circular timeline.
+- [ ] **Habit calendar.** Show daily consistency, missed check-ins and planned rest days.
+- [ ] **Balance radar.** Compare time allocated to different areas of life.
+- [ ] **Digital life timeline.** Expand Memories to trace changes in interests and habits across years.
+- [ ] **Ideal versus actual.** Turn the daily plan comparison into an aligned visual timeline.
+- [ ] **Distraction map.** Show hours, apps and transition sequences associated with interruptions.
+- [ ] **Focus calendar.** Identify days and hours with the longest sustained sessions.
+
+**Chrona Wrapped**
+
+- [ ] Offer weekly, monthly, quarterly and annual retrospectives.
+- [ ] Highlight apps entering or leaving the routine and changes in interests.
+- [ ] Include personal records and progress or setbacks against chosen habits.
+- [ ] Compare with the same period a year earlier, noting gaps in coverage.
+- [ ] Show changes in the balance between work and leisure using Personal categories.
+- [ ] Extend share cards to retrospectives with private details hidden by default and a preview before export.
+
+#### 2.9.0 · Categorization, integrations and widgets
+
+- [ ] **Category hierarchy.** Support parent categories, subcategories and totals without double counting.
+- [ ] **App families.** Group editions and versions of the same app in reports while preserving individual rules.
+- [ ] **Website categories.** Categorize sites by domain only with browser access enabled.
+- [ ] **New apps.** Identify recently installed apps and offer a category review. Distinguish installation dates from first recorded use.
+- [ ] **Local learning.** Extend suggestions from manual corrections to more related apps, preserving explicit choices and macOS metadata priority.
+- [ ] **Confidence.** Explain each suggestion’s source and confidence. Leave ambiguous matches open for review.
+- [ ] **Coverage.** Periodically revisit unresolved apps and show changes in coverage by app count and recorded time.
+- [ ] **Different uses of one app.** Allow study and entertainment within the same app, such as YouTube, using manual labels or explicitly authorized context.
+- [ ] **Live summary widget.** Offer a daily Personal summary with explicit consent. Stop sharing and clear the summary on revocation.
+
+#### 3.0.0 · Experience, performance and stability
+
+- [ ] **Menu bar.** Let users choose visible metrics and quick actions.
+- [ ] **Floating panel.** Make the compact panel’s contents and layout configurable.
+- [ ] **Responsive layouts.** Refine compact windows and make better use of large displays.
+- [ ] **Resource use.** Reduce memory and CPU in the background and with the dashboard open. Compare measurements against the existing targets.
+- [ ] **Battery saver.** Adapt background work automatically to power conditions and verify collection accuracy and unplugged energy use.
+- [ ] **Storage diagnostics.** Show database size, growth over time and the effect of retention settings.
+- [ ] **Accessibility.** Verify complete keyboard navigation, visible focus, VoiceOver reading order and accessible alternatives for charts.
+- [ ] **Stability.** Exercise upgrades, recovery, long histories, sleep and wake with temporary stores before release.
+
+### Personal after 3.0
+
+These proposed milestones extend the earlier Personal backlog. Keep basic time tracking lightweight. Load advanced modules only when used, require explicit consent for integrations and keep Personal data separate from Professional. Reserve entire releases for performance, bug fixes and usability improvements when needed.
+
+#### 3.1 · Digital memory and personal journal
+
+- [ ] Draft an editable daily journal from recorded activity, clearly marking gaps.
+- [ ] Attach personal notes to time ranges on the timeline.
+- [ ] Search past events across notes and activity. For “When did I start learning Swift?”, show the earliest supporting records and their dates.
+- [ ] Create digital time capsules to revisit on a chosen date.
+- [ ] Compare user-defined phases of life using the same measures.
+- [ ] Record personal milestones alongside the automatic milestones in Memories.
+- [ ] Highlight interests that faded and later returned, with a way to correct the interpretation.
+
+#### 3.2 · Life planning
+
+- [ ] Extend the ideal day into a weekly schedule of time blocks.
+- [ ] Break quarterly and annual goals into smaller milestones.
+- [ ] Maintain a list of things to learn and schedule practice sessions.
+- [ ] Track hobbies across manual check-ins and related app activity.
+- [ ] Connect selected Apple Reminders lists with explicit permission.
+- [ ] Plan vacations and rest periods that pause scheduled goals and reminders.
+- [ ] Estimate completion dates for personal goals using remaining effort and recent pace.
+- [ ] Automatically prepare an end-of-week review comparing plans with recorded progress.
+
+#### 3.3 · On-device intelligence
+
+Offer optional processing on compatible Macs. Keep existing local queries available without a model. Let users inspect the records behind generated answers.
+
+- [ ] Extend Ask Chrona with conversational follow-up questions across retained Personal history.
+- [ ] Generate narrative reports tailored to the user's selected goals and interests.
+- [ ] Identify recurring sequences of activities spanning several apps or days.
+- [ ] Suggest goals for review before adding them.
+- [ ] Use authorized context to suggest activity labels while preserving manual choices.
+- [ ] Explain observed changes in routines with supporting comparisons and uncertainty.
+- [ ] Draft a weekly plan from priorities, available time and past routines for the user to edit.
+
+#### 3.4 · Mac organization and app inventory
+
+- [ ] Offer a local inventory of installed applications.
+- [ ] Identify installed apps with no usage in the retained history and show the observation period.
+- [ ] Group apps with similar functions for comparison.
+- [ ] Record installations and updates observed after inventory tracking is enabled.
+- [ ] Compare disk space occupied with frequency of use.
+- [ ] Suggest rarely used apps for manual review. Leave uninstall decisions to the user.
+- [ ] Show shifts in usage from one tool to another over time.
+- [ ] Connect inventory entries to cumulative software costs in Personal lab.
+
+#### 3.5 · Automation and rules
+
+Let people enable, test and disable individual rules. Respect pauses, exclusions and private hours. Require permission for external actions.
+
+- [ ] Start a focus session when a chosen app such as Xcode opens.
+- [ ] Suggest a break after a configurable amount of time in a category, such as 30 minutes on social media.
+- [ ] Switch dashboard layouts when an external display connects.
+- [ ] Run a selected Apple Shortcut when a goal is reached.
+- [ ] Silence reminders during meetings and restore them afterwards.
+- [ ] Generate a local report on a recurring schedule, such as every Friday.
+
+#### 3.6 · Advanced personalization
+
+- [ ] Extend the overview editor with free placement of dashboard components.
+- [ ] Resize components independently.
+- [ ] Browse and preview a theme library.
+- [ ] Import and export layouts without including activity history.
+- [ ] Schedule theme changes by time of day.
+- [ ] Create profiles for study, work, leisure and travel within Personal.
+- [ ] Customize chart appearance and displayed measures.
+- [ ] Choose alternative app and menu bar icons.
+
+#### 3.7 · Personal technology costs
+
+- [ ] Summarize annual costs across software purchases and subscriptions.
+- [ ] Estimate Mac cost per recorded hour using a user-entered purchase price.
+- [ ] Track spending on equipment and upgrades.
+- [ ] Extend app cost comparisons with the user's own assessment of usefulness.
+- [ ] Simulate reducing selected subscriptions and show potential savings.
+- [ ] Project technology expenses over several years with editable assumptions.
+- [ ] Keep a dated history of user-entered price changes so past totals retain their original rates.
+
+#### 3.8 · Apple ecosystem
+
+- [ ] Expand the iPhone companion with history browsing and personal planning.
+- [ ] Design an interactive, expanded iPad dashboard.
+- [ ] Add Apple Watch habit check-ins, breaks and quick controls.
+- [ ] Offer private retrospectives and dashboards on Apple TV with user-controlled visibility.
+- [ ] Explore spatial history visualizations on Vision Pro.
+- [ ] Extend Siri support to spoken queries and commands.
+- [ ] Let users choose which Chrona information is searchable in Spotlight.
+- [ ] Offer optional encrypted iCloud synchronization with clear conflict handling and consent withdrawal.
+
+#### 3.9 · Extensibility and integrations
+
+- [ ] Document a local API with explicit access scopes.
+- [ ] Provide a general command-line interface.
+- [ ] Design an extension system with permissions users can inspect and revoke.
+- [ ] Support advanced queries over the user's own data.
+- [ ] Offer optional export of selected notes and summaries to Obsidian.
+- [ ] Integrate selected queries and actions with Raycast.
+- [ ] Export structured datasets with documented fields for analysis tools.
+- [ ] Create a community library of reusable dashboard and report templates with no personal history attached.
+
+#### 4.0 · Privacy, data ownership and consolidation
+
+- [ ] Offer full database encryption with a tested migration and recovery process.
+- [ ] Configure automatic deletion by app or category and preview affected records.
+- [ ] Set retention periods independently for each type of information.
+- [ ] Let users review when integrations accessed data and which permissions they used.
+- [ ] Extend the privacy audit into a central panel for reviewing and revoking permissions.
+- [ ] Export all personal records in documented open formats and verify completeness.
+- [ ] Explore a portable mode with a user-selected storage location.
+- [ ] Guide migration between Macs and verify the transferred data before switching stores.
+
 ## Later ideas only
 
-Smart Reminders, grouping app versions, general CLI, Git activity correlation and automation rules remain deferred.
+General-purpose Smart Reminders and Git activity correlation remain deferred.
 
 ## Release verification for 2.0
 
