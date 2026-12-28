@@ -50,6 +50,7 @@ sheets = {
     "scenarioLimit": ("intelligence", {"CHRONA_SCENARIO": "tag", "CHRONA_LIMIT": "1"}),
     "work.scenarioLimit": ("intelligence", {"CHRONA_SCENARIO": "all", "CHRONA_LIMIT": "1"}),
     "phases": ("journal", {"CHRONA_JOURNAL": "3"}),
+    "journeyValues": ("journey", {"CHRONA_JOURNEY": "streak", "CHRONA_JOURNEY_SEARCH": "Safari", "CHRONA_JOURNEY_VALUES": "1"}),
     "journeyReturns": ("journey", {"CHRONA_JOURNEY": "returns", "CHRONA_JOURNEY_SEARCH": "Safari", "CHRONA_JOURNEY_RETURNS": "1"}),
     "weekendApps": ("weekend", {"CHRONA_WEEKEND": "1"}),
     "weekendCategories": ("weekend", {"CHRONA_WEEKEND": "2"}),

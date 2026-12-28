@@ -719,6 +719,10 @@ For the actual timer on this Mac run the same command with `--idle`, then with `
 
 Local diagnostics shows the estimated average power in milliwatts and interrupt wakeups for the Chrona process, including both modes when enabled. The battery percentage refers to the entire Mac. Unavailable measurements appear as a dash. Choose a minute or more with a similar workload when comparing readings. The counters are read only when you measure.
 
+## Dates behind an app’s history
+
+Use Longest streak in App journey to rank apps by consecutive days with recorded activity in the selected range. Click a streak to open that interval. When the most recent streak differs, both are shown. The earliest streak wins a tie. Expand Return dates to see how many complete dates have no recorded activity before each return. Values lists precise durations and unobserved intervals, newest first. Select an interval with the arrow keys and use Open in Timeline to see that app alone.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

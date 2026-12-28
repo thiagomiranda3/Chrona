@@ -40,6 +40,7 @@ public struct Report: Sendable {
     public var domains: [String: Double] = [:]
     public var ratings: [String: Double] = [:]
     public var journeys: [String: Journey] = [:]
+    public private(set) var journeyPatterns: [String: JourneyPattern] = [:]
     public var weekends = DayGroup()
     public var weekdays = DayGroup()
     public var edges: [String: [String: Int]] = [:]
@@ -186,8 +187,12 @@ public struct Report: Sendable {
                     weekends.apps[s.app, default: 0] += length
                     if isNewDay { weekends.days += 1 }
                 }
-                if let previous = lastDay[s.app], previous != day {
+                let previous = lastDay[s.app]
+                if previous == nil {
+                    journeyPatterns[s.app] = JourneyPattern(day: day)
+                } else if let previous, previous != day {
                     let distance = cal.dateComponents([.day], from: previous, to: day).day ?? 0
+                    journeyPatterns[s.app]?.record(day: day, at: cursor, distance: distance)
                     if distance > 0 { journey.days += 1 }
                     if distance > 1 {
                         journey.gaps.append(cursor)

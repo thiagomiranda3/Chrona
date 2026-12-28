@@ -40,17 +40,20 @@ for mode in ["calendar", "pixels"]:
                 raise SystemExit(f"{mode} {language} unexpected grid movement {moves}")
             print(mode, language, "year navigation and selection passed")
 
-for language in ["en", "pt-BR"]:
-    with TemporaryDirectory() as folder:
-        env = {key: value for key, value in os.environ.items() if not key.startswith("CHRONA_")}
-        env.update(HOME=folder, TMPDIR=folder + "/", CFFIXED_USER_HOME=folder,
-                   CHRONA_PAGE="routine", CHRONA_SMALL="narrow", CHRONA_KEYS="1", CHRONA_PLAN_VALUES="1")
-        result = subprocess.run([binary, "--preview", "--check-runtime", "-language", language],
-                                env=env, capture_output=True, check=True, text=True, timeout=25)
-        rows = [line for line in result.stdout.splitlines() if line.startswith("interval row ")]
-        if rows != ["interval row 1", "interval row 0"]:
-            raise SystemExit(f"routine {language} missing arrow navigation\n{result.stdout}")
-        print("routine", language, "interval keyboard selection passed")
+for page in ["routine", "journey"]:
+    for language in ["en", "pt-BR"]:
+        with TemporaryDirectory() as folder:
+            env = {key: value for key, value in os.environ.items() if not key.startswith("CHRONA_")}
+            env.update(HOME=folder, TMPDIR=folder + "/", CFFIXED_USER_HOME=folder,
+                       CHRONA_PAGE=page, CHRONA_SMALL="narrow", CHRONA_KEYS="1", CHRONA_PLAN_VALUES="1")
+            if page == "journey":
+                env.update(CHRONA_JOURNEY="streak", CHRONA_JOURNEY_SEARCH="Safari", CHRONA_JOURNEY_VALUES="1")
+            result = subprocess.run([binary, "--preview", "--check-runtime", "-language", language],
+                                    env=env, capture_output=True, check=True, text=True, timeout=25)
+            rows = [line for line in result.stdout.splitlines() if line.startswith("interval row ")]
+            if rows != ["interval row 1", "interval row 0"]:
+                raise SystemExit(f"{page} {language} missing arrow navigation\n{result.stdout}")
+            print(page, language, "interval keyboard selection passed")
 
 for page in ["ask", "weekend", "journey"]:
     for language in ["en", "pt-BR"]:

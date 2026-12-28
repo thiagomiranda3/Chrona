@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · App streaks and accessible interval values
+
+App journey groups only consecutive recorded local days in the current range. Tested missing days, clipped sessions, repeated visits, midnight, earliest ties, a 47-hour spring weekend and a 49-hour fall weekend. Replaced two ambiguous optional comparisons with independent checks for start, end and duration. Passed 359 tests with three benchmarks gated, mode isolation, smoke, six focus cycles, six accessibility checks including table rows and order, keyboard navigation through intervals in both languages, narrow previews, universal build and native runtime.
+
 ## Unreleased · Process power in Diagnostics
 
 Optional metrics now use two snapshots of this process. Tested units, zero, missing and reset counters. Passed 357 tests with three benchmarks gated, narrow PT-BR and English single and two-sample previews, four keyboard cycles and four checks of the accessibility reading order, universal build and native runtime. The optimized battery traces confirmed both stores again, with 15 s and 8 s idle delays and 20 s recorded before the gap. Both recovered the return to within 1 ms. The earlier hosted arm64 job 52337447456 expired without a runner. Intel run 52339019821 passed tests, smoke and mode checks and is building the universal app.

@@ -55,3 +55,54 @@ import Testing
     #expect(axis.reduce(0) { $0 + $1.total } == report.total)
     #expect(TimeBin.selection(in: app, from: 3, through: 0) == interval)
 }
+
+@Test func journeyPatternsPreserveEarliestTieAndCountMissedLocalDaysAcrossDST() throws {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+    let start = try #require(cal.date(from: DateComponents(year: 2026, month: 3, day: 7)))
+    func day(_ offset: Int) -> Date { cal.date(byAdding: .day, value: offset, to: start)! }
+    let apps = [AppInfo("a", "A"), AppInfo("b", "B")]
+    let rows = [
+        Session("a", start, day(2)),
+        Session("b", day(2), day(2).addingTimeInterval(60)),
+        Session("a", day(5).addingTimeInterval(20), day(5).addingTimeInterval(90)),
+        Session("a", day(5).addingTimeInterval(105), day(6).addingTimeInterval(10)),
+        Session("a", day(8), day(8).addingTimeInterval(5)),
+    ]
+    let archive = Archive(apps: apps, sessions: rows)
+    let report = Report(archive, calendar: cal)
+    let pattern = try #require(report.journeyPatterns["a"])
+    #expect(pattern.best.days == 2)
+    #expect(pattern.best.start == start)
+    let longest = try #require(pattern.best.interval(calendar: cal))
+    #expect(longest.start == start)
+    #expect(longest.end == day(2))
+    #expect(longest.duration == 47.0 * 3600)
+    #expect(pattern.latest.start == day(8))
+    #expect(pattern.latest.days == 1)
+    #expect(pattern.skipped == [rows[2].start: 3, rows[4].start: 1])
+    #expect(report.journeys["a"]?.days == 5)
+    #expect(report.journeys["a"]?.gaps == [rows[2].start, rows[4].start])
+    let filtered = Report(archive, in: DateInterval(start: day(1), end: day(7)), calendar: cal)
+    #expect(filtered.journeyPatterns["a"]?.best.start == day(5))
+    #expect(filtered.journeyPatterns["a"]?.skipped == [rows[2].start: 3])
+}
+
+@Test func journeySortByStreakRanksConsecutiveDays() throws {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+    let first = try #require(cal.date(from: DateComponents(year: 2026, month: 10, day: 31)))
+    let next = try #require(cal.date(byAdding: .day, value: 1, to: first))
+    let apps = [AppInfo("one", "One"), AppInfo("two", "Two")]
+    let rows = [
+        Session("one", first, first.addingTimeInterval(1000)),
+        Session("two", next.addingTimeInterval(-1), next.addingTimeInterval(1)),
+    ]
+    let report = Report(Archive(apps: apps, sessions: rows), calendar: cal)
+    let longest = try #require(report.journeyPatterns["two"]?.best.interval(calendar: cal))
+    #expect(longest.start == first)
+    #expect(longest.end == cal.date(byAdding: .day, value: 2, to: first))
+    #expect(longest.duration == 49.0 * 3600)
+    #expect(report.journeyIDs(order: .streak, query: "", apps: [:]) == ["two", "one"])
+    #expect(report.journeyIDs(order: .duration, query: "", apps: [:]) == ["one", "two"])
+}

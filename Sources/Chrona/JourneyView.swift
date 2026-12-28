@@ -10,6 +10,7 @@ extension Report.JourneyOrder {
         case .activeDays: l("Active days", "Dias ativos")
         case .returns: l("Most returns", "Mais retornos")
         case .absence: l("Longest gap", "Maior pausa")
+        case .streak: l("Longest streak", "Maior sequência")
         }
     }
 }
@@ -77,7 +78,8 @@ struct JourneyView: View {
                 ForEach(rows, id: \.self) { id in
                     if let journey = report.journeys[id] {
                         JourneyCard(
-                            model: model, id: id, journey: journey, series: series,
+                            model: model, id: id, journey: journey, pattern: report.journeyPatterns[id],
+                            series: series,
                             profile: { profile(id) }, explore: { explore(id) }, select: { select(id, $0) })
                     }
                 }
@@ -98,11 +100,13 @@ private struct JourneyCard: View {
     @ObservedObject var model: Monitor
     let id: String
     let journey: Journey
+    let pattern: JourneyPattern?
     let series: [TimeBin]
     let profile: () -> Void
     let explore: () -> Void
     let select: (DateInterval) -> Void
     @State private var expanded = false
+    @State private var showingValues = false
 
     private var name: String { model.apps[id]?.name ?? id }
     private var category: String { model.apps[id]?.category ?? AppInfo.otherApps }
@@ -126,6 +130,33 @@ private struct JourneyCard: View {
             .accessibilityHint(l("Open in Timeline", "Abrir na linha do tempo") + " · " + name)
     }
 
+    private func dateSpan(_ streak: JourneyPattern.Streak) -> String {
+        let style = Date.FormatStyle().locale(uiLocale).day().month(.abbreviated).year()
+        let start = streak.start.formatted(style)
+        return streak.days == 1 ? start : start + " – " + streak.last.formatted(style)
+    }
+
+    private func streakButton(_ title: String, streak: JourneyPattern.Streak) -> some View {
+        let days = streak.days == 1 ? l("1 day", "1 dia") : String(streak.days) + l(" days", " dias")
+        let span = dateSpan(streak)
+        return Button {
+            if let range = streak.interval() { select(range) }
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 5) {
+                    Text(title).fontWeight(.medium)
+                    Text("· " + days).monospacedDigit()
+                    Image(systemName: "arrow.up.right").font(.caption)
+                }
+                Text(span).font(.callout).foregroundStyle(Color.quiet)
+            }.lineLimit(1).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10).background(Color.control, in: RoundedRectangle(cornerRadius: 8))
+        }.buttonStyle(.plain)
+            .accessibilityLabel(title + " · " + days + " · " + span)
+            .accessibilityHint(l("Open in Timeline", "Abrir na linha do tempo") + " · " + name)
+    }
+
     private func open(_ date: Date) {
         if let span = Calendar.current.dateInterval(of: .day, for: date) { select(span) }
     }
@@ -137,6 +168,7 @@ private struct JourneyCard: View {
                 Text(name).sectionTitle().lineLimit(1).help(id)
                 Text(journey.seconds.elapsed).monospacedDigit().foregroundStyle(Color.quiet)
                 Spacer()
+                Button(l("Values", "Valores")) { showingValues = true }.accessibilityHint(name)
                 Button(l("Profile", "Perfil"), action: profile).accessibilityHint(name)
                 Button(l("Explore", "Explorar"), action: explore).accessibilityHint(name)
             }
@@ -161,22 +193,109 @@ private struct JourneyCard: View {
                 metric(l("Longest gap (days)", "Maior pausa (dias)"), journey.longestAbsence)
                 metric(l("Days since use", "Dias sem uso"), journey.daysSinceUse)
             }
+            if let pattern {
+                HStack(spacing: 10) {
+                    streakButton(l("Longest streak", "Maior sequência"), streak: pattern.best)
+                    if pattern.latest != pattern.best {
+                        streakButton(l("Latest streak", "Última sequência"), streak: pattern.latest)
+                    }
+                }
+            }
             if !journey.gaps.isEmpty {
                 DisclosureGroup(l("Return dates", "Datas de retorno"), isExpanded: $expanded) {
                     LazyVStack(alignment: .leading, spacing: 6) {
                         ForEach(journey.gaps.reversed(), id: \.self) { date in
-                            Button(displayDate(date)) { open(date) }.buttonStyle(.link).accessibilityHint(name)
+                            Button {
+                                open(date)
+                            } label: {
+                                HStack {
+                                    Text(displayDate(date))
+                                    Spacer()
+                                    if let days = pattern?.skipped[date] {
+                                        let suffix =
+                                            days == 1
+                                            ? l(" day away", " dia sem uso")
+                                            : l(" days away", " dias sem uso")
+                                        Text(String(days) + suffix).monospacedDigit().foregroundStyle(Color.quiet)
+                                    }
+                                }.contentShape(Rectangle())
+                            }.buttonStyle(.plain).accessibilityHint(name)
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }.padding(18).surface()
+            .sheet(isPresented: $showingValues) {
+                JourneyValues(app: name, bins: values, choose: select)
+            }
             #if DEBUG
                 .onAppear {
                     if model.preview && ProcessInfo.processInfo.environment["CHRONA_JOURNEY_RETURNS"] == "1" {
                         expanded = true
                     }
+                    if model.preview && ProcessInfo.processInfo.environment["CHRONA_JOURNEY_VALUES"] == "1"
+                        && id == "com.apple.Safari"
+                    {
+                        showingValues = true
+                    }
                 }
             #endif
+    }
+}
+
+private struct JourneyValues: View {
+    let app: String
+    let bins: [TimeBin]
+    let choose: (DateInterval) -> Void
+    @State private var selection: Date?
+    @State private var activeOnly = false
+    @Environment(\.dismiss) private var dismiss
+
+    private func date(_ value: Date) -> String {
+        value.formatted(.dateTime.locale(uiLocale).day().month(.abbreviated).year())
+    }
+    private func period(_ bin: TimeBin) -> String {
+        let end = DateInterval(start: bin.start, end: bin.end).displayEnd
+        let first = date(bin.start)
+        if Calendar.current.isDate(bin.start, inSameDayAs: end) { return first }
+        return first + " – " + date(end)
+    }
+
+    var body: some View {
+        let rows = activeOnly ? bins.filter { $0.total > 0 } : bins
+        let selected = rows.first { $0.start == selection }
+        VStack(alignment: .leading, spacing: 14) {
+            Label(app, systemImage: "list.bullet.rectangle")
+                .font(.title2.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
+            Toggle(l("Only intervals with activity", "Só intervalos com atividade"), isOn: $activeOnly)
+                .onChange(of: activeOnly) {
+                    if selected == nil { selection = rows.last?.start }
+                }
+            List(rows.reversed(), selection: $selection) { row in
+                HStack {
+                    Text(period(row)).fontWeight(.medium)
+                    Spacer()
+                    if row.total > 0 {
+                        Text(row.total.preciseElapsed).monospacedDigit()
+                    } else {
+                        Text(l("No record", "Sem registro")).foregroundStyle(.secondary)
+                    }
+                }.padding(.vertical, 3).accessibilityElement(children: .combine)
+            }.listStyle(.inset).accessibilityLabel(l("Chart values", "Valores do gráfico"))
+            hint(
+                l(
+                    "Times are shown as hours, minutes and seconds or milliseconds.",
+                    "Durações em horas, minutos e segundos ou milissegundos."))
+            HStack {
+                Spacer()
+                Button(l("Cancel", "Cancelar")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(l("Open in Timeline", "Abrir na linha do tempo")) {
+                    guard let selected else { return }
+                    dismiss()
+                    choose(DateInterval(start: selected.start, end: selected.end))
+                }.disabled(selected == nil).keyboardShortcut(.defaultAction)
+            }
+        }.padding(20).frame(width: 540, height: 460).background(Color.surface)
+            .onAppear { selection = bins.last(where: { $0.total > 0 })?.start }
     }
 }
