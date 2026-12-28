@@ -7,9 +7,10 @@ const os = require("node:os");
 const path = require("node:path");
 const {randomBytes} = require("node:crypto");
 
-async function exercise(locale, inline = false, documentPage = false) {
+async function exercise(locale, inline = false, documentPage = false, messagePage = false) {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "chrona-browser-"));
     const extension = path.join(home, "extension");
+    const origin = messagePage ? "https://chrona-fixture.slack.com" : "https://chrona-fixture.atlassian.net";
     let context;
     try {
         execFileSync("python3", ["scripts/chromium.py","build","chrome",extension,inline ? "--inline" : "--menu"]);
@@ -19,7 +20,7 @@ async function exercise(locale, inline = false, documentPage = false) {
             const file = path.join(extension, "manifest.json");
             const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
             assert.equal(manifest.host_permissions,undefined);
-            manifest.host_permissions = ["https://chrona-fixture.atlassian.net/*"];
+            manifest.host_permissions = [origin+"/*"];
             fs.writeFileSync(file,JSON.stringify(manifest));
         }
         context = await chromium.launchPersistentContext(path.join(home, "profile"), {
@@ -86,10 +87,10 @@ async function exercise(locale, inline = false, documentPage = false) {
         });
         assert.deepEqual(visible,{url:false,title:false});
         if (inline) {
-            await site.route("https://chrona-fixture.atlassian.net/**",
+            await site.route(origin+"/**",
                 route=>route.fulfill({contentType:"text/html",body:"<title>Hidden</title><p>Sample</p>"}));
-            const fixturePath = documentPage ? "/wiki/spaces/Hidden/pages/4242/Private+name" : "/browse/TEST-25";
-            await site.goto("https://chrona-fixture.atlassian.net" + fixturePath + "?hidden=1#private");
+            const fixturePath = messagePage ? "/archives/C12345678/p1234567890123456" : documentPage ? "/wiki/spaces/Hidden/pages/4242/Private+name" : "/browse/TEST-25";
+            await site.goto(origin + fixturePath + "?hidden=1#private");
             await panel.evaluate(()=>document.querySelector("#pin").onclick());
             const pin = site.locator("html > div");
             assert.equal(await pin.count(),1,await panel.locator("#status").innerText());
@@ -108,7 +109,7 @@ async function exercise(locale, inline = false, documentPage = false) {
         if (inline) {
             await panel.waitForFunction(expected =>
                 chrome.extension.getViews({type:"popup"})[0]?.document.getElementById("task")?.value === expected,
-                documentPage ? "Confluence" : "Jira TEST-25");
+                messagePage ? "Slack" : documentPage ? "Confluence" : "Jira TEST-25");
             await site.bringToFront();
             await site.reload();
             assert.equal(await site.locator("html > div").count(),0);
@@ -120,11 +121,11 @@ async function exercise(locale, inline = false, documentPage = false) {
         await panel.click("#forgetTimer");
         await panel.locator("#controls").waitFor({state:"hidden"});
         assert.deepEqual(await worker.evaluate(()=>chrome.storage.local.get(null)),{});
-        console.log("Chromium",locale,documentPage ? "document fixture" : inline ? "inline fixture" : "original package","verified menu worker, popup, activeTab isolation, local pairing and removal");
+        console.log("Chromium",locale,messagePage ? "message fixture" : documentPage ? "document fixture" : inline ? "inline fixture" : "original package","verified menu worker, popup, activeTab isolation, local pairing and removal");
     } finally {
         await context?.close();
         fs.rmSync(home,{recursive:true,force:true});
     }
 }
-(async()=>{for(const locale of ["pt-BR","en-US"]) {await exercise(locale);await exercise(locale,true);await exercise(locale,true,true)}})()
+(async()=>{for(const locale of ["pt-BR","en-US"]) {await exercise(locale);await exercise(locale,true);await exercise(locale,true,true);await exercise(locale,true,false,true)}})()
     .catch(error=>{ console.error(error);process.exitCode=1; });

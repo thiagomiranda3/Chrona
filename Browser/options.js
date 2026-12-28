@@ -181,6 +181,23 @@ function taskReference(raw) {
     if (host === "www.canva.com" && /^\/design\/[\w-]{6,128}\/(?:[\w-]+\/)?(?:edit|view)\/?$/.test(path)) return "Canva";
     if (/^[a-z0-9-]+\.atlassian\.net$/.test(host) &&
         /^\/wiki\/spaces\/[^/]+\/pages\/\d+(?:\/[^/]*)?\/?$/.test(path)) return "Confluence";
+    // These services suggest a label only. Ignore fragments, query strings, workspace,
+    // conversation IDs and message IDs. No title or document content is read.
+    if (/^[a-z0-9-]+\.slack\.com$/.test(host) &&
+        /^\/archives\/[CDG][A-Z0-9]{6,19}\/p\d{14,20}\/?$/.test(path)) return "Slack";
+    if (host === "teams.microsoft.com" &&
+        /^\/l\/message\/19(?::|%3a)[\w-]{6,180}(?:@|%40)(?:thread\.(?:tacv2|v2)|unq\.gbl\.spaces)\/\d{10,20}\/?$/i.test(path))
+        return "Microsoft Teams";
+    if (host === "mail.google.com" && /^\/mail\/(?:u\/\d+\/?)?$/.test(path)) return "Gmail";
+    if (host === "chat.google.com" && /^\/(?:u\/\d+\/)?(?:app\/)?(?:room|dm|space)\/[\w-]+(?:\/[\w-]+){0,2}\/?$/.test(path))
+        return "Google Chat";
+    if (host === "calendar.google.com" &&
+        /^\/calendar\/(?:u\/\d+\/)?r(?:\/(?:eventedit|day|week|month|agenda)(?:\/[\w-]+){0,3})?\/?$/.test(path))
+        return "Google Calendar";
+    if (["outlook.office.com","outlook.office365.com","outlook.live.com"].includes(host)) {
+        if (/^\/mail\/(?:\d+\/)?(?:inbox|sentitems|drafts|deeplink)(?:\/|$)/i.test(path)) return "Outlook";
+        if (/^\/calendar\/(?:\d+\/)?(?:view|item|deeplink)(?:\/|$)/i.test(path)) return "Outlook Calendar";
+    }
     // Meeting links may include invitations. Never copy a meeting code, tenant or passcode.
     if (host === "meet.google.com" && /^\/[a-z]{3}-[a-z]{4}-[a-z]{3}\/?$/.test(path)) return "Google Meet";
     if (/^(?:[a-z0-9-]+\.)?zoom\.us$/.test(host) && /^\/j\/\d{9,11}\/?$/.test(path)) return "Zoom";
@@ -238,7 +255,7 @@ async function suggest(expectedTab) {
         if (!context || (expectedTab !== undefined && expectedTab !== context.tab.id)) return;
         if (expectedTab !== undefined && field("task").value) return;
         const reference = taskReference(context.tab.url);
-        if (!reference) return say("No supported task, file or meeting on this tab.", "Nenhuma tarefa, reunião ou arquivo reconhecido nesta aba.");
+        if (!reference) return say("No supported work page on this tab.", "Nenhuma página de trabalho reconhecida nesta aba.");
         const input = field("task");
         const current = input.value.trim();
         const next = current === reference || current.startsWith(reference + " ") ? current :

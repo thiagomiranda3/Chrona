@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Communication shortcuts and optimized desktop checks
+
+Extended reviewed suggestions for Slack and Teams message links, Gmail, Google Chat, Google Calendar, Outlook mail and Outlook Calendar. No permissions added. Verified unsupported hosts, private tabs and label-only drafts, Chromium’s intercepted Slack fixture in PT/EN, Firefox’s simulated API and smoke. The full optimized suite passed all 334 tests including benchmarks and the public GET, disk image and TLS checks. Over one million synthetic sessions the comparison medians were 2.725 s for the reference and 0.665 s for the aggregate. The filtered dashboard median was 0.195 s. Verified universal DMG/ZIP, local signatures, checksums, matching payloads and native runtime using temporary output. No release or changes to the installed app. Intel 52329389410 and ARM 52328381099 running.
+
 ## Unreleased · Atlas comparison by app or category
 
 Both periods contribute to the ranking, including items absent from the selected period. The chart shows up to twelve results. The searchable table includes all matches, exact durations and signed differences. Added checks for increasing, decreasing, equal, empty and subsecond cases. Verified masked PNG, PT/EN narrow windows, six focus cycles and six accessibility scans, mode checks, smoke, 334 Swift tests with three benchmarks gated separately, universal build and native launch. Intel 52329389410 queued for eb0c871 and ARM 52328381099 running for 39d4e4c.
