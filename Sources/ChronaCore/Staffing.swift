@@ -7,6 +7,8 @@ public struct StaffMember: Codable, Sendable, Identifiable, Equatable {
     public let id: UUID
     public var name: String
     public var role: String
+    public var hourlyCost: Decimal?
+    public var billingRate: Decimal?
     public var minutes: Int
     public var weekdays: Set<Int>
     public var daysOff: Set<String> = []
@@ -47,7 +49,11 @@ public struct StaffMember: Codable, Sendable, Identifiable, Equatable {
         return dayKey(date, calendar: cal) == key
     }
     var valid: Bool {
-        guard isLocal || name.isWorkLabel, name.count <= 80, role.count <= 80,
+        guard !isLocal || billingRate == nil,
+            [hourlyCost, billingRate].compactMap({ $0 }).allSatisfy({
+                $0 == 0 || (Invoice.accepts($0) && $0 <= 1_000_000_000)
+            }),
+            isLocal || name.isWorkLabel, name.count <= 80, role.count <= 80,
             (name + role).rangeOfCharacter(from: .controlCharacters) == nil,
             (0...1440).contains(minutes), weekdays.isSubset(of: Set(1...7)),
             daysOff.count <= 730, daysOff.allSatisfy(Self.validDay),

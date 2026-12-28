@@ -102,6 +102,8 @@ public struct Timesheet: Sendable {
         public var value: Decimal { Timesheet.value(seconds: billable, rate: Decimal(rate)) }
         public var margin: Decimal { value - cost }
     }
+    public let range: DateInterval?
+    public let fullScope: Bool
     public let days: [Day]
     public let balances: [Balance]
     public let rows: [WorkEntry]
@@ -127,6 +129,8 @@ public struct Timesheet: Sendable {
         workspace: String? = nil, client: String? = nil, project: String? = nil, team: String? = nil,
         tag: String? = nil, calendar: Calendar = .current
     ) {
+        self.range = range
+        fullScope = workspace == nil && client == nil && project == nil && team == nil && tag == nil
         var totals = [String: Balance]()
         let known = Dictionary(projects.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         func includes(_ id: String) -> Bool {

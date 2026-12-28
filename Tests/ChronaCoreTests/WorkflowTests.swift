@@ -2376,3 +2376,56 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(next.days.first?.assigned[colleague] == 2700)
     }
 }
+
+@Test func profitabilityIncludesNonBillableLaborUnallocatedExpensesAndScopedReviewTotals() throws {
+    try stores { home, work in
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let span = DateInterval(start: origin, end: stamp(86400))
+        let rows = [
+            WorkEntry(title: "QA", project: "A", start: origin, end: stamp(3600), billable: true, tags: "Design, Review"),
+            WorkEntry(title: "Planning", project: "A", start: stamp(3600), end: stamp(5400), billable: false, tags: "design"),
+            WorkEntry(title: "Other", project: "A", start: stamp(86400), end: stamp(90000), billable: true),
+        ]
+        var book = BusinessBook()
+        book.expenses = [Expense("Travel", project: "A", date: origin, amount: 10)]
+        let projects = [Project("A", client: "Studio", rate: 100)]
+        let sheet = Timesheet(entries: rows, projects: projects, book: book, range: span, calendar: cal)
+        func report(_ group: ProfitReport.Group) -> ProfitReport {
+            ProfitReport(sheet: sheet, roster: book.roster, group: group, calendar: cal)
+        }
+        #expect(report(.client).total.profit == nil)
+        var me = book.roster[0]
+        me.hourlyCost = 40
+        try book.configure(me)
+        var member = StaffMember(name: "Alex")
+        member.hourlyCost = 20
+        member.billingRate = 80
+        var review = try SheetReview(Timesheet(entries: rows, projects: [], book: book, range: nil, calendar: cal),
+                                     title: "Approved", zone: cal.timeZone)
+        review.decision = .approved
+        try member.replaceTotals(with: review)
+        try book.configure(member)
+        for group in [ProfitReport.Group.project, .task, .client, .team, .tag] {
+            let result = report(group)
+            #expect(result.total.seconds == 5400 && result.total.revenue == 100)
+            #expect(result.total.labor == 60 && result.total.profit == 30)
+            #expect(result.total.margin == Decimal(string: "0.3") && !result.hasRemote)
+        }
+        #expect(report(.tag).rows.map(\.id) == [.local("design"), .expenses])
+        #expect(report(.person).total.profit == 80 && report(.person).hasRemote)
+        let scoped = Timesheet(entries: rows, projects: projects, book: book, range: span, client: "Studio", calendar: cal)
+        let local = ProfitReport(sheet: scoped, roster: book.roster, group: .person, calendar: cal)
+        #expect(local.total.profit == 30 && !local.hasRemote)
+        let missing = Timesheet(entries: rows, projects: [], book: book, range: span)
+        #expect(ProfitReport(sheet: missing, roster: book.roster, group: .project).total.profit == nil)
+        try work.saveBusiness(book, replacing: BusinessBook())
+        try work.restore(work.history())
+        #expect(try work.business() == book)
+        #expect(try home.history().business == nil)
+        me.hourlyCost = -1
+        #expect(throws: WorkError.invalid) { try book.configure(me) }
+        me.hourlyCost = Decimal(string: "5.609")
+        #expect(throws: WorkError.invalid) { try book.configure(me) }
+    }
+}

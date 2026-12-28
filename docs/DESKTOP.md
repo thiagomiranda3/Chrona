@@ -223,6 +223,12 @@ In Professional → Planner → Calendar, switch from month to week for schedule
 
 Stacked colors show the five leading projects across both measures and combine the rest. Select any date to see its blocks and individual entries. Each week uses the first weekday set by the calendar. Overnight entries split at local midnight, including weeks spanning two months or years.
 
+## Profitability estimates
+
+In Professional → Timesheet → Financials, use Hourly costs and rates. This Mac uses each project's current revenue rate. Each other person has an optional billable rate for imported approved days. Set hourly labor costs to include non-billable hours as well. Costs are optional, apply retrospectively, and are included in full Professional backups. Rates do not change issued invoices. Use one currency. Blank rates leave estimates incomplete. Zero revenue leaves percentage margin undefined.
+
+As in the [Harvest profitability report](https://support.getharvest.com/hc/en-us/articles/25342727197581-Profitability-report), compare revenue, labor, expenses and profit. Client and project results apply local project expenses directly. Matching task titles, team names or first tags group together with expenses on a separate line. Rounding by group can cause small differences. Person includes approved daily totals only without client, workspace or project filters. Imported totals have no local project assignments. Expenses stay with this Mac.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -331,7 +337,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | --- | --- | --- |
 | [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, task codes from 13 services and timer triggers for Shortcuts | Inline task controls, live connector checks and additional service integrations |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, search, client and project sorting, drag scheduling, recurring calendar blocks, stacked project weeks, team capacity by day, month and day comparisons, editable work drafts and independent browser actions | Portable attachment copies, service-specific controls and live extension verification |
-| [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements, offline client dashboard with reviewed Stripe and Square links, partial payment ledger and QuickBooks/Xero invoice CSVs | Profitability by member and category, hosted dashboard with revocable access, automatic payment reconciliation and live accounting sync |
+| [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, offline client dashboard with reviewed Stripe and Square links, partial payment ledger and QuickBooks/Xero invoice CSVs | Fixed-fee allocation, hosted dashboard with revocable access, automatic payment reconciliation and live accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |
 | [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts per-client billing reports, role-based signed approvals and scheduled activity CSVs | Automation opportunities, forecast alerts and end-to-end validation of file exchange between Macs |
 

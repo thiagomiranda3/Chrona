@@ -20,6 +20,7 @@ struct TimesheetView: View {
     private var filterHours: Bool { section == 0 || section == 3 }
     @State private var book = BusinessBook()
     @State private var snapshot: Timesheet?
+    @State private var reportRevision = UUID()
     @State private var loaded: Selection?
     @State private var adding = false
     @State private var quickEntry: WorkEntry?
@@ -194,6 +195,7 @@ struct TimesheetView: View {
             }.value
             guard !Task.isCancelled else { return }
             (book, snapshot) = result
+            reportRevision = UUID()
             loaded = key
             limit = 31
         } catch { model.errorMessage = workMessage(error) }
@@ -242,22 +244,9 @@ struct TimesheetView: View {
         HStack {
             stat(l("Billable value", "Valor faturável"), money(sheet.value), "banknote")
             stat(l("Expenses", "Despesas"), money(sheet.cost), "creditcard")
-            stat(l("Margin", "Margem"), money(sheet.value - sheet.cost), "chart.line.uptrend.xyaxis")
+            stat(l("After expenses", "Após despesas"), money(sheet.value - sheet.cost), "chart.line.uptrend.xyaxis")
         }
-        if client == nil && !sheet.balances.isEmpty {
-            panel(l("Margin by client", "Margem por cliente")) {
-                let groups = Dictionary(grouping: sheet.balances, by: \.client)
-                ForEach(groups.keys.sorted(), id: \.self) { name in
-                    let rows = groups[name] ?? []
-                    let margin = rows.reduce(Decimal.zero) { $0 + $1.margin }
-                    HStack {
-                        Text(name.isEmpty ? l("No client", "Sem cliente") : name)
-                        Spacer()
-                        Text(money(margin)).monospacedDigit()
-                    }.accessibilityElement(children: .combine)
-                }
-            }
-        }
+        ProfitView(model: model, book: book, sheet: sheet, revision: reportRevision)
         panel(l("Project budgets", "Orçamentos por projeto")) {
             hint(
                 l(

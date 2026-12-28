@@ -104,6 +104,11 @@ enum Demo {
                     try book.schedule(book.plans[1].id, at: start.addingTimeInterval(14400), minutes: 45, repeatEvery: .daily, times: 18)
                 }
                 book.expenses = [Expense("Materials", project: "Atlas", date: now, amount: 12)]
+                if ProcessInfo.processInfo.environment["CHRONA_PROFIT"] != nil {
+                    var member = book.roster[0]
+                    member.hourlyCost = 45
+                    try book.configure(member)
+                }
                 var links: PlanFileEdit?
                 if ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "files" {
                     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Profit estimates by work dimension
+
+190 regular tests, encrypted image, smoke, modes, universal build and native runtime passed locally. Verified remote totals across a date boundary, local-only filters, negative and fractional rate rejection, missing rates, non-billable labor, overhead, primary tag selection and backup restore. Reviewed narrow Financials and hourly cost sheets in English and Portuguese. 190 controls across four screens had names.
+
 ## Unreleased · Week, team and stacked calendars
 
 189 regular tests and encrypted image, mode isolation, smoke, universal build and native runtime passed. Tested a week ending in a 23-hour or 25-hour Sunday, overnight planned and logged entries, simultaneous assignments to different members and a final block crossing into Monday. Checked narrow Portuguese and English layouts including a year change. The four calendar views across both languages had 528 named controls and zero unnamed controls.
