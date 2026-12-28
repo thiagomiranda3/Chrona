@@ -150,3 +150,52 @@ private struct CancellationProbe {
         try Patterns(report, check: { try pattern.check() })
     }
 }
+
+@Test func weekdayPairsMatchLocalDatesAndKeepMissingDaysSeparateFromZero() throws {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+    for (month, day, hours) in [(3, 10, 23), (11, 3, 25), (1, 1, 24)] {
+        let start = try #require(cal.date(from: DateComponents(year: 2024, month: month, day: day)))
+        func bin(_ offset: Int, _ values: [String: Double]) throws -> TimeBin {
+            let date = try #require(cal.date(byAdding: .day, value: offset, to: start))
+            let span = try #require(cal.dateInterval(of: .day, for: date))
+            return TimeBin(start: span.start, end: span.end, values: values)
+        }
+        let recent = try (0..<7).map { index in
+            try bin(index, index == 5 ? [:] : ["Studio": 100, "Web": 30])
+        }
+        let prior = try [
+            bin(-7, ["Studio": 90]), bin(-6, ["Web": 10]), bin(-5, ["Studio": 70]),
+            bin(-4, ["Studio": 120]), bin(-3, [:]), bin(-2, ["Studio": 300]),
+        ]
+        let pairs = WeekdayPairs(current: recent, prior: prior.reversed(), category: "Studio", calendar: cal)
+        #expect(pairs.rows.count == 7)
+        #expect(pairs.matched == 4)
+        #expect(pairs.meanDifference == 30)
+        #expect(pairs.maximum == 300)
+        #expect(pairs.rows.map(\.previousValue) == [90, 0, 70, 120, nil, 300, nil])
+        #expect(pairs.rows.map(\.difference) == [10, 100, 30, -20, nil, nil, nil])
+        #expect(pairs.rows.first?.day.duration == Double(hours * 3600))
+        #expect(pairs.rows[1].previous.start == prior[1].start)
+        #expect(pairs.rows[1].day.start == recent[1].start)
+        let all = WeekdayPairs(current: recent, prior: prior, category: nil, calendar: cal)
+        #expect(all.rows[1].difference == 120)
+        let sparse = WeekdayPairs(current: recent, prior: Array(prior.prefix(3)), category: nil, calendar: cal)
+        #expect(sparse.matched == 3)
+        #expect(sparse.meanDifference == nil)
+    }
+}
+
+@Test func weekdayPairsNeverComparePartialBarsOrOtherWeeks() {
+    let cal = Calendar(identifier: .gregorian)
+    let start = cal.startOfDay(for: origin)
+    let end = cal.date(byAdding: .day, value: 1, to: start)!
+    let full = TimeBin(start: start, end: end, values: ["Work": 120])
+    let partial = TimeBin(start: start, end: start.addingTimeInterval(120), values: ["Work": 120])
+    let pairs = WeekdayPairs(current: [partial, full], prior: [full], category: nil, calendar: cal)
+    #expect(pairs.rows.count == 1)
+    #expect(pairs.matched == 0)
+    #expect(pairs.rows.first?.previousValue == nil)
+    #expect(pairs.rows.first?.currentValue == 120)
+    #expect(WeekdayPairs(current: [], prior: [full], category: nil).maximum == 0)
+}

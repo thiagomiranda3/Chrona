@@ -18,7 +18,7 @@ let common = [
     "overview", "daily", "timeline", "applications", "categories", "calendar", "focus", "insights",
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
-let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "journeyReturns", "journeyValues", "weeklyReview", "weeklyValues", "wrappedValues", "wrappedReview", "timeMachine", "weekend", "weekendApps", "weekendCategories", "rules"]
+let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "journeyReturns", "journeyValues", "weekPairs", "weekCategory", "weeklyReview", "weeklyValues", "wrappedValues", "wrappedReview", "timeMachine", "weekend", "weekendApps", "weekendCategories", "rules"]
 let complete = common + personal + ["categoryList", "categoryMissing", "categoryConfirm", "work.categoryConfirm", "resources", "work.resources", "work.automation", "work.automationCompare", "work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.extended", "work.protectedSetup", "work.protectedSaved", "work.protectedUnlock", "work.publicTrack", "work.publicSaved", "work.gitlabTrack", "work.gitlabSaved", "work.watchTasks", "work.watchActive", "work.notionTask", "work.notionReview", "work.todoistTask", "work.todoistReview", "work.asanaTask", "work.clickupTask", "work.asanaReview", "work.clickupReview", "work.glIssue", "work.glReview", "work.ghIssue", "work.ghReview", "work.issue", "work.issueTeam", "work.issueReview", "detours", "work.detours", "scenario", "work.scenario", "phases", "phaseApps", "goalHistory", "work.limitHistory", "goalSelection", "goalRows", "newGoal", "goalSubjects", "work.editGoal", "scenarioDays", "work.scenarioDays", "scenarioLimit", "work.scenarioLimit", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.estimates", "work.accuracy", "work.monthlyCapacity", "work.weeklyCapacity", "work.dayEntries", "work.projectEntries", "work.zap", "work.zapReview", "work.planZap", "work.planZapReview", "work.calendarFile", "work.sendTime", "work.confirmTime", "work.glTime", "work.glTimeReview", "work.agenda", "work.agendaWeek", "work.agendaEdit", "work.agendaGaps", "work.agendaCovered", "work.planSearch", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "atlasRace", "atlasCompare", "atlasCategories", "atlasCompareValues", "values", "smart", "commits", "experiments", "work.event", "work.eventDay", "work.eventList", "work.notion", "work.todoist", "work.github", "work.gitlab", "work.gitlabReview", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.feed", "work.intake", "work.quitTimer", "work.browserLaunch", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
@@ -57,6 +57,9 @@ func reviewOrder(_ page: String, _ language: String) -> [String] {
                 title("Chrona power estimate", "Potência estimada do Chrona"),
                 title("Interrupt wakeups", "Despertares por interrupção"),
                 title("Memory", "Memória"), title("Power", "Alimentação")]
+    case "weekPairs", "weekCategory":
+        return [title("Compare weeks", "Comparar semanas"), title("Category", "Categoria"),
+                title("Change", "Variação"), title("Close", "Fechar")]
     case "weeklyValues", "wrappedValues":
         return [page == "weeklyValues" ? title("Your week", "Sua semana") : title("Recorded activity", "Atividade registrada"),
                 title("Category", "Categoria"), title("Only intervals with activity", "Só intervalos com atividade"),
@@ -234,6 +237,12 @@ func check(_ page: String, _ language: String) throws -> Bool {
     env["CFFIXED_USER_HOME"] = folder.path
     env["TMPDIR"] = folder.path + "/"
     env["CHRONA_PAGE"] = String(page.split(separator: ".").last ?? "overview")
+    if ["weekPairs", "weekCategory"].contains(page) {
+        env["CHRONA_PAGE"] = "discover"
+        env["CHRONA_DISCOVER"] = "1"
+        env["CHRONA_WEEK_PAIRS"] = "1"
+        if page == "weekCategory" { env["CHRONA_VALUE_CATEGORY"] = "Development" }
+    }
     if ["weeklyReview", "weeklyValues", "wrappedValues", "wrappedReview", "timeMachine"].contains(page) {
         env["CHRONA_PAGE"] = "discover"
         env["CHRONA_DISCOVER"] = page == "timeMachine" ? "2" : page.hasPrefix("weekly") ? "1" : "3"
@@ -606,6 +615,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
     var draftName = false
     var yearSelections = 0
     var valueRows = 0
+    var comparisonDays = 0
     var filteredValues = false
     var agendaDates = 0
     var agendaBlocks = 0
@@ -640,7 +650,11 @@ func check(_ page: String, _ language: String) throws -> Bool {
                 agendaBlocks += 1
             }
         }
-        if page == "weeklyValues", label.contains(language == "en" ? "Category" : "Categoria"),
+        if ["weekPairs", "weekCategory"].contains(page), role == "AXStaticText",
+           label.contains(where: { $0.hasPrefix(language == "en" ? "Difference · " : "Diferença · ") }) {
+            comparisonDays += 1
+        }
+        if ["weeklyValues", "weekCategory"].contains(page), label.contains(language == "en" ? "Category" : "Categoria"),
            value == (language == "en" ? "Development" : "Desenvolvimento") { filteredValues = true }
         if matched < order.count,
             label.contains(order[matched]) || (role == "AXStaticText" && value == order[matched])
@@ -707,7 +721,11 @@ func check(_ page: String, _ language: String) throws -> Bool {
         print("Missing accessible calendar dates or blocks", agendaDates, agendaBlocks)
         return false
     }
-    if page == "weeklyValues" && !filteredValues {
+    if ["weekPairs", "weekCategory"].contains(page) && comparisonDays != 7 {
+        print("Missing weekday changes", comparisonDays)
+        return false
+    }
+    if ["weeklyValues", "weekCategory"].contains(page) && !filteredValues {
         print("Missing selected category")
         return false
     }

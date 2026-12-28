@@ -757,6 +757,10 @@ Tab to the calendar grid. Press Left or Right for the adjacent day, or Up or Dow
 
 In Professional → Planner → Calendar, select a day and choose Review unlogged time, or choose Log time from one scheduled block. Check the exact times against the work you actually did. The list excludes other people's blocks, time already logged in any workspace, the running timer and future time. No entries are selected initially. Refresh when the selection is empty to update the cutoff. Edit opens one draft separately. Save selected records up to 200 intervals as non-billable work, retaining task links, teams and tags. A changed plan or a conflict prevents the entire batch. App usage stays independent.
 
+## Compare weeks
+
+Open Personal → Explore → Weekly review → Compare weeks. Choose a category or all activity. Each row pairs the same day of the week with the previous week. Select a duration on either side to see its sessions in Timeline. A zero indicates other categories were recorded on that day. Missing history gets no change estimate. The average daily change uses only matched days and requires at least four pairs.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

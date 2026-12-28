@@ -146,6 +146,52 @@ public struct Recap: Sendable {
     }
 }
 
+/// Pair full local days exactly one calendar week apart. No samples means unknown use,
+/// while a missing category on a day with observations has a recorded duration of zero.
+public struct WeekdayPairs: Sendable {
+    public struct Row: Identifiable, Sendable {
+        public let day: DateInterval
+        public let previous: DateInterval
+        public let currentValue: Double?
+        public let previousValue: Double?
+        public var id: Date { day.start }
+        public var difference: Double? {
+            guard let currentValue, let previousValue else { return nil }
+            return currentValue - previousValue
+        }
+    }
+    public let rows: [Row]
+    public let matched: Int
+    public let meanDifference: Double?
+    public let maximum: Double
+
+    public init(current: [TimeBin], prior: [TimeBin], category: String?, calendar cal: Calendar = .current) {
+        let priorDays = Dictionary(prior.map { ($0.start, $0) }, uniquingKeysWith: { first, _ in first })
+        func value(_ bin: TimeBin?) -> Double? {
+            guard let bin, bin.total > 0 else { return nil }
+            return bin.duration(in: category)
+        }
+        var pairs = [Row]()
+        for bin in current {
+            guard let day = cal.dateInterval(of: .day, for: bin.start),
+                day.start == bin.start, day.end == bin.end,
+                let earlier = cal.date(byAdding: .day, value: -7, to: bin.start),
+                let previous = cal.dateInterval(of: .day, for: earlier)
+            else { continue }
+            let old = priorDays[previous.start]
+            pairs.append(
+                Row(
+                    day: day, previous: previous, currentValue: value(bin),
+                    previousValue: old?.end == previous.end ? value(old) : nil))
+        }
+        rows = pairs
+        let changes = pairs.compactMap(\.difference)
+        matched = changes.count
+        meanDifference = changes.count >= 4 ? changes.reduce(0, +) / Double(changes.count) : nil
+        maximum = pairs.reduce(0) { max($0, $1.currentValue ?? 0, $1.previousValue ?? 0) }
+    }
+}
+
 public enum RecapPeriod: Int, Sendable, CaseIterable {
     case week, month, quarter, year
 

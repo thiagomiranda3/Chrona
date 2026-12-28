@@ -5,6 +5,7 @@ struct Discover: View {
     @ObservedObject var model: Monitor
     let openInterval: (DateInterval, String?) -> Void
     @State private var showingValues = false
+    @State private var comparing = false
     @State private var tab = 0
     @State private var anchor = Date.now
     @State private var from = Calendar.current.date(byAdding: .day, value: -14, to: Date())!
@@ -33,6 +34,7 @@ struct Discover: View {
         let patterns: Patterns?
         let routine: RoutineBaseline?
         let bars: [TimeBin]
+        let previousBars: [TimeBin]
         let summary: Retrospective?
         let comparison: DateInterval?
     }
@@ -91,6 +93,7 @@ struct Discover: View {
             data.sessions = []
             try Task.checkCancellation()
             var previous = Report(Archive(apps: [], sessions: []))
+            var previousBars = [TimeBin]()
             var routine: RoutineBaseline?
             var comparison: DateInterval?
             var summary: Retrospective?
@@ -105,6 +108,9 @@ struct Discover: View {
                     current: data, prior: previous, range: key.range, comparison: comparison, plan: plan, now: now)
             } else if let prior = key.previous {
                 previous = try report(prior)
+                if key.tab == 1 {
+                    previousBars = try Recap.activity(previous, in: prior, now: now, checking: Task.checkCancellation)
+                }
                 previous.sessions = []
                 if key.tab == 0 { routine = RoutineBaseline(current: data, history: previous, dates: prior) }
             }
@@ -112,7 +118,7 @@ struct Discover: View {
             return Snapshot(
                 request: key, current: data, previous: previous, recap: Recap(data),
                 patterns: key.tab == 0 ? try Patterns(data, check: Task.checkCancellation) : nil,
-                routine: routine, bars: bars, summary: summary,
+                routine: routine, bars: bars, previousBars: previousBars, summary: summary,
                 comparison: comparison)
         }
         do {
@@ -382,10 +388,24 @@ struct Discover: View {
             activity(s, title: l("Your week", "Sua semana"), height: 172)
             if s.previous.total > 0 {
                 let diff = s.current.total - s.previous.total
-                Text(
-                    (diff < 0 ? "−" : "+") + abs(diff).elapsed
-                        + l(" vs. previous week", " em relação à semana anterior")
-                ).fontWeight(.semibold)
+                HStack {
+                    Text(
+                        (diff < 0 ? "−" : "+") + abs(diff).elapsed
+                            + l(" vs. previous week", " em relação à semana anterior")
+                    ).fontWeight(.semibold)
+                    Spacer()
+                    Button(l("Compare weeks", "Comparar semanas")) { comparing = true }
+                }
+                .sheet(isPresented: $comparing) {
+                    WeekComparisonView(current: s.bars, previous: s.previousBars, choose: openInterval)
+                }
+                #if DEBUG
+                .onAppear {
+                    if model.preview, ProcessInfo.processInfo.environment["CHRONA_WEEK_PAIRS"] == "1" {
+                        comparing = true
+                    }
+                }
+                #endif
             }
             if let day = s.recap.busiest {
                 Button {
@@ -713,5 +733,105 @@ private struct RecapDetail: View {
                     }
                 }.padding(24).frame(width: 650)
             }
+    }
+}
+
+private struct WeekComparisonView: View {
+    let current: [TimeBin]
+    let previous: [TimeBin]
+    let choose: (DateInterval, String?) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var category: String?
+
+    private func signed(_ amount: Double) -> String {
+        guard abs(amount) >= 0.0005 else { return "0s" }
+        return (amount < 0 ? "−" : "+") + abs(amount).preciseElapsed
+    }
+
+    private func range(_ first: DateInterval, _ last: DateInterval) -> String {
+        (first.start..<last.displayEnd).formatted(.interval.year().month(.abbreviated).day().locale(uiLocale))
+    }
+
+    @ViewBuilder private func cell(_ interval: DateInterval, value: Double?, peak: Double, color: Color) -> some View {
+        let date = studioDate(interval.start)
+        let none = l("No record", "Sem registro")
+        if let value {
+            let title = value > 0 ? value.preciseElapsed : "0s"
+            Button {
+                dismiss()
+                choose(interval, category)
+            } label: {
+                VStack(alignment: .trailing, spacing: 5) {
+                    Text(title).monospacedDigit().fontWeight(.medium)
+                    Track(ratio: value / max(0.001, peak), color: color).frame(height: 6)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain).disabled(value == 0)
+                .accessibilityLabel(date).accessibilityValue(title).help(date + " · " + title)
+                .accessibilityHint(value == 0 ? "" : l("Open in Timeline", "Abrir na linha do tempo"))
+        } else {
+            Text(none).font(.callout).foregroundStyle(Color.quiet).frame(maxWidth: .infinity, alignment: .trailing)
+                .accessibilityLabel(date + ", " + none)
+        }
+    }
+
+    private func line(_ row: WeekdayPairs.Row, peak: Double) -> some View {
+        let weekday = row.day.start.formatted(.dateTime.locale(uiLocale).weekday(.abbreviated))
+        let diff = row.difference.map(signed) ?? "—"
+        return HStack(spacing: 16) {
+            Text(weekday).frame(width: 42, alignment: .leading).fontWeight(.semibold)
+            cell(row.previous, value: row.previousValue, peak: peak, color: .lilac)
+            cell(row.day, value: row.currentValue, peak: peak, color: .sea)
+            Text(diff).monospacedDigit().foregroundStyle(row.difference == nil ? Color.quiet : Color.ink)
+                .frame(width: 109, alignment: .trailing)
+                .accessibilityLabel(l("Difference", "Diferença") + " · " + weekday)
+                .accessibilityValue(row.difference.map(signed) ?? l("No comparison", "Sem comparação"))
+        }.lineLimit(1).minimumScaleFactor(0.78).frame(height: 36)
+    }
+
+    var body: some View {
+        let pairs = WeekdayPairs(current: current, prior: previous, category: category)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label(l("Compare weeks", "Comparar semanas"), systemImage: "calendar")
+                    .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Spacer()
+                IntervalCategoryMenu(bins: current + previous, category: $category)
+            }
+            if let first = pairs.rows.first, let last = pairs.rows.last {
+                HStack(spacing: 16) {
+                    Color.clear.frame(width: 42, height: 1)
+                    Text(range(first.previous, last.previous)).foregroundStyle(Color.lilac)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    Text(range(first.day, last.day)).foregroundStyle(Color.sea)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    Text(l("Change", "Variação")).frame(width: 109, alignment: .trailing)
+                }.font(.callout.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                ForEach(pairs.rows) { row in line(row, peak: pairs.maximum) }
+            }
+            Divider()
+            HStack {
+                Text(l("Matched days", "Dias comparáveis") + " · " + String(pairs.matched))
+                Spacer()
+                if let diff = pairs.meanDifference {
+                    Text(l("Daily average change", "Variação média diária") + " · " + signed(diff))
+                        .monospacedDigit().fontWeight(.semibold)
+                }
+            }
+            hint(l("Choose a duration to open Timeline. The average needs at least four matching days with records in both weeks. Zero means other categories were used.",
+                "Escolha uma duração para abrir a linha do tempo. A média exige ao menos quatro dias com dados nas duas semanas. Zero indica uso de outras categorias."))
+            HStack {
+                Spacer()
+                Button(l("Close", "Fechar")) { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+        }.padding(20).frame(width: 610).fixedSize(horizontal: false, vertical: true).background(Color.surface)
+            #if DEBUG
+            .onAppear {
+                if ProcessInfo.processInfo.arguments.contains("--preview"),
+                    let value = ProcessInfo.processInfo.environment["CHRONA_VALUE_CATEGORY"],
+                    (current + previous).contains(where: { $0.values[value] != nil }) {
+                    category = value
+                }
+            }
+            #endif
     }
 }

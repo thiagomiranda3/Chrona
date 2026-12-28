@@ -56,6 +56,8 @@ sheets = {
     "scenarioLimit": ("intelligence", {"CHRONA_SCENARIO": "tag", "CHRONA_LIMIT": "1"}),
     "work.scenarioLimit": ("intelligence", {"CHRONA_SCENARIO": "all", "CHRONA_LIMIT": "1"}),
     "phases": ("journal", {"CHRONA_JOURNAL": "3"}),
+    "weekPairs": ("discover", {"CHRONA_DISCOVER": "1", "CHRONA_WEEK_PAIRS": "1"}),
+    "weekCategory": ("discover", {"CHRONA_DISCOVER": "1", "CHRONA_WEEK_PAIRS": "1", "CHRONA_VALUE_CATEGORY": "Development"}),
     "weeklyReview": ("discover", {"CHRONA_DISCOVER": "1"}),
     "weeklyValues": ("discover", {"CHRONA_DISCOVER": "1", "CHRONA_DISCOVER_VALUES": "1"}),
     "wrappedValues": ("discover", {"CHRONA_DISCOVER": "3", "CHRONA_DISCOVER_VALUES": "1"}),

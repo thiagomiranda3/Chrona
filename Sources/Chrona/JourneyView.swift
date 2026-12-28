@@ -243,18 +243,15 @@ private struct JourneyCard: View {
     }
 }
 
-struct IntervalValues: View {
-    let title: String
+struct IntervalCategoryMenu: View {
     let bins: [TimeBin]
-    var categories = false
-    let choose: (DateInterval, String?) -> Void
-    @State private var category: String?
+    @Binding var category: String?
     private var names: [String] {
         Set(bins.flatMap { $0.values.keys }).sorted {
             categoryName($0).localizedStandardCompare(categoryName($1)) == .orderedAscending
         }
     }
-    private var categoryMenu: some View {
+    var body: some View {
         let prompt = l("Category", "Categoria")
         let all = l("All categories", "Todas as categorias")
         let choice = category.map(categoryName) ?? all
@@ -275,8 +272,15 @@ struct IntervalValues: View {
             .padding(.horizontal, 10).padding(.vertical, 5).frame(width: 205)
             .background(Color.control, in: RoundedRectangle(cornerRadius: 7))
             .accessibilityLabel(prompt).accessibilityValue(choice).help(choice)
-            .onChange(of: category) { selection = bins.last(where: { $0.duration(in: category) > 0 })?.start }
     }
+}
+
+struct IntervalValues: View {
+    let title: String
+    let bins: [TimeBin]
+    var categories = false
+    let choose: (DateInterval, String?) -> Void
+    @State private var category: String?
     @State private var selection: Date?
     @State private var activeOnly = false
     @Environment(\.dismiss) private var dismiss
@@ -300,7 +304,8 @@ struct IntervalValues: View {
                     .font(.title2.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
                 if categories {
                     Spacer()
-                    categoryMenu
+                    IntervalCategoryMenu(bins: bins, category: $category)
+                        .onChange(of: category) { selection = bins.last(where: { $0.duration(in: category) > 0 })?.start }
                 }
             }
             Toggle(l("Only intervals with activity", "Só intervalos com atividade"), isOn: $activeOnly)
@@ -313,6 +318,8 @@ struct IntervalValues: View {
                     Spacer()
                     if row.duration(in: category) > 0 {
                         Text(row.duration(in: category).preciseElapsed).monospacedDigit()
+                    } else if categories && row.total > 0 {
+                        Text("0s").monospacedDigit()
                     } else {
                         Text(l("No record", "Sem registro")).foregroundStyle(.secondary)
                     }
@@ -335,7 +342,8 @@ struct IntervalValues: View {
             .onAppear {
                 #if DEBUG
                 if categories, ProcessInfo.processInfo.arguments.contains("--preview"),
-                    let pick = ProcessInfo.processInfo.environment["CHRONA_VALUE_CATEGORY"], names.contains(pick) {
+                    let pick = ProcessInfo.processInfo.environment["CHRONA_VALUE_CATEGORY"],
+                    bins.contains(where: { $0.values[pick] != nil }) {
                     category = pick
                 }
                 #endif

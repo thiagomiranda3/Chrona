@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Compare weekly activity by category and jump to sessions for either date, with missing days labeled separately.
 - Review open intervals in planned work, edit individual drafts or save selected non-billable time with all-or-nothing conflict checks.
 - Move through planner dates with the arrow keys and keep keyboard focus across month and week changes.
 - Compare scheduled and logged work side by side with the month and edit complete saved entries from the day agenda.

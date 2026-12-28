@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Personal week comparison
+
+Compare a full week against its predecessor by local day and category. The sheet distinguishes gaps from observed days with zero use of the chosen category. Open either date in Timeline with the filter applied. Covered year changes, 23 and 25 hour days, sparse samples and partial intervals. Passed 381 tests with three gated benchmarks, mode isolation and smoke checks. Reviewed narrow PT and EN layouts, 12 focus cycles and 12 accessibility trees with no unnamed controls. Universal verification and the Intel receipt retest remain queued.
+
 ## Unreleased · GitLab receipt compatibility
 
 Intel run 52348551032 reported two uncertain GitLab time receipts in synthetic tests. Avoid relying on optional fractional seconds in the platform ISO parser. Validate a complete, zoned timestamp and normalize only zero fractional parts. All seven focused tests passed on the local arm64 Mac, including offsets, subsecond mismatch and incomplete timestamps. Intel verification pending.
