@@ -455,3 +455,35 @@ private func calendarForPlan() -> Calendar {
     try DesktopSnapshot.publish(nil, to: url)
     #expect(!FileManager.default.fileExists(atPath: url.path))
 }
+
+@Test func outcomeHistoryUsesPriorCivilDaysAndOnlyCountsSavedOutcomes() throws {
+    let cal = calendarForPlan()
+    for (month, day) in [(3, 10), (11, 3), (1, 1)] {
+        let now = try #require(cal.date(from: DateComponents(year: 2025, month: month, day: day, hour: 15)))
+        var plan = Routine()
+        func date(_ offset: Int) -> Date { cal.date(byAdding: .day, value: -offset, to: now)! }
+        var rating = Reflection()
+        rating.energy = 5
+        plan.reflect(rating, on: date(3), period: 0, calendar: cal)
+        plan.reflect(rating, on: date(4), period: 2, calendar: cal)
+        #expect(OutcomeHistory(plan, before: now, window: .quarter, calendar: cal).completion == nil)
+        for offset in [-1, 0, 1, 7, 8, 30, 31, 90, 91] {
+            var value = Reflection()
+            try value.outcome("Day \(offset)", done: offset.isMultiple(of: 2))
+            plan.reflect(value, on: date(offset), period: 0, calendar: cal)
+        }
+        let week = OutcomeHistory(plan, before: now, window: .week, calendar: cal)
+        #expect(week.entries.map(\.text) == ["Day 1", "Day 7"])
+        #expect(week.completed == 0 && week.open == 2)
+        #expect(week.entries.first?.id == cal.startOfDay(for: date(1)))
+        let recent = OutcomeHistory(plan, before: now, window: .month, calendar: cal)
+        #expect(recent.completion == 0.5)
+        #expect(recent.entries.last?.text == "Day 30")
+        let all = OutcomeHistory(plan, before: now, window: .quarter, calendar: cal)
+        #expect(all.entries.map(\.text) == ["Day 1", "Day 7", "Day 8", "Day 30", "Day 31", "Day 90"])
+        #expect(all.completed == 3 && all.open == 3)
+        plan.reflect(Reflection(), on: date(1), period: 0, calendar: cal)
+        let removed = OutcomeHistory(plan, before: now, window: .week, calendar: cal)
+        #expect(removed.entries.map(\.text) == ["Day 7"])
+    }
+}

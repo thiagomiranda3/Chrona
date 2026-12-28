@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Personal outcome history
+
+Added a seven, thirty or ninety day view of saved outcomes before the reviewed date, open filter and text-only reuse into an empty draft. Uses existing personal retention. Covered both daylight saving changes and the new year. Passed 386 tests with three gated benchmarks, smoke, modes and ten navigation cycles. The first AX run found an unnamed input on Coach. Added its label and repeated all ten AX checks successfully. Checked synthetic windows in both languages, including empty and already populated days. Pressing Reuse on each open-only preview populated the editor. The prior day and saved outcomes are unchanged until explicit editing. Universal verification for this increment pending.
+
 ## Unreleased · Time Machine hour and app detail
 
 The hourly sheet uses existing aggregates even after releasing sessions. Tested 24 local hours, missing periods, category filters, transitions across hour boundaries and the repeated autumn hour. Passed 385 tests with three gated benchmarks, smoke, mode isolation, ten focused navigation and ten AX checks, including all 24 value rows in PT and EN. Narrow previews verified. Built both architectures locally. Isolated arm64 startup passed for MCP, three menu configurations and two dashboards. Hosted ARM run 52348269613 had no runner. Intel 52350079778 on deb589f passed swift test including the GitLab receipt cases, smoke and modes. Packaging continues.

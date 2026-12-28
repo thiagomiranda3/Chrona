@@ -130,6 +130,7 @@ struct CoachingView: View {
     @State private var done = false
     @State private var error = ""
     @State private var baseline = Reflection()
+    @State private var history = false
     private var reflection: Reflection { plan.reflection(on: day, period: 0) }
     private var off: Bool { plan.breaks?.contains { $0.contains(day) } == true }
     private var current: Bool { Calendar.current.isDateInToday(day) }
@@ -159,17 +160,34 @@ struct CoachingView: View {
     private var intention: some View {
         panel(l("One outcome", "Objetivo do dia")) {
             HStack {
-                TextField(l("What matters today?", "O que é importante hoje?"), text: $text).textFieldStyle(
-                    .roundedBorder)
-                Toggle(l("Done", "Concluído"), isOn: $done).toggleStyle(.checkbox).disabled(text.isEmpty)
+                let blank = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                TextField(l("What matters today?", "O que é importante hoje?"), text: $text)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityLabel(l("Daily outcome", "Objetivo do dia"))
+                Toggle(l("Done", "Concluído"), isOn: $done).toggleStyle(.checkbox).disabled(blank)
                 Button(l("Save", "Salvar")) { save() }.disabled(
-                    text.count > 180 || (text.isEmpty && baseline.intention == nil))
+                    text.count > 180 || (blank && baseline.intention == nil))
             }
-            if !error.isEmpty { Text(error).foregroundStyle(Color.rose) }
-            hint(
-                l(
-                    "Saved with this day’s personal ratings. Clear the text and save to remove.",
-                    "Salvo com as avaliações pessoais deste dia. Apague o texto e salve para remover."))
+            if text.count > 180 {
+                Text(l("Limit of 180 characters", "Limite de 180 caracteres") + " · " + String(text.count))
+                    .foregroundStyle(Color.rose)
+            } else if !error.isEmpty {
+                Text(error).foregroundStyle(Color.rose)
+            }
+            HStack {
+                hint(l("Clear the text and save to remove this outcome.",
+                    "Apague o texto e salve para remover o objetivo."))
+                Spacer()
+                Button(l("Past outcomes", "Objetivos anteriores")) { history = true }
+                    .sheet(isPresented: $history) {
+                        OutcomeHistoryView(day: day, plan: plan, canReuse: text.isEmpty) { draft in
+                            guard text.isEmpty, model.unlocked, !model.professional else { return }
+                            text = draft
+                            done = false
+                            error = ""
+                        }
+                    }
+            }
         }
     }
     private var tip: CoachDelivery.Prompt {
@@ -279,10 +297,116 @@ struct CoachingView: View {
         .onAppear {
             #if DEBUG
                 if model.preview && ProcessInfo.processInfo.environment["CHRONA_MEETING"] != nil { limit = 2 }
+                if model.preview && ProcessInfo.processInfo.environment["CHRONA_OUTCOMES"] != nil { history = true }
             #endif
             baseline = reflection
             text = reflection.intention ?? ""
             done = reflection.completed ?? false
         }
+    }
+}
+
+private struct OutcomeHistoryView: View {
+    let day: Date
+    let plan: Routine
+    let canReuse: Bool
+    let choose: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var window = OutcomeHistory.Window.month
+    @State private var pending = false
+    @State private var selected: Date?
+
+    private func item(_ entry: OutcomeHistory.Entry) -> some View {
+        let state = entry.completed ? l("Done", "Concluído") : l("Open", "Em aberto")
+        let date = studioDate(entry.id)
+        return HStack(spacing: 12) {
+            Image(systemName: entry.completed ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(entry.completed ? Color.sea : Color.quiet).font(.title3)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(entry.text).font(.body.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+                Text(date + " · " + state).font(.callout).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }.padding(.vertical, 5).contentShape(Rectangle())
+            .accessibilityRepresentation { Text([date, entry.text, state].joined(separator: ", ")) }
+    }
+
+    private func summary(_ data: OutcomeHistory) -> some View {
+        let total = String(data.entries.count)
+        let completed = String(data.completed)
+        let percent = data.completion?.formatted(.percent.precision(.fractionLength(0)).locale(uiLocale))
+        let title = l("\(completed) of \(total) completed", "Concluídos · \(completed) de \(total)")
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(title).font(.headline)
+                Spacer()
+                if let percent { Text(percent).font(.headline.monospacedDigit()) }
+            }
+            Track(ratio: data.completion ?? 0, color: .sea).accessibilityHidden(true)
+        }.padding(12).background(Color.control, in: RoundedRectangle(cornerRadius: 10))
+            .accessibilityElement(children: .combine)
+    }
+
+    var body: some View {
+        let data = OutcomeHistory(plan, before: day, window: window)
+        let rows = pending ? data.entries.filter { !$0.completed } : data.entries
+        let choice = rows.first { $0.id == selected }
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label(l("Past outcomes", "Objetivos anteriores"), systemImage: "clock.arrow.circlepath")
+                    .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Picker(l("Previous days", "Dias anteriores"), selection: $window) {
+                    ForEach(OutcomeHistory.Window.allCases, id: \.self) { item in
+                        Text(String(item.rawValue) + l(" days", " dias")).tag(item)
+                    }
+                }.labelsHidden().pickerStyle(.segmented).frame(width: 212)
+            }
+            hint(l("Only days with a saved outcome before ", "Só dias com objetivo salvo antes de ") + studioDate(day))
+            if !data.entries.isEmpty {
+                summary(data)
+                Toggle(l("Open only", "Só em aberto") + " · " + String(data.open), isOn: $pending)
+            }
+            if rows.isEmpty {
+                ContentUnavailableView(
+                    data.entries.isEmpty
+                        ? l("No outcomes in this period", "Nenhum objetivo neste período")
+                        : l("All outcomes completed", "Todos os objetivos concluídos"),
+                    systemImage: data.entries.isEmpty ? "calendar" : "checkmark.circle")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                List(rows, selection: $selected) { entry in item(entry) }
+                    .listStyle(.inset).accessibilityLabel(l("Saved outcomes", "Objetivos salvos"))
+            }
+            if data.entries.isEmpty && window != .quarter {
+                hint(l("Choose a longer period to look further back.", "Escolha um período maior para ver dias anteriores."))
+            } else if canReuse && !rows.isEmpty {
+                hint(l("The copy stays in a draft until you save. The original stays unchanged.",
+                    "A cópia fica como rascunho até você salvar. O objetivo original continua igual."))
+            } else if !rows.isEmpty {
+                hint(l("Clear the current text to reuse a previous outcome.",
+                    "Limpe o texto atual para reutilizar um objetivo anterior."))
+            }
+            HStack {
+                Spacer()
+                Button(l("Close", "Fechar")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(l("Reuse", "Reutilizar")) {
+                    guard let choice, canReuse else { return }
+                    choose(choice.text)
+                    dismiss()
+                }.keyboardShortcut(.defaultAction).disabled(choice == nil || !canReuse)
+            }
+        }.padding(20).frame(width: 584, height: 510).background(Color.surface)
+            .onChange(of: rows, initial: true) {
+                if choice == nil { selected = rows.first?.id }
+            }
+            #if DEBUG
+            .onAppear {
+                if ProcessInfo.processInfo.arguments.contains("--preview"),
+                    ProcessInfo.processInfo.environment["CHRONA_OUTCOMES"] == "open" {
+                    pending = true
+                }
+            }
+            #endif
     }
 }

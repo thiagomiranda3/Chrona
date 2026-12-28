@@ -247,3 +247,34 @@ public struct CoachDelivery: Sendable, Codable {
         return nil
     }
 }
+
+/// Prior calendar days only. Ratings without a written outcome are not failed outcomes.
+public struct OutcomeHistory: Sendable {
+    public enum Window: Int, CaseIterable, Sendable { case week = 7, month = 30, quarter = 90 }
+    public struct Entry: Identifiable, Sendable, Equatable {
+        public let id: Date
+        public let text: String
+        public let completed: Bool
+    }
+
+    public let entries: [Entry]
+    public let completed: Int
+    public var open: Int { entries.count - completed }
+    public var completion: Double? {
+        entries.isEmpty ? nil : Double(completed) / Double(entries.count)
+    }
+
+    public init(_ plan: Routine, before day: Date, window: Window, calendar: Calendar = .current) {
+        var saved = [Entry]()
+        var cursor = calendar.startOfDay(for: day)
+        for _ in 0..<window.rawValue {
+            guard let previous = calendar.dateInterval(of: .day, for: cursor.addingTimeInterval(-1)) else { break }
+            cursor = previous.start
+            let value = plan.reflection(on: cursor, period: 0, calendar: calendar)
+            guard let text = value.intention, let done = value.completed else { continue }
+            saved.append(Entry(id: cursor, text: text, completed: done))
+        }
+        entries = saved
+        completed = saved.filter(\.completed).count
+    }
+}

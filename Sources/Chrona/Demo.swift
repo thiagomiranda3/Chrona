@@ -229,6 +229,25 @@ enum Demo {
                     }
                     routine.habits.append(habit)
                 }
+                if let example = ProcessInfo.processInfo.environment["CHRONA_OUTCOMES"], example != "empty" {
+                    if example == "written" {
+                        var value = Reflection()
+                        try value.outcome("Finish the mockup", done: false)
+                        routine.reflect(value, on: Date(), period: 0)
+                    }
+                    let outcomes = [
+                        (1, "Write the first draft", false), (2, "Review the new layout", true),
+                        (4, "Sketch the calendar", true), (6, "Read the final chapter", false),
+                        (9, "Organize notes", true), (18, "Complete the illustration", true),
+                        (46, "Collect references", true),
+                    ]
+                    for (offset, title, done) in outcomes {
+                        var reflection = Reflection()
+                        try reflection.outcome(title, done: done)
+                        let date = cal.date(byAdding: .day, value: -offset, to: Date())!
+                        routine.reflect(reflection, on: date, period: 0)
+                    }
+                }
                 try db.saveRoutine(routine, replacing: Routine())
                 if ProcessInfo.processInfo.environment["CHRONA_JOURNAL"] != nil {
                     let today = cal.startOfDay(for: Date())
