@@ -819,7 +819,7 @@ struct TransitionFlow: View {
         let height = CGFloat(nodes.count) * 34
         HStack {
             labels(nodes)
-            Canvas { context, size in
+            PlotCanvas { context, size in
                 let peak = Double(data.transitions.values.max() ?? 1)
                 for (i, from) in nodes.enumerated() {
                     for (j, to) in nodes.enumerated() where from != to {

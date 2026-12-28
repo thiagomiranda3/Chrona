@@ -355,7 +355,7 @@ private struct DayTracks: View {
         }
     }
     func track(_ ideal: Bool) -> some View {
-        Canvas { context, size in
+        PlotCanvas { context, size in
             func draw(_ start: Date, _ end: Date, _ name: String) {
                 let x = start.timeIntervalSince(day.start) / day.duration * size.width
                 let w = end.timeIntervalSince(start) / day.duration * size.width

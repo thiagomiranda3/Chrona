@@ -208,7 +208,7 @@ private struct DayDial: View {
     @Binding var hour: Int?
 
     var body: some View {
-        Canvas { context, size in
+        PlotCanvas { context, size in
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
             let radius = size.width / 2 - 36
             func draw(_ start: Double, _ end: Double, _ color: Color, _ width: CGFloat, _ offset: CGFloat = 0) {
@@ -254,7 +254,7 @@ private struct BalanceRadar: View {
     let keys: [String]
     let totals: [String: Double]
     var body: some View {
-        Canvas { context, size in
+        PlotCanvas { context, size in
             let radius = size.width / 2 - 31
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
             let maximum = max(1, totals.values.max() ?? 0)

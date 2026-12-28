@@ -661,14 +661,14 @@ private struct ActivityMap: View {
             let crossing = !Calendar.current.isDate(range.start, inSameDayAs: range.end)
             let ticks = crossing ? (range.duration < 172800 ? 2 : 3) : (range.duration < 300 ? 3 : 4)
             ZStack(alignment: .topLeading) {
-                Canvas { context, size in
+                PlotCanvas { context, size in
                     for i in slice.lanes.indices {
                         let y = CGFloat(i) * pitch + 7
                         let track = CGRect(x: 0, y: y, width: w, height: pitch - 14)
                         context.fill(
                             Path(roundedRect: track, cornerRadius: 5), with: .color(Color.control.opacity(0.65)))
                         let hue = laneColor(i)
-                        let fill = GraphicsContext.Shading.linearGradient(
+                        let fill = PlotContext.Paint.linearGradient(
                             Gradient(colors: [hue, hue.opacity(0.76)]), startPoint: CGPoint(x: 0, y: y),
                             endPoint: CGPoint(x: 0, y: y + pitch - 14))
                         for run in slice.lanes[i].runs {

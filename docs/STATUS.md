@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Intel graphics compatibility
+
+Native Intel run 52269499558 passed Xcode 26.3 tests, mode, smoke, package, archive verification, MCP and all three menu launches on 22a9669. Opening a dashboard aborted in MTLLoader with the same assertion as [runner-images issue 15251](https://github.com/actions/runner-images/issues/15251). Ten custom plots now share geometry between SwiftUI on Apple Silicon and Core Graphics on Intel. Inspected the corrected Quartz dashboard previews in Portuguese and English, confirmed stacked bars and category arcs and repeated local tests, shortcuts and mode checks. Native Intel dashboard retest pending.
+
 ## Unreleased · Offline Stripe event matching
 
 202 regular tests plus encrypted APFS passed, including opt-in reference generation, stale balances, duplicate event types, payment backup, limited currency scope, test-mode rejection and oversized files. Mode check and accessible labels passed for the review sheet and checkout links in both languages. Rebuilt the universal app and exercised arm64 previews and MCP. Synthetic files only. No provider account, webhook, credentials, charges, refunds or external messages.

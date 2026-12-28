@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Draw custom charts with Core Graphics on Intel to avoid a SwiftUI Canvas crash on virtual graphics hardware.
 - Match local Stripe Checkout event files to invoices with explicit review and duplicate checks.
 - Offer an optional Chromium page menu that opens an editable task draft without starting a timer.
 - Save selected task attachments into a new local folder without modifying the originals.

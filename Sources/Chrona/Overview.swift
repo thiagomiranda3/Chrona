@@ -101,7 +101,7 @@ struct UsagePlot: View {
             let pitch = w / CGFloat(max(1, bins.count))
             let bar = max(1, min(compact ? 9 : 52, pitch * (bins.count > 20 ? 0.72 : 0.58)))
             ZStack(alignment: .topLeading) {
-                Canvas { context, size in
+                PlotCanvas { context, size in
                     for i in 0...ticks {
                         let y = h * CGFloat(i) / CGFloat(ticks)
                         var path = Path()
@@ -149,7 +149,7 @@ struct UsagePlot: View {
                         for part in slices {
                             let amount = height * part.value / bin.total
                             let hue = !stacked ? (plotTint ?? shade(part.key)) : shade(part.key)
-                            let fill = GraphicsContext.Shading.linearGradient(
+                            let fill = PlotContext.Paint.linearGradient(
                                 Gradient(colors: [hue, hue.opacity(0.76)]), startPoint: .init(x: x, y: y - amount),
                                 endPoint: .init(x: x, y: h))
                             layer.fill(
@@ -302,7 +302,7 @@ struct CategoryRing: View {
     var body: some View {
         HStack(spacing: narrow ? 10 : 20) {
             ZStack {
-                Canvas { context, size in
+                PlotCanvas { context, size in
                     let diameter = min(size.height, size.width)
                     let thickness = diameter * 0.128
                     let center = CGPoint(x: size.width / 2, y: size.height / 2)

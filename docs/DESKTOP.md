@@ -273,6 +273,10 @@ In Professional → Timesheet → Invoices → Match Stripe event, choose a sing
 
 A local file is unverified. Check the account, recipient, currency, amount, refunds and manual entries in Stripe and Chrona before confirming. Confirmation records the event time, amount and a fingerprint of the PaymentIntent ID. Duplicate protection lasts while the payment remains recorded. The full file, customer details and original payment ID are discarded. This feature does not process payments or monitor refunds. Live verification would need a separately authorized [provider integration](https://docs.stripe.com/payments/checkout/fulfill-orders).
 
+## Intel graphics
+
+Custom charts use a flipped AppKit drawing view on Intel and SwiftUI Canvas on Apple Silicon. Shared geometry keeps gradients, clipping, interaction and text consistent. To inspect the Intel rendering path on an Apple Silicon development Mac, use a debug preview with `CHRONA_QUARTZ=1`. The packaged Intel verification still exercises both dashboards and all three menu configurations.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

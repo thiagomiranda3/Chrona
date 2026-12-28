@@ -317,7 +317,7 @@ struct AtlasView: View {
         return result
     }
     private func connections(_ a: AtlasData, ids: [String], points: [CGPoint]) -> some View {
-        Canvas { ctx, size in
+        PlotCanvas { ctx, size in
             let w = size.width
             let h = size.height
             if kind == .galaxy {
@@ -401,7 +401,7 @@ struct AtlasView: View {
         let ids = a.ids
         let total = ids.reduce(0) { sum, x in sum + ids.reduce(0) { $0 + (data.edges[x]?[$1] ?? 0) } }
         return VStack(alignment: .leading) {
-            Canvas { ctx, box in
+            PlotCanvas { ctx, box in
                 let w = box.width
                 let h = box.height
                 let gap = 12.0
@@ -549,7 +549,7 @@ struct AtlasView: View {
         let row = a.hours.first { $0.start <= instant && $0.end > instant }
         return HStack {
             ZStack {
-                Canvas { ctx, size in
+                PlotCanvas { ctx, size in
                     let c = CGPoint(x: size.width / 2, y: size.height / 2)
                     for s in a.hours {
                         if kind == .replay && s.start > instant { break }
