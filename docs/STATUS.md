@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Ask about an app, tag or category in a project
+
+Added explicit project qualifiers to the bilingual local question parser and both sides of comparisons. Periods use the same database snapshot. Tests confirmed matching charts and records, ignored apps, recorded assignments, zero matches, missing periods and ambiguous names. Local 293-test suite passed with public fixture and benchmarks skipped. Verified APFS, TLS, smoke, modes, narrow PT-BR and English layouts, keyboard checks, focus cycles, universal build and arm64 launch. Accessibility inspection found a missing search label in Linear staffing. Added explicit labels for both fields, rebuilt the debug app and verified 32 targeted language and screen combinations plus both project tag charts with no unnamed controls. Full inspection and spoken VoiceOver review are separate.
+
 ## Unreleased · Cancel stale task summaries
 
 The Professional task list now reads plans and saved entries together using a cancellable database read. It skips the active timer in SQL and checks cancellation while clipping, skipping and overlapping sessions. Separate sheets keep the original saved entry even when the period refreshes. All 291 local tests passed with benchmarks and the public fixture skipped. Verified isolated histories, accurate cross-boundary totals, cancellation during both scans, APFS, HTTPS, smoke, bilingual narrow layouts and focus cycles, universal build and arm64 launch.

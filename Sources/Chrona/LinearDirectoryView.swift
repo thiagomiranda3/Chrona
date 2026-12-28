@@ -28,6 +28,7 @@ struct LinearDirectoryView: View {
                         "Use uma chave pessoal de leitura. A consulta envia a chave e os cursores de página para api.linear.app e lê o espaço, nomes de exibição, IDs e estado das contas. A equipe e as horas locais ficam no Mac."
                     ))
                 SecureField(l("Personal API key", "Chave pessoal da API"), text: $token)
+                    .accessibilityLabel(l("Personal API key", "Chave pessoal da API"))
                     .textFieldStyle(.roundedBorder).disabled(pending != nil)
                 hint(
                     l(
@@ -78,6 +79,7 @@ struct LinearDirectoryView: View {
         let rows = directory.rows.filter { query.isEmpty || $0.name.localizedStandardContains(query) }
         Text(verbatim: directory.workspace).font(.headline).lineLimit(2).help(directory.workspace)
         TextField(l("Find a person", "Buscar pessoa"), text: $query).textFieldStyle(.roundedBorder)
+            .accessibilityLabel(l("Find a person", "Buscar pessoa"))
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
                 if rows.isEmpty {

@@ -276,7 +276,7 @@ public final class Store: Sendable {
     }
     static func addUsage(
         _ db: Database, in interval: DateInterval, categories: [String: String], includeProjects: Bool,
-        project: String?, to result: inout Report
+        project: String?, projectApps: Set<String>? = nil, to result: inout Report
     ) throws {
         try Task.checkCancellation()
         var arguments = StatementArguments([interval.end, interval.start]) + Self.bounds(interval)
@@ -301,7 +301,10 @@ public final class Store: Sendable {
             result.total += duration
             result.apps[id, default: 0] += duration
             result.categories[category, default: 0] += duration
-            if includeProjects { result.projects[row["project"] as String, default: 0] += duration }
+            // Keep the visible total so comparisons can distinguish no history from a zero match.
+            if includeProjects, projectApps?.contains(id) ?? true {
+                result.projects[row["project"] as String, default: 0] += duration
+            }
         }
     }
 

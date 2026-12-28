@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Combine project and activity filters in local questions, comparisons, charts and source records.
 - Cancel outdated task calculations and keep expanded entries visible across refreshes.
 - Select people from a Linear workspace for local capacity planning and keep existing schedules intact.
 - Review and create a single US QuickBooks service invoice with a sandbox default and separate live confirmation.

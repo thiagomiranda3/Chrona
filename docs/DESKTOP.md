@@ -503,6 +503,10 @@ Review the workspace and search the list. Selection persists across searches. Re
 
 Professional → Tasks shows the newest saved entries first. Each duration is limited to the selected period. Editing opens the full original entry. Combined time subtracts overlap with recorded app use. The current timer enters the list after it stops. Switching periods cancels the old calculation. Refreshes in the same period keep the number of rows you have expanded.
 
+## Combine a project with an app, category or tag
+
+In Ask Chrona try “Safari in project Design yesterday”, “Category Development without a project last week” or “Compare tag Studio in project Atlas today vs yesterday”. Portuguese examples include “Safari sem projeto ontem” and “Etiqueta Studio no projeto Atlas esta semana”. Use your own project and tag names. The project comes from the recorded visit. Tags and categories reflect the current app list. Follow up with “And yesterday?” or open the chart and source list to keep both filters. A zero comparison means visible activity was recorded but none matched. An empty period cannot be compared.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

@@ -53,7 +53,7 @@ struct AskView: View {
         ]
             + (model.professional || !model.projects.isEmpty
                 ? [
-                    l("Top projects last week", "Projetos mais usados na semana passada")
+                    l("Top projects last week", "Projetos mais usados na semana passada"),
                 ] : [])
     }
     private func ask(_ value: String, selected: HistoryQuestion? = nil) {
@@ -94,6 +94,10 @@ struct AskView: View {
                             "Try a date (YYYY-MM-DD), a year, last 7, 30 or 90 days, or all time. Private and ignored apps are excluded.",
                             "Use uma data (AAAA-MM-DD), um ano, últimos 7, 30 ou 90 dias ou todo o histórico. Apps privados e ignorados ficam de fora."
                         ))
+                    if !model.projects.isEmpty {
+                        hint(l("Combine an app, tag or category with a project, like “Safari in project Design today”.",
+                               "Combine app, etiqueta ou categoria com projeto, como “Safari no projeto Design hoje”."))
+                    }
                     ForEach(examples, id: \.self) { example in
                         Button(example) { ask(example) }.buttonStyle(.link)
                     }
@@ -279,9 +283,13 @@ struct AskView: View {
             rows += items.map { ($0.key.isEmpty ? l("No project", "Sem projeto") : $0.key, $0.value.elapsed) }
         case .appInProject(let id, let key):
             rows = [(label(key) + " · " + (model.apps[id]?.name ?? id), total)]
-        case .project, .tag, .category, .applications:
+        case .project, .tag, .category, .applications, .tagInProject, .categoryInProject:
             if case .project(let key) = question.subject {
                 rows = [(label(key), total)]
+            } else if case .tagInProject(let tag, let key) = question.subject {
+                rows = [(label(key) + " · " + l("Tag", "Etiqueta") + " · " + tag, total)]
+            } else if case .categoryInProject(let name, let key) = question.subject {
+                rows = [(label(key) + " · " + categoryName(name), total)]
             } else if case .tag(let tag) = question.subject {
                 rows = [(l("Tag", "Etiqueta") + " · " + tag, total)]
             } else if case .category(let key) = question.subject {

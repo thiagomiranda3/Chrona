@@ -52,21 +52,25 @@ public struct HistoryQuestion: Sendable {
         case total, applications, categories, tags, projects
         case project(String)
         case appInProject(String, String)
+        case tagInProject(String, String)
+        case categoryInProject(String, String)
         case app(String)
         case category(String)
         case tag(String)
 
         public var projectID: String? {
             switch self {
-            case .project(let key), .appInProject(_, let key): key
+            case .project(let key), .appInProject(_, let key), .tagInProject(_, let key),
+                .categoryInProject(_, let key):
+                key
             default: nil
             }
         }
         public var filter: UsageFilter? {
             switch self {
             case .app(let id), .appInProject(let id, _): .app(id)
-            case .category(let key): .category(key)
-            case .tag(let key): .tag(key)
+            case .category(let key), .categoryInProject(let key, _): .category(key)
+            case .tag(let key), .tagInProject(let key, _): .tag(key)
             default: nil
             }
         }
@@ -98,10 +102,11 @@ public struct HistoryQuestion: Sendable {
     public init(range: DateInterval, filter: UsageFilter?, project: String? = nil) {
         if let project {
             self.range = range
-            if case .app(let id) = filter {
-                subject = .appInProject(id, project)
-            } else {
-                subject = .project(project)
+            switch filter {
+            case .app(let id): subject = .appInProject(id, project)
+            case .tag(let tag): subject = .tagInProject(tag, project)
+            case .category(let category): subject = .categoryInProject(category, project)
+            case nil: subject = .project(project)
             }
             return
         }
@@ -262,31 +267,57 @@ public struct HistoryQuestion: Sendable {
             let projectName =
                 ["tempo sem projeto", "quanto tempo sem projeto"].contains(name)
                 ? "sem projeto" : name == "time without a project" ? "without a project" : name
-            if let key = Self.project(projectName, in: projects, normalize: words) {
-                subject = .project(key)
-                return
+            guard
+                let resolved = Self.lookup(
+                    projectName, apps: eligible, projects: projects, aliases: aliases, normalize: words)
+            else { return nil }
+            subject = resolved
+        }
+    }
+
+    /// Both single-period and comparison queries use the same explicit project qualifiers.
+    fileprivate static func lookup(
+        _ name: String, apps: [AppInfo], projects: [Project], aliases: [String: String],
+        normalize: (String) -> String
+    ) -> Subject? {
+        if let id = project(name, in: projects, normalize: normalize) { return .project(id) }
+        guard !name.hasPrefix("project "), !name.hasPrefix("projeto ") else { return nil }
+        func simple(_ text: String) -> Subject? {
+            if text.hasPrefix("tag ") || text.hasPrefix("etiqueta ") {
+                return tag(text, in: apps, normalize: normalize).map(Subject.tag)
             }
-            if name.hasPrefix("project ") || name.hasPrefix("projeto ") { return nil }
-            if name.hasPrefix("tag ") || name.hasPrefix("etiqueta ") {
-                guard let tag = Self.tag(name, in: eligible, normalize: words) else { return nil }
-                subject = .tag(tag)
-                return
-            }
-            let prefix = ["category ", "categoria "].first(where: name.hasPrefix)
-            let key = String(name.dropFirst(prefix?.count ?? 0))
-            let matches = prefix == nil ? eligible.filter { words($0.name) == key } : []
-            let categories = Set(eligible.map(\.category)).filter { category in
-                words(category) == key || aliases[category].map(words) == key
+            let prefix = ["category ", "categoria "].first(where: text.hasPrefix)
+            let key = String(text.dropFirst(prefix?.count ?? 0))
+            guard !key.isEmpty else { return nil }
+            let matches = prefix == nil ? apps.filter { normalize($0.name) == key } : []
+            let categories = Set(apps.map(\.category)).filter { category in
+                normalize(category) == key || aliases[category].map(normalize) == key
                     || (category == "Social Networking" && ["social media", "redes sociais"].contains(key))
             }
-            guard !key.isEmpty, matches.count + categories.count == 1 else { return nil }
-            if let app = matches.first {
-                subject = .app(app.id)
-            } else if let category = categories.first {
-                subject = .category(category)
-            } else {
-                return nil
+            guard matches.count + categories.count == 1 else { return nil }
+            if let app = matches.first { return .app(app.id) }
+            return categories.first.map(Subject.category)
+        }
+
+        var splits = [(String, String)]()
+        for marker in [" in project ", " no projeto ", " do projeto "] {
+            if let found = name.range(of: marker) {
+                let projectName = "project " + name[found.upperBound...]
+                guard let id = project(projectName, in: projects, normalize: normalize) else { return nil }
+                splits.append((String(name[..<found.lowerBound]), id))
             }
+        }
+        for suffix in [" without a project", " without project", " sem projeto"] where name.hasSuffix(suffix) {
+            splits.append((String(name.dropLast(suffix.count)), ""))
+        }
+        let direct = simple(name)
+        guard let (left, id) = splits.first else { return direct }
+        guard direct == nil, splits.count == 1 else { return nil }
+        switch simple(left) {
+        case .app(let key): return .appInProject(key, id)
+        case .tag(let key): return .tagInProject(key, id)
+        case .category(let key): return .categoryInProject(key, id)
+        default: return nil
         }
     }
 }
@@ -347,34 +378,16 @@ public struct HistoryComparison: Sendable {
             break
         }
         let eligible = apps.filter { !$0.ignored && $0.id != Confidential.id }
-        let categoryOnly = query.hasPrefix("categoria ") || query.hasPrefix("category ")
-        if categoryOnly { query = String(query.dropFirst(query.hasPrefix("category ") ? 9 : 10)) }
-        project = categoryOnly ? nil : HistoryQuestion.project(query, in: projects, normalize: words)
-        if project != nil {
-            filter = nil
-        } else if !categoryOnly && (query.hasPrefix("project ") || query.hasPrefix("projeto ")) {
-            return nil
-        } else if !categoryOnly && (query.hasPrefix("tag ") || query.hasPrefix("etiqueta ")) {
-            guard let tag = HistoryQuestion.tag(query, in: eligible, normalize: words) else { return nil }
-            filter = .tag(tag)
-        } else if !categoryOnly
-            && ["", "compare", "comparar", "total", "tempo total", "total time"].contains(query)
-        {
+        if ["", "compare", "comparar", "total", "tempo total", "total time"].contains(query) {
+            project = nil
             filter = nil
         } else {
-            let names: [AppInfo] = categoryOnly ? [] : eligible.filter { words($0.name) == query }
-            let categories = Set(eligible.map(\.category)).filter { key in
-                words(key) == query || aliases[key].map(words) == query
-                    || (key == "Social Networking" && ["social media", "redes sociais"].contains(query))
-            }
-            guard names.count + categories.count == 1 else { return nil }
-            if let name = names.first {
-                filter = .app(name.id)
-            } else if let category = categories.first {
-                filter = .category(category)
-            } else {
-                return nil
-            }
+            guard
+                let subject = HistoryQuestion.lookup(
+                    query, apps: eligible, projects: projects, aliases: aliases, normalize: words)
+            else { return nil }
+            project = subject.projectID
+            filter = subject.filter
         }
         if let part {
             guard let today = part.range(on: now, calendar: cal),
@@ -411,22 +424,25 @@ public struct HistoryComparison: Sendable {
         }
     }
 
-    public func totals(_ db: Store) throws -> (Double?, Double?) {
-        func measured(_ period: DateInterval) throws -> Double? {
-            let tags: Bool
-            if case .tag = filter { tags = true } else { tags = false }
-            let report = try db.comparison(
-                in: period, visibleOnly: true, includeTags: tags, includeProjects: project != nil)
-            guard report.total > 0 else { return nil }
-            if let project { return report.projects[project, default: 0] }
-            switch filter {
-            case .app(let id): return report.apps[id, default: 0]
-            case .category(let name): return report.categories[name, default: 0]
-            case .tag(let name): return report.tags[name, default: 0]
-            default: return report.total
+    public func totals(_ store: Store) throws -> (Double?, Double?) {
+        try store.db.read { connection in
+            let apps = try AppInfo.fetchAll(connection).filter { !$0.ignored && $0.id != Confidential.id }
+            let categories = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0.category) })
+            guard !apps.isEmpty else { return (nil, nil) }
+            let selected = filter.map { rule in apps.filter(rule.matches).map(\.id) }
+            let projectApps = project == nil ? nil : selected.map { Set($0) }
+            func measured(_ period: DateInterval) throws -> Double? {
+                var report = Report(Archive(apps: [], sessions: []))
+                try Store.addUsage(
+                    connection, in: period, categories: categories, includeProjects: project != nil,
+                    project: nil, projectApps: projectApps, to: &report)
+                guard report.total > 0 else { return nil }
+                if let project { return report.projects[project, default: 0] }
+                if let selected { return selected.reduce(0.0) { $0 + report.apps[$1, default: 0] } }
+                return report.total
             }
+            return try (measured(current), measured(prior))
         }
-        return try (measured(current), measured(prior))
     }
 }
 
