@@ -63,8 +63,8 @@ struct ModeChooser: View {
             ).toggleStyle(.switch).fontWeight(.medium)
             Label(
                 l(
-                    "Each mode has its own history and permissions. Switching views never transfers time. Disabled modes keep their data and stop collecting. MCP access is revoked when a mode is disabled.",
-                    "Cada modo tem seu histórico e permissões. Trocar de painel não transfere tempo. Desativar um modo mantém os dados, interrompe a coleta e revoga o acesso MCP."
+                    "Each mode has its own history and permissions. Switching views never transfers time. Disabled modes keep their data and stop collecting. MCP access and local API keys are revoked when a mode is disabled.",
+                    "Cada modo tem seu histórico e permissões. Trocar de painel não transfere tempo. Desativar um modo mantém os dados, interrompe a coleta e revoga o acesso MCP e as chaves da API local."
                 ), systemImage: "lock.shield"
             ).font(.callout).lineSpacing(2).foregroundStyle(Color.quiet).fixedSize(
                 horizontal: false, vertical: true)

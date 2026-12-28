@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Scoped desktop API
+
+161 regular tests passed locally. The isolated mode script verifies grant cleanup. The CLI smoke test exercises a real debug helper on temporary synthetic files, including rejected filters, missing Professional database, audit, revocation and all output formats. Reviewed Integrations at narrow width in both languages. These grants apply to the helper and do not restrict filesystem access. MCP retains its independent permission.
+
 ## Unreleased · Mac voice and search
 
 160 regular tests and isolated mode checks passed. Tested the selected search routes, cross-mode denial, revocation on privacy changes and disabling a mode, and a 23-hour yesterday. Reviewed narrow Privacy settings in Portuguese and English. The universal app contains seven shortcut templates and Portuguese phrase translations. The arm64 preview passed for both modes. Live Siri invocation and system Spotlight delivery remain unverified.

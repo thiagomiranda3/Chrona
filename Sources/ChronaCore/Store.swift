@@ -7,12 +7,19 @@ public final class Store: Sendable {
         URL.applicationSupportDirectory.appending(path: "Chrona/history.sqlite")
     }
     public let mode: TrackingMode
-    public init(url: URL = Store.location, readOnly: Bool = false, mode: TrackingMode = .personal) throws {
+    public convenience init(url: URL = Store.location, readOnly: Bool = false, mode: TrackingMode = .personal) throws {
+        try self.init(url: url, readOnly: readOnly, mode: mode, migrate: !readOnly)
+    }
+    public static func forClient(url: URL, mode: TrackingMode) throws -> Store {
+        guard FileManager.default.fileExists(atPath: url.path) else { throw HistoryError.disabled }
+        return try Store(url: url, readOnly: false, mode: mode, migrate: false)
+    }
+    private init(url: URL, readOnly: Bool, mode: TrackingMode, migrate: Bool) throws {
         self.mode = mode
         var configuration = Configuration()
         configuration.readonly = readOnly
         configuration.busyMode = .timeout(3)
-        if !readOnly {
+        if migrate {
             try FileManager.default.createDirectory(
                 at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
                 attributes: [.posixPermissions: 0o700])
@@ -22,12 +29,12 @@ public final class Store: Sendable {
         let isNew = try db.read { db -> Bool in
             let id = try Int.fetchOne(db, sql: "PRAGMA application_id") ?? 0
             let fresh = try !db.tableExists("sessions")
-            guard mode == .personal ? id == 0 : (id == 0x4348_5250 || (fresh && id == 0 && !readOnly)) else {
+            guard mode == .personal ? id == 0 : (id == 0x4348_5250 || (fresh && id == 0 && migrate)) else {
                 throw ModeError.wrongHistory
             }
             return fresh
         }
-        guard !readOnly else { return }
+        guard migrate else { return }
         if isNew && mode == .professional {
             try db.write { try $0.execute(sql: "PRAGMA application_id = 0x43485250") }
         }
@@ -142,7 +149,7 @@ public final class Store: Sendable {
     // Bound the end-index scan even for the oldest day in a long archive. A session
     // ending later than the cutoff can overlap only if it lasted at least 24 hours.
     // The disjoint second branch uses the sparse index, including on DST boundaries.
-    private static let overlapping = """
+    static let overlapping = """
         SELECT * FROM sessions
         WHERE "end" > ? AND "end" <= ? AND start < ?
         UNION ALL
@@ -150,7 +157,7 @@ public final class Store: Sendable {
         WHERE "end" > ? AND start < ? AND julianday("end") - julianday(start) >= 1
         """
 
-    private static func bounds(_ interval: DateInterval) -> StatementArguments {
+    static func bounds(_ interval: DateInterval) -> StatementArguments {
         let cutoff = interval.end.addingTimeInterval(86400)
         return [interval.start, cutoff, interval.end, cutoff, interval.end]
     }
@@ -353,7 +360,7 @@ public final class Store: Sendable {
         try db.write { db in
             try db.execute(
                 sql:
-                    "DELETE FROM sessions; DELETE FROM settings WHERE key IN ('categoryCheckpoints','storageTrend','inventory','ruleRecap')"
+                    "DELETE FROM sessions; DELETE FROM settings WHERE key IN ('categoryCheckpoints','storageTrend','inventory','ruleRecap','access.v1','clients.v1')"
             )
             if self.mode == .personal {
                 var routine = try Self.value(db, "routine", Routine())

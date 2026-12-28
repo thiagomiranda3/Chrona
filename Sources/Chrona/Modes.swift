@@ -150,6 +150,7 @@ extension ModeChoice {
                 ready[mode] = Monitor(hub: self, store: db, preferences: preferences)
             }
             for old in removed {
+                try old.store.revoke(nil)
                 if old.mcp {
                     try old.store.set("mcp", false)
                     old.mcp = false
@@ -352,6 +353,7 @@ extension ModeChoice {
             guard home.searchChoices.isEmpty else { throw HistoryError.invalid }
             home.defaults.set(false, forKey: "protect")
             work.setSearch("timesheet", enabled: true)
+            _ = try work.store.grant("Synthetic", scopes: [.totals], days: 1, lifetime: 1)
             var dstCalendar = Calendar(identifier: .gregorian)
             dstCalendar.timeZone = TimeZone(identifier: "America/New_York")!
             let afterDST = dstCalendar.date(from: DateComponents(year: 2025, month: 3, day: 10, hour: 12))!
@@ -479,7 +481,7 @@ extension ModeChoice {
             work.mcp = true
             try work.store.set("mcp", true)
             configure(.personal)
-            guard work.searchChoices.isEmpty else { throw HistoryError.invalid }
+            guard work.searchChoices.isEmpty, try work.store.clients().isEmpty else { throw HistoryError.invalid }
             guard !work.enabled, monitors[.professional] == nil, current === home,
                 try !work.store.get("mcp", false)
             else { throw HistoryError.invalid }

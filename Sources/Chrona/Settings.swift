@@ -220,6 +220,7 @@ struct SettingsView: View {
                 }
                 if tab == 5 { Review(model: model) }
                 if tab == 3 {
+                    ClientSettings(model: model)
                     BrowserSetup(model: model)
                     if editor && (model.professional || !model.projects.isEmpty) { Workspaces(model: model) }
                     Section(l("Optional integrations", "Integrações opcionais")) {

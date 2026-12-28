@@ -1471,3 +1471,54 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(try home.equipment() == [gear])
     }
 }
+
+@Test func extensionScopesClipByCalendarAndRevokeOutsideHistory() throws {
+    try stores { home, work in
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = stamp(200)
+        var excluded = AppInfo("x", "Ignore")
+        excluded.ignored = true
+        try home.save(AppInfo("a", "=Spreadsheet", category: "Study"))
+        try home.save(excluded)
+        try home.save(AppInfo(Confidential.id, "Masked"))
+        try home.save(Session("a", stamp(-10), stamp(20), project: "pvt", domain: "private.example"))
+        try home.save(Session("x", stamp(25), stamp(45)))
+        try home.save(Session(Confidential.id, stamp(50), stamp(120)))
+        let key = try home.grant("Menu", scopes: [.totals], days: 1, lifetime: 1, now: now)
+        let basic = try LocalQuery(.total)
+        let totals = try home.dataset(basic, key: key, now: now, calendar: cal)
+        #expect(totals.rows.first?.seconds == 20)
+        #expect(throws: HistoryError.self) { try work.dataset(basic, key: key, now: now) }
+        #expect(throws: HistoryError.self) { try home.dataset(basic, key: key, now: stamp(86600)) }
+        for query in [
+            try LocalQuery(.app), try LocalQuery(.total, app: "a"), try LocalQuery(.hour),
+            try LocalQuery(.total, category: "Study"), try LocalQuery(.total, weekday: 4),
+            try LocalQuery(.total, offset: 1)
+        ] {
+            #expect(throws: HistoryError.self) { try home.dataset(query, key: key, now: now) }
+        }
+        #expect(throws: HistoryError.self) { try LocalQuery(.day, offset: Int.max) }
+        let full = try home.grant("Data", scopes: Set(ReadScope.allCases), days: 10, lifetime: 30, now: now)
+        let daily = try home.dataset(LocalQuery(.day, days: 2, app: "a"), key: full, now: now, calendar: cal)
+        #expect(daily.rows.map(\.seconds) == [10, 20])
+        let filtered = try home.dataset(LocalQuery(.app, days: 2, category: "Study", weekday: 4), key: full, now: now, calendar: cal)
+        #expect(filtered.rows.map(\.seconds) == [20])
+        #expect(filtered.csv.contains("'=Spreadsheet"))
+        let data = try filtered.json()
+        for secret in ["private.example", "pvt", "Ignore", "Masked", key, full] {
+            #expect(!String(decoding: data, as: UTF8.self).contains(secret))
+        }
+        let log = try home.accesses()
+        #expect(log.count == 3)
+        #expect(log.first?.permissions == ["applications","calendar","categories","totals"])
+        let id = try #require(home.clients().first?.id)
+        try home.revoke(id)
+        #expect(throws: HistoryError.self) { try home.dataset(basic, key: key, now: now) }
+        let archive = try home.history()
+        try home.restore(archive)
+        #expect(try home.clients().isEmpty)
+        #expect(try home.accesses().isEmpty)
+        #expect(throws: HistoryError.self) { try home.dataset(basic, key: full, now: now) }
+    }
+}

@@ -47,6 +47,7 @@
 		B5B1F68FCFFF2A5DDA377171 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19116D452B55A389FFCC204 /* Studio.swift */; };
 		B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */; };
 		F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */; };
+		370B2022CE2BA2766A7A123F /* ClientSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77D09D2A7C83F63151431106 /* ClientSettings.swift */; };
 		FC99BA6FF2F430874C88D850 /* SearchControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76184B4834766FE4CDBAA7BB /* SearchControls.swift */; };
 		094C01F19C7E5D83A0EA2BF2 /* TechnologyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46761F2AE8D0F8ABEF5C0D6 /* TechnologyView.swift */; };
 		342B4C85A0424E7A61892454 /* StyleLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D8D2789F6A45B372F2487C8 /* StyleLibrary.swift */; };
@@ -84,6 +85,7 @@
 		00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */; };
 		0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5ED777FD5F8B686879FEA /* WorkLedger.swift */; };
 		E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8802553068A9648D8279DE3 /* DailyReview.swift */; };
+		0CF3811DCBAE4C35E2081A89 /* LocalAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F89FB1849CD6A398AA8FEA0 /* LocalAPI.swift */; };
 		3AFA974786804130EC0B1A4C /* Technology.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51D6AE3EEE970C856C5E3A4C /* Technology.swift */; };
 		04FF62B337B2554002B6DD25 /* DashboardCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5266D9862A6EF9BF4F786504 /* DashboardCanvas.swift */; };
 		8891B84CF0F03DE073781619 /* PersonalRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE5FF473A09BF91600B81EF3 /* PersonalRules.swift */; };
@@ -188,6 +190,7 @@
 		8BCC679EC7A23711A66754FE /* Lab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lab.swift; sourceTree = "<group>"; };
 		7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewView.swift; sourceTree = "<group>"; };
+		77D09D2A7C83F63151431106 /* ClientSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientSettings.swift; sourceTree = "<group>"; };
 		76184B4834766FE4CDBAA7BB /* SearchControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchControls.swift; sourceTree = "<group>"; };
 		D46761F2AE8D0F8ABEF5C0D6 /* TechnologyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TechnologyView.swift; sourceTree = "<group>"; };
 		8D8D2789F6A45B372F2487C8 /* StyleLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StyleLibrary.swift; sourceTree = "<group>"; };
@@ -222,6 +225,7 @@
 		6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSnapshot.swift; sourceTree = "<group>"; };
 		30E5ED777FD5F8B686879FEA /* WorkLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkLedger.swift; sourceTree = "<group>"; };
 		D8802553068A9648D8279DE3 /* DailyReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReview.swift; sourceTree = "<group>"; };
+		8F89FB1849CD6A398AA8FEA0 /* LocalAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalAPI.swift; sourceTree = "<group>"; };
 		51D6AE3EEE970C856C5E3A4C /* Technology.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Technology.swift; sourceTree = "<group>"; };
 		5266D9862A6EF9BF4F786504 /* DashboardCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardCanvas.swift; sourceTree = "<group>"; };
 		FE5FF473A09BF91600B81EF3 /* PersonalRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalRules.swift; sourceTree = "<group>"; };
@@ -307,6 +311,7 @@
 				2E619E8E009DAC0AC2D1B08E /* Discover.swift */,
 				7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */,
 				8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */,
+				77D09D2A7C83F63151431106 /* ClientSettings.swift */,
 				76184B4834766FE4CDBAA7BB /* SearchControls.swift */,
 				D46761F2AE8D0F8ABEF5C0D6 /* TechnologyView.swift */,
 				8D8D2789F6A45B372F2487C8 /* StyleLibrary.swift */,
@@ -367,6 +372,7 @@
 				6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */,
 				30E5ED777FD5F8B686879FEA /* WorkLedger.swift */,
 				D8802553068A9648D8279DE3 /* DailyReview.swift */,
+				8F89FB1849CD6A398AA8FEA0 /* LocalAPI.swift */,
 				51D6AE3EEE970C856C5E3A4C /* Technology.swift */,
 				5266D9862A6EF9BF4F786504 /* DashboardCanvas.swift */,
 				FE5FF473A09BF91600B81EF3 /* PersonalRules.swift */,
@@ -644,6 +650,7 @@
 				00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */,
 				0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */,
 				E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */,
+				0CF3811DCBAE4C35E2081A89 /* LocalAPI.swift in Sources */,
 				3AFA974786804130EC0B1A4C /* Technology.swift in Sources */,
 				04FF62B337B2554002B6DD25 /* DashboardCanvas.swift in Sources */,
 				8891B84CF0F03DE073781619 /* PersonalRules.swift in Sources */,
@@ -715,6 +722,7 @@
 				56D7F92B1DAC8C66D8EA21AF /* Discover.swift in Sources */,
 				B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */,
 				F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */,
+				370B2022CE2BA2766A7A123F /* ClientSettings.swift in Sources */,
 				FC99BA6FF2F430874C88D850 /* SearchControls.swift in Sources */,
 				094C01F19C7E5D83A0EA2BF2 /* TechnologyView.swift in Sources */,
 				342B4C85A0424E7A61892454 /* StyleLibrary.swift in Sources */,

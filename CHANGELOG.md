@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Grant extensions scoped access through the bundled CLI, review usage and export grouped activity as JSON or CSV.
 - Ask Siri for spoken totals, start a focus session and select individual pages or application names for Spotlight.
 - Choose an encrypted iCloud Drive folder, preserve conflicting copies and withdraw this Mac’s shared file.
 - Compare technology spending by year, rate apps, record equipment, track renewal prices and estimate savings with adjustable projections.

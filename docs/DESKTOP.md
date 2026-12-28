@@ -64,6 +64,10 @@ Settings → Privacy has separate grants for spoken totals and starting a 25-min
 
 Choose individual dashboard pages or application names in Searchable links. [Spotlight](https://developer.apple.com/documentation/corespotlight/cssearchableindex) receives the mode, selected titles and opaque links. Durations, document names and notes stay out. Removing a choice invalidates its link immediately. Changes to the system index can take longer. Mode removal, replacing history and dashboard protection clear the selections.
 
+## Local clients
+
+See the [local API and extension guide](LOCAL-API.md) for per-mode grants, filters, history limits, output fields and examples. Each extension invokes the bundled helper over standard input with an expiring key. Select the smallest set of permissions in Settings → Integrations. Review access or revoke an extension from the same screen.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

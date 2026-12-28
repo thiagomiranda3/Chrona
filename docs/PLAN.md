@@ -208,13 +208,13 @@ Let people enable, test and disable individual rules. Respect pauses, exclusions
 
 #### 3.9 · Extensibility and integrations
 
-- [ ] Document a local API with explicit access scopes.
-- [ ] Provide a general command-line interface.
-- [ ] Design an extension system with permissions users can inspect and revoke.
-- [ ] Support advanced queries over the user's own data.
+- [x] Document a local API with explicit access scopes.
+- [x] Provide a general command-line interface.
+- [x] Design an extension system with permissions users can inspect and revoke.
+- [x] Support advanced queries over the user's own data.
 - [ ] Offer optional export of selected notes and summaries to Obsidian.
 - [ ] Integrate selected queries and actions with Raycast.
-- [ ] Export structured datasets with documented fields for analysis tools.
+- [x] Export structured datasets with documented fields for analysis tools.
 - [ ] Create a community library of reusable dashboard and report templates with no personal history attached.
 
 #### 4.0 · Privacy, data ownership and consolidation

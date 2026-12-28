@@ -78,6 +78,83 @@ func call(_ name: String, _ args: Object) throws -> Object {
     }
 }
 
+func runCLI(_ arguments: [String]) throws {
+    if arguments.isEmpty || arguments == ["--help"] {
+        print(
+            """
+            Chrona local API v1
+            chrona-mcp --cli total|day|week|hour|weekday|app|category [options]
+            --days N  --offset N  --app ID  --category NAME  --weekday 1...7
+            --minimum SECONDS  --format json|csv|text  --professional
+            Pipe the grant key from your credential manager on standard input.
+            """)
+        return
+    }
+    guard let group = LocalQuery.Group(rawValue: arguments[0]) else { throw HistoryError.invalid }
+    var args = arguments.dropFirst()
+    var mode: TrackingMode = .personal
+    var options = [String: String]()
+    while let flag = args.popFirst() {
+        if flag == "--professional", mode == .personal {
+            mode = .professional
+            continue
+        }
+        guard ["--days", "--offset", "--app", "--category", "--weekday", "--minimum", "--format"].contains(flag),
+            options[flag] == nil, let value = args.popFirst(), !value.hasPrefix("--")
+        else { throw HistoryError.invalid }
+        options[flag] = value
+    }
+    func number(_ flag: String, _ fallback: Int) throws -> Int {
+        guard let raw = options[flag] else { return fallback }
+        guard let value = Int(raw) else { throw HistoryError.invalid }
+        return value
+    }
+    let query = try LocalQuery(
+        group, days: number("--days", 1), offset: number("--offset", 0),
+        app: options["--app"], category: options["--category"],
+        weekday: options["--weekday"] == nil ? nil : number("--weekday", 0), minimum: number("--minimum", 0))
+    let format = options["--format"] ?? "json"
+    guard ["json", "csv", "text"].contains(format) else { throw HistoryError.invalid }
+    guard isatty(STDIN_FILENO) == 0, let key = readLine(), key.utf8.count == 72 else {
+        throw HistoryError.disabled
+    }
+    #if DEBUG
+        let base =
+            ProcessInfo.processInfo.environment["CHRONA_TEST_DATABASE"].map { URL(fileURLWithPath: $0) }
+            ?? Store.location
+    #else
+        let base = Store.location
+    #endif
+    let store = try Store.forClient(url: mode.location(relativeTo: base), mode: mode)
+    let dataset = try store.dataset(query, key: key)
+    switch format {
+    case "csv": print(dataset.csv, terminator: "")
+    case "text":
+        for row in dataset.rows {
+            let label = row.label.components(separatedBy: .controlCharacters).joined(separator: " ")
+            print(label + " · " + row.seconds.elapsed)
+        }
+    default:
+        FileHandle.standardOutput.write(try dataset.json() + Data([10]))
+    }
+}
+
+if CommandLine.arguments.dropFirst().first == "--cli" {
+    do {
+        try runCLI(Array(CommandLine.arguments.dropFirst(2)))
+        exit(0)
+    } catch {
+        let message: String
+        if case HistoryError.invalid = error {
+            message = "Invalid options. See --cli --help."
+        } else {
+            message = "Access denied or data unavailable."
+        }
+        FileHandle.standardError.write(Data((message + "\n").utf8))
+        exit(1)
+    }
+}
+
 // Firefox launches a native host with its manifest path and the extension ID.
 // This mode handles a single bounded message and never opens the history store.
 if CommandLine.arguments.last == "domains@chrona.local" {
