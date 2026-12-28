@@ -92,3 +92,66 @@ private func checkout(_ invoice: Invoice, replacing: [String: String] = [:]) -> 
     }
     #expect(book.invoices == [invoice])
 }
+
+private func mockStripe(_ root: URL, _ body: String) throws -> URL {
+    let tool = root.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    let script = "#!/bin/sh\nset -eu\n" + body + "\n"
+    try Data(script.utf8).write(to: tool)
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: tool.path)
+    return tool
+}
+
+@Test func stripeCommandReadsOnlyTheRequestedEventAndLeavesPaymentsUnchanged() async throws {
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let invoice = try exampleInvoice()
+    var book = BusinessBook()
+    try book.issue(invoice)
+    let event = "evt_Demo123456"
+    let payload = checkout(invoice, replacing: [#""type":"#: #""id":"evt_Demo123456","type":"#])
+    let command = try mockStripe(
+        root,
+        """
+        [ "$#" = 6 ]
+        [ "$1" = events ] && [ "$2" = retrieve ] && [ "$3" = evt_Demo123456 ] || exit 1
+        [ "$4" = --live ] && [ "$5" = --color ] && [ "$6" = off ] || exit 1
+        printf '%s' '\(String(decoding: payload, as: UTF8.self))'
+        """)
+    let candidate = try await StripeEventRead.read(event, from: command, book: book, scope: [invoice.id])
+    #expect(candidate.amount == Decimal(1425) / 100 && book.invoices == [invoice])
+    #expect(candidate.suffix == "ent123")
+    let wrong = try mockStripe(root, "printf '%s' '\(String(decoding:payload,as:UTF8.self))'")
+    await #expect(throws: StripeEventRead.Failure.response) {
+        try await StripeEventRead.read("evt_Other12345", from: wrong, book: book, scope: [invoice.id])
+    }
+    for value in [
+        "", "evt_", "evt_a b", "pi_0123456789", "evt_Demo123456\n", "evt_Demo123456 --live",
+        "evt_" + String(repeating: "a", count: 101),
+    ] {
+        #expect(!StripeEventRead.valid(value))
+    }
+}
+
+@Test func stripeReadStopsOnOversizedOutputTimeoutCancellationOrToolFailure() async throws {
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let event = "evt_Demo123456"
+    let large = try mockStripe(root, "exec /bin/dd if=/dev/zero bs=65536 count=17")
+    await #expect(throws: StripeEventRead.Failure.response) {
+        try await StripeEventRead.read(event, from: large, book: BusinessBook(), scope: [])
+    }
+    let failure = try mockStripe(root, "exit 1")
+    await #expect(throws: StripeEventRead.Failure.rejected) {
+        try await StripeEventRead.read(event, from: failure, book: BusinessBook(), scope: [])
+    }
+    let slow = try mockStripe(root, "exec /bin/sleep 3")
+    await #expect(throws: StripeEventRead.Failure.timeout) {
+        try await StripeEventRead.read(
+            event, from: slow, book: BusinessBook(), scope: [], timeout: .milliseconds(70))
+    }
+    let reader = Task { try await StripeEventRead.read(event, from: slow, book: BusinessBook(), scope: []) }
+    try await Task.sleep(for: .milliseconds(80))
+    reader.cancel()
+    await #expect(throws: CancellationError.self) { try await reader.value }
+}

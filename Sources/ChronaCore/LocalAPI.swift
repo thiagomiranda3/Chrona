@@ -221,7 +221,7 @@ extension Store {
 
 public enum IntegrationUse: String, Sendable {
     case calendarList, meetingTimes, calendar, reminderLists, reminders, domainBridge, timerBridge, browser, editor, developer, widget
-    case backup, sync, shortcuts, shortcutProjects, siri, focus, macro, spotlight, inventory, signedReview, git
+    case backup, sync, shortcuts, stripeEvent, shortcutProjects, siri, focus, macro, spotlight, inventory, signedReview, git
     public var scopes: [String] {
         switch self {
         case .calendarList: ["calendar.list"]
@@ -237,6 +237,7 @@ public enum IntegrationUse: String, Sendable {
         case .widget: ["focus", "totals"]
         case .backup: ["history.full"]
         case .sync: ["applications", "intervals"]
+        case .stripeEvent: ["stripe.event.read"]
         case .shortcutProjects: ["work.project.draft"]
         case .shortcuts, .siri: ["totals"]
         case .focus: ["timer.start"]

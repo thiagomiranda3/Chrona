@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Single Stripe event lookup
+
+Added a separate Professional action to read a Stripe Checkout event using a locally installed and authenticated CLI. The executable path is displayed and rechecked. The request uses fixed arguments, a constrained event ID, no inherited API key, a 1 MiB response limit, cancellation and a timeout. The event ID must match. The normal manual confirmation and stale-book checks remain mandatory. Synthetic command fixtures verified argument boundaries, cancellation, timeout, oversized output, mismatch, nonzero exit and no changes before confirmation. The local 244-test run skipped three benchmarks and the separate public GitHub check. Mode isolation, smoke, narrow PT-BR and English previews, keyboard navigation, universal build and arm64 runtime passed. AX inspection remains pending while locked. No real Stripe account or credential was used.
+
 ## Unreleased · GitHub Issues in planning
 
 Tested a credential-free read of this public repository against api.github.com with CHRONA_PUBLIC_ISSUES=1. Synthetic tests checked isolation of credentials, paths, pagination, pull requests, duplicate imports after renumbering and removal of descriptions and authors. The 242-test run included the public read, TLS and encrypted image checks with three benchmarks skipped. Verified the narrow form in both languages and keyboard navigation for four providers, mode isolation, smoke, universal build and arm64 runtime. The Mac was locked for AX inspection. Recheck work.github and work.draft while unlocked. Private repositories remain untested with a real token.

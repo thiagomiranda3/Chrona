@@ -36,6 +36,7 @@ sheets = {
     "work.proxy": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_TEMP": "proxy"}),
     "work.staff": ("planning", {"CHRONA_PLANNER": "capacity", "CHRONA_STAFF": "review"}),
     "work.temporary": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_TEMP": "1"}),
+    "work.stripeCLI": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_MATCH": "cli"}),
     "work.match": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_MATCH": "1"}),
     "work.fee": ("timesheet", {"CHRONA_SHEET": "1", "CHRONA_PROFIT": "fee"}),
     "work.checkout": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_LINKS": "1"}),
