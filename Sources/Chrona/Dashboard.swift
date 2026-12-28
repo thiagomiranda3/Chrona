@@ -587,7 +587,7 @@ struct Dashboard: View {
             if model.professional { PlanningView(model: model) { page = .tasks } }
         case .timesheet:
             if model.professional { TimesheetView(model: model, range: range, dateTitle: dateTitle) }
-        case .ask: AskView(model: model)
+        case .ask: AskStudio(model: model)
         case .tasks:
             if model.professional {
                 TasksView(model: model, report: data, range: range, revision: loadedRevision)

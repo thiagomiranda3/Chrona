@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Weekly brief and sequences
+
+150 regular tests passed locally. Reviewed both languages in narrow windows. Tested sparse and paired days, exclusion boundaries, two-day leaders, exact context permission switches and manual choices. The calendar controls job passed on GitHub, including the previous Professional changes whose original job expired before acquiring a runner.
+
 ## Unreleased · Ask follow-ups
 
 148 regular tests passed locally, two optional benchmarks skipped. Verified PT-BR and English rankings at 848 × 650, context changes, leap dates, privacy filters, calendar intervals and clipped evidence pagination. Practice passed universal compilation and arm64 menu, dashboard and MCP checks. GitHub completed the journal and weekly plan jobs.

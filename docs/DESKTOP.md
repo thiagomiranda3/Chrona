@@ -6,6 +6,14 @@ The current scope is macOS. Keep the [Personal roadmap](PLAN.md#personal-after-2
 
 In Ask Chrona, ask “Top apps last week”, then “And yesterday?”, “And Safari?” or “All time”. Try an exact category name, a year, YYYY-MM-DD, or last 7, 30 or 90 days including today. Explicit subjects or dates replace just that part of the previous question. A comparison supplies its current period. This local grammar does not require a model. Up to five replies remain until you leave, clear, lock or change the app list. Recorded time excludes ignored and anonymous apps. Expand source records for clipped times, 25 visits per page.
 
+## Weekly brief and sequences
+
+In Personal → Ask Chrona, choose a goal, category or app. The local summary contrasts the last two complete weeks. Daily averages compare only weekdays recorded in both weeks, with a minimum of four pairs. A weekly target based on the two-week mean is editable before adding it. Activity summaries include days off. Goal enforcement can exclude them. Expand the source lists to check the records.
+
+Sequences show up to four recurring three-app paths with gaps of at most five minutes and four recurring changes of leading app across adjacent days. Ignored and anonymous sessions break paths. Same-day paths count once per date. Ties and days with under ten minutes in the top app interrupt daily pairs.
+
+The Personal session editor can suggest a purpose when a recorded focus label or developer signal matches and its switch remains enabled. Existing purposes win. Accept and save to change a record.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

@@ -1087,3 +1087,65 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(try home.evidence(in: range, filter: .app("h")).isEmpty)
     }
 }
+
+@Test func weeklyBriefComparesPairedWeekdaysAndDoesNotCrossHiddenVisits() throws {
+    try stores { home, work in
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+        cal.firstWeekday = 2
+        let end = try #require(cal.dateInterval(of: .weekOfYear, for: origin)?.start)
+        let from = try #require(cal.date(byAdding: .day, value: -14, to: end))
+        for id in ["a", "b", "c", "h"] {
+            var app = AppInfo(id, id, category: "Tools")
+            app.ignored = id == "h"
+            try home.save(app)
+        }
+        #expect(throws: ModeError.self) { try WeeklyBrief(store: work, focus: 25) }
+        for i in 0..<14 where i != 3 {
+            let day = from.addingTimeInterval(Double(i) * 86400)
+            var cursor = day
+            func visit(_ app: String, _ seconds: Double) throws {
+                let stop = cursor.addingTimeInterval(seconds)
+                try home.save(Session(app, cursor, stop))
+                cursor = stop
+            }
+            try visit("a", i < 7 ? 600 : 900)
+            if i == 2 { try visit("h", 10) }
+            try visit("b", i.isMultiple(of: 2) ? 100 : 1200)
+            try visit("c", 80)
+            if i == 1 {
+                let early = try WeeklyBrief(store: home, focus: 25, now: origin, calendar: cal)
+                #expect(early.change("a").meanDifference == nil && early.change("a").proposedMinutes == nil)
+            }
+        }
+        let brief = try WeeklyBrief(store: home, focus: 25, now: origin, calendar: cal)
+        let change = brief.change("a")
+        #expect(change.paired == 6 && change.currentDays == 7 && change.priorDays == 6)
+        #expect(change.meanDifference == 300 && change.proposedMinutes == 85)
+        #expect(brief.apps["h"] == nil && brief.change("h").current == 0)
+        #expect(brief.sequences.first { $0.apps == ["a", "b", "c"] }?.examples.count == 12)
+        #expect(brief.sequences.contains { $0.consecutiveDays && $0.apps == ["b", "a"] })
+        #expect(brief.current.end == end && brief.prior.start == from)
+    }
+}
+
+@Test func contextHintsRespectPermissionAndExistingChoices() {
+    var row = Session("a", origin, stamp(3600))
+    var app = AppInfo("a", "App")
+    var c = ActivityContext()
+    c.language = "Swift"
+    c.focus = "Reuniões"
+    row.context = c
+    #expect(row.suggestedPurpose(for: app, focusLabels: false, developer: false) == nil)
+    #expect(row.suggestedPurpose(for: app, focusLabels: true, developer: true) == .meetings)
+    #expect(row.suggestedPurpose(for: app, focusLabels: false, developer: true) == .development)
+    #expect(row.purpose == nil)
+    row.purpose = .study
+    #expect(row.suggestedPurpose(for: app, focusLabels: true, developer: true) == nil)
+    row.purpose = nil
+    app.ignored = true
+    #expect(row.suggestedPurpose(for: app, focusLabels: true, developer: true) == nil)
+    row.app = Confidential.id
+    #expect(
+        row.suggestedPurpose(for: AppInfo(Confidential.id, "Private"), focusLabels: true, developer: true) == nil)
+}

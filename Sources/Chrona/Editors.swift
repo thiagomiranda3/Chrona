@@ -138,6 +138,14 @@ struct SessionEditor: View {
     var reviewReason: ReviewReason? = nil
     @State var confirm = false
     @Environment(\.dismiss) var dismiss
+    private var suggestion: SessionPurpose? {
+        guard !model.professional, let app = model.apps[session.app],
+            !Set(model.defaults.stringArray(forKey: "privateApps") ?? []).contains(app.id)
+        else { return nil }
+        return session.suggestedPurpose(
+            for: app, focusLabels: model.defaults.bool(forKey: "focusLabels"),
+            developer: model.defaults.bool(forKey: "devInsights"))
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             AppBadge(id: session.app, model: model)
@@ -189,6 +197,16 @@ struct SessionEditor: View {
                         }.labelsHidden()
                     }
                 }
+            }
+            if let suggestion {
+                HStack {
+                    Label(l("From recorded context", "Pelo contexto registrado"), systemImage: "lightbulb")
+                        .foregroundStyle(Color.quiet)
+                    Spacer()
+                    Button(l("Use ", "Usar ") + categoryName(suggestion.rawValue)) {
+                        session.purpose = suggestion
+                    }
+                }.font(.callout)
             }
             Divider()
             HStack {

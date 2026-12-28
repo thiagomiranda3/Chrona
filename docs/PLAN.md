@@ -145,11 +145,11 @@ These proposed milestones extend the earlier Personal backlog. Keep basic time t
 Offer optional processing on compatible Macs. Keep existing local queries available without a model. Let users inspect the records behind generated answers.
 
 - [x] Extend Ask Chrona with conversational follow-up questions across retained Personal history.
-- [ ] Generate narrative reports tailored to the user's selected goals and interests.
-- [ ] Identify recurring sequences of activities spanning several apps or days.
-- [ ] Suggest goals for review before adding them.
-- [ ] Use authorized context to suggest activity labels while preserving manual choices.
-- [ ] Explain observed changes in routines with supporting comparisons and uncertainty.
+- [x] Generate narrative reports tailored to the user's selected goals and interests.
+- [x] Identify recurring sequences of activities spanning several apps or days.
+- [x] Suggest goals for review before adding them.
+- [x] Use authorized context to suggest activity labels while preserving manual choices.
+- [x] Explain observed changes in routines with supporting comparisons and uncertainty.
 - [ ] Draft a weekly plan from priorities, available time and past routines for the user to edit.
 
 #### 3.4 · Mac organization and app inventory

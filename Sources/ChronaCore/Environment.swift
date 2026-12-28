@@ -51,3 +51,35 @@ public enum Confidential {
         return anonymized
     }
 }
+
+extension Session {
+    /// An editor hint only. Respect both the current permission switches and any existing choice.
+    public func suggestedPurpose(for info: AppInfo, focusLabels: Bool, developer: Bool) -> SessionPurpose? {
+        guard info.id == app, app != Confidential.id, !info.ignored, purpose == nil, let context else {
+            return nil
+        }
+        if focusLabels {
+            let label = context.focus.trimmingCharacters(in: .whitespacesAndNewlines)
+                .folding(
+                    options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            switch label {
+            case "study", "studying", "estudo", "estudos", "aula", "learning": return .study
+            case "work", "trabalho": return .work
+            case "gaming", "games", "jogos": return .games
+            case "leisure", "lazer", "entertainment": return .leisure
+            case "meetings", "meeting", "reuniao", "reunioes": return .meetings
+            case "coding", "programacao", "development", "desenvolvimento": return .development
+            case "music", "musica": return .music
+            case "design": return .design
+            case "research", "pesquisa": return .research
+            default: break
+            }
+        }
+        guard developer else { return nil }
+        if context.activity == "Research" { return .research }
+        if !context.language.isEmpty || ["Debugging", "Implementation", "Maintenance"].contains(context.activity) {
+            return .development
+        }
+        return nil
+    }
+}
