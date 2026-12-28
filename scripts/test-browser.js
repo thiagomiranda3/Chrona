@@ -63,6 +63,51 @@ vm.runInNewContext(fs.readFileSync("Browser/background.js","utf8"),env);
         await element("start").onclick();
         assert.equal(relay.length,0);
     }
+    const draft = element("task");
+    const suggest = () => element("reference").onclick();
+    tab.title="Private title";
+    tab.incognito=false;
+    for (const [hostAndPath,id] of [
+        ["github.com/org/app/issues/42","GitHub #42"], ["github.com/org/app/pull/28/files","GitHub PR #28"],
+        ["gitlab.com/team/group/app/-/issues/7","GitLab #7"], ["gitlab.com/a/b/-/merge_requests/39","GitLab !39"],
+        ["bitbucket.org/a/b/pull-requests/2","Bitbucket PR #2"], ["bitbucket.org/a/b/issues/9/title","Bitbucket #9"],
+        ["team.atlassian.net/browse/PROJ-4","Jira PROJ-4"],["linear.app/example/issue/EN-88/private","Linear EN-88"],
+        ["trello.com/c/abc123AB/private","Trello abc123AB"], ["app.clickup.com/t/213/PRO-19","ClickUp PRO-19"],
+        ["app.asana.com/0/111/728/f","Asana 728"],["app.asana.com/1/34/project/88/task/77","Asana 77"],
+        ["dev.azure.com/team/example/_workitems/edit/34","Azure DevOps #34"],
+        ["demo.youtrack.cloud/issue/PRO-37/private","YouTrack PRO-37"],
+        ["team.zendesk.com/agent/tickets/91","Zendesk #91"],
+        ["app.shortcut.com/team/story/98/private","Shortcut #98"],
+        ["team.monday.com/boards/73/pulses/156","monday.com #156"]
+    ]) {
+        draft.value="Review";
+        tab.url="https://" + hostAndPath + "?q=secret#private";
+        await suggest();
+        await suggest();
+        assert.equal(draft.value,id+" Review");
+        assert.equal(relay.length,0);
+    }
+    draft.value="Desenho";
+    for (const raw of ["https://github.com.example/org/app/issues/42","https://foo@github.com/org/app/issues/42",
+        "https://team.atlassian.net.evil.test/browse/PROJ-4","http://github.com/org/app/issues/42",
+        "https://app.clickup.com/t/private%20name", "https://github.com/org/app/issues/42/extra",
+        "https://example.com/?next=github.com/org/app/issues/9"]) {
+        tab.url=raw;
+        await suggest();
+        assert.equal(draft.value,"Desenho");
+    }
+    tab.url="https://github.com/org/app/issues/42";
+    for(const flags of [{incognito:true},{incognito:undefined},{incognito:false,active:false}]) {
+        Object.assign(tab,flags);
+        await suggest();
+        assert.equal(draft.value,"Desenho");
+    }
+    tab.active=true;
+    draft.value="X".repeat(196);
+    await suggest();
+    assert.equal(draft.value.length,196);
+    assert.equal(relay.length,0);
+    draft.value="Desenho";
     tab.url="https://example.org/confidential";tab.title="Private";
     for (const action of ["start","stop"]){
         await element(action).onclick();

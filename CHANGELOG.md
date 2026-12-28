@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Draft Professional timer labels from recognized task IDs on 13 services without copying page titles.
 - Attach reviewed Stripe or Square links to individual outstanding invoices in the client HTML export.
 - Category break reminders now count apps beyond the first five in the menu. Menu refreshes skip unnecessary hourly calculations.
 - Improve accessible names, grouped summary values, hourly and daily chart details, and automated checks for nested sleep and lock events.

@@ -131,7 +131,7 @@ Accounting exports up to 100 selected invoices as CSV. Choose the date order and
 
 ## Browser task controls
 
-See [browser setup](BROWSERS.md#professional-timer) to pair the Professional timer independently of domain collection. The popup sends a manually entered task and optional project to the running Mac app. A switch in Privacy revokes the timer grant.
+See [browser setup](BROWSERS.md#professional-timer) to pair the Professional timer independently of domain collection. The popup sends a reviewed task and optional project to the running Mac app. A switch in Privacy revokes the timer grant.
 
 ## Personal activity summaries
 
@@ -192,6 +192,10 @@ Personal category reminders count eligible apps below the menu's first five, inc
 Under Client dashboard → Payment links, paste a direct [Stripe payment link](https://docs.stripe.com/payment-links/share) on buy.stripe.com or a [Square checkout link](https://developer.squareup.com/reference/square/checkout-api/retrieve-payment-link) on square.link/u/ for each open balance. Custom hosts, parameters and Stripe test links are unsupported. Confirm the recipient, currency and current balance with the provider, then attach. Each URL can serve one invoice in this export. Return to the preview to save.
 
 The preview has inert labels. Only the saved HTML contains working links. Closing the dashboard discards the drafts. If any invoice changes, reopen and review the statement. The link format does not verify who owns it, the amount or payment status. After payment, disable that link with the provider and record the payment in Chrona. Removing it from a new copy cannot recall an earlier file.
+
+## Starting from an issue
+
+The [Toggl extension](https://support.toggl.com/en-us/article/toggl-track-browser-extension-132qk56/) connects tasks to timers. In the [Chrona popup](BROWSERS.md#professional-timer), click Use task ID from this tab to suggest the service name and task code. Review the editable label and press Start. No new browser permissions are required.
 
 ## Optional day controls
 
@@ -299,7 +303,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 
 | Product | Chrona already has | Remaining desktop workflows |
 | --- | --- | --- |
-| [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, plus timer triggers for Shortcuts | Live connector checks and additional service integrations |
+| [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, task codes from 13 services and timer triggers for Shortcuts | Live connector checks and additional service integrations |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, drag scheduling, recurring calendar blocks, month and day comparisons, editable work drafts and independent browser actions | Live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements, offline client dashboard with reviewed Stripe and Square links, partial payment ledger and QuickBooks/Xero invoice CSVs | Hosted dashboard with revocable access, automatic payment reconciliation and live accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |

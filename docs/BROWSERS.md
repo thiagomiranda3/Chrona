@@ -17,9 +17,13 @@ Run `scripts/smoke.sh` with Node 20+ for synthetic tab, message and helper check
 
 In Professional → Settings → Integrations → Browser extensions, enable browser timer control and reveal its timer key. Use Pair work timer in the popup. This key is independent from the domain key. Leave domain pairing off to use the buttons alone. Use a normal, focused HTTP or HTTPS tab, enter a task and optionally the exact name of an existing project. No project list is returned to the extension.
 
+Use task ID from this tab checks the active HTTPS path on demand. It adds a service label and task code to the editable field, leaving the existing text in place. Review the draft, add a project to distinguish identical issue numbers and press Start to send it. Query parameters, fragments, page titles and descriptions stay out. The popup neither contacts the project service nor saves the draft.
+
+Recognized examples include GitHub issues and pull requests, GitLab issues and merge requests, Bitbucket issues and pull requests, Jira Cloud browse links, Linear issues, Trello cards, ClickUp and Asana tasks, Azure DevOps work items, YouTrack Cloud issues, Zendesk tickets, Shortcut stories and monday.com board items. Use the task field directly for other paths, custom domains and self-hosted instances.
+
 Start requests a non-billable timer in the running Professional mode. Stop and save only affects a timer started with this grant from the same browser app. The popup confirms relay delivery. Check the timer in Chrona for the actual result. A busy timer, unknown project, pause, screen lock, locked protected dashboard, out-of-schedule or private time can prevent a request. Controls never switch modes or change another running timer.
 
-The encrypted packet contains the command, browser app ID, timestamp, typed task and project. The popup skips private, unknown and internal pages. No tab title, URL, page text or domain is included in a timer command. The integration log contains the timer permission and time. Turn the switch off in Chrona or revoke browser timer access under Settings → Privacy, then use Forget key in the popup. Revocation leaves the active timer under manual control.
+The encrypted packet contains the command, browser app ID, timestamp, reviewed task and project. The popup skips private, unknown and internal pages. No tab title, URL, page text or domain is included in a timer command. The integration log contains the timer permission and time. Turn the switch off in Chrona or revoke browser timer access under Settings → Privacy, then use Forget key in the popup. Revocation leaves the active timer under manual control.
 
 ## Chrome, Edge and Brave timer
 

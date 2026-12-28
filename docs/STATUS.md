@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Task IDs from the browser
+
+Local smoke passed on the shared popup and all three generated Chromium packages. Synthetic tabs cover 17 path formats from 13 services, repeated clicks, length limits, private or unknown flags, unsupported pages and zero outgoing commands on suggestion. Reviewed paired popup layouts in Portuguese and English in WebKit. Universal build and arm64 runtime passed. Real browser installation and end-to-end testing with service accounts remain open. GitHub completed the calendar follow-up change (5843437).
+
 ## Unreleased · Client payment links
 
 183 regular tests and the encrypted image test passed in local temporary stores. Checked changed balances, different invoices, paid and partial states, malformed and duplicate links and an inert preview. Reviewed the attachment form in Portuguese and English. Mode isolation, smoke, universal build and arm64 runtime passed. No real URLs opened, payment requests sent or accounts connected. Settlement remains manual.
