@@ -52,6 +52,20 @@ func comparisonBenchmark() async throws {
                 _ = try await snapshot.balance(days: 90, hours: hours, minutes: 30, now: end)
             }
             print("Memories sessions=\(count * perDay) load=\(loadTime) 23 changes=\(recalc.duration(to: clock.now))")
+            let month = DateInterval(start: end.addingTimeInterval(-30 * 86400), end: end)
+            let selection = Report(try store.dashboard(month), in: month)
+            let started = clock.now
+            let study = try await store.usageStudy(report: selection, now: end)
+            let prepared = started.duration(to: clock.now)
+            let switchStart = clock.now
+            var total = 0.0
+            for app in apps {
+                let scenario = try await study.scenario(target: .app(app.id))
+                total += scenario.lifetime
+                #expect(scenario.savings(days: 30, reduction: 0.25, minutes: 60).capped == 0)
+            }
+            #expect(total == Double(days * perDay * 60))
+            print("Simulations sessions=\(count * perDay) load=\(prepared) 20 changes=\(switchStart.duration(to: clock.now))")
             let id = apps[0].id
             var before = [Duration]()
             var after = [Duration]()

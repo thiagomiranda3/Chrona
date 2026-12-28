@@ -682,7 +682,7 @@ struct Dashboard: View {
                     model: model, report: data, range: range,
                     revision: loadedRange == range && loadedRevision != 0 ? loadedRevision : nil)
             }
-        case .intelligence: IntelligenceView(model: model, data: data, revision: loadedRevision)
+        case .intelligence: IntelligenceView(model: model, data: data, revision: loadedRevision, scope: filter)
         case .journal:
             if !model.professional {
                 JournalView(model: model) { span in

@@ -537,6 +537,12 @@ An open task contributes its unused estimate or its overrun independently. A 30-
 
 Use Professional → Planner → Capacity to switch between a calendar week and month. Today returns to the current period. Expand Daily breakdown for each person to see days over capacity even when the period as a whole is below capacity. A dash in Logged means the day is still ahead or the person has not reported hours. Saved work and scheduled blocks crossing midnight are split by local day. Capacity is the configured total for the entire period. A positive balance can include unused time from days already past.
 
+## Compare a daily cap with a percentage
+
+In Intelligence → Simulations, choose the entire dashboard selection, an app, a category or a tag. Set the number of future active days, percentage and daily limit. The projections are independent. The percentage applies to all targeted time. The cap only removes usage above the chosen minutes on each observed day, then scales the average excess to the requested horizon. No notifications or limits are set.
+
+The sample includes days with eligible activity in the current selection even if the chosen target had no use on one of those days. It excludes days without observations, ignored apps and private activity. The lifetime, year and historical comparison use the same filters in the current history. The historical reference uses as many complete calendar days as the active-day sample and ends at midnight six months ago. Partial days and missing records can skew these comparisons.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

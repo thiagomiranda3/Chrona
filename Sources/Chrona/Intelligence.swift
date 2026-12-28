@@ -40,6 +40,7 @@ struct IntelligenceView: View {
     @ObservedObject var model: Monitor
     let data: Report
     let revision: Int
+    let scope: UsageFilter?
     @State var profile: Behavior?
     @State var forecasting = false
     var body: some View {
@@ -47,10 +48,15 @@ struct IntelligenceView: View {
             Text(l("Attention", "Atenção")).tag(false)
             Text(l("Simulations", "Simulações")).tag(true)
         }.pickerStyle(.segmented).labelsHidden().frame(width: 310)
+            #if DEBUG
+                .onAppear {
+                    if model.preview && ProcessInfo.processInfo.environment["CHRONA_SCENARIO"] != nil { forecasting = true }
+                }
+            #endif
         if data.sessions.isEmpty {
             hint(l("Choose a period with activity.", "Escolha um período com atividade."))
         } else if forecasting {
-            ForecastView(model: model, data: data).id(revision)
+            ForecastView(model: model, data: data, scope: scope).id(revision)
         } else {
             Group { if let profile { content(profile) } else { ProgressView() } }
                 .task(id: revision) {
@@ -137,103 +143,6 @@ struct IntelligenceView: View {
             ForEach(p.atypicalDays.prefix(20), id: \.self) { date in
                 studioValue(
                     studioDate(date), data.daily[date, default: 0].elapsed, "chart.line.uptrend.xyaxis", .sky)
-            }
-        }
-    }
-}
-
-struct ForecastView: View {
-    @ObservedObject var model: Monitor
-    let data: Report
-    @State var app = ""
-    @State var target = 1000
-    @State var reduction = 20.0
-    @State var days = 30
-    @State var prediction: Projection?
-    @State var accumulated = 0.0
-    @State var past = 0.0
-    @State var year = 0.0
-    var body: some View {
-        panel(l("What if…", "E se…")) {
-            Picker(Page.applications.title, selection: $app) {
-                Text(l("All apps", "Todos os apps")).tag("")
-                ForEach(ranking(data.apps), id: \.key) { it in Text(model.apps[it.key]?.name ?? it.key).tag(it.key)
-                }
-            }
-            Stepper(l("Future active days", "Dias ativos futuros") + " · \(days)", value: $days, in: 1...3650)
-            HStack {
-                Text(l("Reduce usage", "Reduzir uso"))
-                Slider(value: $reduction, in: 0...100, step: 5)
-                Text("\(Int(reduction))%")
-            }
-            Stepper(
-                l("Lifetime goal", "Meta histórica") + " · \(target) h", value: $target, in: 10...100000, step: 10)
-        }.task(id: app) {
-            prediction = nil
-            let id = app
-            let db = model.store
-            let now = Date()
-            do {
-                let values = try await Task.detached {
-                    let cal = Calendar.current
-                    let daily =
-                        id.isEmpty
-                        ? data.daily
-                        : Report(Archive(apps: [AppInfo(id, id)], sessions: data.sessions.filter { $0.app == id }))
-                            .daily
-                    let all = try db.history()
-                    let cutoff = cal.date(byAdding: .month, value: -6, to: now)!
-                    let window = DateInterval(
-                        start: cal.date(byAdding: .day, value: -max(1, data.daily.count), to: cutoff)!, end: cutoff
-                    )
-                    let current = cal.dateInterval(of: .year, for: now)!
-                    var total = 0.0
-                    var earlier = 0.0
-                    var ytd = 0.0
-                    for s in all.sessions where id.isEmpty || s.app == id {
-                        total += s.seconds
-                        earlier += s.clipped(to: window)?.seconds ?? 0
-                        ytd += s.clipped(to: current)?.seconds ?? 0
-                    }
-                    return (Projection(daily, observed: data.daily), total, earlier, ytd)
-                }.value
-                guard !Task.isCancelled else { return }
-                (prediction, accumulated, past, year) = values
-            } catch { model.errorMessage = error.localizedDescription }
-        }
-        if let p = prediction {
-            let estimate = p.expected(days: days)
-            let band = p.band(days: days)
-            HStack {
-                stat(l("Projected", "Projeção"), estimate.elapsed, "chart.line.uptrend.xyaxis")
-                stat(l("Time saved", "Tempo recuperado"), (estimate * reduction / 100).elapsed, "hourglass")
-                stat(l("Daily average", "Média diária"), p.mean.elapsed, "calendar")
-            }
-            panel(l("At this pace", "Neste ritmo")) {
-                let remaining = max(0, Double(target) * 3600 - accumulated)
-                let cal = Calendar.current
-                let end = cal.dateInterval(of: .year, for: .now)!.end
-                let daysLeft = cal.dateComponents([.day], from: Date(), to: end).day ?? 0
-                studioValue(
-                    l("Lifetime in 24h days", "Histórico em dias de 24h"),
-                    (accumulated / 86400).formatted(.number.precision(.fractionLength(2))), "clock")
-                studioValue(
-                    l("Active days to goal", "Dias ativos até a meta"),
-                    p.daysUntil(seconds: remaining).map { String($0) } ?? "—", "flag")
-                studioValue(
-                    l("Year total if active every remaining day", "Ano se houver uso em todos os dias restantes"),
-                    (year + p.expected(days: daysLeft)).elapsed, "calendar")
-                studioValue(
-                    l("Six months ago", "Há seis meses") + " · \(p.samples) "
-                        + l("calendar days", "dias corridos"), past.elapsed, "clock.arrow.circlepath")
-                studioValue(
-                    l("Scenario range", "Faixa de variação"),
-                    band.lowerBound.elapsed + " – " + band.upperBound.elapsed, "waveform.path")
-                hint(
-                    l(
-                        "Based on \(p.samples) active days in your selection. The range assumes independent days and one standard deviation. Partial days can skew estimates.",
-                        "Base de \(p.samples) dias ativos na seleção. A faixa usa um desvio padrão e supõe dias independentes. Dias parciais podem alterar as estimativas."
-                    ))
             }
         }
     }

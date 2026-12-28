@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Compare daily limits with percentage reductions for apps, categories and tags without reloading history for each scenario.
 - Inspect monthly and weekly staffing forecasts with per-day capacity warnings, recorded time and upcoming work.
 - Compare task estimates, overruns and remaining time by client or project in Planner.
 - Review and schedule multiple non-billable Calendar timers for one project and cancel queued events together.

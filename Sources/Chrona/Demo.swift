@@ -14,7 +14,7 @@ enum Demo {
             AppInfo("com.apple.Preview", "Preview", category: "Design"),
         ]
         #if DEBUG
-            if ProcessInfo.processInfo.environment["CHRONA_ASK"] != nil {
+            if ProcessInfo.processInfo.environment["CHRONA_ASK"] != nil || ProcessInfo.processInfo.environment["CHRONA_SCENARIO"] != nil {
                 apps[0].tags = "Studio, Mac"
                 apps[1].tags = "Research, Mac"
                 apps[2].tags = "Studio, Mac"
