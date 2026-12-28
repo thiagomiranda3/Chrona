@@ -428,7 +428,13 @@ extension ModeChoice {
             guard work.active?.app == Confidential.id, work.active?.project == "", work.active?.domain == "",
                 work.active?.context == nil
             else { throw HistoryError.invalid }
+            work.projects = [Project("Atlas", client: "", rate: 0)]
             work.clock.start(work, seconds: 1500)
+            work.clock.link("Atlas", in: work)
+            emit(offset + 3)
+            guard work.clock.activeProject == "Atlas", work.active?.project == "" else {
+                throw HistoryError.invalid
+            }
             work.defaults.set(true, forKey: "privateHours")
             work.defaults.set(0, forKey: "privateFrom")
             work.defaults.set(8, forKey: "privateTo")
@@ -446,6 +452,64 @@ extension ModeChoice {
             guard !home.enabled, let restored = current, restored.mode == .professional,
                 try restored.store.history().sessions.count == 4
             else { throw HistoryError.invalid }
+            restored.defaults.set(false, forKey: "privateHours")
+            restored.defaults.set([], forKey: "privateApps")
+            restored.projects = [Project("Atlas", client: "", rate: 0)]
+            restored.selectedProject = "Office"
+            try restored.store.clearHistory()
+            let base = Date().addingTimeInterval(-100)
+            func visit(_ seconds: Double) {
+                restored.process(
+                    now: base.addingTimeInterval(seconds), idle: 0, allowed: true, front: nil,
+                    saving: false, audio: nil, simulated: app)
+            }
+            visit(0)
+            restored.clock.start(restored, seconds: 1500, project: "Atlas")
+            visit(10)
+            guard restored.active?.project == "Atlas", restored.selectedProject == "Office" else {
+                throw HistoryError.invalid
+            }
+            restored.clock.toggle()
+            visit(20)
+            guard restored.active?.project == "Office", restored.selectedProject == "Office" else {
+                throw HistoryError.invalid
+            }
+            restored.clock.toggle()
+            visit(25)
+            guard restored.active?.project == "Atlas" else { throw HistoryError.invalid }
+            restored.clock.stop()
+            visit(40)
+            guard restored.active?.project == "Office", restored.workTimer == nil else {
+                throw HistoryError.invalid
+            }
+            restored.clock.start(restored, seconds: 300, rest: true, project: "Atlas")
+            visit(50)
+            restored.stop("test", at: base.addingTimeInterval(60), elapsed: 0)
+            let rows = try restored.store.history().sessions
+            guard rows.map(\.seconds) == [10, 10, 5, 15, 20],
+                rows.map(\.project) == ["Office", "Atlas", "Office", "Atlas", "Office"],
+                try restored.store.workEntries().isEmpty
+            else { throw HistoryError.invalid }
+            restored.unlocked = true
+            restored.beginWork("Draft", project: "Office", at: base)
+            guard var draft = restored.workTimer else { throw HistoryError.invalid }
+            draft.tags = " Mac, mac, Review "
+            draft.team = " Studio "
+            draft.title = "Updated"
+            draft.project = "Atlas"
+            try restored.updateRunningTask(draft)
+            restored.saveTimer(at: base.addingTimeInterval(62), finish: false)
+            draft.title = "Final"
+            try restored.updateRunningTask(draft)
+            restored.saveTimer(at: base.addingTimeInterval(91))
+            let result = try restored.store.workEntries()
+            guard result.count == 1, let final = result.first, final.seconds == 91, final.title == "Final",
+                final.tags == "Mac, Review", final.team == "Studio", final.project == "Atlas"
+            else { throw HistoryError.invalid }
+            do {
+                try restored.updateRunningTask(draft)
+                throw HistoryError.invalid
+            } catch WorkError.stale {}
         }
     }
 #endif

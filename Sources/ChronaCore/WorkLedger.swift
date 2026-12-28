@@ -11,12 +11,40 @@ public struct WorkEntry: Identifiable, Codable, FetchableRecord, PersistableReco
     public let timed: Bool
     public var billable: Bool?
     public var planID: String?
+    public var tags: String?
+    public var team: String?
+    public var labels: [String] {
+        var seen = Set<String>()
+        let values = (tags ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        return values.filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+    }
+    public var validLabels: Bool {
+        guard (team?.count ?? 0) <= 80, (tags?.count ?? 0) <= 1200,
+            (team ?? "").rangeOfCharacter(from: .controlCharacters) == nil,
+            (tags ?? "").rangeOfCharacter(from: .controlCharacters) == nil
+        else { return false }
+        let normalized = labels
+        return normalized.count <= 20 && normalized.allSatisfy { $0.count <= 60 }
+    }
+    public mutating func cleanLabels() {
+        let result = labels.joined(separator: ", ")
+        tags = result.isEmpty ? nil : result
+        let name = (team ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        team = name.isEmpty ? nil : name
+    }
+    public func matches(team selected: String?, tag: String?) -> Bool {
+        if let selected, (team ?? "").caseInsensitiveCompare(selected) != .orderedSame { return false }
+        if let tag { return labels.contains { $0.caseInsensitiveCompare(tag) == .orderedSame } }
+        return true
+    }
     public init(
         title: String, project: String, start: Date, end: Date, timed: Bool = false, billable: Bool? = nil,
-        planID: String? = nil
+        planID: String? = nil, tags: String? = nil, team: String? = nil
     ) {
         self.billable = billable
         self.planID = planID
+        self.tags = tags
+        self.team = team
         self.id = UUID().uuidString
         self.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         self.project = project
@@ -26,7 +54,7 @@ public struct WorkEntry: Identifiable, Codable, FetchableRecord, PersistableReco
     }
     public var seconds: Double { end.timeIntervalSince(start) }
     func valid(at now: Date) -> Bool {
-        !id.isEmpty && (planID == nil || UUID(uuidString: planID ?? "") != nil)
+        validLabels && !id.isEmpty && (planID == nil || UUID(uuidString: planID ?? "") != nil)
             && !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && title.count <= 200
             && start.timeIntervalSince1970 >= 0 && seconds >= 0.001 && end <= now
     }
@@ -167,7 +195,8 @@ extension Store {
                     ? original
                     : WorkEntry(
                         title: original.title, project: original.project, start: span.start, end: span.end,
-                        timed: true, billable: original.billable, planID: original.planID)
+                        timed: true, billable: original.billable, planID: original.planID,
+                        tags: original.tags, team: original.team)
                 row.start = span.start
                 row.end = span.end
                 try row.insert(db)

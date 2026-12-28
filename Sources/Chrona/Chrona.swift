@@ -400,10 +400,7 @@ struct QuickView: View {
                     }
                 }
                 if showProjects && model.professional && !model.projects.isEmpty {
-                    Picker(l("Project", "Projeto"), selection: $model.selectedProject) {
-                        Text(l("Automatic", "Automático")).tag("")
-                        ForEach(model.projects) { Text($0.id).tag($0.id) }
-                    }.onChange(of: model.selectedProject) { model.sample() }
+                    ActiveProjectPicker(model: model, clock: model.clock)
                 }
                 if !pins.isEmpty { shortcuts }
             }

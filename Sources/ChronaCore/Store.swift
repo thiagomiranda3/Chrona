@@ -92,6 +92,13 @@ public final class Store: Sendable {
                         CREATE INDEX workPlan ON workEntries(planID);
                         """)
             }
+            migrator.registerMigration("work-labels") { db in
+                try db.execute(
+                    sql: """
+                        ALTER TABLE workEntries ADD COLUMN tags TEXT;
+                        ALTER TABLE workEntries ADD COLUMN team TEXT;
+                        """)
+            }
         }
         if mode == .personal {
             migrator.registerMigration("personal-journal") { db in

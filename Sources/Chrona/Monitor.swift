@@ -97,7 +97,8 @@ final class Monitor: NSObject, ObservableObject {
     }
 
     func beginWork(
-        _ title: String, project: String, billable: Bool = false, planID: String? = nil, at now: Date = .now
+        _ title: String, project: String, billable: Bool = false, planID: String? = nil, tags: String? = nil,
+        team: String? = nil, at now: Date = .now
     ) {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = trimmed.isEmpty ? l("Untitled task", "Tarefa sem título") : trimmed
@@ -106,8 +107,31 @@ final class Monitor: NSObject, ObservableObject {
         else { return }
         awaySince = nil
         awayGaps.removeAll()
-        workTimer = WorkEntry(
-            title: name, project: project, start: now, end: now, timed: true, billable: billable, planID: planID)
+        var new = WorkEntry(
+            title: name, project: project, start: now, end: now, timed: true, billable: billable, planID: planID,
+            tags: tags, team: team)
+        new.cleanLabels()
+        guard new.validLabels else {
+            errorMessage = workMessage(WorkError.invalid)
+            return
+        }
+        workTimer = new
+    }
+
+    func updateRunningTask(_ draft: WorkEntry) throws {
+        guard professional, canRegister, unlocked, !changingHistory, !hub.locked, let current = workTimer,
+            current.id == draft.id
+        else { throw WorkError.stale }
+        var next = current
+        next.title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        next.billable = draft.billable
+        next.tags = draft.tags
+        next.team = draft.team
+        next.cleanLabels()
+        guard !next.title.isEmpty, next.title.count <= 200, next.validLabels else { throw WorkError.invalid }
+        if next.planID == nil { next.project = draft.project }
+        if current.seconds > 0 { next = try store.saveWork(next, replacing: current) }
+        workTimer = next
     }
     func saveTimer(at now: Date = .now, finish: Bool = true) {
         guard var row = workTimer else { return }
@@ -307,7 +331,7 @@ final class Monitor: NSObject, ObservableObject {
     func stop(_ reason: String, at now: Date = .now, elapsed: Double? = nil) {
         if widgetEnabled && lastWidget != .distantPast { clearWidget() }
         saveTimer(at: now)
-        if clock.until != nil { clock.toggle() }
+        if clock.until != nil { clock.toggle(resample: false) }
         wakeAfter = nil
         invalidateContext()
         if let s = tracker.update(at: now, app: nil, idle: elapsed ?? idle, threshold: 180, reason: reason) {
@@ -334,6 +358,7 @@ final class Monitor: NSObject, ObservableObject {
         if widgetEnabled { setWidget(false) }
         categoryScan?.cancel()
         storage.suspend()
+        clock.stop(resample: false)
         stop("restore")
         idleReviews.removeAll()
         defer {
@@ -425,8 +450,8 @@ final class Monitor: NSObject, ObservableObject {
         let presence = probe ? audio() : nil
         let contextual = updateContext(elapsed >= threshold && presence == nil ? nil : eligible, at: now)
         let autoProject = detectedProject.isEmpty ? (eligible?.project ?? "") : detectedProject
-        let project =
-            eligible?.id == Confidential.id ? "" : (selectedProject.isEmpty ? autoProject : selectedProject)
+        let standardProject = selectedProject.isEmpty ? autoProject : selectedProject
+        let project = eligible?.id == Confidential.id ? "" : (clock.activeProject ?? standardProject)
         let closed = tracker.update(
             at: now, app: eligible?.id, idle: elapsed, threshold: threshold,
             project: project, domain: currentDomain, reason: app?.ignored == true ? "ignored" : "switch",

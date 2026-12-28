@@ -2,6 +2,12 @@
 
 The current scope is macOS. Keep the [Personal roadmap](PLAN.md#personal-after-240) and [implementation ledger](STATUS.md) in sync. Skip work requiring iPhone, iPad, Watch, TV or Vision Pro. Desktop widgets, Siri, Spotlight, Shortcuts and optional Mac integrations are in scope. Work through remaining items, then revisit measured reliability, accessibility, resource use and new workflow improvements.
 
+## Professional timers and filters
+
+The [Toggl desktop workflow](https://support.toggl.com/en-us/article/toggl-track-desktop-app-for-macos-1669b8x/) informed two independent options. Choose a focus project in the menu or under Focus. It overrides the ordinary app project during the round only. Pausing, taking a break and stopping restore the normal rules. No task is created and private apps remain anonymous. Edit a running task's name, team, tags, billing status and unlinked project without restarting the timer. The latest saved checkpoint is preserved.
+
+The Hours and Export tabs accept team and tag filters. These are local labels, not shared accounts. Financials and invoices use workspace, client and project filters only. CSV omits team and tags unless selected separately. Idle review and repeated timers preserve them.
+
 ## Weekly planning
 
 In My routine → Week, add or edit the blocks that repeat on chosen weekdays. Last week opens an automatic review against the current plan. Coverage divides matched time by elapsed scheduled time. Missing time and other app activity remain distinct. Future slots never lower the score. Optional weekly notifications include matched and scheduled time when unlocked. Historical comparisons use the current schedule.
@@ -88,7 +94,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 
 | Product | Chrona already has | Remaining desktop workflows |
 | --- | --- | --- |
-| [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, focus rounds, post-timer idle review, reports | Browser and calendar controls, project-linked focus, team and tag filters, automation connectors |
+| [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters | Browser and calendar controls, automation connectors |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities and recorded work | Drag to arrange planned work on a calendar, month and day comparison, recurring calendar blocks, task details and browser actions |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements and partial payment ledger | Opt-in client portal and accounting integrations |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily activity drafts | Task and tag suggestions, coaching, precise pause intervals, review before sharing |

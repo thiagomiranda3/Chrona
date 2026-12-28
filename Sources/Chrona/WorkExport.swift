@@ -57,6 +57,7 @@ struct WorkExport: View {
     let period: String
     @State private var title = ""
     @State private var includeTitles = false
+    @State private var includeLabels = false
     @State private var review: SheetReview?
     @State private var message = ""
     private var heading: String { title.isEmpty ? Page.timesheet.title : title }
@@ -66,6 +67,7 @@ struct WorkExport: View {
             Toggle(
                 l("Include task titles in PDF and CSV", "Incluir nomes das tarefas no PDF e CSV"),
                 isOn: $includeTitles)
+            Toggle(l("Include teams and tags in CSV", "Incluir equipes e etiquetas no CSV"), isOn: $includeLabels)
             HStack {
                 Button(l("Export PDF", "Exportar PDF")) {
                     save("Chrona.pdf", .pdf) {
@@ -82,7 +84,7 @@ struct WorkExport: View {
                 }
                 Button(l("Export CSV", "Exportar CSV")) {
                     save("Chrona.csv", .commaSeparatedText) {
-                        Data(sheet.csv(includeTitles: includeTitles).utf8)
+                        Data(sheet.csv(includeTitles: includeTitles, includeLabels: includeLabels).utf8)
                     }
                 }
             }.disabled(sheet.rows.isEmpty)

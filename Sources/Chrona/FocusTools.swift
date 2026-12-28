@@ -9,11 +9,26 @@ import UserNotifications
     @Published var resting = false
     @Published var completed = 0
     @Published var held: Double?
+    @Published private(set) var project = ""
+    var activeProject: String? {
+        guard until != nil, !resting, !project.isEmpty, let monitor, monitor.professional,
+            monitor.projects.contains(where: { $0.id == project })
+        else { return nil }
+        return project
+    }
+    func link(_ value: String, in monitor: Monitor) {
+        guard monitor.professional && !monitor.hub.locked,
+            value.isEmpty || monitor.projects.contains(where: { $0.id == value })
+        else { return }
+        project = value
+        if until != nil && !resting { monitor.sample() }
+    }
     private var transfer: NSUserActivity?
     private var alarm: Task<Void, Never>?
     weak var monitor: Monitor?
     var running: Bool { until != nil || held != nil }
-    func stop() {
+    func stop(resample: Bool = true) {
+        let linked = activeProject != nil
         transfer?.invalidate()
         transfer = nil
         alarm?.cancel()
@@ -21,13 +36,20 @@ import UserNotifications
         until = nil
         held = nil
         resting = false
+        project = ""
+        if resample && linked { monitor?.sample() }
     }
-    func start(_ monitor: Monitor, seconds: Double, rest: Bool = false) {
-        stop()
+    func start(_ monitor: Monitor, seconds: Double, rest: Bool = false, project chosen: String = "") {
+        let previouslyLinked = activeProject != nil
+        stop(resample: false)
+        defer { if previouslyLinked || activeProject != nil { monitor.sample() } }
         guard monitor.enabled, !monitor.hub.locked, monitor.pausedUntil == nil, !monitor.outsideSchedule,
             seconds > 0, seconds <= 14400
         else { return }
         self.monitor = monitor
+        if !rest && monitor.professional && monitor.projects.contains(where: { $0.id == chosen }) {
+            project = chosen
+        }
         resting = rest
         until = Date().addingTimeInterval(seconds)
         if !monitor.preview, monitor.defaults.bool(forKey: "handoffClock"), let until {
@@ -64,16 +86,35 @@ import UserNotifications
             }
         }
     }
-    func toggle() {
+    func toggle(resample: Bool = true) {
         if let until {
+            let linked = activeProject != nil
             transfer?.invalidate()
             transfer = nil
             held = max(1, until.timeIntervalSinceNow)
             alarm?.cancel()
             alarm = nil
             self.until = nil
+            if resample && linked { monitor?.sample() }
         } else if let held, let monitor {
-            start(monitor, seconds: held, rest: resting)
+            start(monitor, seconds: held, rest: resting, project: project)
+        }
+    }
+}
+
+struct ActiveProjectPicker: View {
+    @ObservedObject var model: Monitor
+    @ObservedObject var clock: FocusClock
+    var body: some View {
+        if let project = clock.activeProject {
+            Label(l("Focus", "Foco") + " · " + project, systemImage: "scope").lineLimit(1)
+                .foregroundStyle(Color.lilac)
+                .help(l("Change this project in the focus timer.", "Altere o projeto no temporizador de foco."))
+        } else {
+            Picker(l("Project", "Projeto"), selection: $model.selectedProject) {
+                Text(l("Automatic", "Automático")).tag("")
+                ForEach(model.projects) { Text($0.id).tag($0.id) }
+            }.onChange(of: model.selectedProject) { model.sample() }
         }
     }
 }
@@ -110,7 +151,7 @@ struct FocusControls: View {
                 }.accessibilityLabel(l("Stop timer", "Parar cronômetro"))
             } else {
                 Button {
-                    clock.start(model, seconds: Double(minutes) * 60)
+                    clock.start(model, seconds: Double(minutes) * 60, project: clock.project)
                 } label: {
                     Label(l("Focus", "Foco") + " · \(minutes) min", systemImage: "play.fill")
                 }
@@ -127,12 +168,32 @@ struct FocusControls: View {
             }
         }
     }
+    @ViewBuilder private var projectPicker: some View {
+        if model.professional && !model.projects.isEmpty && !clock.resting {
+            Picker(
+                l("Focus project", "Projeto do foco"),
+                selection: Binding(get: { clock.project }, set: { clock.link($0, in: model) })
+            ) {
+                Text(l("Keep current rules", "Manter regras atuais")).tag("")
+                ForEach(model.projects) { Text($0.id).tag($0.id) }
+            }.frame(maxWidth: compact ? .infinity : 390)
+            if !compact {
+                hint(
+                    l(
+                        "Only foreground activity during the focus round receives this project. Task timers stay independent.",
+                        "Só a atividade em primeiro plano durante o foco recebe o projeto. Cronômetros de tarefas continuam independentes."
+                    ))
+            }
+        }
+    }
     var body: some View {
         if compact {
+            projectPicker
             controls.disabled(model.pausedUntil != nil || model.outsideSchedule)
         } else {
             panel(l("Focus timer", "Temporizador de foco")) {
                 controls.disabled(model.pausedUntil != nil || model.outsideSchedule)
+                projectPicker
                 HStack {
                     Stepper(l("Focus", "Foco") + " · \(minutes) min", value: $minutes, in: 1...180)
                     Spacer()

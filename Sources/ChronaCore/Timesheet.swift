@@ -107,6 +107,8 @@ public struct Timesheet: Sendable {
     public let rows: [WorkEntry]
     public let expenses: [Expense]
     public let pending: [WorkEntry]
+    public let teams: [String]
+    public let tags: [String]
     public let partial: Bool
     public var seconds: Double { days.reduce(0) { $0 + $1.seconds } }
     public var billable: Double { days.reduce(0) { $0 + $1.billable } }
@@ -122,7 +124,8 @@ public struct Timesheet: Sendable {
 
     public init(
         entries: [WorkEntry], projects: [Project], book: BusinessBook, range: DateInterval?,
-        workspace: String? = nil, client: String? = nil, project: String? = nil, calendar: Calendar = .current
+        workspace: String? = nil, client: String? = nil, project: String? = nil, team: String? = nil,
+        tag: String? = nil, calendar: Calendar = .current
     ) {
         var totals = [String: Balance]()
         let known = Dictionary(projects.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -138,8 +141,13 @@ public struct Timesheet: Sendable {
         var ready = [WorkEntry]()
         var crossing = false
         let billed = book.billed
+        var allTeams = [String: String]()
+        var allTags = [String: String]()
         for entry in entries where includes(entry.project) {
             guard let row = entry.clipped(to: range) else { continue }
+            if let name = row.team, !name.isEmpty { allTeams[name.lowercased()] = name }
+            for label in row.labels { allTags[label.lowercased()] = label }
+            guard row.matches(team: team, tag: tag) else { continue }
             clipped.append(row)
             totals[row.project, default: balance(row.project)].seconds += row.seconds
             if row.billable == true {
@@ -157,9 +165,15 @@ public struct Timesheet: Sendable {
                 cursor = stop
             }
         }
-        expenses = book.expenses.filter { expense in
-            includes(expense.project) && (range.map { expense.date >= $0.start && expense.date < $0.end } ?? true)
-        }
+        teams = allTeams.values.sorted()
+        tags = allTags.values.sorted()
+        expenses =
+            team != nil || tag != nil
+            ? []
+            : book.expenses.filter { expense in
+                includes(expense.project)
+                    && (range.map { expense.date >= $0.start && expense.date < $0.end } ?? true)
+            }
         for expense in expenses {
             totals[expense.project, default: balance(expense.project)].cost += expense.amount
         }
@@ -170,7 +184,7 @@ public struct Timesheet: Sendable {
         days = grouped.values.sorted { $0.id < $1.id }
     }
 
-    public func csv(includeTitles: Bool) -> String {
+    public func csv(includeTitles: Bool, includeLabels: Bool = false) -> String {
         func cell(_ text: String) -> String {
             let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
             let prefix = clean.first.map { "=+-@".contains($0) } == true ? "'" : ""
@@ -178,14 +192,15 @@ public struct Timesheet: Sendable {
         }
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions.insert(.withFractionalSeconds)
-        var lines = ["project,task,start_utc,end_utc,seconds,billable,timed"]
+        var lines = ["project,task,start_utc,end_utc,seconds,billable,timed" + (includeLabels ? ",team,tags" : "")]
         for row in rows {
-            lines.append(
-                [
-                    cell(row.project), cell(includeTitles ? row.title : ""), formatter.string(from: row.start),
-                    formatter.string(from: row.end), String((row.seconds * 1000).rounded() / 1000),
-                    String(row.billable == true), String(row.timed),
-                ].joined(separator: ","))
+            var fields = [
+                cell(row.project), cell(includeTitles ? row.title : ""), formatter.string(from: row.start),
+                formatter.string(from: row.end), String((row.seconds * 1000).rounded() / 1000),
+                String(row.billable == true), String(row.timed),
+            ]
+            if includeLabels { fields += [cell(row.team ?? ""), cell(row.tags ?? "")] }
+            lines.append(fields.joined(separator: ","))
         }
         return lines.joined(separator: "\r\n") + "\r\n"
     }

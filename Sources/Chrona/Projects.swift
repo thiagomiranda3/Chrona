@@ -26,10 +26,7 @@ struct ProjectView: View {
                 }
                 Spacer()
                 if !model.projects.isEmpty {
-                    Picker(l("Active project", "Projeto ativo"), selection: $model.selectedProject) {
-                        Text(l("Automatic", "Automático")).tag("")
-                        ForEach(model.projects) { Text($0.id).tag($0.id) }
-                    }.labelsHidden().frame(width: 160).onChange(of: model.selectedProject) { model.sample() }
+                    ActiveProjectPicker(model: model, clock: model.clock).labelsHidden().frame(width: 160)
                 }
                 Button {
                     editing = Project("", client: "", rate: 0)

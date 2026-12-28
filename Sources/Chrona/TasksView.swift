@@ -23,6 +23,9 @@ struct TasksView: View {
     let range: DateInterval?
     let revision: Int
     @State private var title = ""
+    @State private var tags = ""
+    @State private var team = ""
+    @State private var runningDraft: WorkEntry?
     @State private var billable = false
     @State private var plans = [WorkPlan]()
     @State private var project = ""
@@ -39,11 +42,13 @@ struct TasksView: View {
                         Image(systemName: "timer").font(.title2).foregroundStyle(Color.lilac)
                         VStack(alignment: .leading) {
                             Text(active.title).font(.headline).lineLimit(2)
+                            WorkLabelLine(entry: active)
                             if active.billable == true { Text(l("Billable", "Faturável")).font(.callout) }
                             if !active.project.isEmpty { Text(active.project).foregroundStyle(Color.quiet) }
                         }
                         Spacer()
                         Text(active.start, style: .timer).font(.title2.monospacedDigit())
+                        Button(l("Edit", "Editar")) { runningDraft = active }
                         Button(l("Stop and save", "Parar e salvar")) { model.saveTimer() }
                             .buttonStyle(.borderedProminent)
                     }
@@ -58,8 +63,12 @@ struct TasksView: View {
                             .textFieldStyle(.roundedBorder)
                         projectPicker(model, selection: $project).labelsHidden()
                         Button {
-                            model.beginWork(title, project: project, billable: billable)
-                            if model.workTimer != nil { title = "" }
+                            model.beginWork(title, project: project, billable: billable, tags: tags, team: team)
+                            if model.workTimer != nil {
+                                title = ""
+                                tags = ""
+                                team = ""
+                            }
                         } label: {
                             Label(l("Start", "Iniciar"), systemImage: "play.fill")
                         }
@@ -67,7 +76,10 @@ struct TasksView: View {
                         .disabled(
                             !model.canRegister || title.count > 200)
                     }
-                    Toggle(l("Billable", "Faturável"), isOn: $billable)
+                    HStack {
+                        Toggle(l("Billable", "Faturável"), isOn: $billable)
+                        WorkLabels(tags: $tags, team: $team)
+                    }
                     if !model.canRegister {
                         hint(
                             l(
@@ -76,8 +88,8 @@ struct TasksView: View {
                     } else {
                         hint(
                             l(
-                                "Leave the title blank to start now. Rename the entry after stopping.",
-                                "Inicie sem título e dê um nome ao lançamento depois de parar."))
+                                "Start without a title and edit the task while the timer runs.",
+                                "Inicie sem título e edite a tarefa com o cronômetro em andamento."))
                     }
                 }
             }
@@ -100,7 +112,7 @@ struct TasksView: View {
                     let end = min(now, range?.end ?? now)
                     editing = WorkEntry(
                         title: title, project: project, start: end.addingTimeInterval(-1800), end: end,
-                        billable: billable)
+                        billable: billable, tags: tags, team: team)
                 } label: {
                     Label(l("Add time", "Adicionar tempo"), systemImage: "plus")
                 }
@@ -128,6 +140,7 @@ struct TasksView: View {
                             .accessibilityLabel(entry.timed ? l("Timed", "Cronometrado") : l("Manual", "Manual"))
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(entry.title).fontWeight(.semibold).lineLimit(2)
+                                WorkLabelLine(entry: entry)
                                 Text(displayDate(entry.start) + " – " + displayDate(entry.end))
                                     .font(.callout).foregroundStyle(Color.quiet)
                             }
@@ -143,7 +156,7 @@ struct TasksView: View {
                     Button {
                         model.beginWork(
                             entry.title, project: entry.project, billable: entry.billable == true,
-                            planID: entry.planID)
+                            planID: entry.planID, tags: entry.tags, team: entry.team)
                     } label: {
                         Image(systemName: "play.circle").font(.title2)
                     }
@@ -178,6 +191,7 @@ struct TasksView: View {
                 limit = 40
             } catch { model.errorMessage = error.localizedDescription }
         }
+        .sheet(item: $runningDraft) { row in RunningTaskEditor(model: model, row: row) }
         .sheet(item: $editing) { row in
             WorkForm(
                 model: model, original: entries.contains(where: { $0.id == row.id }) ? row : nil, plans: plans,
@@ -206,6 +220,7 @@ struct WorkForm: View {
             Text(original == nil ? l("Add time", "Adicionar tempo") : l("Edit time", "Editar lançamento"))
                 .sectionTitle()
             TextField(l("Task", "Tarefa"), text: $row.title).textFieldStyle(.roundedBorder)
+            WorkLabelFields(row: $row)
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
                 GridRow {
                     Text(l("Project", "Projeto"))
@@ -259,6 +274,7 @@ struct WorkForm: View {
                     change {
                         if let running = model.workTimer, row.end > running.start { throw WorkError.overlap }
                         row.title = row.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                        row.cleanLabels()
                         try model.store.saveWork(row, replacing: original)
                     }
                 }.keyboardShortcut(.defaultAction)
@@ -308,5 +324,80 @@ private struct IdleDecision: View {
                         "Only the active intervals will remain. App tracking is unchanged.",
                         "Só os intervalos ativos serão mantidos. O registro de apps fica intacto."))
         }
+    }
+}
+
+private struct WorkLabels: View {
+    @Binding var tags: String
+    @Binding var team: String
+    var body: some View {
+        HStack {
+            TextField(l("Team", "Equipe"), text: $team)
+                .accessibilityLabel(l("Team", "Equipe")).frame(maxWidth: 170)
+            TextField(l("Tags, comma separated", "Etiquetas separadas por vírgulas"), text: $tags)
+                .accessibilityLabel(l("Tags, comma separated", "Etiquetas separadas por vírgulas"))
+        }.textFieldStyle(.roundedBorder)
+    }
+}
+
+private struct WorkLabelFields: View {
+    @Binding var row: WorkEntry
+    var body: some View {
+        WorkLabels(
+            tags: Binding(get: { row.tags ?? "" }, set: { row.tags = $0 }),
+            team: Binding(get: { row.team ?? "" }, set: { row.team = $0 }))
+        if !row.validLabels {
+            hint(
+                l(
+                    "Up to 20 tags of 60 characters and one team of 80 characters.",
+                    "Até 20 etiquetas de 60 caracteres e uma equipe de 80 caracteres."))
+        }
+    }
+}
+
+private struct WorkLabelLine: View {
+    let entry: WorkEntry
+    var body: some View {
+        let names = [entry.team, entry.tags].compactMap { $0 }.joined(separator: " · ")
+        if !names.isEmpty {
+            Label(names, systemImage: "tag").lineLimit(1).font(.caption).foregroundStyle(Color.sea).help(names)
+        }
+    }
+}
+
+private struct RunningTaskEditor: View {
+    @ObservedObject var model: Monitor
+    @State var row: WorkEntry
+    @State private var failure = ""
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label(l("Edit running task", "Editar tarefa em andamento"), systemImage: "timer").font(.title2.bold())
+            TextField(l("Task", "Tarefa"), text: $row.title).textFieldStyle(.roundedBorder)
+            WorkLabelFields(row: $row)
+            HStack {
+                projectPicker(model, selection: $row.project).disabled(row.planID != nil)
+                Spacer()
+                Toggle(
+                    l("Billable", "Faturável"),
+                    isOn: Binding(get: { row.billable == true }, set: { row.billable = $0 }))
+            }
+            hint(
+                l(
+                    "Changes apply to the entire task. The timer keeps running.",
+                    "As alterações valem para a tarefa inteira. O cronômetro continua em andamento."))
+            if !failure.isEmpty { Text(failure).foregroundStyle(Color.rose) }
+            HStack {
+                Spacer()
+                Button(l("Cancel", "Cancelar")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(l("Save", "Salvar")) {
+                    do {
+                        try model.updateRunningTask(row)
+                        dismiss()
+                    } catch { failure = workMessage(error) }
+                }.keyboardShortcut(.defaultAction).disabled(
+                    !row.validLabels || row.title.isEmpty || row.title.count > 200)
+            }
+        }.padding(22).frame(width: 465)
     }
 }

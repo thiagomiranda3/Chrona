@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Focus projects and task labels
+
+Implemented temporary Professional project selection, running task edits, tags and teams, hour filters and opt-in CSV fields. 144 regular tests passed. Mode integration passed three consecutive runs, including a timer edited before and after a SQLite checkpoint and a separate simulated minute with 25 seconds attributed to a focus project. Verified idle splits, backups, migration and default export redaction. GitHub's query-only job expired before acquiring a runner. Its descendant 76ae535 passed.
+
 ## Unreleased · Weeks and time off
 
 Weekly plan and previous-week review, optional recap and scheduled Personal rest periods. Verified 143 regular tests and reviewed narrow PT-BR and English previews. Cases include clipping at the current time, sessions spanning multiple days, short and long weeks, invalid overlaps, backup restore and mode isolation. The journal build passed local universal compilation and arm64 MCP and runtime scenarios. GitHub completed the responsive layout build. Live notification delivery remains a manual check.

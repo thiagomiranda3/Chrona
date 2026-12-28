@@ -10,10 +10,14 @@ struct TimesheetView: View {
     @ObservedObject var model: Monitor
     let range: DateInterval?
     let dateTitle: String
+    @Environment(\.colorScheme) private var scheme
     @State private var workspace: String?
     @State private var client: String?
     @State private var project: String?
     @State private var section = 0
+    @State private var tag: String?
+    @State private var team: String?
+    private var filterHours: Bool { section == 0 || section == 3 }
     @State private var book = BusinessBook()
     @State private var snapshot: Timesheet?
     @State private var loaded: Selection?
@@ -24,7 +28,7 @@ struct TimesheetView: View {
     @State private var limit = 31
     private struct Selection: Equatable {
         let range: DateInterval?
-        let workspace, client, project, running: String?
+        let workspace, client, project, running, team, tag: String?
 
     }
     private struct RefreshKey: Equatable {
@@ -33,7 +37,8 @@ struct TimesheetView: View {
     }
     private var selection: Selection {
         Selection(
-            range: range, workspace: workspace, client: client, project: project, running: model.workTimer?.id)
+            range: range, workspace: workspace, client: client, project: project, running: model.workTimer?.id,
+            team: filterHours ? team : nil, tag: filterHours ? tag : nil)
     }
     private var projects: [Project] {
         model.projects.filter {
@@ -60,7 +65,7 @@ struct TimesheetView: View {
                     Text(l("All projects", "Todos os projetos")).tag(String?.none)
                     ForEach(projects) { Text($0.id).tag(Optional($0.id)) }
                 }.accessibilityLabel(l("Project", "Projeto"))
-            }.labelsHidden()
+            }.id(scheme).id(snapshot != nil)
             HStack {
                 Picker(l("View", "Visualização"), selection: $section) {
                     Text(l("Hours", "Horas")).tag(0)
@@ -74,13 +79,17 @@ struct TimesheetView: View {
                     let end = min(now, range?.end ?? now)
                     quickEntry = WorkEntry(
                         title: "", project: project ?? (projects.count == 1 ? projects[0].id : ""),
-                        start: max(range?.start ?? .distantPast, end.addingTimeInterval(-1800)), end: end)
+                        start: max(range?.start ?? .distantPast, end.addingTimeInterval(-1800)), end: end,
+                        tags: filterHours ? tag : nil, team: filterHours ? team : nil)
                 } label: {
                     Label(l("Add time", "Adicionar tempo"), systemImage: "plus")
                 }
                 .disabled((range?.start ?? .distantPast) >= (model.workTimer?.start ?? .now))
             }
             if let sheet = snapshot, loaded == selection {
+                if filterHours && (!sheet.teams.isEmpty || !sheet.tags.isEmpty || team != nil || tag != nil) {
+                    labelFilters(sheet)
+                }
                 switch section {
                 case 1: financials(sheet)
                 case 2: billing(sheet)
@@ -136,6 +145,26 @@ struct TimesheetView: View {
             }.padding(22).frame(width: 440, height: 360)
         }
     }
+    private func labelFilters(_ sheet: Timesheet) -> some View {
+        HStack {
+            Picker(l("Team", "Equipe"), selection: $team) {
+                Text(l("All teams", "Todas as equipes")).tag(String?.none)
+                ForEach(sheet.teams, id: \.self) { item in Text(item).tag(Optional(item)) }
+                if let team, !sheet.teams.contains(team) { Text(team).tag(Optional(team)) }
+            }
+            Picker(l("Tag", "Etiqueta"), selection: $tag) {
+                Text(l("All tags", "Todas as etiquetas")).tag(String?.none)
+                ForEach(sheet.tags, id: \.self) { item in Text(item).tag(Optional(item)) }
+                if let tag, !sheet.tags.contains(tag) { Text(tag).tag(Optional(tag)) }
+            }
+            if team != nil || tag != nil {
+                Button(l("Reset", "Redefinir")) {
+                    team = nil
+                    tag = nil
+                }
+            }
+        }
+    }
     private func refresh(_ key: Selection) async {
         let db = model.store
         let all = model.projects
@@ -147,7 +176,8 @@ struct TimesheetView: View {
                     source,
                     Timesheet(
                         entries: entries, projects: all, book: source, range: key.range,
-                        workspace: key.workspace, client: key.client, project: key.project)
+                        workspace: key.workspace, client: key.client, project: key.project,
+                        team: key.team, tag: key.tag)
                 )
             }.value
             guard !Task.isCancelled else { return }

@@ -188,7 +188,7 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
                 sql: """
                     DROP TABLE workEntries;
                     ALTER TABLE apps DROP COLUMN automaticCategory;
-                    DELETE FROM grdb_migrations WHERE identifier IN ('work-planning','professional-work','automatic-categories');
+                    DELETE FROM grdb_migrations WHERE identifier IN ('work-labels','work-planning','professional-work','automatic-categories');
                     """)
         }
     }
@@ -407,7 +407,9 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
                     DROP INDEX workPlan;
                     ALTER TABLE workEntries DROP COLUMN planID;
                     ALTER TABLE workEntries DROP COLUMN billable;
-                    DELETE FROM grdb_migrations WHERE identifier = 'work-planning';
+                    ALTER TABLE workEntries DROP COLUMN tags;
+                    ALTER TABLE workEntries DROP COLUMN team;
+                    DELETE FROM grdb_migrations WHERE identifier IN ('work-planning','work-labels');
                     """)
         }
     }
@@ -931,5 +933,39 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
             plan.breaks?.append(.init(from: start, through: end, calendar: cal))
             #expect(!plan.valid)
         }
+    }
+}
+
+@Test func workLabelsCarryThroughIdleSplitsAndStayOutOfDefaultExports() throws {
+    try stores { _, db in
+        var first = WorkEntry(
+            title: "One", project: "A", start: stamp(0), end: stamp(120), timed: true, billable: true,
+            tags: " Design,  Mac, design ", team: "=Studio ")
+        first.cleanLabels()
+        #expect(first.tags == "Design, Mac" && first.team == "=Studio")
+        let saved = try db.saveWork(first)
+        let review = try #require(IdleReview(saved, gaps: [DateInterval(start: stamp(20), end: stamp(40))]))
+        try db.excludeIdle(review)
+        try db.saveWork(
+            WorkEntry(
+                title: "Other", project: "A", start: stamp(120), end: stamp(180), tags: "Design", team: "Other"))
+        let data = try db.workEntries()
+        #expect(data.count == 3 && data[1].tags == "Design, Mac")
+        let sheet = Timesheet(
+            entries: data, projects: [], book: BusinessBook(), range: nil, team: "=studio", tag: "mac")
+        #expect(sheet.rows.count == 2 && sheet.billable == 100)
+        #expect(sheet.teams == ["=Studio", "Other"] && sheet.tags == ["Design", "Mac"])
+        #expect(!sheet.csv(includeTitles: true).contains("Studio"))
+        let csv = sheet.csv(includeTitles: false, includeLabels: true)
+        #expect(csv.contains("'=Studio") && csv.contains("Design, Mac") && !csv.contains("One"))
+        let restored = try Backup.decode(
+            Backup.encode(db.history(), password: "test passphrase"), password: "test passphrase")
+        try db.restore(restored)
+        #expect(try db.workEntries() == data)
+        var bad = data[0]
+        bad.tags = String(repeating: "x", count: 61)
+        #expect(throws: WorkError.self) { try db.saveWork(bad, replacing: data[0]) }
+        bad.tags = "line\nbreak"
+        #expect(!bad.validLabels)
     }
 }

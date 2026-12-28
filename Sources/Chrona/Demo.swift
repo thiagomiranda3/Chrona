@@ -93,7 +93,8 @@ enum Demo {
                         WorkEntry(
                             title: name, project: projects[i % projects.count].id, start: begin,
                             end: begin.addingTimeInterval(1800), timed: i != 1, billable: i != 1,
-                            planID: i == 0 ? plan.id : nil))
+                            planID: i == 0 ? plan.id : nil, tags: i == 1 ? "Design" : "Review, Mac",
+                            team: i == 1 ? "Studio" : "Core"))
                 }
                 if ProcessInfo.processInfo.environment["CHRONA_SHEET"] == "2" {
                     let billed = try db.workEntries(in: nil).filter { $0.project == "Atlas" }
