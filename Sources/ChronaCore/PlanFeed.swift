@@ -40,7 +40,7 @@ public struct PlanFeed: Codable, Sendable, Equatable, Identifiable {
         self.folder = try ReportFolder(file.deletingLastPathComponent())
         self.filename = file.lastPathComponent
         self.source = source
-        self.project = source == .projects ? "" : project
+        self.project = source.importsProjects ? "" : project
         self.minutes = minutes
         guard valid, let baseline = try read(device: device) else { throw HistoryError.invalid }
         seen = Set(baseline.batch.items.map(\.id))
@@ -49,7 +49,7 @@ public struct PlanFeed: Codable, Sendable, Equatable, Identifiable {
     private var valid: Bool {
         !filename.contains("/") && !filename.hasPrefix(".") && !filename.contains("\0")
             && filename.lowercased().hasSuffix(".json") && (1...1440).contains(minutes)
-            && seen.count <= 5000 && (source != .projects || project.isEmpty)
+            && seen.count <= 5000 && (!source.importsProjects || project.isEmpty)
     }
 
     public func read(device: UUID, ignoring prior: Stamp? = nil) throws -> Update? {
@@ -115,7 +115,7 @@ extension Store {
             }
             try Self.recordAccess(
                 db, client: "JSON", operation: remove ? "planning.revoke" : "planning.enable",
-                permissions: [feed.source == .projects ? "projects.add" : "tasks.add"], now: Date())
+                permissions: [feed.source.importsProjects ? "projects.add" : "tasks.add"], now: Date())
         }
     }
 
@@ -132,7 +132,7 @@ extension Store {
                 try Self.put(db, Self.feedKey, JSONEncoder().encode(feed))
                 try Self.recordAccess(
                     db, client: "JSON", operation: "planning.append",
-                    permissions: [feed.source == .projects ? "projects.add" : "tasks.add"], now: now)
+                    permissions: [feed.source.importsProjects ? "projects.add" : "tasks.add"], now: now)
             }
             try Task.checkCancellation()
             return count

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Linear issue and project intake
+
+Professional supports reviewed JSON, opt-in local intake and one-time read-only queries. Checked GraphQL field shapes against Linear's published SDK 104.3.0. Synthetic tests covered pagination, errors inside a successful response, duplicate IDs, skipped closed work, project feed, audit and mode isolation. Local 253-test suite passed with three benchmarks and the public GitHub fixture skipped. Encrypted APFS, proxy, smoke, mode checks, universal build and arm64 runtime passed. Reviewed both dialogs in narrow PT-BR and English previews and checked their focus cycles. Live credentials, background provider sync and issue creation remain unverified or unimplemented.
+
 ## Unreleased · Firefox review from the current tab
 
 Optional Firefox inline build verified with web-ext lint, package permission checks and simulated extension messaging. Playwright Firefox checked the real button in intercepted pages in Portuguese and English with mouse, keyboard, dismissal and reload. Three repeated runs cleaned up isolated profiles. Chromium popup and inline tests passed in both languages. Smoke, universal build and arm64 launch passed. Real Firefox installation, toolbar and paired end-to-end flow remain unverified. GitHub run 52289124187 expired without a hosted arm64 runner.

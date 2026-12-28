@@ -4,7 +4,10 @@ import GRDB
 
 public struct PlanImport: Sendable {
     public enum Source: String, CaseIterable, Sendable, Codable {
-        case notion, todoist, projects, asana, github, tasks
+        case notion, todoist, projects, asana, github, linear, linearProjects, tasks
+
+        public var importsProjects: Bool { self == .projects || self == .linearProjects }
+        public var isLinear: Bool { self == .linear || self == .linearProjects }
     }
     public enum Issue: Error { case malformed, large, stale, duplicate }
     public static let limit = 2 * 1024 * 1024
@@ -54,6 +57,85 @@ public struct PlanImport: Sendable {
 
     private static func key(_ source: Source, _ identifier: String) -> String {
         Data(SHA256.hash(data: Data((source.rawValue + "/" + identifier).utf8))).base64EncodedString()
+    }
+
+    struct LinearPage: Decodable {
+        struct Problem: Decodable {}
+        struct Result: Decodable {
+            struct Viewer: Decodable { let assignedIssues: Connection }
+            let viewer: Viewer?
+            let projects: Connection?
+        }
+        struct Connection: Decodable {
+            struct PageInfo: Decodable {
+                let hasNextPage: Bool
+                let endCursor: String?
+            }
+            struct Node: Decodable {
+                struct State: Decodable { let type: String }
+                let id: String
+                let name: String?
+                let title: String?
+                let identifier: String?
+                let dueDate: String?
+                let archivedAt: String?
+                let status: State?
+                let state: State?
+            }
+            let nodes: [Node]
+            let pageInfo: PageInfo
+            var next: String? { pageInfo.hasNextPage ? pageInfo.endCursor : nil }
+        }
+        let errors: [Problem]?
+        let data: Result?
+
+        func connection(_ source: Source) throws -> Connection {
+            guard errors?.isEmpty != false, let result = data,
+                let page = source.importsProjects ? result.projects : result.viewer?.assignedIssues,
+                !page.pageInfo.hasNextPage || page.next?.isEmpty == false
+            else { throw Issue.malformed }
+            return page
+        }
+    }
+
+    private init(linear pages: [Data], source: Source, calendar: Calendar) throws {
+        var seen = Set<String>()
+        var rows = [Item]()
+        var count = 0
+        var more = false
+        for data in pages {
+            guard data.count <= Self.limit else { throw Issue.large }
+            let page = try JSONDecoder().decode(LinearPage.self, from: data).connection(source)
+            more = page.next != nil
+            count += page.nodes.count
+            guard count <= 500 else { throw Issue.large }
+            for node in page.nodes where node.archivedAt == nil {
+                guard let uuid = UUID(uuidString: node.id) else { throw Issue.malformed }
+                let label: String
+                var due: Date?
+                if source.importsProjects {
+                    guard let type = node.status?.type, let name = node.name else { throw Issue.malformed }
+                    guard ["backlog", "planned", "started", "paused"].contains(type) else { continue }
+                    label = name
+                } else {
+                    guard let type = node.state?.type, let code = node.identifier, let title = node.title,
+                        code.isWorkLabel, title.isWorkLabel
+                    else { throw Issue.malformed }
+                    guard ["triage", "backlog", "unstarted", "started"].contains(type) else { continue }
+                    label = code + " " + title
+                    due = try node.dueDate.map { try Self.localDate($0, calendar: calendar) }
+                }
+                let title = label.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard title.isWorkLabel, title.rangeOfCharacter(from: .controlCharacters) == nil else { continue }
+                let digest = Self.key(source, uuid.uuidString)
+                guard seen.insert(digest).inserted else { throw Issue.duplicate }
+                rows.append(Item(id: digest, title: title, due: due, minutes: nil))
+            }
+        }
+        self.source = source
+        self.more = more
+        items = rows
+        skipped = count - rows.count
     }
 
     private struct Page: Decodable {
@@ -122,6 +204,10 @@ public struct PlanImport: Sendable {
 
     init(pages: [Data], source: Source, calendar: Calendar = .current) throws {
         guard (1...5).contains(pages.count) else { throw Issue.large }
+        if source.isLinear {
+            self = try Self(linear: pages, source: source, calendar: calendar)
+            return
+        }
         if source == .github {
             let issues = try pages.flatMap { data in
                 guard data.count <= Self.limit else { throw Issue.large }
@@ -160,7 +246,7 @@ public struct PlanImport: Sendable {
             var minutes: Int?
             let name: String?
             switch source {
-            case .github: throw Issue.malformed
+            case .github, .linear, .linearProjects: throw Issue.malformed
             case .notion:
                 if record.object != "page" { continue }
                 guard let properties = record.properties,
@@ -208,7 +294,7 @@ public struct PlanImport: Sendable {
     }
 
     public func available(book: BusinessBook, projects: [Project]) -> [Item] {
-        if source == .projects {
+        if source.importsProjects {
             var existing = Set(projects.map { $0.id.lowercased() })
             return items.filter { existing.insert($0.title.lowercased()).inserted }
         }
@@ -265,7 +351,7 @@ extension Store {
         let chosen = batch.available(book: book, projects: projects).filter { selection.contains($0.id) }
         guard expectedProjects == nil || chosen.count == selection.count else { throw PlanImport.Issue.stale }
         if chosen.isEmpty { return 0 }
-        if batch.source == .projects {
+        if batch.source.importsProjects {
             projects += chosen.map { Project($0.title, client: "", rate: 0) }
             try Self.put(db, "projects", JSONEncoder().encode(projects))
         } else {

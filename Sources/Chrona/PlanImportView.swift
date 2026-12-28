@@ -8,6 +8,8 @@ extension PlanImport.Source {
         case .notion: "Notion"
         case .asana: "Asana"
         case .github: "GitHub Issues"
+        case .linear: l("Linear issues", "Tarefas do Linear")
+        case .linearProjects: l("Linear projects", "Projetos do Linear")
         case .todoist: l("Todoist tasks", "Tarefas do Todoist")
         case .projects: l("Todoist projects", "Projetos do Todoist")
         case .tasks: l("Other apps", "Outros apps")
@@ -103,7 +105,7 @@ struct PlanImportView: View {
 
     @ViewBuilder private func review(_ batch: PlanImport) -> some View {
         let items = batch.available(book: book, projects: model.projects)
-        if source == .projects {
+        if source.importsProjects {
             hint(
                 l(
                     "New projects start without a client and with a zero rate. Existing names are skipped.",
@@ -142,7 +144,7 @@ struct PlanImportView: View {
                                 })
                         ) { Text(verbatim: item.title).lineLimit(2) }
                         Spacer()
-                        if source != .projects {
+                        if !source.importsProjects {
                             Text((item.due ?? date).formatted(.dateTime.day().month().year().locale(uiLocale)))
                             Text("\(item.minutes ?? minutes) min").monospacedDigit()
                         }
@@ -202,7 +204,7 @@ struct PlanImportView: View {
         guard allowed, !reading, let batch, batch.source == source else { return }
         do {
             try model.store.importPlans(
-                batch, selection: selected, project: source == .projects ? "" : project,
+                batch, selection: selected, project: source.importsProjects ? "" : project,
                 due: date, minutes: minutes, expectedProjects: model.projects)
             model.reload()
             model.revision += 1

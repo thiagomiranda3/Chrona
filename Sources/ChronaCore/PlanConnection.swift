@@ -4,6 +4,7 @@ extension PlanImport.Source {
     public var connectionHost: String? {
         switch self {
         case .github: "api.github.com"
+        case .linear, .linearProjects: "api.linear.app"
         case .asana: "app.asana.com"
         case .notion: "api.notion.com"
         case .projects, .todoist: "api.todoist.com"
@@ -29,12 +30,45 @@ public enum PlanConnection {
         -> URLRequest
     {
         guard source == .github || (!token.isEmpty && !token.hasPrefix("github_pat_") && !token.hasPrefix("ghp_")),
-            token.utf8.count <= 4096, token.utf8.allSatisfy({ (33...126).contains($0) }),
+            source.isLinear == token.hasPrefix("lin_api_"), token.utf8.count <= 4096,
+            token.utf8.allSatisfy({ (33...126).contains($0) }),
             (cursor?.utf8.count ?? 0) <= 2048
         else { throw Issue.invalid }
         guard let host = source.connectionHost else { throw Issue.invalid }
         var request: URLRequest
         switch source {
+        case .linear, .linearProjects:
+            guard token.count > 8, database.isEmpty, let url = URL(string: "https://\(host)/graphql") else {
+                throw Issue.invalid
+            }
+            let issues = """
+                query ChronaAssigned($after: String) {
+                  viewer {
+                    assignedIssues(first: 50, after: $after, includeArchived: false,
+                      filter: {state: {type: {nin: ["completed", "canceled"]}}}) {
+                      nodes { id identifier title dueDate state { type } }
+                      pageInfo { hasNextPage endCursor }
+                    }
+                  }
+                }
+                """
+            let projects = """
+                query ChronaProjects($after: String) {
+                  projects(first: 50, after: $after, includeArchived: false,
+                    filter: {status: {type: {nin: ["completed", "canceled"]}}}) {
+                    nodes { id name status { type } }
+                    pageInfo { hasNextPage endCursor }
+                  }
+                }
+                """
+            request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            let variables = cursor.map { ["after": $0] } ?? [:]
+            request.httpBody = try JSONSerialization.data(
+                withJSONObject: [
+                    "query": source.importsProjects ? projects : issues, "variables": variables,
+                ] as [String: Any])
         case .github:
             let path = database.split(separator: "/", omittingEmptySubsequences: false)
             let allowed = CharacterSet(
@@ -98,7 +132,9 @@ public enum PlanConnection {
             request = URLRequest(url: url)
         case .tasks: throw Issue.invalid
         }
-        if !token.isEmpty { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+        if !token.isEmpty {
+            request.setValue(source.isLinear ? token : "Bearer " + token, forHTTPHeaderField: "Authorization")
+        }
         request.setValue(
             source == .github ? "application/vnd.github+json" : "application/json", forHTTPHeaderField: "Accept")
         request.timeoutInterval = 20
@@ -189,6 +225,14 @@ public enum PlanConnection {
             try Task.checkCancellation()
             guard data.count <= PlanImport.limit else { throw PlanImport.Issue.large }
             pages.append(data)
+            if source.isLinear {
+                let result = try JSONDecoder().decode(PlanImport.LinearPage.self, from: data).connection(source)
+                guard result.nodes.count <= 50 else { throw Issue.response }
+                guard let next = result.next else { break }
+                guard seen.insert(next).inserted else { throw Issue.response }
+                cursor = next
+                continue
+            }
             let result = try JSONDecoder().decode(Continuation.self, from: data)
             let offset = source == .asana ? result.next_page?.offset : result.next_cursor
             guard result.has_more != false, let next = offset, !next.isEmpty else { break }
@@ -209,6 +253,8 @@ extension Store {
         case .asana: (client, permission) = ("Asana", "tasks.read")
         case .todoist: (client, permission) = ("Todoist", "tasks.read")
         case .projects: (client, permission) = ("Todoist", "projects.read")
+        case .linear: (client, permission) = ("Linear", "issues.read")
+        case .linearProjects: (client, permission) = ("Linear", "projects.read")
         case .github: (client, permission) = ("GitHub", "issues.read")
         case .tasks: throw HistoryError.disabled
         }

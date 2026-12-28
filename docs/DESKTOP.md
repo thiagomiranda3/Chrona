@@ -423,6 +423,12 @@ Chrona counts visible foreground time using the project recorded in each session
 
 Build the [Firefox inline variant](BROWSERS.md#optional-firefox-inline-review) to pin a removable review control on a supported task. Pair for each Firefox session. Only the extension popup can submit a timer command.
 
+## Review Linear projects and issues
+
+In Professional → Planning → Open → Import, choose Linear projects or Linear issues. Use Connect once with a personal key restricted to reading the intended teams. Chrona sends a fixed [GraphQL query](https://linear.app/developers/graphql) for visible open projects or your [assigned open issues](https://linear.app/developers/filtering). It follows up to five [pages](https://linear.app/developers/pagination) of 50. A partial response with errors cancels the read. The key is not saved.
+
+Review project names or issue codes, titles and due dates before import. Choose JSON also accepts a single response with `data.projects` or `data.viewer.assignedIssues`, including nodes and pageInfo. Local automatic intake only reads the selected file. Comments and descriptions stay out of the plan. There is no write to Linear or automatic network sync.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -533,7 +539,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, selected file copies, search, client and project sorting, drag scheduling, recurring calendar blocks, stacked project weeks, team capacity by day, month and day comparisons, editable work drafts and independent browser actions and optional inline task review | Live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, hourly and fixed-fee profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, temporary on-device or reverse-proxied HTTPS client view, offline dashboard with reviewed Stripe and Square links, local and Stripe CLI event matching, partial payment ledger and QuickBooks/Xero invoice CSVs and one-time balance reads | External hosting verification, live account reconciliation checks, connected account verification and accounting writes |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, reviewed project drafts from Shortcuts, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |
-| [Rize](https://rize.io/) | One-time GitHub Issues, Asana, Notion and Todoist reads, reviewed task and project JSON imports, automatic local intake, app and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts, local 30-day budget warnings, per-client billing reports, role-based signed approvals, scheduled activity CSVs and automation opportunities with editable savings scenarios | Live provider checks and a physical two-Mac walkthrough of signed file exchange |
+| [Rize](https://rize.io/) | One-time Linear issue and project, GitHub Issues, Asana, Notion and Todoist reads, reviewed task and project JSON imports, automatic local intake, app and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts, local 30-day budget warnings, per-client billing reports, role-based signed approvals, scheduled activity CSVs and automation opportunities with editable savings scenarios | Live provider checks, continuous synchronization, ClickUp, issue creation and a physical two-Mac walkthrough of signed file exchange |
 
 ## Delivery rules
 

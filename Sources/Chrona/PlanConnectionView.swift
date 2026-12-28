@@ -40,6 +40,21 @@ struct PlanConnectionView: View {
                         "For public issues, leave the token blank. For a private repository, use a fine-grained token with read access to Issues. Pull requests are skipped.",
                         "Para issues públicas, deixe o token em branco. Para repositório privado, use um token de acesso refinado com leitura de Issues. Pull requests são ignorados."
                     ))
+            } else if source.isLinear {
+                hint(
+                    source.importsProjects
+                        ? l(
+                            "Review open projects visible to your Linear account. Only project names are imported.",
+                            "Revise projetos em aberto visíveis na sua conta do Linear. Só os nomes serão importados."
+                        )
+                        : l(
+                            "Review your assigned open issues with their codes, titles and due dates. Comments and descriptions stay in Linear.",
+                            "Revise suas tarefas abertas com código, título e prazo. Comentários e descrições ficam no Linear."
+                        ))
+                hint(
+                    l(
+                        "Use a personal API key limited to reading the teams you need.",
+                        "Use uma chave pessoal de API com acesso de leitura só às equipes necessárias."))
             } else if source == .asana {
                 entry(l("Asana project ID", "ID do projeto no Asana"), example: "123456789")
                 hint(
@@ -61,8 +76,10 @@ struct PlanConnectionView: View {
                         ? l("Active projects", "Projetos ativos") : l("Active tasks", "Tarefas ativas"))
             }
             let field =
-                source == .github
-                ? l("API token (optional)", "Token da API (opcional)") : l("API token", "Token da API")
+                source.isLinear
+                ? l("Personal API key", "Chave pessoal da API")
+                : source == .github
+                    ? l("API token (optional)", "Token da API (opcional)") : l("API token", "Token da API")
             VStack(alignment: .leading, spacing: 5) {
                 Text(field).font(.headline).accessibilityHidden(true)
                 SecureField("", text: $token)

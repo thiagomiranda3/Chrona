@@ -43,7 +43,7 @@ extension Monitor {
                     feedStamp = update.stamp
                     planFeed = try store.planFeed()
                     if added > 0 {
-                        if grant.source == .projects { projects = try store.get("projects", []) }
+                        if grant.source.importsProjects { projects = try store.get("projects", []) }
                         revision += 1
                     }
                 }
@@ -77,7 +77,7 @@ struct PlanFeedView: View {
                 .font(.headline)
                 Text(verbatim: feed.folder.path + "/" + feed.filename).lineLimit(1).truncationMode(.middle)
                     .textSelection(.enabled)
-                if feed.source != .projects {
+                if !feed.source.importsProjects {
                     hint(
                         (feed.project.isEmpty ? l("No project", "Sem projeto") : feed.project)
                             + " · \(feed.minutes) min")
@@ -154,7 +154,7 @@ private struct FeedSetup: View {
                 Text(verbatim: file?.path ?? l("No file selected", "Nenhum arquivo selecionado"))
                     .lineLimit(1).truncationMode(.middle).help(file?.path ?? "")
             }
-            if source == .projects {
+            if source.importsProjects {
                 hint(
                     l(
                         "New projects start with no client and zero rate.",
