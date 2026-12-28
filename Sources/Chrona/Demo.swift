@@ -84,6 +84,13 @@ enum Demo {
                 var plan = WorkPlan("Interface audit", project: "Atlas", due: now, minutes: 90)
                 plan.steps = ["Navigation", "Keyboard", "Contrast"]
                 plan.checked = [0]
+                if ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "fields" {
+                    plan.fields = [
+                        PlanField("Sprint", kind: .number, value: "14"),
+                        PlanField("Status", kind: .choice, value: "Review", options: ["Draft","Review","Done"]),
+                        PlanField("QA", kind: .check)
+                    ]
+                }
                 book.plans = [plan, WorkPlan("Prototype", project: "Mobile", due: now, minutes: 45)]
                 if ProcessInfo.processInfo.environment["CHRONA_PAGE"] == "planning" {
                     if ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "capacity" {

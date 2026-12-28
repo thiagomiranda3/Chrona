@@ -44,6 +44,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
     env["CFFIXED_USER_HOME"] = folder.path
     env["TMPDIR"] = folder.path + "/"
     env["CHRONA_PAGE"] = String(page.split(separator: ".").last ?? "overview")
+    if ["work.planFields", "work.planDetails", "work.planFiles"].contains(page) {
+        env["CHRONA_PAGE"] = "planning"
+        env["CHRONA_PLANNER"] = String(page.dropFirst("work.plan".count)).lowercased()
+    }
     env["CHRONA_SMALL"] = "narrow"
     env["CHRONA_PERIOD"] = "seven"
     app.environment = env

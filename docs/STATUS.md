@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Professional task metadata
+
+187 regular tests, encrypted image, modes and smoke passed. Old plans, invalid restore rollback, recurrence, numeric and date limits, duplicate names and MCP exclusion are covered. Reviewed both languages in narrow windows and inspected accessibility labels on the list and both editor tabs. Zero unnamed controls on these six surfaces after fixing search. Universal build and native runtime passed on the initial editor. Repeat with the final accessibility and dropdown refinements in the next build. Rechecked the desktop comparison for missed workflows.
+
 ## Unreleased · Idle threshold regression
 
 Before the fix, exact one-minute sampling and a one-minute idle threshold could misclassify continuous input as a gap, dropping all 900 seconds in a synthetic trace. A second trace with typing resumed before a three-minute deadline lost 180 seconds. Both now retain 900 seconds with varying timer tolerance and both power policies. A separate two-hour replay spanning foreground changes, idle periods, exclusion and reading counted identical 1,200 seconds using 696 standard polls or 388 economy polls. These counts measure the simulated policy, not device energy. This Mac was on AC. Physical unplugged and thermal tests remain open.

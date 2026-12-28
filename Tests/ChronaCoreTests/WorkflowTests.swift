@@ -2255,3 +2255,56 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
     }
     #expect(counts[1] < counts[0] * 2 / 3)
 }
+
+@Test func typedFieldsSurviveRecurrenceAndFullProfessionalRestoreOnly() throws {
+    try stores { personal, work in
+        let old = WorkPlan("Review", project: "A", due: origin, minutes: 45)
+        let json = try JSONEncoder().encode(old)
+        #expect(!String(decoding: json, as: UTF8.self).contains("fields"))
+        var plan = try JSONDecoder().decode(WorkPlan.self, from: json)
+        #expect(plan.fields == nil)
+        plan.fields = [
+            PlanField("Stage", kind: .choice, value: "Review", options: ["Review", "Done"]),
+            PlanField("Client ID", kind: .text, value: "Synthetic private"),
+            PlanField("Área", kind: .number, value: "-32.115"),
+            PlanField("QA", kind: .check, value: "1"),
+            PlanField("Launch", kind: .date, value: "20240229"),
+        ]
+        plan.recurrence = .weekly
+        var book = BusinessBook()
+        book.plans = [plan]
+        try book.finish(plan.id)
+        #expect(book.plans.last?.fields == plan.fields)
+        try work.saveBusiness(book, replacing: BusinessBook())
+        #expect(throws: ModeError.self) { try personal.saveBusiness(book, replacing: BusinessBook()) }
+        let backup = try work.history()
+        #expect(backup.business == book)
+        try work.restore(backup)
+        #expect(try work.business() == book)
+        #expect(try work.history(DateInterval(start: origin, end: stamp(800))).business == nil)
+        try work.set("mcp", true)
+        #expect(try work.history(mcp: true).business == nil)
+        var invalid = backup
+        invalid.business?.plans[0].fields?.append(PlanField(" area ", kind: .text, value: "Duplicate"))
+        #expect(throws: HistoryError.invalid) { try work.restore(invalid) }
+        #expect(try work.business() == book)
+    }
+}
+
+@Test func malformedPlanFieldValuesAreRejected() {
+    for field in [
+        PlanField("Flag", kind: .check, value: "yes"),
+        PlanField("Start", kind: .date, value: "20250229"),
+        PlanField("Start", kind: .date, value: "20241301"),
+        PlanField("Rate", kind: .number, value: "1,000.43"),
+        PlanField("Rate", kind: .number, value: ".5"),
+        PlanField("Rate", kind: .number, value: "1.0000001"),
+        PlanField("Free", kind: .text, value: "  "),
+        PlanField("Name", kind: .text, value: "A", options: ["B"]),
+        PlanField("Stage", kind: .choice, value: "A", options: ["A", "a"]),
+        PlanField("Stage", kind: .choice, value: "C", options: ["A", "B"]),
+    ] { #expect(!field.valid) }
+    let fields = (0..<17).map { PlanField("Flag \($0)", kind: .check) }
+    #expect(PlanField.valid(Array(fields.prefix(16))))
+    #expect(!PlanField.valid(fields))
+}

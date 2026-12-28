@@ -40,14 +40,38 @@ struct PlanningView: View {
     @State private var workspace: String?
     @State private var editing: WorkPlan?
     @State private var section = 0
+    @State private var query = ""
+    @State private var order = 0
     private var completed: Bool { section == 1 }
     @State private var billable = false
     private var plans: [WorkPlan] {
-        book.plans.filter { plan in
-            plan.done == completed
-                && (workspace == nil
-                    || workspace == (model.projects.first { $0.id == plan.project }?.workspace ?? ""))
-        }.sorted { a, b in a.priority == b.priority ? a.due < b.due : a.priority > b.priority }
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let clients = Dictionary(model.projects.map { ($0.id, $0.client) }, uniquingKeysWith: { a, _ in a })
+        return book.plans.filter { plan in
+            guard plan.done == completed,
+                workspace == nil || workspace == (model.projects.first { $0.id == plan.project }?.workspace ?? "")
+            else { return false }
+            guard !text.isEmpty else { return true }
+            let values =
+                [
+                    plan.title, plan.project, clients[plan.project] ?? "", plan.tags ?? "", plan.team ?? "",
+                    plan.notes ?? "",
+                ]
+                + plan.steps + (plan.fields ?? []).flatMap { [$0.name, $0.displayed] }
+            return values.contains { $0.localizedStandardContains(text) }
+        }.sorted { a, b in
+            switch order {
+            case 0 where a.priority != b.priority: return a.priority > b.priority
+            case 2 where a.project != b.project:
+                return a.project.localizedStandardCompare(b.project) == .orderedAscending
+            case 3:
+                let first = clients[a.project] ?? ""
+                let second = clients[b.project] ?? ""
+                if first != second { return first.localizedStandardCompare(second) == .orderedAscending }
+            default: break
+            }
+            return a.due < b.due
+        }
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -75,20 +99,46 @@ struct PlanningView: View {
             if section == 2 {
                 WorkCalendarView(model: model, book: book, workspace: workspace, editing: $editing)
             }
+            if section < 2 {
+                HStack {
+                    TextField(
+                        l("Find tasks, clients or fields", "Buscar tarefas, clientes ou campos"), text: $query
+                    )
+                    .accessibilityLabel(l("Search tasks", "Buscar tarefas"))
+                    .textFieldStyle(.roundedBorder)
+                    if !query.isEmpty {
+                        Button {
+                            query = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                        }
+                        .buttonStyle(.plain).accessibilityLabel(l("Clear search", "Limpar busca"))
+                    }
+                    Picker(l("Sort by", "Ordenar por"), selection: $order) {
+                        Text(l("Priority", "Prioridade")).tag(0)
+                        Text(l("Due date", "Prazo")).tag(1)
+                        Text(l("Project", "Projeto")).tag(2)
+                        Text(l("Client", "Cliente")).tag(3)
+                    }.fixedSize()
+                }
+            }
             if section == 0 {
                 Toggle(l("Start timers as billable", "Iniciar cronômetros como faturáveis"), isOn: $billable)
                 if let active = model.workTimer {
                     Button(l("Open timer · ", "Abrir cronômetro · ") + active.title, action: showTimer)
                 }
             }
-            if section < 2 && plans.isEmpty {
+            let visiblePlans = section < 2 ? plans : []
+            if section < 2 && visiblePlans.isEmpty {
                 ContentUnavailableView(
                     l("No tasks in this list", "Nenhuma tarefa nesta lista"), systemImage: "list.bullet.clipboard",
                     description: Text(
-                        l("Set up workspaces in Projects.", "Defina os espaços de trabalho em Projetos."))
+                        query.isEmpty
+                            ? l("Set up workspaces in Projects.", "Defina os espaços de trabalho em Projetos.")
+                            : l("Try another search.", "Experimente outra busca."))
                 ).surface()
             }
-            ForEach(section >= 2 ? [] : plans) { plan in
+            ForEach(visiblePlans) { plan in
                 card(plan)
             }
         }
@@ -109,6 +159,14 @@ struct PlanningView: View {
                 }.value
                 guard !Task.isCancelled else { return }
                 (book, actual) = result
+                #if DEBUG
+                    if model.preview,
+                        ["fields", "details", "files"].contains(
+                            ProcessInfo.processInfo.environment["CHRONA_PLANNER"] ?? "")
+                    {
+                        editing = book.plans.first
+                    }
+                #endif
             } catch { model.errorMessage = workMessage(error) }
         }
         .sheet(item: $editing) { plan in
@@ -153,6 +211,13 @@ struct PlanningView: View {
             let labels = [book.roster.first { $0.id == plan.member }?.name, plan.team, plan.tags].compactMap { $0 }
                 .filter { !$0.isEmpty }
             if !labels.isEmpty { hint(labels.joined(separator: " · ")) }
+            if let fields = plan.fields, !fields.isEmpty {
+                DisclosureGroup(l("Custom fields", "Campos personalizados") + " (\(fields.count))") {
+                    ForEach(fields) { field in
+                        LabeledContent(field.name, value: field.displayed).textSelection(.enabled)
+                    }
+                }
+            }
             ProgressView(value: min(spent, estimate), total: estimate)
                 .tint(spent > estimate ? Color.rose : Color.sea)
                 .accessibilityLabel(l("Time used", "Tempo usado"))
@@ -208,6 +273,20 @@ struct PlanEditor: View {
     @ObservedObject var model: Monitor
     let book: BusinessBook
     @State var draft: WorkPlan
+    @State private var tab = 0
+    @State private var fields = [PlanField]()
+    init(model: Monitor, book: BusinessBook, draft: WorkPlan) {
+        self.model = model
+        self.book = book
+        _draft = State(initialValue: draft)
+        _fields = State(initialValue: draft.fields ?? [])
+        _steps = State(initialValue: draft.steps.joined(separator: "\n"))
+        #if DEBUG
+            if model.preview, ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "fields" {
+                _tab = State(initialValue: 1)
+            }
+        #endif
+    }
     @State private var steps = ""
     @State private var message = ""
     @State private var deleting = false
@@ -216,7 +295,36 @@ struct PlanEditor: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(l("Plan a task", "Planejar tarefa")).sectionTitle()
             TextField(l("Task title", "Título da tarefa"), text: $draft.title).textFieldStyle(.roundedBorder)
-                .disabled(draft.done)
+                .accessibilityLabel(l("Task title", "Título da tarefa")).disabled(draft.done)
+            HStack(spacing: 4) {
+                pane(0, l("Details", "Detalhes"), "checklist")
+                pane(1, l("Fields", "Campos") + " (\(fields.count))", "list.bullet.rectangle")
+            }.padding(4).background(Color.control, in: RoundedRectangle(cornerRadius: 12))
+            if tab == 1 {
+                PlanFieldsView(fields: $fields, readOnly: draft.done)
+            } else {
+                ScrollView {
+                    details.padding(3)
+                }
+            }
+            Spacer(minLength: 0)
+            if !message.isEmpty { Text(message).foregroundStyle(Color.rose) }
+            controls
+        }.padding(20).frame(width: 510, height: 570).background(Color.page)
+    }
+    private func pane(_ id: Int, _ title: String, _ symbol: String) -> some View {
+        Button {
+            tab = id
+        } label: {
+            Label(title, systemImage: symbol)
+                .font(.system(size: 13, weight: tab == id ? .semibold : .regular))
+                .foregroundStyle(tab == id ? Color.sea : Color.quiet)
+                .frame(maxWidth: .infinity).padding(.vertical, 7)
+                .background(tab == id ? Color.surface : Color.clear, in: RoundedRectangle(cornerRadius: 9))
+        }.buttonStyle(HoverButton()).accessibilityAddTraits(tab == id ? .isSelected : [])
+    }
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 12) {
             Form {
                 projectPicker(model, selection: $draft.project).disabled(book.plans.contains { $0.id == draft.id })
                 DatePicker(l("Due", "Prazo"), selection: $draft.due, displayedComponents: .date)
@@ -248,28 +356,37 @@ struct PlanEditor: View {
             let label = l("Subtasks, one per line", "Subtarefas, uma por linha")
             Text(label)
             TextEditor(text: $steps).disabled(draft.done).frame(height: 70).accessibilityLabel(label)
-            if !message.isEmpty { Text(message).foregroundStyle(Color.rose) }
-            HStack {
-                if book.plans.contains(where: { $0.id == draft.id }) {
-                    Button(l("Delete", "Apagar"), role: .destructive) { deleting = true }
-                        .disabled(model.workTimer?.planID == draft.id)
-                        .confirmationDialog(
-                            l("Delete plan and keep logged time?", "Apagar plano e manter horas registradas?"),
-                            isPresented: $deleting
-                        ) {
-                            Button(l("Delete", "Apagar"), role: .destructive) { save(remove: true) }
-                        }
-                }
-                Spacer()
-                Button(l("Cancel", "Cancelar")) { dismiss() }.keyboardShortcut(.cancelAction)
-                if !draft.done || book.roster.count > 1 {
-                    Button(l("Save", "Salvar")) { save(remove: false) }.keyboardShortcut(.defaultAction)
-                }
+        }
+    }
+    private var controls: some View {
+        HStack {
+            if book.plans.contains(where: { $0.id == draft.id }) {
+                Button(l("Delete", "Apagar"), role: .destructive) { deleting = true }
+                    .disabled(model.workTimer?.planID == draft.id)
+                    .confirmationDialog(
+                        l("Delete plan and keep logged time?", "Apagar plano e manter horas registradas?"),
+                        isPresented: $deleting
+                    ) {
+                        Button(l("Delete", "Apagar"), role: .destructive) { save(remove: true) }
+                    }
             }
-        }.padding(22).frame(width: 450).onAppear { steps = draft.steps.joined(separator: "\n") }
+            Spacer()
+            Button(l("Cancel", "Cancelar")) { dismiss() }.keyboardShortcut(.cancelAction)
+            if !draft.done || book.roster.count > 1 {
+                Button(l("Save", "Salvar")) { save(remove: false) }.keyboardShortcut(.defaultAction)
+            }
+        }
     }
     private func save(remove: Bool) {
+        guard remove || PlanField.valid(fields) else {
+            tab = 1
+            message = l(
+                "Check names, choices and values. Use unique names and up to 6 decimals.",
+                "Confira nomes, opções e valores. Use nomes únicos e até 6 casas decimais.")
+            return
+        }
         var item = draft
+        item.fields = fields.isEmpty ? nil : fields
         item.title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
         var normalized = WorkEntry(
             title: item.title, project: item.project, start: .now, end: .now, tags: item.tags, team: item.team)

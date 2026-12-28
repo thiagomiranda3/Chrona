@@ -205,6 +205,12 @@ Press ⌘/ to show the guide. ⌘K opens page search, including during presentat
 
 Chrona schedules a check shortly before an idle threshold if the next check would land at that threshold. This helps separate ongoing typing from inactivity. Economy mode still uses longer intervals for idle, context and optional audio checks. Changes in thermal state trigger a fresh scheduling decision.
 
+## Planner fields and search
+
+Professional → Planner → Edit → Fields offers text, numbers, dates, checkboxes and single-choice lists based on [task custom fields](https://support.trackingtime.co/en/articles/5307414-custom-fields). Add up to 16 distinct names and separate up to 25 choices with commas. Numbers accept six decimal places without thousands separators. Recurring plans carry the field values forward. Full Professional history exports include these fields. They do not become part of time entries, invoices, MCP results or partial exports.
+
+Search open or completed tasks by client, project, title, notes, tags, team, subtask or field. Sort the results by priority, due date, project or client.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -311,11 +317,11 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 
 | Product | Chrona already has | Remaining desktop workflows |
 | --- | --- | --- |
-| [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, task codes from 13 services and timer triggers for Shortcuts | Live connector checks and additional service integrations |
-| [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, drag scheduling, recurring calendar blocks, month and day comparisons, editable work drafts and independent browser actions | Live extension verification |
-| [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements, offline client dashboard with reviewed Stripe and Square links, partial payment ledger and QuickBooks/Xero invoice CSVs | Hosted dashboard with revocable access, automatic payment reconciliation and live accounting sync |
+| [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, task codes from 13 services and timer triggers for Shortcuts | Inline task controls, live connector checks and additional service integrations |
+| [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, search, client and project sorting, drag scheduling, recurring calendar blocks, month and day comparisons, editable work drafts and independent browser actions | File attachments, stacked and team calendars, service-specific controls and live extension verification |
+| [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements, offline client dashboard with reviewed Stripe and Square links, partial payment ledger and QuickBooks/Xero invoice CSVs | Profitability by member and category, hosted dashboard with revocable access, automatic payment reconciliation and live accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |
-| [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts per-client billing reports, role-based signed approvals and scheduled activity CSVs | End-to-end validation of file exchange between Macs |
+| [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts per-client billing reports, role-based signed approvals and scheduled activity CSVs | Automation opportunities, forecast alerts and end-to-end validation of file exchange between Macs |
 
 ## Delivery rules
 

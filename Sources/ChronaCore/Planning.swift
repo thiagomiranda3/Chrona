@@ -14,6 +14,7 @@ public struct WorkPlan: Identifiable, Codable, Sendable, Equatable {
     public var checked = Set<Int>()
     public var done = false
     public var blocks: [PlannedBlock]?
+    public var fields: [PlanField]?
     public var notes: String?
     public var tags: String?
     public var team: String?
@@ -27,7 +28,7 @@ public struct WorkPlan: Identifiable, Codable, Sendable, Equatable {
     }
     var valid: Bool {
         let labels = WorkEntry(title: title, project: project, start: due, end: due, tags: tags, team: team)
-        return labels.validLabels && (notes?.utf8.count ?? 0) <= 16384
+        return labels.validLabels && PlanField.valid(fields ?? []) && (notes?.utf8.count ?? 0) <= 16384
             && UUID(uuidString: id) != nil && title.isWorkLabel && (1...600000).contains(minutes)
             && (0...2).contains(priority)
             && steps.count <= 100 && steps.allSatisfy(\.isWorkLabel) && checked.isSubset(of: steps.indices)
@@ -89,6 +90,7 @@ public struct BusinessBook: Codable, Sendable, Equatable {
         }
         guard let due = calendar.date(byAdding: unit, value: 1, to: plan.due) else { throw WorkError.invalid }
         var next = WorkPlan(plan.title, project: plan.project, due: due, minutes: plan.minutes)
+        next.fields = plan.fields
         next.notes = plan.notes
         next.tags = plan.tags
         next.team = plan.team
