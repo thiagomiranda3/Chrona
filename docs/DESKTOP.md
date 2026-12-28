@@ -789,6 +789,10 @@ Descriptions become work titles. Task or Title is used if Description is absent.
 
 After an import, check the entry count, dates and exact duration above Timesheet. Those dates can fall outside the selected reporting period. Use Undo import and confirm to remove this batch together. Editing, deleting or invoicing an imported entry blocks the entire undo. Unrelated entries stay intact. Dismissing this summary, leaving Timesheet, locking history or completing another import discards the receipt. No undo file is stored.
 
+## Find a CSV time zone
+
+For local timestamps, choose Find beside Source time zone and search the Mac’s zone identifiers by city or region. Typing São Paulo or sao paulo finds America/Sao_Paulo. If several matches remain, select a row before choosing Use time zone. Back leaves the previous value intact. Dates use the rules for the selected region at the time of each record. Ambiguous and nonexistent local times still appear in Skipped.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

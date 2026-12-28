@@ -185,6 +185,24 @@ public struct WorkCSV: Sendable {
         return value
     }
 
+    /// Keep the identifier, never a fixed offset. Civil dates can span multiple DST regimes.
+    public enum SourceZones {
+        private static func fold(_ value: String) -> String {
+            value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+                .replacingOccurrences(of: "_", with: " ")
+        }
+
+        private static let catalog = Set(TimeZone.knownTimeZoneIdentifiers + ["UTC"])
+            .sorted().map { (id: $0, key: fold($0)) }
+
+        public static func matching(_ query: String) -> [String] {
+            let words = fold(query).split(whereSeparator: \.isWhitespace).map(String.init)
+            return catalog.compactMap { row in
+                words.allSatisfy { row.key.contains($0) } ? row.id : nil
+            }
+        }
+    }
+
     public struct Options: Sendable, Equatable {
         public var order: Order = .year
         public var zone = TimeZone.current

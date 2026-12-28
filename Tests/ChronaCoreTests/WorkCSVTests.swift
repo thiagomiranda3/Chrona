@@ -196,3 +196,19 @@ private func options() -> WorkCSV.Options {
     #expect(try store.workEntries() == [independent])
     await #expect(throws: WorkError.stale) { try await store.undoCSV(receipt) }
 }
+
+@Test func workCSVSearchesSourceCitiesWithoutLosingSeasonalOffsets() throws {
+    let brazil = WorkCSV.SourceZones.matching("  SÃO paulo ")
+    #expect(brazil == ["America/Sao_Paulo"])
+    #expect(WorkCSV.SourceZones.matching("york AMÉRICA").contains("America/New_York"))
+    #expect(WorkCSV.SourceZones.matching("new_york").contains("America/New_York"))
+    #expect(WorkCSV.SourceZones.matching("UTC").contains("UTC"))
+    #expect(WorkCSV.SourceZones.matching("does not exist").isEmpty)
+    let all = WorkCSV.SourceZones.matching(" ")
+    #expect(all == Array(Set(all)).sorted())
+    #expect(all.allSatisfy { TimeZone(identifier: $0) != nil })
+    let id = try #require(WorkCSV.SourceZones.matching("York").first { $0 == "America/New_York" })
+    let zone = try #require(TimeZone(identifier: id))
+    #expect(zone.secondsFromGMT(for: Date(timeIntervalSince1970: 1_735_689_600)) == -18000)
+    #expect(zone.secondsFromGMT(for: Date(timeIntervalSince1970: 1_751_328_000)) == -14400)
+}

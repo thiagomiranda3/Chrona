@@ -1,8 +1,12 @@
 # Implementation ledger
 
+## Unreleased · Time zone search for CSV
+
+Search the Mac time zone list by city or region with case, spaces, underscores and diacritics normalized. The initial accessibility check caught an unnamed search field. Added its label and validated the combined city and localized zone name separately from the list order. Passed 397 tests with three gated benchmarks, modes, smoke, eight keyboard cycles and eight accessibility checks. Inspected both setup and results in English and Portuguese at compact width. Universal build including undo passed. On arm64 the isolated menu samples loaded in 0.16–0.18 s and the two dashboard samples in 0.47 s. Intel workflow 52357438303 for 7a86bc0 still queued.
+
 ## Unreleased · Reversible Professional time import
 
-Only the originating store can commit a review or reverse its latest receipt. The in-memory receipt contains exact stored values. One transaction rejects any changed, deleted or invoiced row and rolls back prior deletions, preserving unrelated work. Passed 396 tests with three gated benchmarks, modes, smoke, eight keyboard cycles and eight accessibility checks. Both compact language previews show dates and duration independently of the displayed reporting range. ARM workflow 52353321303 expired without a runner due to hosted capacity. Fresh universal packaging pending.
+Only the originating store can commit a review or reverse its latest receipt. The in-memory receipt contains exact stored values. One transaction rejects any changed, deleted or invoiced row and rolls back prior deletions, preserving unrelated work. Passed 396 tests with three gated benchmarks, modes, smoke, eight keyboard cycles and eight accessibility checks. Both compact language previews show dates and duration independently of the displayed reporting range. ARM workflow 52353321303 expired without a runner due to hosted capacity. Universal packaging and isolated arm64 startup passed with the time zone search.
 
 ## Unreleased · Reviewed work CSV import
 

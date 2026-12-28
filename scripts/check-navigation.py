@@ -162,6 +162,7 @@ sheets = {
     "work.match": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_MATCH": "1"}),
     "work.csvUndo": ("timesheet", {"CHRONA_WORK_UNDO": "1"}),
     "work.csvIntro": ("timesheet", {"CHRONA_WORK_CSV": "empty"}),
+    "work.csvZone": ("timesheet", {"CHRONA_WORK_CSV": "zone"}),
     "work.csvSetup": ("timesheet", {"CHRONA_WORK_CSV": "setup"}),
     "work.csvReview": ("timesheet", {"CHRONA_WORK_CSV": "review"}),
     "work.csvSkipped": ("timesheet", {"CHRONA_WORK_CSV": "skipped"}),

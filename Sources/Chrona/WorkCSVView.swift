@@ -11,6 +11,8 @@ struct WorkCSVView: View {
     @State private var name = ""
     @State private var options = WorkCSV.Options()
     @State private var zone = TimeZone.current.identifier
+    @State private var findingZone = false
+    @State private var zoneQuery = ""
     @State private var pending: Task<Void, Never>?
     @State private var review: WorkCSV.Review?
     @State private var selected = Set<Int>()
@@ -159,6 +161,11 @@ struct WorkCSVView: View {
                         Text(l("Source time zone", "Fuso de origem")).foregroundStyle(Color.quiet)
                         TextField("America/Sao_Paulo", text: $zone)
                             .accessibilityLabel(l("Source time zone", "Fuso de origem"))
+                        Button(l("Find…", "Buscar…")) {
+                            failure = ""
+                            zoneQuery = ""
+                            findingZone = true
+                        }
                         Button(l("Use Mac setting", "Usar fuso do Mac")) { zone = TimeZone.current.identifier }
                     }
                 }
@@ -308,27 +315,34 @@ struct WorkCSVView: View {
                 Spacer()
                 if busy { ProgressView().controlSize(.small) }
             }
-            if let review {
+            if findingZone {
+                CSVZonePicker(query: $zoneQuery) { newZone in
+                    if let newZone { zone = newZone }
+                    findingZone = false
+                }
+            } else if let review {
                 Group { reviewList(review) }.disabled(busy)
             } else {
                 setup
             }
-            if !failure.isEmpty { Text(failure).foregroundStyle(Color.rose).font(.callout) }
-            Divider()
-            HStack {
-                Button(l("Cancel", "Cancelar")) { dismiss() }.keyboardShortcut(.cancelAction).disabled(saving)
-                Spacer()
-                if let review {
-                    Button(l("Back", "Voltar")) {
-                        self.review = nil
-                        selected.removeAll()
-                    }.disabled(busy)
-                    Button(l("Import selected", "Importar seleção")) { save(review) }
-                        .disabled(selected.isEmpty || busy || !allowed || skipped || model.preview)
-                        .buttonStyle(.borderedProminent)
-                } else {
-                    Button(l("Review", "Revisar")) { preview() }
-                        .disabled(file == nil || busy || !allowed).keyboardShortcut(.defaultAction)
+            if !findingZone {
+                if !failure.isEmpty { Text(failure).foregroundStyle(Color.rose).font(.callout) }
+                Divider()
+                HStack {
+                    Button(l("Cancel", "Cancelar")) { dismiss() }.keyboardShortcut(.cancelAction).disabled(saving)
+                    Spacer()
+                    if let review {
+                        Button(l("Back", "Voltar")) {
+                            self.review = nil
+                            selected.removeAll()
+                        }.disabled(busy)
+                        Button(l("Import selected", "Importar seleção")) { save(review) }
+                            .disabled(selected.isEmpty || busy || !allowed || skipped || model.preview)
+                            .buttonStyle(.borderedProminent)
+                    } else {
+                        Button(l("Review", "Revisar")) { preview() }
+                            .disabled(file == nil || busy || !allowed).keyboardShortcut(.defaultAction)
+                    }
                 }
             }
         }.padding(20).frame(width: 636, height: 524).background(Color.surface)
@@ -356,7 +370,10 @@ struct WorkCSVView: View {
                                 Overlap,Atlas,2021-10-18,10:45,00:05:00,No,Review
                                 Check date,Atlas,2021-02-30,12:00,00:20:00,No,Review
                                 """.utf8))
-                        if state != "setup" {
+                        if state == "zone" {
+                            zoneQuery = "São Paulo"
+                            findingZone = true
+                        } else if state != "setup" {
                             options.matchProjects = true
                             options.billable = true
                             options.labels = true
@@ -443,5 +460,57 @@ struct WorkCSVNotice: View {
                         "Remove only this batch if all its entries are still unchanged and unbilled?",
                         "Remover só este lote se todos os lançamentos ainda estiverem intactos e sem fatura?"))
             }
+    }
+}
+
+private struct CSVZonePicker: View {
+    @Binding var query: String
+    let finish: (String?) -> Void
+    @State private var selection: String?
+    @FocusState private var searching: Bool
+
+    var body: some View {
+        let results = WorkCSV.SourceZones.matching(query)
+        let choice = results.count == 1 ? results.first : selection.flatMap { results.contains($0) ? $0 : nil }
+        HStack {
+            Text(l("Source time zone", "Fuso de origem")).font(.headline)
+            Spacer()
+            Text(l("Matches", "Resultados") + " · " + String(results.count))
+                .foregroundStyle(.secondary).monospacedDigit()
+        }
+        TextField(l("City or region", "Cidade ou região"), text: $query)
+            .accessibilityLabel(l("City or region", "Cidade ou região"))
+            .focused($searching).onAppear { searching = true }
+            .onChange(of: query) { selection = nil }
+        if results.isEmpty {
+            ContentUnavailableView(
+                l("No matching time zone", "Nenhum fuso encontrado"),
+                systemImage: "globe",
+                description: Text(l("Try a nearby city in English.", "Tente uma cidade próxima em inglês.")))
+        } else {
+            List(results, id: \.self, selection: $selection) { id in
+                HStack {
+                    Text(verbatim: id).fontWeight(.medium)
+                    Spacer()
+                    if let zone = TimeZone(identifier: id) {
+                        Text(zone.localizedName(for: .generic, locale: uiLocale) ?? "")
+                            .foregroundStyle(.secondary)
+                    }
+                }.padding(.vertical, 3).tag(id).accessibilityElement(children: .combine)
+            }.listStyle(.inset)
+                .accessibilityLabel(l("Time zones", "Fusos horários"))
+        }
+        hint(
+            l(
+                "Choose the zone used by the export. Each date uses its own daylight saving rules.",
+                "Escolha o fuso usado na exportação. O horário de verão é calculado para cada data."))
+        Divider()
+        HStack {
+            Button(l("Back", "Voltar")) { finish(nil) }.keyboardShortcut(.cancelAction)
+            Spacer()
+            Button(l("Use time zone", "Usar fuso")) {
+                if let choice { finish(choice) }
+            }.disabled(choice == nil).keyboardShortcut(.defaultAction)
+        }
     }
 }
