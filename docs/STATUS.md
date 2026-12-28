@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Atlas comparison by app or category
+
+Both periods contribute to the ranking, including items absent from the selected period. The chart shows up to twelve results. The searchable table includes all matches, exact durations and signed differences. Added checks for increasing, decreasing, equal, empty and subsecond cases. Verified masked PNG, PT/EN narrow windows, six focus cycles and six accessibility scans, mode checks, smoke, 334 Swift tests with three benchmarks gated separately, universal build and native launch. Intel 52329389410 queued for eb0c871 and ARM 52328381099 running for 39d4e4c.
+
 ## Unreleased · Prepare the selected Atlas chart
 
 Skipped unused frame, daily and replay work across ten charts. Forward cancellation from chart and reference tasks, invalidate stale snapshots, reuse day boundaries, and fetch only SQL aggregates for period comparisons. The isolated mode check covers all ten data paths, synthetic cancellation and midnight splits. 334 tests with three benchmarks skipped, smoke, 16 navigation cycles and 16 accessibility scans, bilingual synthetic previews, universal build and arm64 launch passed. GitHub confirmed the hosted ARM capacity timeout on 52325191516 before compilation.

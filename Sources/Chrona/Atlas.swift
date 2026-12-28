@@ -144,7 +144,9 @@ struct AtlasView: View {
     @State private var chart: (Request, AtlasData)?
     private var prepared: AtlasData? { chart?.0 == request ? chart?.1 : nil }
     @State private var other = Date().addingTimeInterval(-30 * 86400)
-    @State private var baseline: (Reference, Report)?
+    @State private var breakdown = AtlasComparison()
+    @State private var baseline: (Reference, Report, DateInterval)?
+    @State private var failedReference: Reference?
     private var comparison: Report? { baseline?.0 == reference ? baseline?.1 : nil }
     @State private var day: Date?
     @Environment(\.accessibilityReduceMotion) var reduce
@@ -170,8 +172,14 @@ struct AtlasView: View {
     private func readValues(_ chart: AtlasData) {
         playing = false
         snapshot = AtlasSnapshot(kind: kind, report: data, chart: chart, apps: model.apps,
-            frame: Int(frame), center: selected, reference: comparison)
+            frame: Int(frame), center: selected, reference: comparison, breakdown: breakdown)
     }
+    private var canRead: Bool {
+        guard let prepared else { return false }
+        if kind == .compare { return comparison != nil && (data.total > 0 || (comparison?.total ?? 0) > 0) }
+        return !prepared.ids.isEmpty && !data.sessions.isEmpty
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
@@ -191,7 +199,7 @@ struct AtlasView: View {
                     if let prepared { readValues(prepared) }
                 } label: {
                     Label(l("Values", "Valores"), systemImage: "list.bullet.rectangle")
-                }.disabled(prepared?.ids.isEmpty != false || data.sessions.isEmpty || (kind == .compare && comparison == nil))
+                }.disabled(!canRead)
                 Button {
                     if let a = prepared {
                         model.attempt {
@@ -205,7 +213,9 @@ struct AtlasView: View {
                 }.disabled(prepared == nil || (kind == .compare && comparison == nil))
             }
             Toggle(
-                l("Mask app names on PNG exports", "Ocultar nomes dos apps ao exportar PNG"), isOn: $hiddenExport
+                kind == .compare && breakdown.group == .categories
+                    ? l("Mask category names on PNG exports", "Ocultar nomes das categorias ao exportar PNG")
+                    : l("Mask app names on PNG exports", "Ocultar nomes dos apps ao exportar PNG"), isOn: $hiddenExport
             ).font(.callout)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
@@ -228,6 +238,7 @@ struct AtlasView: View {
                 DatePicker(
                     l("Compare with period ending", "Comparar ao período que termina em"), selection: $other,
                     in: ...Date(), displayedComponents: .date)
+                comparisonControls
             }
             if let a = prepared {
                 if (kind == .race || kind == .replay) && !a.ids.isEmpty {
@@ -278,6 +289,11 @@ struct AtlasView: View {
                     if model.preview, let arg = ProcessInfo.processInfo.environment["CHRONA_ATLAS"],
                         let k = AtlasMode(rawValue: arg)
                     {
+                        if let group = ProcessInfo.processInfo.environment["CHRONA_COMPARE_GROUP"] {
+                            breakdown.group = AtlasComparison.Group(rawValue: group) ?? .apps
+                            let order = ProcessInfo.processInfo.environment["CHRONA_COMPARE_ORDER"] ?? ""
+                            breakdown.order = AtlasComparison.Order(rawValue: order) ?? .duration
+                        }
                         kind = k
                     }
                 #endif
@@ -326,6 +342,7 @@ struct AtlasView: View {
     private func comparePeriods(_ key: Reference?) async {
         guard !Task.isCancelled else { return }
         baseline = nil
+        failedReference = nil
         guard let key else { return }
         let cal = Calendar.current
         let end = cal.dateInterval(of: .day, for: key.ending)!.end
@@ -346,14 +363,17 @@ struct AtlasView: View {
                 try await job.value
             } onCancel: { job.cancel() }
             guard !Task.isCancelled, key == reference else { return }
-            baseline = (key, totals)
+            baseline = (key, totals, interval)
             #if DEBUG
                 previewValues()
             #endif
         } catch is CancellationError {
             return
         } catch {
-            if !Task.isCancelled, key == reference { model.errorMessage = error.localizedDescription }
+            if !Task.isCancelled, key == reference {
+                failedReference = key
+                model.errorMessage = error.localizedDescription
+            }
         }
     }
 
@@ -386,9 +406,14 @@ struct AtlasView: View {
             HStack {
                 Text(kind.title).sectionTitle()
                 Spacer()
-                Text(data.total.elapsed).monospacedDigit().foregroundStyle(Color.quiet)
+                if kind == .compare {
+                    Text(breakdown.group == .apps ? l("Apps", "Apps") : l("Categories", "Categorias"))
+                        .foregroundStyle(Color.quiet)
+                } else {
+                    Text(data.total.elapsed).monospacedDigit().foregroundStyle(Color.quiet)
+                }
             }
-            if data.sessions.isEmpty || a.ids.isEmpty {
+            if kind != .compare && (data.sessions.isEmpty || a.ids.isEmpty) {
                 hint(l("No activity in this period.", "Sem atividade neste período."))
             } else {
                 switch kind {
@@ -398,7 +423,7 @@ struct AtlasView: View {
                 case .river: river(a)
                 case .race: race(a)
                 case .replay, .dial: clock(a)
-                case .compare: compare(a)
+                case .compare: compare()
                 }
             }
         }
@@ -697,26 +722,89 @@ struct AtlasView: View {
             }
         }
     }
-    @ViewBuilder func compare(_ a: AtlasData) -> some View {
+    private var comparisonControls: some View {
+        HStack {
+            Picker(l("Group by", "Agrupar por"), selection: $breakdown.group) {
+                Text(l("Apps", "Apps")).tag(AtlasComparison.Group.apps)
+                Text(l("Categories", "Categorias")).tag(AtlasComparison.Group.categories)
+            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 225)
+                .accessibilityLabel(l("Group by", "Agrupar por"))
+            Spacer()
+            Picker(l("Order", "Ordem"), selection: $breakdown.order) {
+                Text(l("Most time", "Mais tempo")).tag(AtlasComparison.Order.duration)
+                Text(l("Largest increases", "Maiores aumentos")).tag(AtlasComparison.Order.increase)
+                Text(l("Largest decreases", "Maiores quedas")).tag(AtlasComparison.Order.decrease)
+            }.frame(width: 230)
+        }
+    }
+
+    private func comparisonDates(_ interval: DateInterval?) -> String {
+        guard let interval else { return l("All time", "Todo o período") }
+        let end = interval.displayEnd
+        if Calendar.current.isDate(interval.start, inSameDayAs: end) {
+            return interval.start.formatted(.dateTime.locale(uiLocale).day().month().year())
+        }
+        return (interval.start..<end).formatted(.interval.year().month().day().locale(uiLocale))
+    }
+
+    @ViewBuilder private func compare() -> some View {
         if let comparison {
-            HStack {
-                stat(l("Selected", "Seleção"), data.total.elapsed, "calendar")
-                stat(l("Comparison", "Comparação"), comparison.total.elapsed, "calendar.badge.clock")
-            }
-            let keys = Set(a.ids).union(ranking(comparison.apps).prefix(8).map(\.key))
-            let ordered = ranking(Dictionary(uniqueKeysWithValues: keys.map { ($0, data.apps[$0, default: 0]) }))
-            ForEach(ordered.map(\.key), id: \.self) { id in
-                let x = data.apps[id, default: 0]
-                let y = comparison.apps[id, default: 0]
+            let total = AtlasComparison.Change(id: "", selected: data.total, baseline: comparison.total)
+            let rows = breakdown.rows(data, comparison)
+            if let interval = baseline?.2 {
                 HStack {
-                    Text(name(id)).frame(width: 145, alignment: .leading)
-                    VStack {
-                        Track(ratio: x / max(1, x, y))
-                        Track(ratio: y / max(1, x, y), color: .lilac)
-                    }
-                    Text(x.elapsed + " / " + y.elapsed).frame(width: 175, alignment: .trailing)
+                    Circle().fill(Color.wave).frame(width: 8, height: 8)
+                    Text(l("Selected", "Seleção") + " · " + comparisonDates(range))
+                    Circle().fill(Color.lilac).frame(width: 8, height: 8)
+                    Text(l("Comparison", "Comparação") + " · " + comparisonDates(interval))
+                }.font(.callout).foregroundStyle(Color.quiet)
+            }
+            HStack {
+                stat(l("Selected", "Seleção"), total.selected.preciseElapsed, "calendar")
+                stat(l("Comparison", "Comparação"), total.baseline.preciseElapsed, "calendar.badge.clock")
+                stat(l("Total change", "Variação total"), total.precise, "plusminus")
+            }
+            if data.total == 0 || comparison.total == 0 {
+                hint(l("An empty period means no recorded activity.", "Um período vazio indica ausência de registros."))
+            }
+            if rows.isEmpty {
+                hint(l("No matching changes.", "Nenhuma variação para este filtro."))
+            } else {
+                ForEach(Array(rows.prefix(12).enumerated()), id: \.element.id) { index, row in
+                    comparisonRow(row, number: index + 1)
+                }
+                if rows.count > 12 && !exporting {
+                    hint(l("Open Values for all results.", "Abra Valores para ver todos os resultados."))
                 }
             }
+        } else if failedReference == reference {
+            hint(l("Unable to load the comparison.", "Não foi possível carregar a comparação."))
+        } else {
+            ProgressView().controlSize(.small)
         }
+    }
+
+    private func comparisonRow(_ row: AtlasComparison.Change, number: Int) -> some View {
+        let title: String
+        if exporting && hiddenExport {
+            title = (breakdown.group == .apps ? "App " : l("Category ", "Categoria ")) + String(number)
+        } else {
+            title = breakdown.group == .apps ? name(row.id) : categoryName(row.id)
+        }
+        let scale = max(1, row.selected, row.baseline)
+        return HStack {
+            Text(verbatim: title).lineLimit(1).frame(width: 128, alignment: .leading).help(title)
+            VStack(spacing: 4) {
+                Track(ratio: row.selected / scale)
+                Track(ratio: row.baseline / scale, color: .lilac)
+            }
+            Text(row.selected.elapsed + " / " + row.baseline.elapsed)
+                .frame(width: 154, alignment: .trailing)
+            Text(row.difference).fontWeight(.semibold).frame(width: 87, alignment: .trailing)
+        }
+        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(row.accessibleDescription)
     }
 }

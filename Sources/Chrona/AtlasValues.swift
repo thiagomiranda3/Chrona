@@ -17,6 +17,50 @@ extension AtlasData {
     }
 }
 
+struct AtlasComparison: Sendable {
+    enum Group: String, Sendable { case apps, categories }
+    enum Order: String, Sendable { case duration, increase, decrease }
+    var group: Group = .apps
+    var order: Order = .duration
+
+    struct Change: Identifiable, Sendable {
+        let id: String
+        let selected: Double
+        let baseline: Double
+        // SQL totals are in milliseconds. Ignore smaller rounding differences from Date arithmetic.
+        var delta: Double { ((selected - baseline) * 1000).rounded() / 1000 }
+        var sign: String { delta > 0 ? "+" : (delta < 0 ? "−" : "") }
+        var difference: String { sign + (abs(delta) < 1 && delta != 0 ? abs(delta).preciseElapsed : abs(delta).elapsed) }
+        var precise: String { sign + abs(delta).preciseElapsed }
+        var accessibleDescription: String {
+            let first = l("Selected ", "Seleção ") + selected.preciseElapsed
+            let other = l(", comparison ", ", comparação ") + baseline.preciseElapsed
+            return first + other + l(", change ", ", variação ") + precise
+        }
+    }
+
+    func rows(_ report: Report, _ reference: Report) -> [Change] {
+        let current = group == .apps ? report.apps : report.categories
+        let other = group == .apps ? reference.apps : reference.categories
+        let keys = Set(current.keys).union(other.keys)
+        var changes = [Change]()
+        for key in keys {
+            let row = Change(id: key, selected: current[key, default: 0], baseline: other[key, default: 0])
+            if order == .increase && row.delta <= 0 { continue }
+            if order == .decrease && row.delta >= 0 { continue }
+            changes.append(row)
+        }
+        return changes.sorted { a, b in
+            if order != .duration && a.delta != b.delta {
+                return order == .increase ? a.delta > b.delta : a.delta < b.delta
+            }
+            if a.selected != b.selected { return a.selected > b.selected }
+            if a.baseline != b.baseline { return a.baseline > b.baseline }
+            return a.id < b.id
+        }
+    }
+}
+
 /// Only computed when the reader opens. No stored history or additional database read.
 struct AtlasSnapshot: Identifiable, Sendable {
     let id = UUID()
@@ -27,6 +71,7 @@ struct AtlasSnapshot: Identifiable, Sendable {
     let frame: Int
     let center: String
     let reference: Report?
+    var breakdown = AtlasComparison()
     struct Row: Identifiable, Sendable {
         let id: Int
         let title: String
@@ -95,13 +140,15 @@ struct AtlasSnapshot: Identifiable, Sendable {
             }
         case .compare:
             guard let reference else { return [] }
-            func pair(_ title: String, _ current: Double, _ other: Double) {
-                add(title, l("Comparison · ", "Comparação · ") + other.preciseElapsed, current.preciseElapsed)
+            func pair(_ title: String, _ row: AtlasComparison.Change) {
+                let detail = l("Comparison · ", "Comparação · ") + row.baseline.preciseElapsed
+                    + "   ·   Δ " + row.precise
+                add(title, detail, row.selected.preciseElapsed)
             }
-            pair(l("Total", "Total"), report.total, reference.total)
-            let keys = Set(chart.ids).union(ranking(reference.apps).prefix(8).map(\.key))
-            for id in ranking(Dictionary(uniqueKeysWithValues: keys.map { ($0, report.apps[$0, default: 0]) })) {
-                pair(name(id.key), id.value, reference.apps[id.key, default: 0])
+            pair(l("Total", "Total"), .init(id: "", selected: report.total, baseline: reference.total))
+            for row in breakdown.rows(report, reference) {
+                try Task.checkCancellation()
+                pair(breakdown.group == .apps ? name(row.id) : categoryName(row.id), row)
             }
         }
         return result
@@ -170,7 +217,7 @@ struct AtlasValues: View {
                 Button(l("Done", "Concluir")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
         }
-        .padding(20).frame(width: 560, height: 472)
+        .padding(20).frame(width: 560, height: 472).background(Color.surface)
         .task {
             let job = Task.detached(priority: .userInitiated) { [snapshot] in try snapshot.rows() }
             await withTaskCancellationHandler {
@@ -203,6 +250,15 @@ struct AtlasValues: View {
             let replay = try AtlasData(split, anchor: start, mode: .replay)
             guard river.daily[yesterday] == [a.category: 60], river.daily[midnight] == [a.category: 30, b.category: 30],
                 replay.hours.map(\.seconds) == [30, 30] else { throw HistoryError.invalid }
+            let before = Report(Archive(apps: [a, b], sessions: [row(b, 0), row(b, 60)]))
+            let up = AtlasComparison(order: .increase).rows(report, before)
+            let down = AtlasComparison(group: .categories, order: .decrease).rows(report, before)
+            let empty = Report(Archive(apps: [], sessions: []))
+            guard up.map(\.id) == [a.id], up.first?.delta == 120, down.map(\.id) == [b.category],
+                down.first?.delta == -60, AtlasComparison(order: .increase).rows(report, report).isEmpty,
+                AtlasComparison(order: .decrease).rows(empty, before).first?.delta == -120,
+                AtlasComparison.Change(id: "", selected: 0.001, baseline: 0).difference == "+1 ms"
+            else { throw HistoryError.invalid }
             for mode in [AtlasMode.race, .river, .dial, .replay, .calendar, .pixels] {
                 var checks = 0
                 do {

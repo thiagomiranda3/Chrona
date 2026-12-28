@@ -82,6 +82,7 @@ sheets = {
     "pixels": ("atlas", {"CHRONA_ATLAS": "pixels"}),
     "atlasRace": ("atlas", {"CHRONA_ATLAS": "race"}),
     "atlasCompare": ("atlas", {"CHRONA_ATLAS": "compare"}),
+    "atlasCategories": ("atlas", {"CHRONA_ATLAS": "compare", "CHRONA_COMPARE_GROUP": "categories", "CHRONA_COMPARE_ORDER": "decrease"}),
     "atlasCompareValues": ("atlas", {"CHRONA_ATLAS": "compare", "CHRONA_VALUES": "1"}),
     "atlasCalendar": ("atlas", {"CHRONA_ATLAS": "calendar"}),
     "values": ("atlas", {"CHRONA_ATLAS": "river", "CHRONA_VALUES": "1"}),

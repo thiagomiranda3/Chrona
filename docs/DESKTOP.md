@@ -645,6 +645,10 @@ Confirm the destination and connected actions before choosing Send once. The rev
 
 Atlas prepares extra data for the chart you open. Switching periods or leaving the view cancels outstanding work. The app race builds 181 frames only when selected. Compare periods reads app and category totals for the reference dates directly from the selected history. The Values list and image export wait for that comparison to arrive.
 
+## What changed between two periods
+
+In Atlas → Compare periods, select the end of the reference period. Both sides cover the same number of calendar days. Compare apps or categories and choose Most time, Largest increases or Largest decreases. Green shows your selection and purple shows the reference period. A positive change means more recorded time in your selection. Total change always includes the whole selection. An empty period means no time was recorded. Open Values for exact durations and every match. Leave masking enabled to replace names with numbered labels in the exported image.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
