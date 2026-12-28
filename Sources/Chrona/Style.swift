@@ -94,12 +94,19 @@ struct HoverButton: ButtonStyle {
         let radius: CGFloat
         let hover: Color
         @State private var hovered = false
+        @Environment(\.isFocused) private var focused
         @Environment(\.isEnabled) private var enabled
         var body: some View {
             configuration.label.contentShape(Rectangle())
                 .background(
                     hover.opacity(hovered && enabled ? 0.8 : 0), in: RoundedRectangle(cornerRadius: radius)
                 )
+                .overlay {
+                    if focused && enabled {
+                        RoundedRectangle(cornerRadius: radius).strokeBorder(Color.sea, lineWidth: 2)
+                            .allowsHitTesting(false)
+                    }
+                }
                 .opacity(!enabled ? 0.38 : configuration.isPressed ? 0.65 : 1)
                 .onHover { hovered = $0 }
         }

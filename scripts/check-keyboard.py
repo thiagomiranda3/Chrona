@@ -1,0 +1,27 @@
+"""After swift build, exercise shortcuts on synthetic dashboard windows only."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import os
+import subprocess
+
+root = Path(__file__).resolve().parents[1]
+binary = root / ".build/debug/Chrona"
+expected = [
+    "period week", "command-2 true false", "period month", "command-3 true false",
+    "period year", "command-4 true false", "period day", "command-1 true false",
+    "today false", "command-previous true false", "today true", "command-next true false",
+    "period month", "command-3 true false", "period day", "command-0 true false", "command-/ true true",
+]
+for page, arguments in [("overview", []), ("timesheet", ["--professional"])]:
+    for language in ["en", "pt-BR"]:
+        with TemporaryDirectory() as folder:
+            env = {k: v for k, v in os.environ.items() if not k.startswith("CHRONA_")}
+            env.update(HOME=folder, TMPDIR=folder + "/", CFFIXED_USER_HOME=folder,
+                       CHRONA_PAGE=page, CHRONA_PERIOD="seven", CHRONA_SMALL="narrow", CHRONA_KEYS="1")
+            result = subprocess.run([binary, "--preview", "--check-runtime", "-language", language, *arguments],
+                                    env=env, capture_output=True, check=True, text=True, timeout=25)
+            lines = iter(result.stdout.splitlines())
+            for match in expected:
+                if match not in lines:
+                    raise SystemExit(f"{page} {language} missing {match}\n{result.stdout}")
+            print(page, language, "period, date and shortcut guide checks passed")

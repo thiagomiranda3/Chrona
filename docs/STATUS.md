@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Dashboard keyboard navigation
+
+183 regular tests, encrypted image, mode checks, smoke, universal build and native runtime passed locally. After swift build, run python3 scripts/check-keyboard.py to exercise real AppKit key equivalents within isolated debug windows. Verified day, week, month, year, previous, next, today and guide presentation in English and Portuguese on Overview and Professional Timesheet. Reviewed light and dark layouts. Updated focus outlines and scoped full screen changes to the originating window. Full keyboard traversal, hardware keyboard layouts, focus appearance and spoken VoiceOver remain open.
+
 ## Unreleased · Task IDs from the browser
 
 Local smoke passed on the shared popup and all three generated Chromium packages. Synthetic tabs cover 17 path formats from 13 services, repeated clicks, length limits, private or unknown flags, unsupported pages and zero outgoing commands on suggestion. Reviewed paired popup layouts in Portuguese and English in WebKit. Universal build and arm64 runtime passed. Real browser installation and end-to-end testing with service accounts remain open. GitHub completed the calendar follow-up change (5843437).

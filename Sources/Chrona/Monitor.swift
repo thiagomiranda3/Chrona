@@ -74,7 +74,7 @@ final class Monitor: NSObject, ObservableObject {
 
     let store: Store
     private var tracker = Tracker()
-    private var window: NSWindow?
+    private(set) var window: NSWindow?
     private var closeObserver: NSObjectProtocol?
     private var categoryScan: Task<Void, Never>?
     private var lastCategoryScan = Date.distantPast
@@ -754,6 +754,17 @@ final class Monitor: NSObject, ObservableObject {
             }
             if !preview { sample() }
             #if DEBUG
+                if preview, let window, CommandLine.arguments.contains("--check-runtime"),
+                    ProcessInfo.processInfo.environment["CHRONA_KEYS"] != nil
+                {
+                    try? await Task.sleep(for: .milliseconds(800))
+                    await checkPreviewKeys(window)
+                    if ProcessInfo.processInfo.environment["CHRONA_SNAPSHOT"] == nil {
+                        if let sheet = window.attachedSheet { window.endSheet(sheet) }
+                        NSApp.terminate(nil)
+                        return
+                    }
+                }
                 if preview, let window, let path = ProcessInfo.processInfo.environment["CHRONA_SNAPSHOT"] {
                     try? await Task.sleep(for: .seconds(2))
                     if ProcessInfo.processInfo.environment["CHRONA_PAGE"] == "appAudit" {

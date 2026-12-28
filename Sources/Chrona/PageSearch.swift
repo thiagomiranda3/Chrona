@@ -18,7 +18,9 @@ extension Page {
                     pages: [.tasks, .planning, .timesheet, .projects, .calendar, .focus, .insights])
                 : Group(
                     title: l("Analysis", "Análise"),
-                    pages: [.discover, .lab, .inventory, .memories, .calendar, .focus, .journey, .weekend, .insights]),
+                    pages: [
+                        .discover, .lab, .inventory, .memories, .calendar, .focus, .journey, .weekend, .insights,
+                    ]),
             Group(title: l("Studio", "Estúdio"), pages: [.ask, .atlas, .intelligence, .context, .records]),
             Group(
                 title: l("Planning", "Organização"),
@@ -29,6 +31,7 @@ extension Page {
 
 struct PageSearch: View {
     let professional: Bool
+    @State var guide = false
     let open: (Page) -> Void
     @State private var query = ""
     @State private var index = 0
@@ -50,9 +53,57 @@ struct PageSearch: View {
         open(page)
     }
 
-    var body: some View {
-        let pages = matches
+    private func shortcut(_ title: String, _ keys: String, _ spoken: String) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(keys).font(.system(.body, design: .rounded, weight: .semibold))
+                .padding(.vertical, 3).padding(.horizontal, 8)
+                .background(Color.control, in: RoundedRectangle(cornerRadius: 6))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title + ", " + spoken)
+    }
+
+    private var shortcuts: some View {
         VStack(spacing: 12) {
+            HStack {
+                Label(l("Keyboard shortcuts", "Atalhos de teclado"), systemImage: "keyboard").sectionTitle()
+                Spacer()
+                Button(l("Close", "Fechar")) { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            Divider()
+            shortcut(l("Find a page", "Buscar uma página"), "⌘ K", "Command K")
+            shortcut(l("Show or hide sidebar", "Alternar barra lateral"), "⌥ ⌘ S", "Option Command S")
+            shortcut(
+                l("Protect and lock both modes", "Proteger e bloquear os dois modos"), "⇧ ⌘ L", "Shift Command L")
+            shortcut(l("Keyboard shortcuts", "Atalhos de teclado"), "⌘ /", l("Command slash", "Command barra"))
+            Divider()
+            shortcut(l("Today", "Hoje"), "⌘ 0", "Command 0")
+            shortcut(
+                l("Day, week, month, year", "Dia, semana, mês, ano"), "⌘ 1–4",
+                l("Command 1 to 4", "Command de 1 a 4"))
+            shortcut(
+                l("Previous or next period", "Período anterior ou próximo"), "⌥ ⌘ ← / →",
+                l("Option Command left or right", "Option Command esquerda ou direita"))
+            shortcut(l("Choose date", "Escolher data"), "⇧ ⌘ D", "Shift Command D")
+            shortcut(l("Refresh", "Atualizar"), "⌘ R", "Command R")
+            Divider()
+            Button(l("Find a page", "Buscar uma página")) { guide = false }.keyboardShortcut("k")
+        }.padding(18).frame(width: 415, height: 420).background(Color.page)
+    }
+
+    var body: some View {
+        if guide {
+            shortcuts
+        } else {
+            search
+        }
+    }
+
+    private var search: some View {
+        let pages = matches
+        return VStack(spacing: 12) {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.quiet)
                 TextField(l("Find a page", "Buscar uma página"), text: $query)
@@ -102,6 +153,43 @@ struct PageSearch: View {
                         if let first = pages.first { reader.scrollTo(first) }
                     }
             }
+            Divider()
+            HStack {
+                Text(l("↑ ↓ Choose   ↩ Open", "↑ ↓ Escolher   ↩ Abrir")).foregroundStyle(Color.quiet)
+                Spacer()
+                Button(l("Keyboard shortcuts", "Atalhos de teclado") + "  ⌘/") { guide = true }
+                    .keyboardShortcut("/").buttonStyle(.link)
+            }.font(.caption)
         }.padding(18).frame(width: 415, height: 420).background(Color.page).onAppear { focused = true }
     }
 }
+
+#if DEBUG
+    /// Dispatch to the isolated preview only, without global key events or Accessibility access.
+    @MainActor func checkPreviewKeys(_ window: NSWindow) async {
+        func command(
+            _ key: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = .command,
+            name: String? = nil
+        ) async {
+            guard
+                let event = NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: flags,
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                    context: nil, characters: key, charactersIgnoringModifiers: key, isARepeat: false,
+                    keyCode: code)
+            else { return }
+            let handled = window.performKeyEquivalent(with: event)
+            try? await Task.sleep(for: .milliseconds(240))
+            print("command-\(name ?? key) \(handled) \(window.attachedSheet != nil)")
+        }
+        await command("2", 19)
+        await command("3", 20)
+        await command("4", 21)
+        await command("1", 18)
+        await command("\u{f702}", 123, [.command, .option, .function, .numericPad], name: "previous")
+        await command("\u{f703}", 124, [.command, .option, .function, .numericPad], name: "next")
+        await command("3", 20)
+        await command("0", 29)
+        await command("/", 44)
+    }
+#endif

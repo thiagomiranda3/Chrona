@@ -197,6 +197,10 @@ The preview has inert labels. Only the saved HTML contains working links. Closin
 
 The [Toggl extension](https://support.toggl.com/en-us/article/toggl-track-browser-extension-132qk56/) connects tasks to timers. In the [Chrona popup](BROWSERS.md#professional-timer), click Use task ID from this tab to suggest the service name and task code. Review the editable label and press Start. No new browser permissions are required.
 
+## Dashboard keyboard guide
+
+Press ⌘/ to show the guide. ⌘K opens page search, including during presentations. Type a page name, move with the arrows and press Return. Escape closes the sheet. On dated pages, ⌘0 jumps to today, ⌘1 through ⌘4 choose a day, week, month or year where available, and ⌥⌘← or ⌥⌘→ move through periods. ⇧⌘D opens the date picker. Date shortcuts follow the controls available on each page.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

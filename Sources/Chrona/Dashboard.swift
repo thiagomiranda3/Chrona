@@ -189,6 +189,7 @@ struct Dashboard: View {
     @State var showUnused = false
     @State var categoryReview: CategoryReview?
     @State private var jump = false
+    @State private var guide = false
     @State var dateOpen = false
     @State var bins: [TimeBin] = []
     @AppStorage("appearance", store: .standard) private var appearance = "auto"
@@ -214,7 +215,7 @@ struct Dashboard: View {
     @AppStorage("chartExtraHeight") var chartExtraHeight = 0.0
     @AppStorage("breakdownExtraRows") var breakdownExtraRows = 0
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
-    var body: some View {
+    private var workspace: some View {
         HStack(spacing: 0) {
             if !presenting { navigation }
             VStack(alignment: .leading, spacing: 0) {
@@ -296,8 +297,11 @@ struct Dashboard: View {
                 }
                 #endif
             }
-            .sheet(isPresented: $jump) {
-                PageSearch(professional: model.professional) { target in
+    }
+    var body: some View {
+        workspace
+            .sheet(isPresented: $jump, onDismiss: { guide = false }) {
+                PageSearch(professional: model.professional, guide: guide) { target in
                     profileID = nil
                     page = target
                 }
@@ -346,37 +350,70 @@ struct Dashboard: View {
                 }
                 timelineTarget = nil
             }
-            .background {
-                Button("") { model.hub.lockDashboards() }.keyboardShortcut("l", modifiers: [.command, .shift])
-                    .hidden()
-            }
-            .onChange(of: page) {
-                if page != .timeline { timelineTarget = nil }
-                if page != .applications { profileID = nil }
-                if page == .daily {
-                    if period != .day { anchor = .now }
-                    period = .day
-                    filter = nil
-                }
-                if page == .tasks || page == .timesheet { filter = nil }
-                if page == .timesheet && period != .month { period = .week }
-                if page == .journey {
-                    period = .all
-                    filter = nil
-                }
-                if page == .weekend {
-                    period = .thirty
-                    anchor = Date()
-                }
-                if page == .calendar {
-                    period = .year
-                    anchor = Date()
-                }
-                if page == .timeline && period == .all {
-                    period = .day
-                    anchor = Date()
+            .background { keyboardActions }
+            #if DEBUG
+            .onChange(of: anchor) {
+                if model.preview && ProcessInfo.processInfo.environment["CHRONA_KEYS"] != nil {
+                    print("today", Calendar.current.isDateInToday(anchor))
                 }
             }
+            .onChange(of: period) {
+                if model.preview && ProcessInfo.processInfo.environment["CHRONA_KEYS"] != nil {
+                    print("period", period.rawValue)
+                }
+            }
+            #endif
+            .onChange(of: page) { pageChanged() }
+    }
+    private func pageChanged() {
+        if page != .timeline { timelineTarget = nil }
+        if page != .applications { profileID = nil }
+        if page == .daily {
+            if period != .day { anchor = .now }
+            period = .day
+            filter = nil
+        }
+        if page == .tasks || page == .timesheet { filter = nil }
+        if page == .timesheet && period != .month { period = .week }
+        if page == .journey {
+            period = .all
+            filter = nil
+        }
+        if page == .weekend {
+            period = .thirty
+            anchor = Date()
+        }
+        if page == .calendar {
+            period = .year
+            anchor = Date()
+        }
+        if page == .timeline && period == .all {
+            period = .day
+            anchor = Date()
+        }
+    }
+    private var keyboardActions: some View {
+        Group {
+            Button("") { model.hub.lockDashboards() }.keyboardShortcut("l", modifiers: [.command, .shift])
+            Button("") {
+                guide = true
+                jump = true
+            }.keyboardShortcut("/")
+            if presenting {
+                Button("") { jump = true }.keyboardShortcut("k")
+            }
+            if isDated {
+                Button("") { today() }.keyboardShortcut("0")
+            }
+        }.hidden().disabled(model.changingHistory || !model.unlocked)
+    }
+    private func today() {
+        let now = Date()
+        anchor = now
+        first = now
+        last = now
+        period = .day
+        dateOpen = false
     }
     var isDated: Bool {
         page != .journal && page != .routine && page != .planning && page != .ask && page != .lab
@@ -408,6 +445,7 @@ struct Dashboard: View {
             Image(systemName: n == 1 ? "chevron.right" : "chevron.left").font(.system(size: 11, weight: .semibold))
                 .frame(width: 24, height: 26)
         }.buttonStyle(HoverButton(radius: 6))
+            .keyboardShortcut(n == 1 ? .rightArrow : .leftArrow, modifiers: [.option, .command])
             .disabled(n == 1 && (range?.end ?? Date()) > Date())
             .accessibilityLabel(
                 n == 1 ? l("Next period", "Próximo período") : l("Previous period", "Período anterior")
@@ -424,7 +462,8 @@ struct Dashboard: View {
                     Image(systemName: "calendar").foregroundStyle(Color.quiet)
                     Text(dateTitle).lineLimit(1).minimumScaleFactor(0.85).font(.system(size: 12, weight: .medium))
                 }.padding(.horizontal, 7).frame(height: 27)
-            }.buttonStyle(HoverButton(radius: 6)).popover(isPresented: $dateOpen) {
+            }.buttonStyle(HoverButton(radius: 6))
+                .keyboardShortcut("d", modifiers: [.command, .shift]).popover(isPresented: $dateOpen) {
                 VStack(spacing: 13) {
                     if period == .custom {
                         DatePicker(l("From", "De"), selection: $first, in: ...Date(), displayedComponents: .date)
@@ -438,11 +477,7 @@ struct Dashboard: View {
                     }
                     HStack {
                         Button(l("Today", "Hoje")) {
-                            anchor = Date()
-                            first = Date()
-                            last = Date()
-                            period = .day
-                            dateOpen = false
+                            today()
                         }
                         Spacer()
                         Button("OK") { dateOpen = false }.keyboardShortcut(.defaultAction)
@@ -452,6 +487,14 @@ struct Dashboard: View {
             if period != .custom { arrow(1) }
         }.padding(3).background(Color.surface, in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.rule))
+    }
+    private func periodKey(_ choice: Period) -> KeyEquivalent {
+        switch choice {
+        case .day: "1"
+        case .week: "2"
+        case .month: "3"
+        default: "4"
+        }
     }
     var periodPicker: some View {
         HStack(spacing: 2) {
@@ -465,7 +508,9 @@ struct Dashboard: View {
                         .foregroundStyle(choice == period ? Color.ink : Color.quiet)
                         .background(
                             choice == period ? Color.control : .clear, in: RoundedRectangle(cornerRadius: 7))
-                }.buttonStyle(HoverButton(radius: 7)).accessibilityAddTraits(choice == period ? .isSelected : [])
+                }.buttonStyle(HoverButton(radius: 7))
+                    .keyboardShortcut(periodKey(choice))
+                    .accessibilityAddTraits(choice == period ? .isSelected : [])
             }
             Menu {
                 ForEach([Period.seven, .thirty, .all, .custom], id: \.self) { choice in
@@ -503,7 +548,7 @@ struct Dashboard: View {
             }
             Button {
                 presenting.toggle()
-                NSApp.keyWindow?.toggleFullScreen(nil)
+                model.window?.toggleFullScreen(nil)
             } label: {
                 Image(
                     systemName: presenting
@@ -512,8 +557,8 @@ struct Dashboard: View {
             }.buttonStyle(HoverButton()).help(l("Presentation", "Apresentação")).accessibilityLabel(
                 l("Presentation", "Apresentação")
             )
-            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in
-                presenting = false
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { note in
+                if note.object as? NSWindow === model.window { presenting = false }
             }
             Spacer(minLength: 0)
             if isDated {
