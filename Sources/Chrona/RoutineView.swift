@@ -64,6 +64,7 @@ struct RoutineView: View {
                 case 1: habits
                 case 2: budgets(report)
                 case 4:
+                    ReminderAgenda(model: model, day: day) { editor = RoutineEdit(block: $0) }
                     WeekView(
                         model: model, day: $day, plan: plan,
                         add: { date in

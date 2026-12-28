@@ -2,6 +2,14 @@
 
 The current scope is macOS. Keep the [Personal roadmap](PLAN.md#personal-after-240) and [implementation ledger](STATUS.md) in sync. Skip work requiring iPhone, iPad, Watch, TV or Vision Pro. Desktop widgets, Siri, Spotlight, Shortcuts and optional Mac integrations are in scope. Work through remaining items, then revisit measured reliability, accessibility, resource use and new workflow improvements.
 
+## Optional day controls
+
+From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
+
+Under My routine → Week, Apple Reminders requests permission only when you choose lists. Select lists and request incomplete items. Chrona uses [EventKit's scoped predicate](https://developer.apple.com/documentation/eventkit/ekeventstore/predicateforincompletereminders%28withduedatestarting%3Aending%3Acalendars%3A%29). Confirm a recurring block to keep it. Disconnect or collapse to discard the temporary list. System access can be revoked in macOS Privacy & Security.
+
+In Professional Tasks, read a calendar day on demand. Start a separate timer for an ongoing event, draft a local plan or review unlogged intervals. Saving a task updates suggested intervals without reading Calendar again. Re-read to fetch changed events. No calendar or reminder writes.
+
 ## Professional timers and filters
 
 The [Toggl desktop workflow](https://support.toggl.com/en-us/article/toggl-track-desktop-app-for-macos-1669b8x/) informed two independent options. Choose a focus project in the menu or under Focus. It overrides the ordinary app project during the round only. Pausing, taking a break and stopping restore the normal rules. No task is created and private apps remain anonymous. Edit a running task's name, team, tags, billing status and unlinked project without restarting the timer. The latest saved checkpoint is preserved.
@@ -94,10 +102,10 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 
 | Product | Chrona already has | Remaining desktop workflows |
 | --- | --- | --- |
-| [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters | Browser and calendar controls, automation connectors |
+| [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions | Browser controls and automation connectors |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities and recorded work | Drag to arrange planned work on a calendar, month and day comparison, recurring calendar blocks, task details and browser actions |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements and partial payment ledger | Opt-in client portal and accounting integrations |
-| [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily activity drafts | Task and tag suggestions, coaching, precise pause intervals, review before sharing |
+| [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily activity drafts and precise pauses | Task and tag suggestions, coaching and review before sharing |
 | [Rize](https://rize.io/) | App and optional domain summaries, dashboards and file-based timesheet review | Reviewable project attribution, draft timesheets, capacity, utilization and staffing forecasts, role-based approvals and client-level reporting |
 
 ## Delivery rules

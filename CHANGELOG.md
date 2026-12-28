@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Choose exact pause deadlines, review selected Reminders lists and start or plan tasks from local Calendar events.
 - Link focus to a Professional project, edit tasks while running and filter hours by team and tags.
 - Plan recurring blocks by week, review past weeks and pause Personal goals and reminders for time off.
 - Draft a personal journal, annotate the timeline, search early records, revisit capsules and compare phases. Add milestones and correct returning interests in Memories.

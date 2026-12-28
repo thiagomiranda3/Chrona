@@ -303,3 +303,27 @@ public struct ClientStatement: Sendable, Identifiable {
         }
     }
 }
+
+/// An in-memory, one-day comparison. Only an explicit save creates work time.
+public struct CalendarReview: Sendable {
+    public let upcoming: [WorkEntry]
+    public let drafts: [WorkEntry]
+
+    public init(events: [WorkEntry], day: DateInterval, saved: [WorkEntry], running: Date?, now: Date = .now) {
+        var future = [WorkEntry]()
+        var missing = [WorkEntry]()
+        let cutoff = min(now, running ?? now)
+        for event in events.sorted(by: { $0.start < $1.start }) {
+            guard event.start < day.end, event.end > day.start, event.end > event.start else { continue }
+            if event.end > now { future.append(event) }
+            let span = DateInterval(start: event.start, end: event.end)
+            for gap in availableWork(event: span, day: day, entries: saved, until: cutoff)
+            where gap.duration >= 0.001 {
+                missing.append(
+                    WorkEntry(title: event.title, project: event.project, start: gap.start, end: gap.end))
+            }
+        }
+        upcoming = future
+        drafts = missing
+    }
+}

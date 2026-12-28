@@ -223,6 +223,11 @@ struct CalendarMatching: View {
     @Binding var editing: WorkEntry?
     @State private var day = Date()
     @State private var options = [WorkEntry]()
+    @State private var events = [WorkEntry]()
+    @State private var snapshot = [WorkEntry]()
+    @State private var scheduling: WorkPlan?
+    @State private var book = BusinessBook()
+    @State private var requestID = UUID()
     @State private var note = ""
     @State private var expanded = false
     @State private var busy = false
@@ -231,16 +236,21 @@ struct CalendarMatching: View {
             VStack(alignment: .leading, spacing: 10) {
                 hint(
                     l(
-                        "Read this day once to find unlogged time. Review each entry before saving. Calendar stays unchanged.",
-                        "Leia este dia para encontrar horários livres de lançamentos. Revise cada item antes de salvar. O Calendário permanece intacto."
+                        "Read one day to start a timer for a live event, plan upcoming work or review unlogged time. Chrona never changes Calendar.",
+                        "Leia um dia para iniciar uma tarefa em um evento atual, planejar um compromisso futuro ou revisar horas sem lançamento. O Chrona não altera o Calendário."
                     ))
                 HStack {
-                    DatePicker(l("Date", "Data"), selection: $day, in: ...Date.now, displayedComponents: .date)
+                    DatePicker(l("Date", "Data"), selection: $day, displayedComponents: .date)
                         .disabled(busy)
                     Button(l("Read events", "Ler eventos")) { Task { await read() } }.disabled(
                         busy || model.preview)
                 }
                 if !note.isEmpty { Text(note) }
+                if !events.isEmpty {
+                    Text(l("Current and upcoming", "Em andamento e próximos")).font(.headline)
+                    ForEach(events) { event in eventRow(event) }
+                }
+                if !options.isEmpty { Text(l("Unlogged time", "Horas sem lançamento")).font(.headline) }
                 ForEach(options) { entry in
                     HStack {
                         Text(entry.title).lineLimit(1)
@@ -258,42 +268,116 @@ struct CalendarMatching: View {
             }.padding(.top, 10)
         }.padding(14).surface()
             .onChange(of: day) { clear() }
-            .onChange(of: expanded) { clear() }
-            .onChange(of: model.revision) { clear() }
+            .onChange(of: expanded) { if !expanded { clear() } }
+            .onChange(of: model.revision) { compare() }
+            .onChange(of: model.workTimer?.id) { compare() }
+            .onChange(of: model.unlocked) { if !model.unlocked { clear() } }
+            .onDisappear { clear() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                if !model.preview && EKEventStore.authorizationStatus(for: .event) != .fullAccess { clear() }
+            }
+            .sheet(item: $scheduling) { plan in PlanEditor(model: model, book: book, draft: plan) }
+            #if DEBUG
+                .onAppear {
+                    if model.preview && ProcessInfo.processInfo.environment["CHRONA_EVENTS"] == "1" {
+                        expanded = true
+                    }
+                }
+                .onChange(of: expanded) {
+                    if model.preview && expanded && ProcessInfo.processInfo.environment["CHRONA_EVENTS"] == "1" {
+                        snapshot = [
+                            WorkEntry(
+                                title: "Design", project: "", start: Date.now.addingTimeInterval(-600),
+                                end: Date.now.addingTimeInterval(1200))
+                        ]
+                        compare()
+                    }
+                }
+            #endif
+    }
+    private func eventRow(_ event: WorkEntry) -> some View {
+        HStack {
+            Text(event.title).lineLimit(1)
+            Spacer()
+            Text(event.start, style: .time)
+            Text("–")
+            Text(event.end, style: .time)
+            Button(l("Plan…", "Planejar…")) {
+                model.attempt {
+                    book = try model.store.business()
+                    scheduling = WorkPlan(
+                        event.title, project: project, due: event.start,
+                        minutes: min(600000, max(1, Int(ceil(event.seconds / 60)))))
+                }
+            }
+            if event.start <= Date.now {
+                Button(l("Start now", "Iniciar agora")) {
+                    guard Date.now < event.end else {
+                        clear()
+                        note = l("Event ended. Read the day again.", "O evento terminou. Leia o dia novamente.")
+                        return
+                    }
+                    model.beginWork(event.title, project: project)
+                }.disabled(!model.canRegister || model.workTimer != nil || !model.unlocked)
+                    .help(
+                        l(
+                            "Start a separate timer now. Stop it manually.",
+                            "Inicia um cronômetro separado agora. Pare manualmente."))
+            }
+        }
     }
     private func clear() {
+        requestID = UUID()
         options = []
+        snapshot = []
+        events = []
         note = ""
+    }
+    private func compare() {
+        guard expanded, !snapshot.isEmpty else { return }
+        guard model.enabled, model.unlocked,
+            model.preview || EKEventStore.authorizationStatus(for: .event) == .fullAccess,
+            let range = Calendar.current.dateInterval(of: .day, for: day)
+        else {
+            clear()
+            return
+        }
+        do {
+            let rows = try model.store.workEntries(in: range)
+            let summary = CalendarReview(
+                events: snapshot, day: range, saved: rows, running: model.workTimer?.start)
+            events = summary.upcoming
+            options = summary.drafts
+            note = events.isEmpty && options.isEmpty ? l("No unlogged events", "Nenhum evento pendente") : ""
+        } catch {
+            clear()
+            note = error.localizedDescription
+        }
     }
     private func read() async {
         busy = true
         defer { busy = false }
         clear()
         let store = EKEventStore()
+        let request = requestID
         do {
             guard try await store.requestFullAccessToEvents() else {
                 note = l("Calendar access denied", "Acesso negado")
                 return
             }
-            guard model.enabled, model.unlocked, expanded,
+            guard requestID == request, model.enabled, model.unlocked, expanded,
                 let range = Calendar.current.dateInterval(of: .day, for: day)
             else { return }
-            let rows = try model.store.workEntries(in: range)
-            let events = store.events(
+            let results = store.events(
                 matching: store.predicateForEvents(withStart: range.start, end: range.end, calendars: nil))
-            for event in events
+            for event in results
             where !event.isAllDay && event.status != .canceled && event.endDate > event.startDate {
-                let gaps = availableWork(
-                    event: DateInterval(start: event.startDate, end: event.endDate), day: range,
-                    entries: rows, until: model.workTimer?.start ?? .now)
-                for gap in gaps {
-                    options.append(
-                        WorkEntry(
-                            title: String((event.title ?? "").prefix(200)), project: project, start: gap.start,
-                            end: gap.end))
-                }
+                let title = String((event.title ?? "").prefix(200))
+                snapshot.append(
+                    WorkEntry(title: title, project: project, start: event.startDate, end: event.endDate))
             }
-            if options.isEmpty { note = l("No unlogged events", "Nenhum evento pendente") }
+            if snapshot.isEmpty { note = l("No events", "Sem eventos") }
+            compare()
         } catch { note = error.localizedDescription }
     }
 }

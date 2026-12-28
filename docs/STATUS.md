@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Day controls and list access
+
+Precise per-mode pause until a local date and time. Personal Week can explicitly read selected Apple Reminders lists and propose a recurring time block for review. Professional Tasks can start timers for current events, draft plans and refresh unlogged intervals from a one-day snapshot. Reviewed local synthetic screens, 145 regular tests, two optional benchmarks skipped. No real EventKit data used. Live authorization, revocation, and menu sizing in the system bar remain manual checks. The preceding Professional build passed local universal compilation and arm64 runtime scenarios.
+
 ## Unreleased · Focus projects and task labels
 
 Implemented temporary Professional project selection, running task edits, tags and teams, hour filters and opt-in CSV fields. 144 regular tests passed. Mode integration passed three consecutive runs, including a timer edited before and after a SQLite checkpoint and a separate simulated minute with 25 seconds attributed to a focus project. Verified idle splits, backups, migration and default export redaction. GitHub's query-only job expired before acquiring a runner. Its descendant 76ae535 passed.

@@ -178,7 +178,7 @@ struct PlanningView: View {
 
 private var priorities: [String] { [l("Low", "Baixa"), l("Normal", "Normal"), l("High", "Alta")] }
 
-private struct PlanEditor: View {
+struct PlanEditor: View {
     @ObservedObject var model: Monitor
     let book: BusinessBook
     @State var draft: WorkPlan

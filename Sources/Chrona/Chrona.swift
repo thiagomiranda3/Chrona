@@ -125,6 +125,8 @@ struct QuickView: View {
     @ObservedObject private var updates = UpdateService.shared
     @AppStorage("appearance", store: .standard) var appearance = "auto"
     @AppStorage("language", store: .standard) var language = "auto"
+    @State private var precisePause = false
+    @State private var resumeAt = Date.now.addingTimeInterval(1200)
     @AppStorage("quickTotal") private var showTotal = true
     @AppStorage("quickFocus") private var showFocus = true
     @AppStorage("quickChart") private var showChart = true
@@ -222,8 +224,10 @@ struct QuickView: View {
                     Image(systemName: model.pausedUntil == nil ? "clock" : "pause.fill")
                     if let until = model.pausedUntil, until != .distantFuture {
                         Text(
-                            l("Resumes at ", "Retoma às ")
-                                + until.formatted(.dateTime.locale(uiLocale).hour().minute()))
+                            l("Resumes ", "Retoma ")
+                                + (Calendar.current.isDateInToday(until)
+                                    ? until.formatted(.dateTime.locale(uiLocale).hour().minute())
+                                    : displayDate(until)))
                     } else {
                         Text(model.preview ? l("Sample history", "Histórico de exemplo") : model.status)
                     }
@@ -313,6 +317,31 @@ struct QuickView: View {
             }
         }
     }
+    private var customPause: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label(l("Pause until", "Pausar até") + " · " + model.mode.title, systemImage: "pause.circle")
+                .font(.headline)
+            DatePicker(l("Resume", "Retomar"), selection: $resumeAt, in: Date.now...).labelsHidden()
+            if model.workTimer != nil {
+                hint(
+                    l("The running task will stop and be saved.", "A tarefa em andamento será encerrada e salva."))
+            }
+            hint(
+                l(
+                    "Only this mode pauses. Private hours and tracking schedules still apply.",
+                    "A pausa vale só para este modo. Horários privados e de registro continuam valendo."))
+            HStack {
+                Button(l("Cancel", "Cancelar")) { precisePause = false }.keyboardShortcut(.cancelAction)
+                Spacer()
+                Button(l("Pause", "Pausar")) {
+                    guard resumeAt > Date(), model.enabled else { return }
+                    model.pause(resumeAt)
+                    precisePause = false
+                }.keyboardShortcut(.defaultAction).disabled(resumeAt <= Date.now)
+            }
+        }
+    }
+
     var actions: some View {
         HStack(spacing: 10) {
             Button {
@@ -341,6 +370,12 @@ struct QuickView: View {
                     ForEach([5, 15, 30, 60], id: \.self) { n in
                         Button("\(n) min") { model.pause(Date().addingTimeInterval(Double(n) * 60)) }
                     }
+                    Button(l("Until date and time…", "Até data e hora…")) {
+                        resumeAt =
+                            Calendar.current.dateInterval(of: .minute, for: Date.now.addingTimeInterval(1200))?
+                            .start ?? Date.now.addingTimeInterval(1200)
+                        precisePause = true
+                    }
                     Button(l("Until tomorrow", "Até amanhã")) {
                         model.pause(Calendar.current.dateInterval(of: .day, for: Date())?.end)
                     }
@@ -363,57 +398,62 @@ struct QuickView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
             statusBar
-            MenuModes(hub: model.hub, model: model)
-            if !protect {
-                if showTotal || showFocus || showActive || (showChart && !bins.isEmpty) { summary }
-                if showClock { FocusControls(model: model, clock: model.clock, compact: true) }
-                if rows > 0 && !model.today.apps.isEmpty { appList }
-                if model.professional && (showWork || model.workTimer != nil) {
-                    HStack {
-                        Button {
-                            open(.tasks)
-                        } label: {
-                            HStack {
-                                Label(model.workTimer?.title ?? Page.tasks.title, systemImage: "timer").lineLimit(
-                                    1)
-                                Spacer()
-                                if let entry = model.workTimer {
-                                    Text(entry.start, style: .timer).monospacedDigit()
+            if precisePause {
+                customPause
+            } else {
+                MenuModes(hub: model.hub, model: model)
+                if !protect {
+                    if showTotal || showFocus || showActive || (showChart && !bins.isEmpty) { summary }
+                    if showClock { FocusControls(model: model, clock: model.clock, compact: true) }
+                    if rows > 0 && !model.today.apps.isEmpty { appList }
+                    if model.professional && (showWork || model.workTimer != nil) {
+                        HStack {
+                            Button {
+                                open(.tasks)
+                            } label: {
+                                HStack {
+                                    Label(model.workTimer?.title ?? Page.tasks.title, systemImage: "timer")
+                                        .lineLimit(
+                                            1)
+                                    Spacer()
+                                    if let entry = model.workTimer {
+                                        Text(entry.start, style: .timer).monospacedDigit()
+                                    }
+                                    Image(systemName: "chevron.right")
+                                }.contentShape(Rectangle())
+                            }.buttonStyle(HoverButton()).accessibilityHint(l("Open tasks", "Abrir tarefas"))
+                            Button {
+                                if model.workTimer == nil {
+                                    model.beginWork("", project: model.selectedProject)
+                                } else {
+                                    model.saveTimer()
                                 }
-                                Image(systemName: "chevron.right")
-                            }.contentShape(Rectangle())
-                        }.buttonStyle(HoverButton()).accessibilityHint(l("Open tasks", "Abrir tarefas"))
-                        Button {
-                            if model.workTimer == nil {
-                                model.beginWork("", project: model.selectedProject)
-                            } else {
-                                model.saveTimer()
-                            }
-                        } label: {
-                            Image(systemName: model.workTimer == nil ? "play.circle.fill" : "stop.circle.fill")
-                                .font(.title2).foregroundStyle(model.workTimer == nil ? Color.sea : Color.rose)
-                        }.buttonStyle(.plain).disabled(model.workTimer == nil && !model.canRegister)
-                            .accessibilityLabel(
-                                model.workTimer == nil
-                                    ? l("Start task timer", "Iniciar cronômetro da tarefa")
-                                    : l("Stop task timer", "Parar cronômetro da tarefa"))
+                            } label: {
+                                Image(systemName: model.workTimer == nil ? "play.circle.fill" : "stop.circle.fill")
+                                    .font(.title2).foregroundStyle(model.workTimer == nil ? Color.sea : Color.rose)
+                            }.buttonStyle(.plain).disabled(model.workTimer == nil && !model.canRegister)
+                                .accessibilityLabel(
+                                    model.workTimer == nil
+                                        ? l("Start task timer", "Iniciar cronômetro da tarefa")
+                                        : l("Stop task timer", "Parar cronômetro da tarefa"))
+                        }
                     }
+                    if showProjects && model.professional && !model.projects.isEmpty {
+                        ActiveProjectPicker(model: model, clock: model.clock)
+                    }
+                    if !pins.isEmpty { shortcuts }
                 }
-                if showProjects && model.professional && !model.projects.isEmpty {
-                    ActiveProjectPicker(model: model, clock: model.clock)
+                if !updates.availableVersion.isEmpty {
+                    Link(
+                        l("Download ", "Baixar ") + updates.availableVersion,
+                        destination: URL(string: "https://github.com/thiagomiranda3/Chrona/releases/latest")!)
                 }
-                if !pins.isEmpty { shortcuts }
+                if !model.needsAuth && !model.errorMessage.isEmpty {
+                    Text(model.errorMessage).foregroundStyle(.red).font(.caption)
+                }
+                Divider()
+                actions
             }
-            if !updates.availableVersion.isEmpty {
-                Link(
-                    l("Download ", "Baixar ") + updates.availableVersion,
-                    destination: URL(string: "https://github.com/thiagomiranda3/Chrona/releases/latest")!)
-            }
-            if !model.needsAuth && !model.errorMessage.isEmpty {
-                Text(model.errorMessage).foregroundStyle(.red).font(.caption)
-            }
-            Divider()
-            actions
         }.padding(16).frame(width: 366).foregroundStyle(Color.ink)
             .background(Color.page.ignoresSafeArea())
             .preferredColorScheme(appearance == "auto" ? nil : appearance == "dark" ? .dark : .light)
@@ -423,7 +463,17 @@ struct QuickView: View {
                 model.sample()
                 model.refreshToday()
             }
-            .onDisappear { model.menuOpen = false }
+            .onDisappear {
+                model.menuOpen = false
+                precisePause = false
+            }
+            #if DEBUG
+                .onAppear {
+                    if model.preview && ProcessInfo.processInfo.environment["CHRONA_PAUSE"] == "1" {
+                        precisePause = true
+                    }
+                }
+            #endif
 
     }
 }

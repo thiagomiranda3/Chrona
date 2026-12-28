@@ -969,3 +969,21 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(!bad.validLabels)
     }
 }
+
+@Test func calendarReviewSeparatesLivePlannedAndUnloggedIntervals() {
+    let day = DateInterval(start: stamp(0), end: stamp(300))
+    let events = [
+        WorkEntry(title: "Future", project: "", start: stamp(200), end: stamp(350)),
+        WorkEntry(title: "Live", project: "", start: stamp(70), end: stamp(160)),
+        WorkEntry(title: "Past", project: "", start: stamp(-9), end: stamp(60)),
+    ]
+    let logged = [WorkEntry(title: "Work", project: "", start: stamp(10), end: stamp(50))]
+    let r = CalendarReview(events: events, day: day, saved: logged, running: stamp(90), now: stamp(120))
+    #expect(r.upcoming.map(\.title) == ["Live", "Future"])
+    #expect(r.drafts.map(\.seconds) == [10, 10, 20])
+    #expect(r.drafts.allSatisfy { $0.start >= day.start && $0.end <= stamp(90) })
+    let refreshed = CalendarReview(
+        events: events, day: day, saved: logged + r.drafts, running: nil, now: stamp(120))
+    #expect(refreshed.drafts.map(\.seconds) == [30])
+    #expect(refreshed.upcoming == r.upcoming)
+}

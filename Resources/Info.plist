@@ -19,6 +19,7 @@
 </dict></array>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSRemindersFullAccessUsageDescription</key><string>Choose lists to read pending reminders and propose weekly blocks. Chrona never modifies your reminders.</string>
 <key>NSCalendarsFullAccessUsageDescription</key><string>Show local calendar events beside tracked sessions when requested.</string>
 <key>NSAppleEventsUsageDescription</key><string>Read the active tab URL to keep only its domain when browser tracking is enabled.</string>
 </dict></plist>
