@@ -645,12 +645,15 @@ struct Dashboard: View {
             let work = Task.detached(priority: .userInitiated) {
                 let input = try db.dashboard(current, filter: chosen)
                 try Task.checkCancellation()
-                let report = Report(input, in: current, workdays: days, focusMinutes: minutes)
-                try Task.checkCancellation()
-                try Task.checkCancellation()
-                if key.journey { return (report, TimeBin.journey(report, interval: current)) }
+                let report = try Report(
+                    input, in: current, workdays: days, focusMinutes: minutes, checking: Task.checkCancellation)
+                if key.journey {
+                    return (report, try TimeBin.journey(report, interval: current, checking: Task.checkCancellation))
+                }
                 let values = key.chart
-                    ? TimeBin.measured(report, interval: current, isDay: singleDay, measure: key.measure) : []
+                    ? try TimeBin.measured(
+                        report, interval: current, isDay: singleDay, measure: key.measure,
+                        checking: Task.checkCancellation) : []
                 return (report, values)
             }
             let result = try await withTaskCancellationHandler {

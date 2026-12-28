@@ -56,6 +56,15 @@ func comparisonBenchmark() async throws {
                     #expect(report.apps == actual.apps && report.switches == count * (perDay - 1))
                 }
                 print("Phase dashboard sessions=\(count * perDay) elapsed=\(full)")
+                let input = try store.dashboard(range)
+                let checked = try clock.measure {
+                    let report = try Report(input, in: range, checking: Task.checkCancellation)
+                    let bins = try TimeBin.journey(report, interval: range, checking: Task.checkCancellation)
+                    #expect(bins.count == count)
+                    #expect(bins.reduce(0) { $0 + $1.total } == report.total)
+                    #expect(report.apps == actual.apps)
+                }
+                print("Dashboard + journey (loaded) sessions=\(count * perDay) elapsed=\(checked)")
             }
         }
         if count == days {

@@ -212,20 +212,33 @@ extension TimeBin {
         _ report: Report, interval: DateInterval?, isDay: Bool, measure: BoardStyle.Measure,
         calendar cal: Calendar = .current
     ) -> [Self] {
+        measured(report, interval: interval, isDay: isDay, measure: measure, calendar: cal, checking: {})
+    }
+
+    public static func measured(
+        _ report: Report, interval: DateInterval?, isDay: Bool, measure: BoardStyle.Measure,
+        calendar cal: Calendar = .current, checking check: () throws -> Void
+    ) rethrows -> [Self] {
+        try check()
         guard measure != .activity, let first = report.sessions.first, let last = report.sessions.last else {
-            return series(report, interval: interval, isDay: isDay, calendar: cal)
+            return try series(report, interval: interval, isDay: isDay, calendar: cal, checking: check)
         }
         var spans = [(Date, Date, String)]()
         spans.append((first.start, first.start, ""))
         if measure == .focus {
-            for block in report.focus { spans.append((block.start, block.end, "Focus")) }
+            for (index, block) in report.focus.enumerated() {
+                if index.isMultiple(of: 1024) { try check() }
+                spans.append((block.start, block.end, "Focus"))
+            }
         } else {
-            for visit in report.sessions where visit.seconds < 60 {
+            for (index, visit) in report.sessions.enumerated() {
+                if index.isMultiple(of: 1024) { try check() }
+                guard visit.seconds < 60 else { continue }
                 spans.append((visit.start, visit.end, report.appCategories[visit.app] ?? AppInfo.otherApps))
             }
         }
         spans.append((last.end, last.end, ""))
-        return series(spans, interval: interval, isDay: isDay, calendar: cal) { $0 }
+        return try series(spans, interval: interval, isDay: isDay, calendar: cal, checking: check) { $0 }
     }
 }
 

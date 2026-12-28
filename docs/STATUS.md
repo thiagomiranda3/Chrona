@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Stop obsolete dashboard work
+
+Cancellation now reaches app metadata, long sessions, per-hour boundaries, activity, focus, short visits and app journeys. The isolated keyboard check now waits for actual chart focus after one failed early dispatch. All keyboard paths passed in both languages, along with mode isolation and smoke checks. Passed 354 tests in the optimized suite, including the temporary disk and proxy, public reads and three performance cases. Preparing a loaded 15,000-row report and journey took 18.1 ms here. One million sessions took a median 0.669 s to compare in SQLite versus 2.758 s from history. The initial universal package passed native startup, then the final inventory change passed a new universal Xcode build. Intel run 52336256479 expired without a runner. Its replacement 52339019821 started on a40f4ab.
+
 ## Unreleased · Explore each app’s history
 
 Replaced the static line in App journey with a shared date axis and per-app chart values built when this page is requested. Verified searches by localized category and tags, all six orders, missing days, midnight, clipped sessions and reverse selection. Passed 350 tests with three benchmarks gated, mode and smoke checks, narrow Portuguese and English previews with normal and Quartz rendering, keyboard range selection, navigation and accessibility order, universal build and arm64 runtime. Fixed low-contrast ordering in the light preview. Hosted arm64 run 52335562841 expired without acquiring a runner. Intel run 52336256479 was queued.

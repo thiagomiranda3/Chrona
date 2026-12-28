@@ -50,6 +50,7 @@ struct UsagePlot: View {
         return min(anchor, cursor)...max(anchor, cursor)
     }
     #if DEBUG
+        static var previewRangeReady = false
         private var testingRange: Bool {
             aggregation == .day && ProcessInfo.processInfo.arguments.contains("--preview")
                 && ProcessInfo.processInfo.environment["CHRONA_RANGE_KEYS"] == "1"
@@ -251,6 +252,9 @@ struct UsagePlot: View {
                 }
             #endif
             .onChange(of: focused) {
+                #if DEBUG
+                    if testingRange { Self.previewRangeReady = focused }
+                #endif
                 anchor = nil
                 cursor = focused ? firstActive : nil
             }

@@ -36,7 +36,13 @@ extension TimeBin {
     /// Build one shared time axis for all apps in the filtered report.
     public static func journey(_ data: Report, interval: DateInterval?, calendar: Calendar = .current) -> [TimeBin]
     {
-        series(data.sessions, interval: interval, isDay: false, calendar: calendar) {
+        journey(data, interval: interval, calendar: calendar, checking: {})
+    }
+
+    public static func journey(
+        _ data: Report, interval: DateInterval?, calendar: Calendar = .current, checking check: () throws -> Void
+    ) rethrows -> [TimeBin] {
+        try series(data.sessions, interval: interval, isDay: false, calendar: calendar, checking: check) {
             ($0.start, $0.end, $0.app)
         }
     }

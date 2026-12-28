@@ -705,6 +705,10 @@ In the GitLab Issues connection, select Remember public project on this Mac. Rev
 
 In Personal → App journey search with any combination of app name, ID, category or tag. Sort by duration, first or most recent use, active days, returns or longest gap. Each chart uses the same time axis with an independent vertical scale. Choose a bar or drag a range to open the filtered Timeline. Use the arrow keys, Shift and Return for a keyboard range. Use First, Last and Return dates to visit individual days. A return requires at least one whole calendar day without recorded use. Profile opens the app’s statistics. Explore filters Overview.
 
+## Changing the dashboard period
+
+Switch periods or open a different report while a long history loads. Chrona stops the previous calculation in batches, including chart preparation and time spent splitting unusually long sessions across hours. The dashboard only displays the current request.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

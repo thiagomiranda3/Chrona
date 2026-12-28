@@ -102,7 +102,7 @@ public struct MenuSnapshot: Sendable {
         }
         if let current { append(current.id, current.app, current.start, interval.end) }
         finishBlock()
-        if chart { bins = TimeBin.series(points, interval: nil, isDay: true, calendar: calendar) { $0 } }
+        if chart { bins = TimeBin.series(points, interval: nil, isDay: true, calendar: calendar, checking: {}) { $0 } }
         if categoryRule { ruleTotals = apps }
         if apps.count > 5 {
             let leaders = apps.keys.sorted { apps[$0]! == apps[$1]! ? $0 < $1 : apps[$0]! > apps[$1]! }

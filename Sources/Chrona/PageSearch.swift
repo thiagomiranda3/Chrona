@@ -248,6 +248,14 @@ struct PageSearch: View {
             return
         }
         if ProcessInfo.processInfo.environment["CHRONA_RANGE_KEYS"] == "1" {
+            // The chart loads asynchronously. Wait for focus before sending the first arrow.
+            for _ in 0..<80 where !UsagePlot.previewRangeReady {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            guard UsagePlot.previewRangeReady else {
+                print("chart did not receive focus")
+                return
+            }
             let keys: [(String, UInt16, Bool)] = [
                 ("\u{f703}", 124, false), ("\u{f702}", 123, true), ("\u{1b}", 53, false),
                 ("\u{f703}", 124, true), ("\u{f703}", 124, true), ("\u{f702}", 123, true), ("\r", 36, false),

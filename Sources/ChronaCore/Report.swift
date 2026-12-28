@@ -68,9 +68,28 @@ public struct Report: Sendable {
         _ archive: Archive, in interval: DateInterval? = nil, calendar cal: Calendar = .current,
         workdays: Set<Int> = [2, 3, 4, 5, 6], focusMinutes: Int = 25, asOf: Date = .now
     ) {
-        let info = Dictionary(uniqueKeysWithValues: archive.apps.map { ($0.id, $0) })
-        appCategories = info.mapValues { $0.category }
-        let appTags = info.mapValues(\.tagSet)
+        self.init(
+            archive, in: interval, calendar: cal, workdays: workdays, focusMinutes: focusMinutes,
+            asOf: asOf, checking: {})
+    }
+
+    public init(
+        _ archive: Archive, in interval: DateInterval? = nil, calendar cal: Calendar = .current,
+        workdays: Set<Int> = [2, 3, 4, 5, 6], focusMinutes: Int = 25, asOf: Date = .now,
+        checking check: () throws -> Void
+    ) rethrows {
+        try check()
+        var info = [String: AppInfo]()
+        var appTags = [String: Set<String>]()
+        info.reserveCapacity(archive.apps.count)
+        appCategories.reserveCapacity(archive.apps.count)
+        appTags.reserveCapacity(archive.apps.count)
+        for (index, app) in archive.apps.enumerated() {
+            if index > 0 && index.isMultiple(of: 512) { try check() }
+            info[app.id] = app
+            appCategories[app.id] = app.category
+            appTags[app.id] = app.tagSet
+        }
         var lastDay = [String: Date]()
         // Sessions are chronological. Reuse the calendar boundaries only within the same
         // absolute hour so repeated hours during a fall-back still contribute separately.
@@ -86,7 +105,9 @@ public struct Report: Sendable {
         func saveBlock(_ block: DateInterval?, _ focus: inout [DateInterval]) {
             if let block, block.duration >= Double(focusMinutes) * 60 { focus.append(block) }
         }
-        for original in archive.sessions {
+        var boundaries = 0
+        for (index, original) in archive.sessions.enumerated() {
+            if index.isMultiple(of: 1024) { try check() }
             var s = original
             if let interval {
                 guard let clipped = s.clipped(to: interval) else { continue }
@@ -138,6 +159,8 @@ public struct Report: Sendable {
             var cursor = s.start
             while cursor < s.end {
                 if cursor < hourStart || cursor >= hourEnd {
+                    boundaries += 1
+                    if boundaries.isMultiple(of: 256) { try check() }
                     let bounds = cal.dateInterval(of: .hour, for: cursor)
                     hourStart = bounds?.start ?? cursor
                     hourEnd = bounds?.end ?? s.end
@@ -183,9 +206,12 @@ public struct Report: Sendable {
             weekends.share = weekends.seconds / total
         }
         let today = cal.startOfDay(for: asOf)
-        for (id, day) in lastDay {
+        for (index, pair) in lastDay.enumerated() {
+            if index.isMultiple(of: 1024) { try check() }
+            let (id, day) = pair
             journeys[id]?.daysSinceUse = max(0, cal.dateComponents([.day], from: day, to: today).day ?? 0)
         }
+        try check()
     }
 }
 
@@ -254,15 +280,24 @@ public struct TimeBin: Sendable, Identifiable {
     public static func series(
         _ data: Report, interval: DateInterval?, isDay: Bool, calendar cal: Calendar = .current
     ) -> [TimeBin] {
-        series(data.sessions, interval: interval, isDay: isDay, calendar: cal) {
+        series(data, interval: interval, isDay: isDay, calendar: cal, checking: {})
+    }
+
+    static func series(
+        _ data: Report, interval: DateInterval?, isDay: Bool, calendar cal: Calendar,
+        checking check: () throws -> Void
+    ) rethrows -> [TimeBin] {
+        try series(data.sessions, interval: interval, isDay: isDay, calendar: cal, checking: check) {
             ($0.start, $0.end, data.appCategories[$0.app] ?? AppInfo.otherApps)
         }
     }
 
     static func series<Row>(
         _ rows: [Row], interval: DateInterval?, isDay: Bool, calendar cal: Calendar,
+        checking check: () throws -> Void,
         point: (Row) -> (start: Date, end: Date, category: String)
-    ) -> [TimeBin] {
+    ) rethrows -> [TimeBin] {
+        try check()
         guard let first = rows.first.map(point), let last = rows.last.map(point) else { return [] }
         let start: Date
         let end: Date
@@ -303,7 +338,8 @@ public struct TimeBin: Sendable, Identifiable {
             cursor = stop
         }
         var index = 0
-        for element in rows {
+        for (offset, element) in rows.enumerated() {
+            if offset.isMultiple(of: 1024) { try check() }
             let row = point(element)
             while index < bins.count && bins[index].end <= row.start { index += 1 }
             var n = index
@@ -315,6 +351,7 @@ public struct TimeBin: Sendable, Identifiable {
                 n += 1
             }
         }
+        try check()
         return bins
     }
 }
