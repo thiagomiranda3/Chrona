@@ -1,5 +1,11 @@
 # Implementation ledger
 
+## Unreleased · Desktop
+
+See [desktop queue and feature guide](DESKTOP.md). The Personal 2.5 scope covers recurring plans, actual time and gaps, manual habits, rest dates, streaks, weekly completion, long-term hour targets, daily category budgets, flexible goals and challenge lengths. Professional now has untitled and repeat timers, menu actions, post-timer idle review and direct timesheet entry. Application categories include system panels, specific Windows products and confidence labels.
+
+December 28 checks used isolated test stores and temporary preferences. 115 regular Swift tests passed, with both optional benchmarks excluded. Coverage includes short and long clock-change days, overlap and rest rules, encrypted backup, older imports, mode boundaries and atomic idle trimming for saved, stale and invoiced timers. The lifecycle test starts an untitled timer, detects an idle interval across a checkpoint and verifies two remaining entries. Browser and MCP checks passed. Reviewed small synthetic Personal and Professional windows. The universal build passed and the packaged arm64 app opened the menu, dashboard and MCP. The three-second dual-mode menu preview measured 21.4M physical memory without live tracking. CoreSimulator emitted a compatibility warning, unrelated to the macOS build. Desktop changes have not been installed over the user's app. Keep hardware and VoiceOver checks separate.
+
 ## Unreleased · Local builds
 
 The packaged app now lives in `dist/.build.noindex/Chrona.app` to keep Spotlight focused on the installed copy. Archives and checksums remain in `dist/`. Verified the universal build, ZIP and DMG on macOS. The regular Swift tests passed with both optional benchmarks skipped.

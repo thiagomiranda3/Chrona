@@ -2,15 +2,27 @@
 
 The current scope is macOS. Keep the [Personal roadmap](PLAN.md#personal-after-240) and [implementation ledger](STATUS.md) in sync. Skip work requiring iPhone, iPad, Watch, TV or Vision Pro. Desktop widgets, Siri, Spotlight, Shortcuts and optional Mac integrations are in scope. Work through remaining items, then revisit measured reliability, accessibility, resource use and new workflow improvements.
 
+## Personal routines
+
+[My routine](routine.png) is a Personal-only page. Choose a day. Set a block name, category or any app, start, end and repeating weekdays. To end at midnight use 24:00. Split overnight plans into two blocks. Changes affect the recurring template for all dates. The lower track uses saved foreground sessions. Hours without a record stay blank, including the future. The time matching a block is the recorded overlap with the chosen category. The comparison honors the actual local day length.
+
+[Habits](habits.png) stores one daily minute total per habit, including activities away from the Mac. Select any calendar square to review it. You can replace or remove the total. Planned rest days do not score or break a streak. The seven-day rate includes today and excludes rest days. The open day does not break a streak. Long-term goals count the minutes entered through the selected date. Budgets allocate at most 24 hours per day across categories. They compare recorded Mac time only. Daily goals and limits can have separate targets for configured days off. Memories offers challenges over the last 7, 14, 30 or 90 complete days.
+
+Personal plans and check-ins appear in full backups. They are excluded from MCP, period history queries and Mac session sync. Clearing history removes habit logs and rest dates while keeping habit definitions and plans.
+
+## Professional timers
+
+Use the play button in the Professional menu or start without a title in Tasks. A new task is non-billable by default. The play button on a saved entry starts a new timer with its title, project, billing flag and linked plan. Use Add time directly from Timesheet to record past work. Completed timers include idle time by default. Tasks offers a review of detected idle intervals for the last 20 affected timers in the current app session. Removing these intervals requires confirmation and may split the task. Invoiced entries are locked. Closing the app keeps the original time and drops pending review prompts.
+
 ## Competition
 
 Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-time-tracking-apps/) as a starting point. Recheck product documentation as each workflow is implemented. Build original Mac interactions and tests. The rows below describe work to finish or verify beyond Chrona 2.4.0. Revisit each row after implementation.
 
 | Product | Chrona already has | Remaining desktop workflows |
 | --- | --- | --- |
-| [Toggl Track](https://toggl.com/track/) | App history, task timers, focus rounds, idle handling, reports | One-click untitled timer, resume recent work, post-idle keep or discard, browser and calendar controls, project-linked focus, team and tag filters, automation connectors |
+| [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, focus rounds, post-timer idle review, reports | Browser and calendar controls, project-linked focus, team and tag filters, automation connectors |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities and recorded work | Drag to arrange planned work on a calendar, month and day comparison, recurring calendar blocks, task details and browser actions |
-| [Harvest](https://www.getharvest.com/) | Expenses, billable work, budgets and invoices | Fast timesheet entry, unbilled work queue, client statement, payment ledger and partial payments, opt-in client portal and accounting integrations |
+| [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets and invoices | Unbilled work queue, client statement, payment ledger and partial payments, opt-in client portal and accounting integrations |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions | Day-end drafts with task and tag suggestions, optional check-ins on mood and energy, coaching, precise pause intervals, review before sharing |
 | [Rize](https://rize.io/) | App and optional domain summaries, dashboards and file-based timesheet review | Reviewable project attribution, draft timesheets, capacity, utilization and staffing forecasts, role-based approvals and client-level reporting |
 

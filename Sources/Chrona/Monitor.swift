@@ -73,13 +73,37 @@ final class Monitor: NSObject, ObservableObject {
     @Published var focus = 25
     @Published var active: Session?
     @Published private(set) var workTimer: WorkEntry?
+    @Published private(set) var idleReviews: [IdleReview] = []
+    private var awaySince: Date?
+    private var awayGaps = [DateInterval]()
+
+    func resolveIdle(_ review: IdleReview, discard: Bool) {
+        guard enabled, professional, unlocked, !changingHistory else { return }
+        attempt {
+            if discard {
+                try store.excludeIdle(review)
+                revision += 1
+            }
+            idleReviews.removeAll { $0.id == review.id }
+        }
+    }
+
+    private func endAbsence(_ now: Date) {
+        guard let start = awaySince else { return }
+        awaySince = nil
+        if start < now { awayGaps.append(DateInterval(start: start, end: now)) }
+    }
+
     func beginWork(
         _ title: String, project: String, billable: Bool = false, planID: String? = nil, at now: Date = .now
     ) {
-        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = trimmed.isEmpty ? l("Untitled task", "Tarefa sem título") : trimmed
         guard professional, workTimer == nil, canRegister, !hub.locked, !changingHistory,
             !name.isEmpty, name.count <= 200
         else { return }
+        awaySince = nil
+        awayGaps.removeAll()
         workTimer = WorkEntry(
             title: name, project: project, start: now, end: now, timed: true, billable: billable, planID: planID)
     }
@@ -87,12 +111,24 @@ final class Monitor: NSObject, ObservableObject {
         guard var row = workTimer else { return }
         let previous = row.seconds > 0 ? row : nil
         if !finish && now.timeIntervalSince(row.end) < 60 { return }
-        if finish { workTimer = nil }
+        if finish {
+            endAbsence(now)
+            workTimer = nil
+        }
         guard now > row.end, now.timeIntervalSince(row.start) >= 0.001 else { return }
         row.end = now
         do {
             let saved = try store.saveWork(row, replacing: previous, now: now)
-            if finish { revision += 1 } else { workTimer = saved }
+            if finish {
+                if let review = IdleReview(saved, gaps: awayGaps) {
+                    idleReviews.insert(review, at: 0)
+                    if idleReviews.count > 20 { idleReviews.removeLast() }
+                }
+                awayGaps.removeAll()
+                revision += 1
+            } else {
+                workTimer = saved
+            }
         } catch { errorMessage = workMessage(error) }
     }
     @Published var pausedUntil: Date?
@@ -281,6 +317,7 @@ final class Monitor: NSObject, ObservableObject {
         categoryScan?.cancel()
         storage.suspend()
         stop("restore")
+        idleReviews.removeAll()
         defer {
             changingHistory = false
             refreshCategories()
@@ -376,6 +413,16 @@ final class Monitor: NSObject, ObservableObject {
             at: now, app: eligible?.id, idle: elapsed, threshold: threshold,
             project: project, domain: currentDomain, reason: app?.ignored == true ? "ignored" : "switch",
             presence: presence, context: environment(eligible))
+        if let running = workTimer {
+            if let closed, closed.reason == "idle", awaySince == nil {
+                awaySince = max(running.start, closed.end)
+            }
+            if tracker.isIdle {
+                if awaySince == nil { awaySince = max(running.start, now.addingTimeInterval(-elapsed)) }
+            } else if awaySince != nil {
+                endAbsence(tracker.current?.start ?? now)
+            }
+        }
         if let closed {
             attempt { try store.save(closed) }
             if window?.isKeyWindow == true { revision += 1 }

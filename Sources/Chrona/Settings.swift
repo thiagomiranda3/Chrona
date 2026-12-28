@@ -251,8 +251,8 @@ struct SettingsView: View {
                         }
                         Text(
                             l(
-                                "Daily cleanup deletes older sessions. Enter a password to encrypt or restore a backup. Blank creates a plain JSON file including optional context and personal experiments.",
-                                "A limpeza diária apaga sessões antigas. Use uma senha para criptografar ou restaurar o backup. Em branco gera JSON sem criptografia, incluindo contexto opcional e experimentos pessoais."
+                                "Daily cleanup deletes older sessions. Enter a password to encrypt or restore a backup. Blank creates a plain JSON file including optional context, habits and experiments.",
+                                "A limpeza diária apaga sessões antigas. Use uma senha para criptografar ou restaurar o backup. Em branco gera JSON sem criptografia, incluindo contexto opcional, hábitos e experimentos."
                             )
                         ).font(.caption)
                         if model.professional {

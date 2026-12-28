@@ -113,3 +113,65 @@ public struct WorkSummary: Sendable {
         }
     }
 }
+
+/// An explicit decision about one completed timer. Never adjust the foreground ledger.
+public struct IdleReview: Sendable, Identifiable {
+    public var id: String { entry.id }
+    public let entry: WorkEntry
+    public let idle: [DateInterval]
+    public let remaining: [DateInterval]
+    public var seconds: Double { idle.reduce(0) { $0 + $1.duration } }
+
+    public init?(_ entry: WorkEntry, gaps: [DateInterval]) {
+        guard entry.timed, entry.end > entry.start else { return nil }
+        var merged = [DateInterval]()
+        for item in gaps.sorted(by: { $0.start < $1.start }) {
+            let a = max(entry.start, item.start)
+            let b = min(entry.end, item.end)
+            guard b.timeIntervalSince(a) >= 0.001 else { continue }
+            if let prev = merged.last, a <= prev.end {
+                merged[merged.count - 1] = DateInterval(start: prev.start, end: max(prev.end, b))
+            } else {
+                merged.append(DateInterval(start: a, end: b))
+            }
+        }
+        guard !merged.isEmpty else { return nil }
+        var cursor = entry.start
+        var kept = [DateInterval]()
+        for gap in merged {
+            if gap.start.timeIntervalSince(cursor) >= 0.001 {
+                kept.append(DateInterval(start: cursor, end: gap.start))
+            }
+            cursor = gap.end
+        }
+        if entry.end.timeIntervalSince(cursor) >= 0.001 {
+            kept.append(DateInterval(start: cursor, end: entry.end))
+        }
+        self.entry = entry
+        idle = merged
+        remaining = kept
+    }
+}
+
+extension Store {
+    public func excludeIdle(_ review: IdleReview) throws {
+        guard mode == .professional else { throw ModeError.wrongHistory }
+        try db.write { db in
+            let original = review.entry
+            try Self.checkUnbilled(db, original.id)
+            guard try WorkEntry.fetchOne(db, key: original.id) == original else { throw WorkError.stale }
+            _ = try original.delete(db)
+            for (index, span) in review.remaining.enumerated() {
+                var row =
+                    index == 0
+                    ? original
+                    : WorkEntry(
+                        title: original.title, project: original.project, start: span.start, end: span.end,
+                        timed: true, billable: original.billable, planID: original.planID)
+                row.start = span.start
+                row.end = span.end
+                try row.insert(db)
+            }
+        }
+    }
+}

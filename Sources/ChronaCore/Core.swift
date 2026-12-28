@@ -193,6 +193,11 @@ public struct Goal: Codable, Sendable, Identifiable {
     public var minutes: Int
     public var period: String
     public var isLimit: Bool
+    public var restDayMinutes: Int?
+    public func targetMinutes(on day: Date, workdays: Set<Int>, calendar: Calendar = .current) -> Int {
+        guard period == "day", !workdays.contains(calendar.component(.weekday, from: day)) else { return minutes }
+        return restDayMinutes ?? minutes
+    }
     public init(_ target: String, minutes: Int, period: String, isLimit: Bool) {
         self.target = target
         self.minutes = minutes
@@ -225,6 +230,7 @@ public struct Archive: Codable, Sendable {
     public var goals: [Goal]
     public var licenses: [LicenseCost]?
     public var experiments: [Experiment]?
+    public var routine: Routine?
     public var business: BusinessBook?
     public var workEntries: [WorkEntry]?
     // Optional fields keep old JSON and encrypted backups readable. Consent stays on this Mac.
@@ -234,8 +240,9 @@ public struct Archive: Codable, Sendable {
         apps: [AppInfo], sessions: [Session], projects: [Project] = [], goals: [Goal] = [],
         workdays: Set<Int>? = nil, focusMinutes: Int? = nil, mode: TrackingMode? = nil,
         licenses: [LicenseCost]? = nil, experiments: [Experiment]? = nil, workEntries: [WorkEntry]? = nil,
-        business: BusinessBook? = nil
+        business: BusinessBook? = nil, routine: Routine? = nil
     ) {
+        self.routine = routine
         self.business = business
         self.workEntries = workEntries
         self.licenses = licenses

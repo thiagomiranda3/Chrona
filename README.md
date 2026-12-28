@@ -26,6 +26,8 @@ Use the sliders beside Overview to show, hide or reorder sections. Drag across t
 
 Open Applications and click an app name to see its hourly use, session lengths and direct switches to and from other apps. Select a neighboring app to follow the sequence or choose View sessions to inspect its timeline. You can also right-click a top app on the overview to open its profile.
 
+Open [My routine](docs/DESKTOP.md#personal-routines) in Personal to compare planned blocks with recorded activity, check in on offline habits and review daily category budgets. [Professional timers](docs/DESKTOP.md#professional-timers) can start with one click from the menu.
+
 Press **⌘K** to search the pages available in the current mode. Use the arrow keys and Return to open a result, or Escape to cancel. In [Daily review](docs/daily-review.png), compare today with the same weekday over the past four weeks through the current time. Chrona skips dates without activity and waits for two matching dates. Select a change to inspect the app, or check and correct flagged sessions without leaving the review.
 
 In Professional, open [Tasks](docs/tasks.png) to time a task or record earlier work. Select an entry to correct or delete it. The combined total counts overlapping app and task seconds once. [How timers and backups work](docs/MODES.md#professional-tasks).

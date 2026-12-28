@@ -8,7 +8,10 @@ extension Page {
     static func groups(professional: Bool) -> [Group] {
         [
             Group(
-                title: l("Workspace", "Painel"), pages: [.overview, .daily, .timeline, .applications, .categories]),
+                title: l("Workspace", "Painel"),
+                pages: professional
+                    ? [.overview, .daily, .timeline, .applications, .categories]
+                    : [.overview, .daily, .routine, .timeline, .applications, .categories]),
             professional
                 ? Group(
                     title: l("Work", "Trabalho"),
@@ -17,7 +20,9 @@ extension Page {
                     title: l("Analysis", "Análise"),
                     pages: [.discover, .lab, .memories, .calendar, .focus, .journey, .weekend, .insights]),
             Group(title: l("Studio", "Estúdio"), pages: [.ask, .atlas, .intelligence, .context, .records]),
-            Group(title: l("Planning", "Organização"), pages: [.goals, .reports]),
+            Group(
+                title: l("Planning", "Organização"),
+                pages: [.goals, .reports]),
         ]
     }
 }

@@ -333,16 +333,35 @@ struct QuickView: View {
                 FocusControls(model: model, clock: model.clock, compact: true)
                 if !model.today.apps.isEmpty { appList }
                 if model.professional {
-                    Button {
-                        open(.tasks)
-                    } label: {
-                        HStack {
-                            Label(model.workTimer?.title ?? Page.tasks.title, systemImage: "timer").lineLimit(1)
-                            Spacer()
-                            if let entry = model.workTimer { Text(entry.start, style: .timer).monospacedDigit() }
-                            Image(systemName: "chevron.right")
-                        }.contentShape(Rectangle())
-                    }.buttonStyle(HoverButton()).accessibilityHint(l("Open tasks", "Abrir tarefas"))
+                    HStack {
+                        Button {
+                            open(.tasks)
+                        } label: {
+                            HStack {
+                                Label(model.workTimer?.title ?? Page.tasks.title, systemImage: "timer").lineLimit(
+                                    1)
+                                Spacer()
+                                if let entry = model.workTimer {
+                                    Text(entry.start, style: .timer).monospacedDigit()
+                                }
+                                Image(systemName: "chevron.right")
+                            }.contentShape(Rectangle())
+                        }.buttonStyle(HoverButton()).accessibilityHint(l("Open tasks", "Abrir tarefas"))
+                        Button {
+                            if model.workTimer == nil {
+                                model.beginWork("", project: model.selectedProject)
+                            } else {
+                                model.saveTimer()
+                            }
+                        } label: {
+                            Image(systemName: model.workTimer == nil ? "play.circle.fill" : "stop.circle.fill")
+                                .font(.title2).foregroundStyle(model.workTimer == nil ? Color.sea : Color.rose)
+                        }.buttonStyle(.plain).disabled(model.workTimer == nil && !model.canRegister)
+                            .accessibilityLabel(
+                                model.workTimer == nil
+                                    ? l("Start task timer", "Iniciar cronômetro da tarefa")
+                                    : l("Stop task timer", "Parar cronômetro da tarefa"))
+                    }
                 }
                 if model.professional && !model.projects.isEmpty {
                     Picker(l("Project", "Projeto"), selection: $model.selectedProject) {

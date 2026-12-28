@@ -34,6 +34,8 @@ These are development milestones. Release tags require tested deliverables. Keep
 
 ## Backlog
 
+Follow the [desktop queue](DESKTOP.md) alongside this roadmap. The current scope is macOS only. Companion devices are deferred. Keep integrations opt-in, maintain separate histories and verify feature behavior with isolated data.
+
 - [x] **Expand automatic app categorization.** Aim to classify nearly every Mac app, including apps already marked as Uncategorized. Expand the local catalog of bundle identifiers and app families. Build on the existing `LSApplicationCategoryType` lookup and use other reliable category metadata available from macOS when present. Preserve manual choices and rules independently in Personal and Professional. Allow manual choices for unresolved apps directly in the review list. Keep ambiguous evidence out of automatic matches. Measure coverage before and after by unique app count and share of tracked time, and test apps with and without macOS metadata.
 
 ### Personal after 2.4.0
@@ -44,13 +46,13 @@ Keep every feature free, open source and useful offline. Use only the selected P
 
 #### 2.5.0 · Personal habits, goals and time budgets
 
-- [ ] **Ideal day.** Let people plan blocks for their day and compare planned and recorded time side by side. Show gaps where there is no record.
-- [ ] **Custom habits.** Support manual check-ins for activities away from the Mac, including reading, exercise, study and personal projects.
-- [ ] **Time budgets.** Allocate available time across study, work, entertainment and other chosen areas. Show time used and remaining per area.
-- [ ] **Flexible goals.** Extend goals and limits with separate workday and weekend targets.
-- [ ] **Consistency.** Show streaks and weekly completion rates. Allow planned rest days without breaking a streak or counting a completion.
-- [ ] **Challenges.** Extend the weekly challenge to offer 7, 14, 30 and 90-day options.
-- [ ] **Long-term goals.** Show time accumulated and remaining toward a personal target.
+- [x] **Ideal day.** Let people plan blocks for their day and compare planned and recorded time side by side. Show gaps where there is no record.
+- [x] **Custom habits.** Support manual check-ins for activities away from the Mac, including reading, exercise, study and personal projects.
+- [x] **Time budgets.** Allocate available time across study, work, entertainment and other chosen areas. Show time used and remaining per area.
+- [x] **Flexible goals.** Extend goals and limits with separate workday and weekend targets.
+- [x] **Consistency.** Show streaks and weekly completion rates. Allow planned rest days without breaking a streak or counting a completion.
+- [x] **Challenges.** Extend the weekly challenge to offer 7, 14, 30 and 90-day options.
+- [x] **Long-term goals.** Show time accumulated and remaining toward a personal target.
 
 #### 2.6.0 · Personalized insights and local questions
 
@@ -74,10 +76,10 @@ Keep every feature free, open source and useful offline. Use only the selected P
 **New views**
 
 - [ ] **24-hour clock.** Show daily activity on a circular timeline.
-- [ ] **Habit calendar.** Show daily consistency, missed check-ins and planned rest days.
+- [x] **Habit calendar.** Show daily consistency, missed check-ins and planned rest days.
 - [ ] **Balance radar.** Compare time allocated to different areas of life.
 - [ ] **Digital life timeline.** Expand Memories to trace changes in interests and habits across years.
-- [ ] **Ideal versus actual.** Turn the daily plan comparison into an aligned visual timeline.
+- [x] **Ideal versus actual.** Turn the daily plan comparison into an aligned visual timeline.
 - [ ] **Distraction map.** Show hours, apps and transition sequences associated with interruptions.
 - [ ] **Focus calendar.** Identify days and hours with the longest sustained sessions.
 
@@ -97,7 +99,7 @@ Keep every feature free, open source and useful offline. Use only the selected P
 - [ ] **Website categories.** Categorize sites by domain only with browser access enabled.
 - [ ] **New apps.** Identify recently installed apps and offer a category review. Distinguish installation dates from first recorded use.
 - [ ] **Local learning.** Extend suggestions from manual corrections to more related apps, preserving explicit choices and macOS metadata priority.
-- [ ] **Confidence.** Explain each suggestion’s source and confidence. Leave ambiguous matches open for review.
+- [x] **Confidence.** Explain each suggestion’s source and confidence. Leave ambiguous matches open for review.
 - [ ] **Coverage.** Periodically revisit unresolved apps and show changes in coverage by app count and recorded time.
 - [ ] **Different uses of one app.** Allow study and entertainment within the same app, such as YouTube, using manual labels or explicitly authorized context.
 - [ ] **Live summary widget.** Offer a daily Personal summary with explicit consent. Stop sharing and clear the summary on revocation.

@@ -35,7 +35,7 @@ extension Backup {
         try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: tmp.path)
         let verified = try openEncrypted(tmp, password: password)
         guard verified.sessions == data.sessions, verified.workEntries == data.workEntries,
-            verified.business == data.business
+            verified.business == data.business, verified.routine == data.routine
         else {
             throw ProtectionError.untrusted
         }

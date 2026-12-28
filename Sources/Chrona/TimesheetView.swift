@@ -18,6 +18,7 @@ struct TimesheetView: View {
     @State private var snapshot: Timesheet?
     @State private var loaded: Selection?
     @State private var adding = false
+    @State private var quickEntry: WorkEntry?
     @State private var invoice: Invoice?
     @State private var limit = 31
     private struct Selection: Equatable {
@@ -59,13 +60,25 @@ struct TimesheetView: View {
                     ForEach(projects) { Text($0.id).tag(Optional($0.id)) }
                 }.accessibilityLabel(l("Project", "Projeto"))
             }.labelsHidden()
-            Picker(l("View", "Visualização"), selection: $section) {
-                Text(l("Hours", "Horas")).tag(0)
-                Text(l("Financials", "Financeiro")).tag(1)
-                Text(l("Invoices", "Faturas")).tag(2)
-                Text(l("Export", "Exportar")).tag(3)
-            }.pickerStyle(.segmented).labelsHidden().accessibilityLabel(
-                l("Timesheet section", "Seção da folha de horas"))
+            HStack {
+                Picker(l("View", "Visualização"), selection: $section) {
+                    Text(l("Hours", "Horas")).tag(0)
+                    Text(l("Financials", "Financeiro")).tag(1)
+                    Text(l("Invoices", "Faturas")).tag(2)
+                    Text(l("Export", "Exportar")).tag(3)
+                }.pickerStyle(.segmented).labelsHidden().accessibilityLabel(
+                    l("Timesheet section", "Seção da folha de horas"))
+                Button {
+                    let now = min(model.workTimer?.start ?? .now, .now)
+                    let end = min(now, range?.end ?? now)
+                    quickEntry = WorkEntry(
+                        title: "", project: project ?? (projects.count == 1 ? projects[0].id : ""),
+                        start: max(range?.start ?? .distantPast, end.addingTimeInterval(-1800)), end: end)
+                } label: {
+                    Label(l("Add time", "Adicionar tempo"), systemImage: "plus")
+                }
+                .disabled((range?.start ?? .distantPast) >= (model.workTimer?.start ?? .now))
+            }
             if let sheet = snapshot, loaded == selection {
                 switch section {
                 case 1: financials(sheet)
@@ -87,6 +100,9 @@ struct TimesheetView: View {
                 }
             }
         #endif
+        .sheet(item: $quickEntry) { row in
+            WorkForm(model: model, original: nil, plans: book.plans, row: row)
+        }
         .sheet(isPresented: $adding) {
             ExpenseForm(
                 model: model, book: book, projects: projects.filter { project == nil || $0.id == project },

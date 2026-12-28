@@ -7,7 +7,7 @@ enum Page: String, CaseIterable, Identifiable {
     case intelligence
     case memories
     case atlas
-    case lab
+    case lab, routine
     case context
     case records
     case overview, timeline, applications, journey, weekend, categories, calendar, focus, insights, projects,
@@ -23,6 +23,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .intelligence: l("Intelligence", "Inteligência")
         case .memories: l("Memories", "Memórias")
         case .atlas: l("Atlas", "Atlas")
+        case .routine: l("My routine", "Minha rotina")
         case .lab: l("Personal lab", "Laboratório")
         case .context: l("Mac & code", "Mac e código")
         case .records: l("Records", "Registros")
@@ -52,6 +53,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .intelligence: "brain"
         case .memories: "clock.arrow.circlepath"
         case .atlas: "globe.americas"
+        case .routine: "calendar.day.timeline.left"
         case .lab: "flask"
         case .context: "macbook"
         case .records: "list.bullet.rectangle"
@@ -306,7 +308,8 @@ struct Dashboard: View {
             }
     }
     var isDated: Bool {
-        page != .planning && page != .ask && page != .lab && page != .memories && page != .settings
+        page != .routine && page != .planning && page != .ask && page != .lab && page != .memories
+            && page != .settings
             && page != .goals && page != .discover
     }
     var dateTitle: String {
@@ -465,7 +468,9 @@ struct Dashboard: View {
         let base = period == .seven || period == .thirty ? anchor : (range?.start ?? anchor)
         anchor = min(Date(), cal.date(byAdding: period.unit, value: n * multiplier, to: base) ?? anchor)
     }
-    private var needsAppReport: Bool { page != .planning && page != .timesheet && page != .ask }
+    private var needsAppReport: Bool {
+        page != .routine && page != .planning && page != .timesheet && page != .ask
+    }
     func load() async {
         guard model.unlocked else { return }
         guard needsAppReport else {
@@ -550,6 +555,8 @@ struct Dashboard: View {
             AtlasView(
                 model: model, data: data, revision: loadedRevision, anchor: anchor, range: range, filter: filter,
                 period: $period)
+        case .routine:
+            if !model.professional { RoutineView(model: model) }
         case .lab: LabView(model: model)
         case .context: ContextView(model: model, data: data, revision: loadedRevision)
         case .records: DataExplorer(model: model, data: data, editing: $editingSession, revision: loadedRevision)

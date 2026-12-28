@@ -298,7 +298,7 @@ extension ModeChoice {
             let app = AppInfo("fiction.app", "Sample")
             try home.store.save(app)
             try work.store.save(app)
-            let now = Date().addingTimeInterval(-240)
+            let now = Date().addingTimeInterval(-600)
             func emit(_ delta: Double) {
                 for monitor in all {
                     monitor.process(
@@ -351,6 +351,31 @@ extension ModeChoice {
             guard let provider = CGDataProvider(data: pdf as CFData), let document = CGPDFDocument(provider),
                 document.numberOfPages > 1
             else { throw HistoryError.invalid }
+            // Check an untitled timer across a checkpoint and a simulated return from idle.
+            work.unlocked = true
+            work.beginWork("  ", project: "", at: now.addingTimeInterval(200))
+            guard let timed = work.workTimer, !timed.title.isEmpty, timed.billable == false,
+                !Page.groups(professional: true).flatMap(\.pages).contains(.routine)
+            else { throw HistoryError.invalid }
+            func workSample(_ delta: Double, _ idle: Double) {
+                work.process(
+                    now: now.addingTimeInterval(delta), idle: idle, allowed: true, front: nil, saving: false,
+                    audio: nil, simulated: app)
+            }
+            workSample(200, 0)
+            workSample(220, 0)
+            workSample(410, 190)
+            workSample(450, 0)
+            work.stop("pause", at: now.addingTimeInterval(470), elapsed: 0)
+            guard let review = work.idleReviews.first, abs(review.seconds - 230) < 0.01 else {
+                throw HistoryError.invalid
+            }
+            work.resolveIdle(review, discard: true)
+            guard work.idleReviews.isEmpty,
+                try work.store.workEntries().suffix(2).allSatisfy({ abs($0.seconds - 20) < 0.01 })
+            else { throw HistoryError.invalid }
+            for row in try work.store.workEntries().suffix(2) { try work.store.deleteWork(row) }
+            try work.store.remove(DateInterval(start: now.addingTimeInterval(199), duration: 300))
             // Deliver a late timer callback one second past a scheduled stop.
             let calendar = Calendar.current
             let midnight = calendar.startOfDay(for: .now)

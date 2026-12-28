@@ -169,10 +169,10 @@ public struct CategorySuggestion: Sendable, Equatable {
         // Some installers append the release number to the display name (e.g. "Tool-4.2.1").
         // Only remove a complete numeric suffix, never words from a longer app name.
         var key = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if key.hasSuffix(".app") { key.removeLast(4) }
         if ["dota 2", "baldur’s gate 3", "cyberpunk 2077", "the witcher 3", "counter-strike 2"].contains(key) {
             return key
         }
-        if key.hasSuffix(".app") { key.removeLast(4) }
         if let separator = key.lastIndex(where: { $0 == " " || $0 == "-" }) {
             var version = key[key.index(after: separator)...]
             if version.first == "v" { version = version.dropFirst() }

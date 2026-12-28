@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Plan a recurring ideal day, compare activity, set category budgets and track offline habits, streaks, rest days and long-term goals in Personal.
+- Set separate daily targets on days off and choose challenges lasting up to 90 days.
+- Review the source and confidence of category suggestions. Recognize more system panels and game launchers.
+- Start a Professional timer without a title, repeat previous work, review inactivity and add time directly from Timesheet.
+
 ## 2.4.0
 
 - Plan recurring tasks with subtasks and compare estimates to saved time. Review gaps between Calendar events and logged tasks on request.

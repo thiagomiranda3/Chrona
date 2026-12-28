@@ -36,7 +36,9 @@ extension Monitor {
                 guard !goals.isEmpty else { return }
                 let values = try await goalValues()
                 guard enabled else { return }
-                for goal in goals where values[goal.id, default: 0] >= Double(goal.minutes) * 60 {
+                for goal in goals
+                where values[goal.id, default: 0] >= Double(goal.targetMinutes(on: .now, workdays: workdays)) * 60
+                {
                     let key = goal.id.uuidString
                     let start = Calendar.current.dateInterval(
                         of: Period(rawValue: goal.period)?.unit ?? .day, for: Date())!.start
@@ -48,7 +50,8 @@ extension Monitor {
                     content.body =
                         needsAuth
                         ? l("Open Chrona for details.", "Abra o Chrona para ver os detalhes.")
-                        : (apps[goal.target]?.name ?? goal.target) + " · \(goal.minutes) min"
+                        : (apps[goal.target]?.name ?? goal.target)
+                            + " · \(goal.targetMinutes(on: .now, workdays: workdays)) min"
                     try await UNUserNotificationCenter.current().add(
                         UNNotificationRequest(identifier: key + mode.namespace, content: content, trigger: nil))
                     defaults.set(start, forKey: key)
@@ -64,6 +67,8 @@ struct GoalsView: View {
     @State var minutes = 60
     @State var period = Period.day
     @State var limit = false
+    @State private var flexible = false
+    @State private var restMinutes = 30
     @State var values = [UUID: Double]()
     var body: some View {
         panel(l("Current goals", "Metas atuais")) {
@@ -81,17 +86,42 @@ struct GoalsView: View {
                 Text("min")
                 Toggle(l("Limit", "Limite"), isOn: $limit)
                 Button(l("Add", "Adicionar")) {
-                    model.goals.append(Goal(target, minutes: minutes, period: period.rawValue, isLimit: limit))
+                    var goal = Goal(target, minutes: minutes, period: period.rawValue, isLimit: limit)
+                    if flexible && period == .day { goal.restDayMinutes = restMinutes }
+                    model.goals.append(goal)
                     save()
-                }.disabled(minutes < 1 || minutes > 44640)
+                }.disabled(minutes < 1 || minutes > (period == .day ? 1440 : 44640))
+            }
+            if period == .day {
+                HStack {
+                    Toggle(l("Different target on days off", "Meta diferente nas folgas"), isOn: $flexible)
+                    if flexible {
+                        Stepper("\(restMinutes) min", value: $restMinutes, in: 1...1440, step: 5)
+                    }
+                }
+                if flexible {
+                    Text(
+                        l(
+                            "The first target applies to your configured workdays.",
+                            "A primeira meta vale para os dias de trabalho configurados.")
+                    ).font(.caption).foregroundStyle(Color.quiet)
+                }
             }
             ForEach(model.goals) { goal in
+                let current = goal.targetMinutes(on: .now, workdays: model.workdays)
+                if let rest = goal.restDayMinutes {
+                    Text(
+                        l("Workdays", "Dias úteis") + " · \(goal.minutes) min   " + l("Days off", "Folgas")
+                            + " · \(rest) min"
+                    )
+                    .font(.caption).foregroundStyle(Color.quiet)
+                }
                 HStack {
                     Text(
                         (model.apps[goal.target]?.name ?? goal.target) + " · "
                             + (Period(rawValue: goal.period)?.title ?? ""))
                     Spacer()
-                    Text(values[goal.id, default: 0].elapsed + " / \(goal.minutes) min")
+                    Text(values[goal.id, default: 0].elapsed + " / \(current) min")
                     Button {
                         model.goals.removeAll { $0.id == goal.id }
                         save()
@@ -99,7 +129,7 @@ struct GoalsView: View {
                         Image(systemName: "trash")
                     }
                 }
-                ProgressView(value: min(1, values[goal.id, default: 0] / max(1, Double(goal.minutes) * 60))).tint(
+                ProgressView(value: min(1, values[goal.id, default: 0] / max(1, Double(current) * 60))).tint(
                     goal.isLimit ? .orange : .teal)
             }
         }.task(id: model.revision) {

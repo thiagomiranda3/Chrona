@@ -167,7 +167,9 @@ public final class Store: Sendable {
                     && (try db.tableExists("workEntries"))
                     ? WorkEntry.order(Column("start")).fetchAll(db) : nil,
                 business: interval == nil && !mcp && self.mode == .professional
-                    ? try Self.value(db, "business", BusinessBook()) : nil)
+                    ? try Self.value(db, "business", BusinessBook()) : nil,
+                routine: interval == nil && !mcp && self.mode == .personal
+                    ? try Self.value(db, "routine", Routine()) : nil)
         }
     }
     /// Sum clipped intervals in SQLite, reading one result per app instead of decoding every session.
@@ -228,8 +230,11 @@ public final class Store: Sendable {
             Set(archive.goals.map(\.id)).count == archive.goals.count,
             archive.goals.allSatisfy({
                 (1...44640).contains($0.minutes) && ["day", "week", "month"].contains($0.period)
+                    && ($0.restDayMinutes == nil
+                        || ($0.period == "day" && (1...1440).contains($0.restDayMinutes ?? 0)))
             }),
-            mode == .personal || (archive.licenses == nil && archive.experiments == nil),
+            mode == .personal || (archive.licenses == nil && archive.experiments == nil && archive.routine == nil),
+            archive.routine?.valid != false,
             Set((archive.licenses ?? []).map(\.id)).count == (archive.licenses ?? []).count,
             (archive.licenses ?? []).allSatisfy({
                 !$0.id.isEmpty && (0.01...1e10).contains($0.amount) && $0.start >= Date(timeIntervalSince1970: 0)
@@ -254,6 +259,7 @@ public final class Store: Sendable {
             for row in sorted { try row.insert(db) }
             try Self.put(db, "projects", JSONEncoder().encode(archive.projects))
             try Self.put(db, "goals", JSONEncoder().encode(archive.goals))
+            if let routine = archive.routine { try Self.put(db, "routine", JSONEncoder().encode(routine)) }
             if let licenses = archive.licenses { try Self.put(db, "licenses", JSONEncoder().encode(licenses)) }
             if let experiments = archive.experiments {
                 try Self.put(db, "experiments", JSONEncoder().encode(experiments))
@@ -266,6 +272,11 @@ public final class Store: Sendable {
     public func clearHistory() throws {
         try db.write { db in
             try db.execute(sql: "DELETE FROM sessions")
+            if self.mode == .personal {
+                var routine = try Self.value(db, "routine", Routine())
+                routine.clearCheckIns()
+                try Self.put(db, "routine", JSONEncoder().encode(routine))
+            }
             if self.mode == .professional { try db.execute(sql: "DELETE FROM workEntries") }
         }
     }

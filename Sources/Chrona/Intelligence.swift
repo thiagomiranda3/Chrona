@@ -244,6 +244,7 @@ struct Memories: View {
     let revision: Int
     @State var book: MemoryBook?
     @State var report: Report?
+    @AppStorage("challengeDays") var challengeDays = 7
     @AppStorage("badges") var badges = false
     @AppStorage("restGoal") var restGoal = 8
     @AppStorage("distractionGoal") var distractionGoal = 30
@@ -345,11 +346,14 @@ struct Memories: View {
                                 "Todos os apps registrados tiveram uso recente."))
                     }
                 }
-                panel(l("Weekly challenge", "Desafio semanal")) {
+                panel(l("Balance challenge", "Desafio de equilíbrio")) {
                     Toggle(
                         l("Show personal medals and streaks", "Mostrar medalhas e sequências pessoais"),
                         isOn: $badges)
                     if badges {
+                        Picker(l("Challenge length", "Duração do desafio"), selection: $challengeDays) {
+                            ForEach([7, 14, 30, 90], id: \.self) { n in Text("\(n) " + l("days", "dias")).tag(n) }
+                        }.pickerStyle(.segmented)
                         Stepper(
                             l("Daily screen limit", "Limite diário de uso") + " · \(restGoal)h", value: $restGoal,
                             in: 1...23)
@@ -361,12 +365,13 @@ struct Memories: View {
                             model.attempt { try saveCard(award, "Balance") }
                         }
                     }
-                }.task(id: "\(restGoal)-\(distractionGoal)-\(badges)") {
+                }.task(id: "\(restGoal)-\(distractionGoal)-\(badges)-\(challengeDays)-\(revision)") {
                     guard badges else { return }
                     let apps = model.apps
                     let hours = restGoal
                     let minutes = distractionGoal
-                    challengeResult = await Task.detached {
+                    let length = challengeDays
+                    let result = await Task.detached {
                         let cal = Calendar.current
                         let today = cal.startOfDay(for: Date())
                         let distracted = Report(
@@ -376,19 +381,20 @@ struct Memories: View {
                         ).daily
                         var streak = 0
                         var wins = 0
-                        for n in 1...max(7, report.daily.count + 1) {
+                        for n in 1...max(length, report.daily.count + 1) {
                             let day = cal.date(byAdding: .day, value: -n, to: today)!
                             if let time = report.daily[day], time <= Double(hours) * 3600,
                                 distracted[day, default: 0] <= Double(minutes) * 60
                             {
-                                if n <= 7 { wins += 1 }
+                                if n <= length { wins += 1 }
                                 if streak == n - 1 { streak += 1 }
-                            } else if n > 7 {
+                            } else if n > length {
                                 break
                             }
                         }
                         return (wins, streak)
                     }.value
+                    if !Task.isCancelled { challengeResult = result }
                 }
             } else {
                 ProgressView()
@@ -410,19 +416,20 @@ struct Memories: View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Chrona · " + l("Balance", "Equilíbrio"), systemImage: "leaf.fill").foregroundStyle(Color.sea)
                 .font(.headline)
-            Text("\(challengeResult.0) / 7 " + l("days within limits", "dias dentro dos limites")).font(
-                .title.bold())
+            Text("\(challengeResult.0) / \(challengeDays) " + l("days within limits", "dias dentro dos limites"))
+                .font(
+                    .title.bold())
             Text(l("Consecutive days", "Dias seguidos") + " · \(challengeResult.1)")
             HStack {
-                ForEach([1, 3, 5, 7], id: \.self) { n in
+                ForEach([1, challengeDays / 2, challengeDays * 3 / 4, challengeDays], id: \.self) { n in
                     Label("\(n)", systemImage: "medal.fill").foregroundStyle(
                         n <= challengeResult.0 ? Color.apricot : Color.quiet)
                 }
             }
             hint(
                 l(
-                    "Last seven completed days with recorded use. Missing days earn no credit.",
-                    "Últimos sete dias completos. Dias sem registro não pontuam."))
+                    "Only completed days with recorded activity earn credit.",
+                    "Só contam dias completos com atividade registrada."))
         }.padding(20).surface()
     }
 }

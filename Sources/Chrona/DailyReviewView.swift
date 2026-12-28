@@ -110,7 +110,7 @@ struct DailyReviewView: View {
                     let label =
                         model.apps[goal.target]?.name
                         ?? (goal.target == "Focus" ? Page.focus.title : categoryName(goal.target))
-                    let target = Double(goal.minutes) * 60
+                    let target = Double(goal.targetMinutes(on: day, workdays: model.workdays)) * 60
                     let status =
                         goal.isLimit
                         ? (time >= target ? l("Limit reached", "Limite atingido") : l("Limit", "Limite"))

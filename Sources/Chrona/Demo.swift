@@ -99,6 +99,28 @@ enum Demo {
         #endif
         if db.mode == .personal {
             let first = cal.date(byAdding: .day, value: -40, to: cal.startOfDay(for: Date()))!
+            #if DEBUG
+                var routine = Routine()
+                routine.blocks = [
+                    IdealBlock("Deep work", category: "Development", start: 480, end: 630),
+                    IdealBlock("Reading", category: "Browsing", start: 660, end: 720),
+                    IdealBlock("Design", category: "Design", start: 840, end: 960),
+                ]
+                routine.budgets = ["Development": 180, "Browsing": 90, "Design": 60]
+                for (i, label) in ["Reading", "Guitar"].enumerated() {
+                    var habit = Habit(label, start: first, target: 20 + 10 * i, hours: 12)
+                    for n in 1...30 {
+                        let k = Habit.key(cal.date(byAdding: .day, value: -n, to: Date())!)
+                        if n % 7 == 0 {
+                            habit.rest.insert(k)
+                        } else if n % 6 != i {
+                            habit.minutes[k] = n % 5 == 0 ? 10 : 40
+                        }
+                    }
+                    routine.habits.append(habit)
+                }
+                try db.saveRoutine(routine, replacing: Routine())
+            #endif
             try db.set(
                 "licenses",
                 [

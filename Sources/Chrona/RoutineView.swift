@@ -1,0 +1,571 @@
+import ChronaCore
+import SwiftUI
+
+private func clockLabel(_ minute: Int) -> String {
+    String(format: "%02d:%02d", minute / 60, minute % 60)
+}
+private func spanLabel(_ minutes: Int) -> String {
+    let hours = minutes / 60
+    let rest = minutes % 60
+    return hours == 0 ? "\(rest) min" : "\(hours)h" + (rest > 0 ? " \(rest) min" : "")
+}
+private struct RoutineEdit: Identifiable {
+    let id = UUID()
+    var block: IdealBlock?
+    var habit: Habit?
+    var budget: String?
+    var log = false
+}
+
+struct RoutineView: View {
+    @ObservedObject var model: Monitor
+    @State private var plan = Routine()
+    @State private var report: Report?
+    @State private var day = Date()
+    @State private var section = 0
+    @State private var editor: RoutineEdit?
+    @State private var deletion: Habit?
+    @State private var error = ""
+    private let cal = Calendar.current
+    private var span: DateInterval { cal.dateInterval(of: .day, for: day)! }
+    private var blocks: [IdealBlock] {
+        plan.blocks.filter { $0.weekdays.contains(cal.component(.weekday, from: day)) }.sorted {
+            $0.start < $1.start
+        }
+    }
+    private var categories: [String] {
+        Set(model.apps.values.filter { $0.id != Confidential.id && !$0.ignored }.map(\.category))
+            .union(CategorySuggestion.standardCategories).union(plan.budgets.keys).union(
+                plan.blocks.compactMap(\.category)
+            )
+            .sorted { categoryName($0).localizedStandardCompare(categoryName($1)) == .orderedAscending }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Picker(l("View", "Seção"), selection: $section) {
+                    Text(l("Ideal day", "Dia ideal")).tag(0)
+                    Text(l("Habits", "Hábitos")).tag(1)
+                    Text(l("Budgets", "Orçamentos")).tag(2)
+                }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 330)
+                Spacer()
+                DatePicker(l("Day", "Dia"), selection: $day, displayedComponents: .date).labelsHidden()
+                Button(l("Today", "Hoje")) { day = .now }.disabled(cal.isDateInToday(day))
+            }
+            if !error.isEmpty { Text(error).foregroundStyle(Color.rose) }
+            if let report {
+                switch section {
+                case 1: habits
+                case 2: budgets(report)
+                default: schedule(report)
+                }
+            } else if error.isEmpty {
+                ProgressView()
+            }
+        }
+        .task(id: "\(span.start)-\(model.revision)") { await load() }
+        .sheet(item: $editor) { item in
+            RoutineEditor(edit: item, original: plan, options: categories, day: day) { next in
+                try persist(next)
+            }
+        }
+        .alert(
+            l("Delete habit and check-ins?", "Apagar hábito e registros?"),
+            isPresented: Binding(get: { deletion != nil }, set: { if !$0 { deletion = nil } }),
+            presenting: deletion
+        ) { habit in
+            Button(l("Delete", "Apagar"), role: .destructive) {
+                change { $0.habits.removeAll { $0.id == habit.id } }
+            }
+            Button(l("Cancel", "Cancelar"), role: .cancel) {}
+        } message: { habit in
+            Text(habit.name)
+        }
+        .onAppear {
+            #if DEBUG
+                if model.preview {
+                    day = cal.date(byAdding: .day, value: -1, to: .now)!
+                    section = Int(ProcessInfo.processInfo.environment["CHRONA_ROUTINE"] ?? "0") ?? 0
+                }
+            #endif
+        }
+    }
+
+    private func load() async {
+        guard !model.professional, model.unlocked else { return }
+        let store = model.store
+        let range = span
+        do {
+            let data = try await Task.detached(priority: .userInitiated) {
+                let plan = try store.routine()
+                let archive = try store.history(range)
+                return (plan, Report(archive, in: range))
+            }.value
+            guard !Task.isCancelled, model.unlocked else { return }
+            (plan, report) = data
+            error = ""
+        } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+    }
+    private func persist(_ next: Routine) throws {
+        guard model.unlocked, model.enabled, !model.changingHistory else { throw HistoryError.disabled }
+        try model.store.saveRoutine(next, replacing: plan)
+        plan = next
+        model.revision += 1
+        error = ""
+    }
+    private func change(_ edit: (inout Routine) -> Void) {
+        var copy = plan
+        edit(&copy)
+        do { try persist(copy) } catch { self.error = error.localizedDescription }
+    }
+
+    @ViewBuilder private func schedule(_ report: Report) -> some View {
+        let planned = blocks.compactMap { $0.window(on: day)?.duration }.reduce(0, +)
+        let matched = blocks.compactMap { $0.usage(in: report, on: day)?.matched }.reduce(0, +)
+        HStack {
+            stat(l("Planned", "Planejado"), planned.elapsed, "calendar")
+            stat(l("Within plan", "Dentro do plano"), matched.elapsed, "checkmark.circle")
+            stat(l("Recorded", "Registrado"), report.total.elapsed, "desktopcomputer")
+        }
+        panel(l("Plan and activity", "Plano e atividade")) {
+            DayTracks(day: span, blocks: blocks, report: report)
+            HStack {
+                Text(
+                    l(
+                        "Empty space means no record. Blocks repeat on selected weekdays.",
+                        "Espaços vazios indicam falta de registro. Os blocos se repetem nos dias escolhidos.")
+                )
+                .font(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Button(l("Add block", "Adicionar bloco")) {
+                    editor = RoutineEdit(
+                        block: IdealBlock("", start: 540, end: 600, weekdays: [cal.component(.weekday, from: day)])
+                    )
+                }.buttonStyle(.borderedProminent)
+            }
+        }
+        ForEach(blocks) { block in
+            HStack(spacing: 14) {
+                RoundedRectangle(cornerRadius: 3).fill(shade(block.category ?? "Development")).frame(width: 5)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(block.title).font(.headline)
+                    Text(
+                        clockLabel(block.start) + " – " + clockLabel(block.end) + " · "
+                            + (block.category.map(categoryName) ?? l("Any app", "Qualquer app"))
+                    )
+                    .font(.callout).foregroundStyle(Color.quiet)
+                }
+                Spacer()
+                if let usage = block.usage(in: report, on: day) {
+                    VStack(alignment: .trailing, spacing: 6) {
+                        Text(usage.matched.elapsed + " · " + l("on plan", "no plano")).fontWeight(.semibold)
+                            .foregroundStyle(Color.sea)
+                        Text(
+                            usage.other.elapsed + l(" other · ", " outros · ") + usage.gap.elapsed
+                                + l(" unrecorded", " sem registro")
+                        )
+                        .font(.caption).foregroundStyle(Color.quiet)
+                    }
+                } else {
+                    Text(l("Clock change", "Mudança de horário"))
+                }
+                Button(l("Edit", "Editar")) { editor = RoutineEdit(block: block) }
+            }.padding(15).surface()
+        }
+    }
+
+    @ViewBuilder private var habits: some View {
+        HStack {
+            Text(
+                l(
+                    "Manual check-ins stay separate from Mac time.",
+                    "Registros manuais ficam separados do tempo no Mac.")
+            ).foregroundStyle(Color.quiet)
+            Spacer()
+            Button(l("New habit", "Novo hábito")) { editor = RoutineEdit(habit: Habit("", start: day)) }
+                .buttonStyle(.borderedProminent)
+        }
+        if plan.habits.isEmpty {
+            ContentUnavailableView(
+                l("What would you like to practice?", "O que você gostaria de praticar?"), systemImage: "leaf")
+        }
+        ForEach(plan.habits) { habit in
+            let progress = habit.progress(through: day)
+            let key = Habit.key(day)
+            let mark = habit.mark(on: day)
+            panel(habit.name) {
+                HStack {
+                    Label("\(progress.streak) " + l("in a row", "em sequência"), systemImage: "flame")
+                        .foregroundStyle(Color.apricot)
+                    Text("·")
+                    Text(
+                        l("Last 7 days", "Últimos 7 dias") + " · "
+                            + (progress.due == 0
+                                ? "—"
+                                : "\(progress.wins)/\(progress.due) (\(progress.wins * 100 / max(1, progress.due))%)")
+                    )
+                    Spacer()
+                    Button(l("Edit", "Editar")) { editor = RoutineEdit(habit: habit) }
+                    Button(role: .destructive) {
+                        deletion = habit
+                    } label: {
+                        Image(systemName: "trash")
+                    }.help(l("Delete habit", "Apagar hábito"))
+                }
+                HabitCalendar(habit: habit, day: $day)
+                HStack {
+                    Text(
+                        mark == .rest
+                            ? l("Planned rest", "Descanso planejado")
+                            : "\(habit.minutes[key,default:0]) / \(habit.targetMinutes) min"
+                    )
+                    .font(.headline)
+                    Spacer()
+                    Button(mark == .rest ? l("Undo rest", "Desfazer descanso") : l("Rest day", "Dia de descanso"))
+                    {
+                        var copy = habit
+                        if copy.rest.contains(key) { copy.rest.remove(key) } else { copy.rest.insert(key) }
+                        replace(copy)
+                    }.disabled(mark == .inactive || habit.minutes[key] != nil)
+                    Button(l("Check in", "Registrar")) { editor = RoutineEdit(habit: habit, log: true) }
+                        .disabled(mark == .inactive || key > Habit.key(.now)).buttonStyle(.borderedProminent)
+                }
+                if habit.lifetimeHours > 0 {
+                    let goal = habit.lifetimeHours * 60
+                    ProgressView(value: min(1, Double(progress.total) / Double(goal))) {
+                        Text(
+                            spanLabel(progress.total) + " / \(habit.lifetimeHours)h · "
+                                + spanLabel(max(0, goal - progress.total)) + l(" left", " restantes"))
+                    }.tint(Color.sea)
+                }
+            }
+        }
+    }
+    private func replace(_ habit: Habit) {
+        change { if let i = $0.habits.firstIndex(where: { $0.id == habit.id }) { $0.habits[i] = habit } }
+    }
+
+    @ViewBuilder private func budgets(_ report: Report) -> some View {
+        let allocated = plan.budgets.values.reduce(0, +)
+        let used = plan.budgets.keys.reduce(0.0) { $0 + report.categories[$1, default: 0] }
+        HStack {
+            stat(l("Daily budget", "Orçamento diário"), spanLabel(allocated), "clock")
+            stat(l("Used", "Usado"), used.elapsed, "chart.bar")
+            stat(l("Outside budget", "Fora do orçamento"), max(0, report.total - used).elapsed, "square.dashed")
+        }
+        panel(l("Time by category", "Tempo por categoria")) {
+            ForEach(plan.budgets.keys.sorted(), id: \.self) { key in
+                let total = Double(plan.budgets[key, default: 0]) * 60
+                let elapsed = report.categories[key, default: 0]
+                let excess = elapsed > total
+                HStack {
+                    Circle().fill(shade(key)).frame(width: 10, height: 10)
+                    Text(categoryName(key)).font(.headline)
+                    Spacer()
+                    Text(elapsed.elapsed + " / " + total.elapsed)
+                    Text(abs(total - elapsed).elapsed + (excess ? l(" over", " acima") : l(" left", " restantes")))
+                        .foregroundStyle(excess ? Color.rose : Color.sea)
+                    Button(l("Edit", "Editar")) { editor = RoutineEdit(budget: key) }
+                }
+                ProgressView(value: min(1, elapsed / max(total, 1))).tint(excess ? Color.rose : shade(key))
+            }
+            HStack {
+                Text(
+                    l(
+                        "Each category uses its own daily allowance.",
+                        "Cada categoria tem seu próprio limite diário.")
+                ).foregroundStyle(Color.quiet)
+                Spacer()
+                Button(l("Add budget", "Adicionar orçamento")) { editor = RoutineEdit(budget: "") }
+                    .disabled(categories.allSatisfy { plan.budgets[$0] != nil } || allocated >= 1440).buttonStyle(
+                        .borderedProminent)
+            }
+        }
+    }
+}
+
+private struct DayTracks: View {
+    let day: DateInterval
+    let blocks: [IdealBlock]
+    let report: Report
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack {
+                ForEach(0..<5, id: \.self) { n in
+                    if n != 0 { Spacer() }
+                    let instant = day.start.addingTimeInterval(day.duration * Double(n) / 4)
+                    let label = clockLabel(
+                        Calendar.current.component(.hour, from: instant) * 60
+                            + Calendar.current.component(.minute, from: instant))
+                    Text(n == 4 ? "24:00" : label)
+                }
+            }.font(.caption.monospacedDigit()).foregroundStyle(Color.quiet).padding(.leading, 62)
+            HStack(spacing: 10) {
+                Text("Ideal").frame(width: 52, alignment: .leading)
+                track(true)
+            }
+            HStack(spacing: 10) {
+                Text(l("Actual", "Real")).frame(width: 52, alignment: .leading)
+                track(false)
+            }
+        }
+    }
+    func track(_ ideal: Bool) -> some View {
+        Canvas { context, size in
+            func draw(_ start: Date, _ end: Date, _ name: String) {
+                let x = start.timeIntervalSince(day.start) / day.duration * size.width
+                let w = end.timeIntervalSince(start) / day.duration * size.width
+                let rect = CGRect(x: x, y: 0, width: w, height: size.height)
+                context.fill(Path(rect), with: .color(shade(name)))
+            }
+            if ideal {
+                for block in blocks {
+                    if let range = block.window(on: day.start) {
+                        draw(range.start, range.end, block.category ?? "Development")
+                    }
+                }
+            } else {
+                for row in report.sessions {
+                    draw(row.start, row.end, report.appCategories[row.app] ?? AppInfo.otherApps)
+                }
+            }
+        }.frame(maxWidth: .infinity).frame(height: 25).background(Color.rule.opacity(0.45))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .accessibilityLabel(
+                ideal ? l("Planned blocks", "Blocos planejados") : l("Recorded time", "Tempo registrado")
+            )
+            .accessibilityValue(ideal ? "\(blocks.count)" : report.total.elapsed)
+    }
+}
+
+private struct HabitCalendar: View {
+    let habit: Habit
+    @Binding var day: Date
+    private var cal: Calendar { .current }
+    private func symbol(_ mark: Habit.Mark) -> (String, Color, String) {
+        switch mark {
+        case .inactive: ("minus", .faint, l("Before start", "Antes do início"))
+        case .pending: ("circle", .quiet, l("Pending", "Pendente"))
+        case .rest: ("moon.fill", .sky, l("Rest", "Descanso"))
+        case .partial: ("circle.lefthalf.filled", .apricot, l("Partial", "Parcial"))
+        case .done: ("checkmark", .sea, l("Completed", "Concluído"))
+        case .missed: ("xmark", .rose, l("Missed", "Sem conclusão"))
+        }
+    }
+    var body: some View {
+        let start = cal.dateInterval(of: .weekOfYear, for: day)!.start
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 14), spacing: 5) {
+            ForEach(-21..<7, id: \.self) { index in
+                let date = cal.date(byAdding: .day, value: index, to: start)!
+                let mark = symbol(habit.mark(on: date))
+                let label = date.formatted(.dateTime.locale(uiLocale).weekday().day().month()) + " · " + mark.2
+                Button {
+                    day = date
+                } label: {
+                    VStack(spacing: 3) {
+                        Text("\(cal.component(.day,from:date))").font(.caption)
+                        Image(systemName: mark.0).font(.caption2)
+                    }.foregroundStyle(mark.1).frame(maxWidth: .infinity).padding(.vertical, 5)
+                        .background(mark.1.opacity(0.09), in: RoundedRectangle(cornerRadius: 5))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 5).stroke(
+                                cal.isDate(day, inSameDayAs: date) ? Color.sea : .clear, lineWidth: 1.5))
+                }.buttonStyle(.plain).help(label).accessibilityLabel(label)
+            }
+        }
+    }
+}
+
+private struct RoutineEditor: View {
+    let edit: RoutineEdit
+    let original: Routine
+    let options: [String]
+    let day: Date
+    let save: (Routine) throws -> Void
+    @Environment(\.dismiss) var dismiss
+    @State private var name = ""
+    @State private var category = ""
+    @State private var start = 540
+    @State private var end = 600
+    @State private var weekdays = Set<Int>()
+    @State private var minutes = 60
+    @State private var hours = 0
+    @State private var failure = ""
+    private var clean: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var key: Int { Habit.key(day) }
+
+    private var draft: Routine {
+        var next = original
+        if var block = edit.block {
+            block.title = clean
+            block.start = start
+            block.end = end
+            block.weekdays = weekdays
+            block.category = category.isEmpty ? nil : category
+            next.blocks.removeAll { $0.id == block.id }
+            next.blocks.append(block)
+        } else if var habit = edit.habit {
+            if edit.log {
+                habit.rest.remove(key)
+                habit.minutes[key] = minutes
+            } else {
+                habit.name = clean
+                habit.targetMinutes = minutes
+                habit.lifetimeHours = hours
+            }
+            if let i = next.habits.firstIndex(where: { $0.id == habit.id }) {
+                next.habits[i] = habit
+            } else {
+                next.habits.append(habit)
+            }
+        } else {
+            next.budgets[category] = minutes
+        }
+        return next
+    }
+    private var removed: Routine? {
+        var next = original
+        if let item = edit.block, original.blocks.contains(item) {
+            next.blocks.removeAll { $0.id == item.id }
+        } else if let item = edit.habit, edit.log, item.minutes[key] != nil,
+            let i = next.habits.firstIndex(of: item)
+        {
+            next.habits[i].minutes[key] = nil
+        } else if let old = edit.budget, !old.isEmpty {
+            next.budgets[old] = nil
+        } else {
+            return nil
+        }
+        return next
+    }
+    private func commit(_ next: Routine) {
+        do {
+            try save(next)
+            dismiss()
+        } catch {
+            failure = l(
+                "Could not save. Reopen this editor to refresh.",
+                "Não foi possível salvar. Reabra o editor para atualizar.")
+        }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(
+                edit.log
+                    ? edit.habit?.name ?? ""
+                    : edit.block != nil
+                        ? l("Time block", "Bloco de tempo")
+                        : edit.budget != nil ? l("Daily budget", "Orçamento diário") : l("Habit", "Hábito")
+            ).font(.title2.bold())
+            if edit.budget == nil && !edit.log {
+                TextField(l("Name", "Nome"), text: $name).textFieldStyle(.roundedBorder)
+            }
+            if edit.block != nil || edit.budget != nil {
+                Picker(l("Category", "Categoria"), selection: $category) {
+                    if edit.block != nil { Text(l("Any app", "Qualquer app")).tag("") }
+                    ForEach(
+                        options.filter { edit.block != nil || $0 == edit.budget || original.budgets[$0] == nil },
+                        id: \.self
+                    ) { option in
+                        Text(categoryName(option)).tag(option)
+                    }
+                }.disabled(edit.budget?.isEmpty == false)
+            }
+            if edit.block != nil {
+                blockFields
+            } else {
+                HStack {
+                    Text(
+                        edit.log
+                            ? l("Minutes completed", "Minutos realizados")
+                            : l("Minutes per day", "Minutos por dia"))
+                    Spacer()
+                    TextField("min", value: $minutes, format: .number).frame(width: 90)
+                    Stepper("min", value: $minutes, in: 1...1440, step: 5).labelsHidden()
+                }
+                if edit.habit != nil && !edit.log {
+                    HStack {
+                        Text(
+                            l(
+                                "Long-term goal in hours (0 turns it off)",
+                                "Meta de longo prazo em horas (0 desativa)"))
+                        Spacer()
+                        TextField("h", value: $hours, format: .number).frame(width: 80)
+                    }
+                    Text(
+                        l(
+                            "Changing the daily target recalculates the streak.",
+                            "Mudar a meta diária recalcula a sequência.")
+                    ).font(.caption)
+                }
+                if edit.log { Text(day.formatted(.dateTime.locale(uiLocale).weekday().day().month().year())) }
+                if edit.budget != nil {
+                    Text(
+                        l("Total allocated", "Total distribuído") + " · "
+                            + spanLabel(draft.budgets.values.filter { (1...1440).contains($0) }.reduce(0, +))
+                            + " / 24h")
+                }
+            }
+            if !failure.isEmpty {
+                Text(failure).foregroundStyle(Color.rose)
+            } else if !draft.valid && (!clean.isEmpty || edit.budget != nil) {
+                Text(
+                    edit.block != nil
+                        ? l(
+                            "Check the days and times. Blocks cannot overlap.",
+                            "Confira dias e horários. Os blocos não podem se sobrepor.")
+                        : l("Check the target and daily total.", "Confira a meta e o total diário.")
+                ).foregroundStyle(Color.rose)
+            }
+            HStack {
+                if let next = removed {
+                    Button(l("Remove", "Remover"), role: .destructive) { commit(next) }
+                }
+                Spacer()
+                Button(l("Cancel", "Cancelar")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(l("Save", "Salvar")) { commit(draft) }.keyboardShortcut(.defaultAction).disabled(
+                    !draft.valid)
+            }
+        }.padding(22).frame(width: 466).onAppear {
+            if let b = edit.block {
+                name = b.title
+                category = b.category ?? ""
+                start = b.start
+                end = b.end
+                weekdays = b.weekdays
+            } else if let h = edit.habit {
+                name = h.name
+                hours = h.lifetimeHours
+                minutes = edit.log ? h.minutes[key, default: h.targetMinutes] : h.targetMinutes
+            } else if let old = edit.budget {
+                category = old.isEmpty ? options.first { original.budgets[$0] == nil } ?? "" : old
+                minutes = original.budgets[category] ?? 60
+            }
+        }
+    }
+    private var blockFields: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack {
+                Stepper(l("From ", "De ") + clockLabel(start), value: $start, in: 0...1435, step: 5)
+                Spacer()
+                Stepper(l("To ", "Até ") + clockLabel(end), value: $end, in: 5...1440, step: 5)
+            }
+            HStack {
+                ForEach(1...7, id: \.self) { n in
+                    let title = uiLocale.calendar.shortWeekdaySymbols[n - 1]
+                    Toggle(
+                        title,
+                        isOn: Binding(
+                            get: { weekdays.contains(n) },
+                            set: { on in
+                                if on { weekdays.insert(n) } else { weekdays.remove(n) }
+                            })
+                    ).toggleStyle(.button)
+                }
+            }
+            Button(l("Every day", "Todos os dias")) { weekdays = Set(1...7) }
+        }
+    }
+}

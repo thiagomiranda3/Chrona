@@ -65,8 +65,7 @@ struct TasksView: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(
-                            !model.canRegister || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                || title.count > 200)
+                            !model.canRegister || title.count > 200)
                     }
                     Toggle(l("Billable", "Faturável"), isOn: $billable)
                     if !model.canRegister {
@@ -77,10 +76,13 @@ struct TasksView: View {
                     } else {
                         hint(
                             l(
-                                "Start now, or add earlier work without changing app activity.",
-                                "Inicie agora ou registre trabalho anterior sem alterar a atividade dos apps."))
+                                "Leave the title blank to start now. Rename the entry after stopping.",
+                                "Inicie sem título e dê um nome ao lançamento depois de parar."))
                     }
                 }
+            }
+            ForEach(model.idleReviews) { review in
+                IdleDecision(model: model, review: review)
             }
             if let summary {
                 HStack {
@@ -115,26 +117,43 @@ struct TasksView: View {
                 ).frame(minHeight: 115).surface()
             }
             ForEach(entries.prefix(limit)) { entry in
-                Button {
-                    editing = entry
-                } label: {
-                    HStack(spacing: 13) {
-                        Image(systemName: entry.timed ? "timer" : "square.and.pencil").foregroundStyle(Color.lilac)
+                HStack {
+                    Button {
+                        editing = entry
+                    } label: {
+                        HStack(spacing: 13) {
+                            Image(systemName: entry.timed ? "timer" : "square.and.pencil").foregroundStyle(
+                                Color.lilac
+                            )
                             .accessibilityLabel(entry.timed ? l("Timed", "Cronometrado") : l("Manual", "Manual"))
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(entry.title).fontWeight(.semibold).lineLimit(2)
-                            Text(displayDate(entry.start) + " – " + displayDate(entry.end))
-                                .font(.callout).foregroundStyle(Color.quiet)
-                        }
-                        Spacer()
-                        if entry.billable == true {
-                            Image(systemName: "banknote").accessibilityLabel(l("Billable", "Faturável"))
-                        }
-                        Text(entry.project).lineLimit(1).foregroundStyle(Color.quiet)
-                        Text((entry.clipped(to: range)?.seconds ?? 0).elapsed).monospacedDigit()
-                        Image(systemName: "chevron.right").foregroundStyle(Color.quiet)
-                    }.padding(14).surface()
-                }.buttonStyle(.plain).accessibilityHint(l("Edit time entry", "Editar lançamento"))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(entry.title).fontWeight(.semibold).lineLimit(2)
+                                Text(displayDate(entry.start) + " – " + displayDate(entry.end))
+                                    .font(.callout).foregroundStyle(Color.quiet)
+                            }
+                            Spacer()
+                            if entry.billable == true {
+                                Image(systemName: "banknote").accessibilityLabel(l("Billable", "Faturável"))
+                            }
+                            Text(entry.project).lineLimit(1).foregroundStyle(Color.quiet)
+                            Text((entry.clipped(to: range)?.seconds ?? 0).elapsed).monospacedDigit()
+                            Image(systemName: "chevron.right").foregroundStyle(Color.quiet)
+                        }.padding(14).surface()
+                    }.buttonStyle(.plain).accessibilityHint(l("Edit time entry", "Editar lançamento"))
+                    Button {
+                        model.beginWork(
+                            entry.title, project: entry.project, billable: entry.billable == true,
+                            planID: entry.planID)
+                    } label: {
+                        Image(systemName: "play.circle").font(.title2)
+                    }
+                    .buttonStyle(.plain).foregroundStyle(Color.sea)
+                    .disabled(!model.canRegister || model.workTimer != nil)
+                    .accessibilityLabel(
+                        l("Start another timer for ", "Iniciar outro cronômetro para ") + entry.title
+                    )
+                    .help(l("Resume as a new entry", "Retomar em novo lançamento"))
+                }
             }
             if entries.count > limit {
                 Button(l("Show more", "Mostrar mais")) { limit += 40 }
@@ -174,7 +193,7 @@ struct TasksView: View {
     }.frame(maxWidth: 200)
 }
 
-private struct WorkForm: View {
+struct WorkForm: View {
     @ObservedObject var model: Monitor
     let original: WorkEntry?
     let plans: [WorkPlan]
@@ -253,5 +272,41 @@ private struct WorkForm: View {
             model.revision += 1
             dismiss()
         } catch { self.error = workMessage(error) }
+    }
+}
+
+private struct IdleDecision: View {
+    @ObservedObject var model: Monitor
+    let review: IdleReview
+    @State private var confirm = false
+    var body: some View {
+        panel(l("Idle time included", "Tempo inativo incluído")) {
+            Text(review.entry.title + " · " + displayDate(review.entry.start)).font(.headline)
+            Text(
+                review.seconds.elapsed
+                    + l(
+                        " without input. Keep it for meetings or offline work, or remove it from this task.",
+                        " sem interação. Mantenha esse tempo para reuniões ou trabalho offline, ou retire-o da tarefa."
+                    ))
+            DisclosureGroup(l("Intervals", "Intervalos")) {
+                ForEach(review.idle, id: \.start) { span in
+                    Text(displayDate(span.start) + " – " + displayDate(span.end)).font(.callout)
+                }
+            }
+            HStack {
+                Button(l("Keep time", "Manter tempo")) { model.resolveIdle(review, discard: false) }
+                Button(l("Remove idle time…", "Retirar inatividade…")) { confirm = true }
+            }
+        }.alert(l("Remove idle time?", "Retirar tempo inativo?"), isPresented: $confirm) {
+            Button(l("Remove", "Retirar"), role: .destructive) { model.resolveIdle(review, discard: true) }
+            Button(l("Cancel", "Cancelar"), role: .cancel) {}
+        } message: {
+            Text(
+                review.remaining.isEmpty
+                    ? l("This will delete the entire entry.", "Todo o lançamento será apagado.")
+                    : l(
+                        "Only the active intervals will remain. App tracking is unchanged.",
+                        "Só os intervalos ativos serão mantidos. O registro de apps fica intacto."))
+        }
     }
 }
