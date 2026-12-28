@@ -169,6 +169,7 @@ struct SearchControls: View {
     @ObservedObject var model: Monitor
     @AppStorage("spokenTotals") var spoken = false
     @AppStorage("spokenFocus") var start = false
+    @AppStorage("shortcutProjects") var projects = false
     @AppStorage("searchPending") var pending = false
     @State private var selection = [String: String]()
     @State private var query = ""
@@ -190,6 +191,12 @@ struct SearchControls: View {
                     "Uses the selected menu mode. Spoken totals include private time. Dashboard protection blocks these actions.",
                     "Usa o modo selecionado no menu. Os totais falados incluem tempo privado. A proteção do painel bloqueia essas ações."
                 ))
+            if model.professional {
+                Toggle(l("Review project names from Shortcuts", "Revisar nomes de projetos do Atalhos"),
+                       isOn: $projects)
+                hint(l("Opens a Professional draft for approval. Pauses, private hours and dashboard protection block this action.",
+                       "Abre um rascunho no Profissional para aprovação. Pausas, horários privados e a proteção do painel bloqueiam a ação."))
+            }
             DisclosureGroup(l("Searchable links", "Links pesquisáveis") + " · \(selection.count)") {
                 hint(
                     l(

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Professional project drafts through Shortcuts
+
+Added an opt-in App Intent that accepts one name for review. Added a scoped local audit and revocation, cleared pending drafts on close, lock and history replacement, and kept MCP read-only. Verified the packaged action with local authentication, nine actions and 19 compiled Portuguese labels using `python3 scripts/check-shortcuts.py`. The isolated mode test covers default denial, mode boundaries, pause, protection, input constraints, duplicate requests and discarding drafts. Both languages passed the seven-stop keyboard loop. Inspected narrow previews. The locked Mac returned its AX application as its own window. The accessibility script now identifies this unavailable session and rejects invalid roots. Rerun `swift scripts/check-accessibility.swift work.draft` while unlocked. Testing delivery via the system Shortcuts app remains open. 238 tests reported with three benchmarks skipped, smoke, mode checks, universal packaging and arm64 runtime passed.
+
 ## Unreleased · Cancellable budget projections
 
 Changed the detached Professional budget query to a task-scoped asynchronous GRDB read and moved projections out of the database queue. Added cancellation checks per project and block. The view discards out-of-date successes and failures. The isolated test cancels a read, then checks another forecast with saved, non-billable, running and assigned work. Local suite reported 238 tests with three benchmarks skipped. Both fixture integrations, mode isolation, smoke, universal build and arm64 runtime passed.

@@ -306,6 +306,9 @@ struct Dashboard: View {
                     page = target
                 }
             }
+            .sheet(item: $model.projectDraft) { draft in
+                ProjectForm(model: model, original: Project("", client: "", rate: 0), draft: draft)
+            }
             .sheet(item: $editing) { AppEditor(model: model, app: $0) }
             .sheet(item: $editingSession) { SessionEditor(model: model, session: $0) }
             .task(id: reportRequest) {

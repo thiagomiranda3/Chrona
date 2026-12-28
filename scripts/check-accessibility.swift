@@ -1,6 +1,12 @@
 #!/usr/bin/env swift  // Run after swift build. Read only synthetic Chrona windows created by this process.
 import ApplicationServices
 import Foundation
+import CoreGraphics
+
+func screenLocked() -> Bool {
+    let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+    return session?["CGSSessionScreenIsLocked"] as? Bool == true
+}
 
 guard AXIsProcessTrusted() else {
     print("Accessibility inspection unavailable in this environment.")
@@ -13,7 +19,7 @@ let common = [
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
 let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "weekend", "rules"]
-let complete = common + personal + ["work.staff", "work.xero", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "values", "smart", "commits", "experiments", "work.event", "work.notion", "work.todoist", "work.asana", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
+let complete = common + personal + ["work.draft", "work.staff", "work.xero", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "values", "smart", "commits", "experiments", "work.event", "work.notion", "work.todoist", "work.asana", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
     "work.tasks", "work.planning", "work.timesheet", "work.settings",
@@ -31,6 +37,10 @@ func attribute(_ node: AXUIElement, _ key: String) -> AnyObject? {
 }
 
 func check(_ page: String, _ language: String) throws -> Bool {
+    if screenLocked() {
+        print("Accessibility inspection unavailable while the macOS session is locked.")
+        exit(2)
+    }
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }
@@ -74,6 +84,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
     if page == "experiments" {
         env["CHRONA_PAGE"] = "lab"
         env["CHRONA_LAB"] = "1"
+    }
+    if page == "work.draft" {
+        env["CHRONA_PAGE"] = "projects"
+        env["CHRONA_PROJECT_DRAFT"] = "1"
     }
     if page == "work.staff" {
         env["CHRONA_PAGE"] = "planning"
@@ -145,7 +159,9 @@ func check(_ page: String, _ language: String) throws -> Bool {
         Thread.sleep(forTimeInterval: 0.1)
     }
     Thread.sleep(forTimeInterval: 1)
-    guard app.isRunning, let window = windows().first else {
+    guard app.isRunning, let window = windows().first(where: {
+        ["AXWindow", "AXSheet"].contains(attribute($0, "AXRole") as? String ?? "")
+    }) else {
         print("Missing preview for \(page)")
         return false
     }
@@ -153,6 +169,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
     var unnamed = 0
     var total = 0
     var secure = false
+    var draftName = false
     var yearSelections = 0
     var valueRows = 0
     var activeSummary = false
@@ -161,6 +178,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
         total += 1
         func text(_ key: String) -> String { attribute(node, key) as? String ?? "" }
         let role = text("AXRole")
+        guard role != "AXApplication" else { return }
         let subrole = text("AXSubrole")
         if subrole == "AXSecureTextField" { secure = true }
         guard role != "AXScrollBar", !systemRoles.contains(subrole) else { return }
@@ -172,6 +190,9 @@ func check(_ page: String, _ language: String) throws -> Bool {
             label.append(linked)
         }
         let value = text("AXValue")
+        if role == "AXTextField", value == (language == "en" ? "Website redesign" : "Redesign do site") {
+            draftName = true
+        }
         if role == "AXButton", label.contains(language == "en" ? "Daily activity" : "Atividade diária"),
            value.contains(" · ") { yearSelections += 1 }
         if role == "AXRow" && page == "values" { valueRows += 1 }
@@ -196,6 +217,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
     print("\(page) \(language) · \(total) nodes · \(count) controls · \(unnamed) unnamed")
     if ["work.xero","work.quickBooks","work.notion","work.todoist","work.asana"].contains(page) && !secure {
         print("Missing secure field")
+        return false
+    }
+    if page == "work.draft" && !draftName {
+        print("Missing editable project draft")
         return false
     }
     if ["pixels", "atlasCalendar"].contains(page) && yearSelections != 1 {

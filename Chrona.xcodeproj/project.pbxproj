@@ -31,6 +31,7 @@
 		86870D05513307CBF1083B12 /* Report.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCB61C1FAA71C4EC87FD191D /* Report.swift */; };
 		87BA7624094F3CA9EED6317A /* Chrona.icns in Resources */ = {isa = PBXBuildFile; fileRef = 5FF08ED3BAC6DF83AD2C9382 /* Chrona.icns */; };
 		88041AA3248CA64C03339D20 /* AppShortcuts.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 85CD798DE11EE9513C5120B1 /* AppShortcuts.xcstrings */; };
+		7DE074BF474AD2B42AC4B7F3 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 705D862F1EC1D3DCC73BB0DC /* Localizable.xcstrings */; };
 		90B771060E9C2266F61B1F47 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = DAA933717C398B47C2647FC3 /* GRDB */; };
 		962968E4A5FAF488529E1B14 /* TrackingPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5927B3B67D0F5069B62DE8B /* TrackingPolicy.swift */; };
 		987402E22E2FF1250F7833BC /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A05F8AC69B0B2C48805503A /* main.swift */; };
@@ -241,6 +242,7 @@
 		5E8E0393DE1CA482ED791838 /* libChronaCore.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libChronaCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		5FF08ED3BAC6DF83AD2C9382 /* Chrona.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = Chrona.icns; sourceTree = "<group>"; };
 		85CD798DE11EE9513C5120B1 /* AppShortcuts.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = AppShortcuts.xcstrings; sourceTree = "<group>"; };
+		705D862F1EC1D3DCC73BB0DC /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		61DBF7FEF07C116F3B3213FE /* FocusTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusTools.swift; sourceTree = "<group>"; };
 		660B620EDE8E82BC541AE4C8 /* ChronaWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ChronaWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		6B717F79BFB3FEE7F6176316 /* Chrona.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Chrona.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -640,6 +642,7 @@
 			children = (
 				5FF08ED3BAC6DF83AD2C9382 /* Chrona.icns */,
 				85CD798DE11EE9513C5120B1 /* AppShortcuts.xcstrings */,
+				705D862F1EC1D3DCC73BB0DC /* Localizable.xcstrings */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -806,6 +809,7 @@
 			files = (
 				87BA7624094F3CA9EED6317A /* Chrona.icns in Resources */,
 				88041AA3248CA64C03339D20 /* AppShortcuts.xcstrings in Resources */,
+				7DE074BF474AD2B42AC4B7F3 /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

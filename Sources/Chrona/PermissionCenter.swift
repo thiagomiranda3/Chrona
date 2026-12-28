@@ -3,7 +3,7 @@ import EventKit
 import SwiftUI
 
 enum Permission: String, CaseIterable, Identifiable {
-    case coachCalendar, mcp, sync, backup, shareWidget, searchLinks, shortcutTotals, spokenTotals, spokenFocus, shortcutEnabled
+    case coachCalendar, mcp, sync, backup, shareWidget, searchLinks, shortcutTotals, spokenTotals, spokenFocus, shortcutEnabled, shortcutProjects
     case handoffClock, domainBridge, timerBridge, web, editor, devInsights, macSignals, focusLabels, reading, detectMedia,
         notifications
     var id: String { rawValue }
@@ -17,6 +17,7 @@ enum Permission: String, CaseIterable, Identifiable {
         case .searchLinks: l("Spotlight links", "Links no Spotlight")
         case .shortcutTotals: l("Shortcut totals", "Totais nos Atalhos")
         case .spokenTotals: l("Siri totals", "Totais pela Siri")
+        case .shortcutProjects: l("Project drafts in Shortcuts", "Rascunhos de projetos no Atalhos")
         case .spokenFocus: l("Siri focus timer", "Foco pela Siri")
         case .shortcutEnabled: l("Goal shortcut", "Atalho de meta")
         case .handoffClock: "Handoff"
@@ -43,6 +44,7 @@ extension Monitor {
         case .backup: storage.folder(.backup) != nil
         case .shareWidget: widgetEnabled
         case .searchLinks: !searchChoices.isEmpty
+        case .shortcutProjects: professional && defaults.bool(forKey: permission.rawValue)
         case .shortcutEnabled: !professional && rules.shortcutEnabled
         default: defaults.bool(forKey: permission.rawValue)
         }

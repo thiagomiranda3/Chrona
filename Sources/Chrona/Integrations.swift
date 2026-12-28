@@ -159,6 +159,20 @@ struct CalendarEvents: View {
     }
 }
 
+struct DraftProjectIntent: AppIntent {
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
+    static let title: LocalizedStringResource = "Review a Professional project in Chrona"
+    static let openAppWhenRun = true
+    @Parameter(title: "Project name") var name: String
+
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<Bool> {
+        guard let work = ModeHub.shared.monitors[.professional], !work.preview else {
+            return .result(value: false)
+        }
+        return .result(value: work.reviewProject(name))
+    }
+}
+
 struct DashboardIntent: AppIntent {
     static let title: LocalizedStringResource = "Open Chrona Dashboard"
     static let openAppWhenRun = true

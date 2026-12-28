@@ -211,7 +211,7 @@ extension Monitor {
         defaults.removeObject(forKey:"coachSnooze")
         retentionPolicy = RetentionPolicy()
         for key in [
-            "shortcutTotals", "spokenTotals", "spokenFocus", "notifications", "handoffClock", "web", "editor",
+            "shortcutTotals", "spokenTotals", "spokenFocus", "shortcutProjects", "notifications", "handoffClock", "web", "editor",
             "domainBridge", "reading", "detectMedia", "devInsights", "macSignals", "focusLabels",
         ] {
             defaults.set(false, forKey: key)

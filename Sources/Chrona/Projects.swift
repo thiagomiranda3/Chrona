@@ -104,10 +104,29 @@ struct ProjectView: View {
     }
 }
 
-private struct ProjectForm: View {
+struct ProjectDraft: Identifiable {
+    let id = UUID()
+    let name: String
+
+    init?(_ raw: String) {
+        guard raw.utf8.count <= 1024, !raw.unicodeScalars.contains(where: {
+            CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0)
+        }) else { return nil }
+        let value = raw.trimmingCharacters(in: .whitespaces)
+        guard !value.isEmpty, value.count <= 120 else { return nil }
+        name = value
+    }
+}
+
+struct ProjectForm: View {
     @Environment(\.dismiss) var dismiss
     @ObservedObject var model: Monitor
     let original: Project
+    var draft: ProjectDraft? = nil
+    private var allowed: Bool {
+        guard let draft else { return true }
+        return model.projectDraft?.id == draft.id && model.acceptsProjectDraft
+    }
     @State private var name = ""
     @State private var client = ""
     @State private var rate = ""
@@ -127,6 +146,15 @@ private struct ProjectForm: View {
         VStack(alignment: .leading, spacing: 18) {
             Text(original.id.isEmpty ? l("New project", "Novo projeto") : l("Edit project", "Editar projeto"))
                 .sectionTitle()
+            if draft != nil {
+                Label(l("Suggested by Shortcuts", "Sugestão do Atalhos"), systemImage: "square.stack.3d.up")
+                    .font(.headline).foregroundStyle(Color.lilac)
+                hint(allowed
+                    ? l("Review the name before saving in Professional. No timer will start.",
+                        "Confira o nome antes de salvar no Profissional. O cronômetro ficará como está.")
+                    : l("Permission unavailable. Cancel this draft.",
+                        "Permissão indisponível. Cancele esta sugestão."))
+            }
             Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 12) {
                 GridRow {
                     Text(l("Name", "Nome"))
@@ -168,7 +196,7 @@ private struct ProjectForm: View {
                 Spacer()
                 Button(l("Cancel", "Cancelar")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(l("Save", "Salvar")) {
-                    guard let amount, amount.isFinite, amount >= 0, validBudget, model.enabled, model.unlocked,
+                    guard allowed, !id.isEmpty, !duplicate, let amount, amount.isFinite, amount >= 0, validBudget, model.enabled, model.unlocked,
                         !model.changingHistory
                     else {
                         return
@@ -187,12 +215,12 @@ private struct ProjectForm: View {
                         model.revision += 1
                         dismiss()
                     } catch { failure = error.localizedDescription }
-                }.keyboardShortcut(.defaultAction).disabled(
-                    !validBudget || id.isEmpty || duplicate || amount?.isFinite != true || (amount ?? 0) < 0
+                }.keyboardShortcut(draft == nil ? .defaultAction : nil).disabled(
+                    !allowed || !validBudget || id.isEmpty || duplicate || amount?.isFinite != true || (amount ?? 0) < 0
                         || model.changingHistory)
             }
         }.padding(25).frame(width: 430).onAppear {
-            name = original.id
+            name = draft?.name ?? original.id
             client = original.client
             workspace = original.workspace ?? ""
             budget = original.budget?.formatted(.number.locale(uiLocale).grouping(.never)) ?? ""

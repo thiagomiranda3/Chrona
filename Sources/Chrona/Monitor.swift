@@ -231,6 +231,26 @@ final class Monitor: NSObject, ObservableObject {
         if frequent { logged[activity] = now }
         attempt { try store.audit(activity, at: now) }
     }
+    @Published var projectDraft: ProjectDraft?
+    var acceptsProjectDraft: Bool {
+        professional && canRegister && !needsAuth && !hub.locked && !changingHistory
+            && defaults.bool(forKey: "shortcutProjects")
+    }
+    func stageProject(_ name: String) -> Bool {
+        guard acceptsProjectDraft, projectDraft == nil, window?.attachedSheet == nil,
+            let draft = ProjectDraft(name)
+        else { return false }
+        projectDraft = draft
+        return true
+    }
+    func reviewProject(_ name: String) -> Bool {
+        guard !preview, !opening, stageProject(name) else { return false }
+        logUse(.shortcutProjects)
+        request(.projects)
+        show()
+        return true
+    }
+
     @Published var requestedPage: Page?
     var requestedProfile: String?
     var requestedTime: DateInterval?
@@ -312,6 +332,7 @@ final class Monitor: NSObject, ObservableObject {
         requestedProfile = nil
         requestedTime = nil
         requestedPage = nil
+        projectDraft = nil
         unlocked = false
         floating?.close()
         floating = nil
@@ -506,6 +527,7 @@ final class Monitor: NSObject, ObservableObject {
     func replaceHistory(with archive: Archive?) async {
         guard !changingHistory else { return }
         changingHistory = true
+        projectDraft = nil
         refreshSearch(clear: true)
         if widgetEnabled { setWidget(false) }
         categoryScan?.cancel()
@@ -795,7 +817,16 @@ final class Monitor: NSObject, ObservableObject {
                     requestedPage = Page(rawValue: raw)
                 }
             #endif
-            guard enabled, request == hub.generation, !hub.locked else { return }
+            guard enabled, request == hub.generation, !hub.locked else {
+                projectDraft = nil
+                return
+            }
+            #if DEBUG
+                if preview, professional, ProcessInfo.processInfo.environment["CHRONA_PROJECT_DRAFT"] == "1" {
+                    defaults.set(true, forKey: "shortcutProjects")
+                    _ = stageProject(l("Website redesign", "Redesign do site"))
+                }
+            #endif
             unlocked = true
             if window == nil {
                 let panel = NSWindow(
@@ -827,6 +858,7 @@ final class Monitor: NSObject, ObservableObject {
                     MainActor.assumeIsolated {
                         guard let self else { return }
                         self.temporaryPortal?.stop()
+                        self.projectDraft = nil
                         self.unlocked = false
                         if let token = self.closeObserver { NotificationCenter.default.removeObserver(token) }
                         self.closeObserver = nil

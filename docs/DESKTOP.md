@@ -381,6 +381,12 @@ In Connect once, enter the numeric Asana project ID and a token authorized to re
 
 Professional releases the database queue before computing upcoming budget crossings. Changing the visible projects or active timer cancels the previous read. Leaving the view cancels its work.
 
+## Review a project from Shortcuts
+
+Enable Review project names from Shortcuts under Professional → Settings → Privacy → Siri & Spotlight. Add the action Review a Professional project in Chrona to a Mac shortcut. Pass one name of up to 120 characters from a previous step, including an assistant. True means Chrona accepted the draft for review. Edit the details, then choose Save or Cancel. The action never selects a project or starts a timer. No client or hourly rate is supplied by the shortcut.
+
+This requires local device authentication and an available Professional dashboard. Pauses, off hours, private hours, an existing sheet and dashboard protection block the action. The permission center can revoke it. The access log identifies the request and its scope without the proposed name. Locking the dashboard discards a pending draft.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -490,7 +496,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | [Toggl Track](https://toggl.com/track/) | App history, one-click, repeat and foreground-app timers, project-linked focus, editable timers, one-time Calendar starts, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, task codes from 17 services, six document service labels, optional Chromium page-menu and inline drafts and timer triggers for Shortcuts | Live connector checks and additional service integrations |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, selected file copies, search, client and project sorting, drag scheduling, recurring calendar blocks, stacked project weeks, team capacity by day, month and day comparisons, editable work drafts and independent browser actions and optional inline task review | Live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, hourly and fixed-fee profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, temporary on-device or reverse-proxied HTTPS client view, offline dashboard with reviewed Stripe and Square links, local Stripe event matching, partial payment ledger and QuickBooks/Xero invoice CSVs and one-time balance reads | External hosting verification, live payment reconciliation, connected account verification and accounting writes |
-| [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |
+| [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, reviewed project drafts from Shortcuts, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |
 | [Rize](https://rize.io/) | One-time Asana, Notion and Todoist reads, reviewed task and project JSON imports, automatic local intake, app and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts, local 30-day budget warnings, per-client billing reports, role-based signed approvals, scheduled activity CSVs and automation opportunities with editable savings scenarios | Live provider checks and a physical two-Mac walkthrough of signed file exchange |
 
 ## Delivery rules

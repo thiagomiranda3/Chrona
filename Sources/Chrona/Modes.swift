@@ -469,6 +469,32 @@ extension ModeChoice {
             guard rows.map(\.seconds) == [65, 15, 10, 20, 15, 10] else { throw HistoryError.invalid }
         }
 
+        private func checkProjectDrafts(_ home: Monitor, _ work: Monitor) throws {
+            let before = work.projects
+            let key = Permission.shortcutProjects.rawValue
+            guard !work.stageProject("Draft") else { throw HistoryError.invalid }
+            home.defaults.set(true, forKey: key)
+            work.defaults.set(true, forKey: key)
+            defer {
+                for monitor in [home, work] { monitor.defaults.removeObject(forKey: key) }
+            }
+            guard !home.granted(.shortcutProjects), !home.stageProject("Draft"),
+                work.granted(.shortcutProjects), !work.stageProject("  "),
+                !work.stageProject("one\ntwo"), !work.stageProject(String(repeating: "A", count: 121))
+            else { throw HistoryError.invalid }
+            work.setPause(.distantFuture)
+            guard !work.stageProject("Paused") else { throw HistoryError.invalid }
+            work.setPause(nil)
+            work.defaults.set(true, forKey: "protect")
+            guard !work.stageProject("Protected") else { throw HistoryError.invalid }
+            work.defaults.set(false, forKey: "protect")
+            guard work.stageProject("  Revisão  "), !work.stageProject("Replace"),
+                work.projectDraft?.name == "Revisão", work.projects == before, current === home
+            else { throw HistoryError.invalid }
+            work.hideHistory()
+            guard work.projectDraft == nil, work.projects == before else { throw HistoryError.invalid }
+        }
+
         private func checkWake(_ home: Monitor, _ work: Monitor, app: AppInfo) throws {
             guard preview, all.count == 2 else { throw HistoryError.invalid }
             let origin = Date(timeIntervalSince1970: 1_700_000_000)
@@ -542,6 +568,7 @@ extension ModeChoice {
             try home.store.save(app)
             try work.store.save(app)
             try AtlasSnapshot.checkValues()
+            try checkProjectDrafts(home, work)
             try checkWake(home, work, app: app)
             home.reload()
             home.setSearch("app/" + app.id, enabled: true)

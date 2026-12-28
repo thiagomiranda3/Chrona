@@ -35,6 +35,7 @@ targets:
       - Sources/Chrona
       - Resources/Chrona.icns
       - Resources/AppShortcuts.xcstrings
+      - Resources/Localizable.xcstrings
     dependencies:
       - target: ChronaCore
       - package: GRDB
