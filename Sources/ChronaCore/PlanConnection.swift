@@ -46,7 +46,7 @@ public enum PlanConnection {
                   viewer {
                     assignedIssues(first: 50, after: $after, includeArchived: false,
                       filter: {state: {type: {nin: ["completed", "canceled"]}}}) {
-                      nodes { id identifier title dueDate state { type } }
+                      nodes { id identifier title dueDate project { name } state { type } }
                       pageInfo { hasNextPage endCursor }
                     }
                   }

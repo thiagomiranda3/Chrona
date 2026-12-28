@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Choose project destinations per task
+
+Task imports support manual overrides and optional matching for explicit project names. Automatic local feeds keep their fixed destination. Reviewed narrow PT-BR and English fixtures, corrected clipped dates and tested the routes, intake and feed keyboard loops. All 150 existing focus cycles passed across two languages, with the new sheets checked separately. Accessibility tree checks remain blocked by the locked session. The local 255-test suite passed excluding benchmarks and public network fixture. Encrypted APFS, HTTPS proxy, smoke, mode isolation, universal build and arm64 runtime passed. GitHub run 52290003373 verified Intel packaging and launch for 42ac996.
+
 ## Unreleased · Linear issue and project intake
 
 Professional supports reviewed JSON, opt-in local intake and one-time read-only queries. Checked GraphQL field shapes against Linear's published SDK 104.3.0. Synthetic tests covered pagination, errors inside a successful response, duplicate IDs, skipped closed work, project feed, audit and mode isolation. Local 253-test suite passed with three benchmarks and the public GitHub fixture skipped. Encrypted APFS, proxy, smoke, mode checks, universal build and arm64 runtime passed. Reviewed both dialogs in narrow PT-BR and English previews and checked their focus cycles. Live credentials, background provider sync and issue creation remain unverified or unimplemented.

@@ -17,6 +17,7 @@ public struct PlanImport: Sendable {
         public let title: String
         public let due: Date?
         public let minutes: Int?
+        public internal(set) var sourceProject: String? = nil
     }
 
     public let source: Source
@@ -73,6 +74,8 @@ public struct PlanImport: Sendable {
             }
             struct Node: Decodable {
                 struct State: Decodable { let type: String }
+                struct Parent: Decodable { let name: String }
+                let project: Parent?
                 let id: String
                 let name: String?
                 let title: String?
@@ -129,7 +132,9 @@ public struct PlanImport: Sendable {
                 guard title.isWorkLabel, title.rangeOfCharacter(from: .controlCharacters) == nil else { continue }
                 let digest = Self.key(source, uuid.uuidString)
                 guard seen.insert(digest).inserted else { throw Issue.duplicate }
-                rows.append(Item(id: digest, title: title, due: due, minutes: nil))
+                var item = Item(id: digest, title: title, due: due, minutes: nil)
+                if source == .linear { item.sourceProject = Self.validName(node.project?.name) }
+                rows.append(item)
             }
         }
         self.source = source
@@ -183,6 +188,7 @@ public struct PlanImport: Sendable {
         let duration: Duration?
         let minutes: Int?
         let day: String?
+        let projectName: String?
     }
 
     private static func localDate(_ raw: String, calendar: Calendar) throws -> Date {
@@ -287,10 +293,33 @@ public struct PlanImport: Sendable {
             let key = Self.key(source, identifier)
             guard keys.insert(key).inserted else { throw Issue.duplicate }
             let date = try day.map { try Self.localDate($0, calendar: calendar) }
-            rows.append(Item(id: key, title: title, due: date, minutes: minutes))
+            var item = Item(id: key, title: title, due: date, minutes: minutes)
+            if source == .tasks { item.sourceProject = Self.validName(record.projectName) }
+            rows.append(item)
         }
         items = rows
         skipped = records.count - items.count
+    }
+
+    private static func validName(_ value: String?) -> String? {
+        guard let name = value?.trimmingCharacters(in: .whitespacesAndNewlines),
+            name.isWorkLabel, name.rangeOfCharacter(from: .controlCharacters) == nil
+        else { return nil }
+        return name
+    }
+
+    /// Only one matching local project can receive a suggestion. Never create projects here.
+    public func matchingProjects(in projects: [Project]) -> [String: String] {
+        guard source == .linear || source == .tasks else { return [:] }
+        let grouped = Dictionary(grouping: projects) { $0.id.lowercased() }
+        var matches = [String: String]()
+        for item in items {
+            guard let key = item.sourceProject?.lowercased(), let candidates = grouped[key],
+                candidates.count == 1
+            else { continue }
+            matches[item.id] = candidates[0].id
+        }
+        return matches
     }
 
     public func available(book: BusinessBook, projects: [Project]) -> [Item] {
@@ -326,7 +355,7 @@ extension Store {
     /// Revalidate the exact selection against the current book and append in a single transaction.
     public func importPlans(
         _ batch: PlanImport, selection: Set<String>, project: String, due: Date, minutes: Int,
-        expectedProjects: [Project]
+        expectedProjects: [Project], destinations: [String: String] = [:]
     ) throws {
         guard mode == .professional else { throw ModeError.wrongHistory }
         guard !selection.isEmpty, (1...600000).contains(minutes), due.timeIntervalSince1970.isFinite else {
@@ -335,19 +364,27 @@ extension Store {
         try db.write { db in
             _ = try Self.appendPlans(
                 batch, selection: selection, project: project, due: due, minutes: minutes,
-                expectedProjects: expectedProjects, db: db)
+                expectedProjects: expectedProjects, db: db, destinations: destinations)
         }
     }
 
     static func appendPlans(
         _ batch: PlanImport, selection: Set<String>, project: String, due: Date,
-        minutes: Int, expectedProjects: [Project]?, db: Database
+        minutes: Int, expectedProjects: [Project]?, db: Database, destinations: [String: String] = [:]
     ) throws -> Int {
         var book: BusinessBook = try Self.value(db, "business", BusinessBook())
         var projects: [Project] = try Self.value(db, "projects", [])
         guard expectedProjects == nil || projects == expectedProjects,
             project.isEmpty || projects.contains(where: { $0.id == project })
         else { throw PlanImport.Issue.stale }
+        if !destinations.isEmpty {
+            let allowed = Set(projects.map(\.id))
+            guard expectedProjects != nil, !batch.source.importsProjects,
+                destinations.allSatisfy({
+                    selection.contains($0.key) && ($0.value.isEmpty || allowed.contains($0.value))
+                })
+            else { throw PlanImport.Issue.stale }
+        }
         let chosen = batch.available(book: book, projects: projects).filter { selection.contains($0.id) }
         guard expectedProjects == nil || chosen.count == selection.count else { throw PlanImport.Issue.stale }
         if chosen.isEmpty { return 0 }
@@ -357,7 +394,8 @@ extension Store {
         } else {
             for item in chosen {
                 var plan = WorkPlan(
-                    item.title, project: project, due: item.due ?? due, minutes: item.minutes ?? minutes)
+                    item.title, project: destinations[item.id] ?? project, due: item.due ?? due,
+                    minutes: item.minutes ?? minutes)
                 plan.sourceKey = item.id
                 book.plans.append(plan)
             }

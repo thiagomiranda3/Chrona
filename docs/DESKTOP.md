@@ -429,6 +429,10 @@ In Professional → Planning → Open → Import, choose Linear projects or Line
 
 Review project names or issue codes, titles and due dates before import. Choose JSON also accepts a single response with `data.projects` or `data.viewer.assignedIssues`, including nodes and pageInfo. Local automatic intake only reads the selected file. Comments and descriptions stay out of the plan. There is no write to Linear or automatic network sync.
 
+## Route imported tasks to projects
+
+Set a default project when importing several tasks. Each row lets you keep that default, choose a different project or explicitly leave the task unassigned. For Linear issues or Other apps JSON with an optional `projectName` string, enable Match unique project names to use an existing local project when exactly one name matches, ignoring case. A manual choice always wins. Check the rows before saving. Missing and ambiguous names fall back to the default. No projects are created by a task import. The automatic local feed keeps its original destination.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

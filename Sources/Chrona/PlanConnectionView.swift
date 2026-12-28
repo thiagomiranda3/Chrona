@@ -48,8 +48,8 @@ struct PlanConnectionView: View {
                             "Revise projetos em aberto visíveis na sua conta do Linear. Só os nomes serão importados."
                         )
                         : l(
-                            "Review your assigned open issues with their codes, titles and due dates. Comments and descriptions stay in Linear.",
-                            "Revise suas tarefas abertas com código, título e prazo. Comentários e descrições ficam no Linear."
+                            "Review your assigned open issues with their codes, titles, projects and due dates. Comments and descriptions stay in Linear.",
+                            "Revise suas tarefas abertas com código, título, projeto e prazo. Comentários e descrições ficam no Linear."
                         ))
                 hint(
                     l(

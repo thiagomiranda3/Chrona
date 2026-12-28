@@ -28,6 +28,8 @@ struct PlanImportView: View {
     @State private var reading = false
     @State private var connecting = false
     @State private var project = ""
+    @State private var overrides = [String: String]()
+    @State private var useNames = false
     @State private var date = Date()
     @State private var minutes = 30
 
@@ -41,9 +43,15 @@ struct PlanImportView: View {
             Label(l("Import into planning", "Importar para o planejamento"), systemImage: "tray.and.arrow.down")
                 .font(.title2.bold()).accessibilityAddTraits(.isHeader)
             HStack {
-                Picker(l("Source", "Origem"), selection: $source) {
-                    ForEach(PlanImport.Source.allCases, id: \.self) { item in Text(item.name).tag(item) }
-                }.disabled(reading).onChange(of: source) { clear() }
+                if let batch {
+                    Text(l("Source", "Origem") + " · " + batch.source.name).font(.headline)
+                    Spacer()
+                    Button(l("Change source", "Trocar origem"), action: clear).disabled(reading)
+                } else {
+                    Picker(l("Source", "Origem"), selection: $source) {
+                        ForEach(PlanImport.Source.allCases, id: \.self) { item in Text(item.name).tag(item) }
+                    }.disabled(reading).onChange(of: source) { clear() }
+                }
                 Button(l("Choose JSON…", "Escolher JSON…"), action: choose).disabled(!allowed || reading)
                 if source != .tasks && batch == nil {
                     Button(l("Connect once…", "Conectar uma vez…")) { connecting = true }
@@ -75,7 +83,8 @@ struct PlanImportView: View {
                     .keyboardShortcut(.defaultAction)
             }
         }
-        .padding(22).frame(width: 584).fixedSize(horizontal: false, vertical: true)
+        .padding(22).frame(width: 608).fixedSize(horizontal: false, vertical: true)
+        .background(Color.surface)
         .sheet(isPresented: $connecting) {
             PlanConnectionView(model: model, source: source) { incoming in
                 guard allowed, incoming.source == source else { return }
@@ -85,7 +94,20 @@ struct PlanImportView: View {
         }
         #if DEBUG
             .onAppear {
-                if model.preview, let provider = ProcessInfo.processInfo.environment["CHRONA_CONNECT"] {
+                if model.preview, ProcessInfo.processInfo.environment["CHRONA_DESTINATIONS"] == "1" {
+                    source = .tasks
+                    Task { @MainActor in
+                        await Task.yield()
+                        let json = """
+                            {"results":[{"id":"a","title":"Test rendering on the narrowest possible dashboard","projectName":"atlas"},
+                              {"id":"b","title":"Notes","projectName":"Aurora"},
+                              {"id":"c","title":"Review","projectName":"Unknown"}]}
+                            """
+                        batch = try? PlanImport(data: Data(json.utf8), source: .tasks)
+                        selected = Set(batch?.items.map(\.id) ?? [])
+                        useNames = true
+                    }
+                } else if model.preview, let provider = ProcessInfo.processInfo.environment["CHRONA_CONNECT"] {
                     source = PlanImport.Source(rawValue: provider) ?? .notion
                     connecting = true
                 } else if model.preview, ProcessInfo.processInfo.environment["CHRONA_FEED"] == nil,
@@ -105,15 +127,23 @@ struct PlanImportView: View {
 
     @ViewBuilder private func review(_ batch: PlanImport) -> some View {
         let items = batch.available(book: book, projects: model.projects)
+        let matches = batch.matchingProjects(in: model.projects)
+        let canRoute = !source.importsProjects && !model.projects.isEmpty && (items.count > 1 || !matches.isEmpty)
         if source.importsProjects {
             hint(
                 l(
                     "New projects start without a client and with a zero rate. Existing names are skipped.",
                     "Novos projetos começam sem cliente e com tarifa zero. Nomes existentes ficam de fora."))
         } else {
-            Picker(l("Destination project", "Projeto de destino"), selection: $project) {
+            Picker(
+                canRoute ? l("Default project", "Projeto padrão") : l("Destination project", "Projeto de destino"),
+                selection: $project
+            ) {
                 Text(l("No project", "Sem projeto")).tag("")
                 ForEach(model.projects) { Text($0.id).tag($0.id) }
+            }
+            if canRoute && items.contains(where: { matches[$0.id] != nil }) {
+                Toggle(l("Match unique project names", "Associar nomes de projeto únicos"), isOn: $useNames)
             }
             HStack {
                 DatePicker(l("If undated", "Se não houver prazo"), selection: $date, displayedComponents: .date)
@@ -142,11 +172,27 @@ struct PlanImportView: View {
                                 set: {
                                     if $0 { selected.insert(item.id) } else { selected.remove(item.id) }
                                 })
-                        ) { Text(verbatim: item.title).lineLimit(2) }
-                        Spacer()
+                        ) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: item.title).fixedSize(horizontal: false, vertical: true)
+                                if let name = item.sourceProject {
+                                    Text(l("Source", "Origem") + " · " + name).font(.caption).foregroundStyle(
+                                        Color.quiet
+                                    ).lineLimit(1)
+                                }
+                            }
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                        if canRoute {
+                            destination(item, matched: useNames ? matches[item.id] : nil)
+                        }
                         if !source.importsProjects {
-                            Text((item.due ?? date).formatted(.dateTime.day().month().year().locale(uiLocale)))
-                            Text("\(item.minutes ?? minutes) min").monospacedDigit()
+                            Text(
+                                (item.due ?? date).formatted(
+                                    .dateTime.day(.twoDigits).month(.twoDigits).year().locale(uiLocale))
+                            )
+                            .lineLimit(1).frame(width: 91, alignment: .trailing)
+                            Text("\(item.minutes ?? minutes) min").monospacedDigit().frame(
+                                minWidth: 55, alignment: .trailing)
                         }
                     }
                 }
@@ -164,7 +210,25 @@ struct PlanImportView: View {
                 "Adiciona apenas itens novos, sem iniciar cronômetros nem registrar horas."))
     }
 
+    private func destination(_ item: PlanImport.Item, matched: String?) -> some View {
+        let automatic = matched ?? project
+        let label = automatic.isEmpty ? l("No project", "Sem projeto") : automatic
+        let description = matched == nil ? l("Default", "Padrão") : l("Match", "Sugestão")
+        return Picker(
+            l("Project for ", "Projeto de ") + item.title,
+            selection: Binding<String?>(
+                get: { overrides[item.id] }, set: { overrides[item.id] = $0 }
+            )
+        ) {
+            Text(description + " · " + label).tag(nil as String?)
+            Text(l("No project", "Sem projeto")).tag(Optional(""))
+            ForEach(model.projects) { Text(verbatim: $0.id).tag(Optional($0.id)) }
+        }.labelsHidden().frame(width: 168)
+    }
+
     private func clear() {
+        useNames = false
+        overrides = [:]
         batch = nil
         selected.removeAll()
         message = ""
@@ -203,9 +267,16 @@ struct PlanImportView: View {
     private func save() {
         guard allowed, !reading, let batch, batch.source == source else { return }
         do {
+            let available = batch.available(book: book, projects: model.projects)
+            let route =
+                (available.count > 1 || !batch.matchingProjects(in: model.projects).isEmpty)
+                && !model.projects.isEmpty && !source.importsProjects
+            var destinations = useNames && route ? batch.matchingProjects(in: model.projects) : [:]
+            if route { destinations.merge(overrides) { _, manual in manual } }
             try model.store.importPlans(
                 batch, selection: selected, project: source.importsProjects ? "" : project,
-                due: date, minutes: minutes, expectedProjects: model.projects)
+                due: date, minutes: minutes, expectedProjects: model.projects,
+                destinations: destinations.filter { selected.contains($0.key) })
             model.reload()
             model.revision += 1
             dismiss()
