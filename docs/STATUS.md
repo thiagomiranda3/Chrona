@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Reviewed Todoist creation
+
+Added project checks and single-task creation via the [Todoist API](https://developer.todoist.com/api/v1/). Synthetic tests cover invalid destinations, extra label syntax, changed sharing, archived, deleted and frozen projects, an unmatched response and confirmed linking. 324 tests with three benchmarks skipped, smoke, modes, narrow PT/EN keyboard, secure field and accessibility checks including Asana and ClickUp confirmation regressions, universal build and arm64 runtime passed. No live token or remote write. The preceding Journal fix also passed local universal and native runtime checks. Intel run 52322547576 queued for 27cb193.
+
 ## Unreleased · Journal compiler compatibility
 
 Split the phase delta row and its accessible text into a smaller SwiftUI expression after Intel run 52319456982 timed out during type inference on JournalView.swift. Local debug build, 323 tests (three benchmarks skipped), four PT/EN keyboard and accessibility runs passed. Narrow app comparison previews matched the preceding images byte for byte. Local universal rebuild in progress. Repeat Intel validation on this revision.

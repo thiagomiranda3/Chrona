@@ -19,10 +19,11 @@ struct TaskDestinationView: View {
     @State private var acknowledged = false
     @State private var message = ""
     @State private var finished = false
+    private var todoist: Bool { draft.source == .todoist }
     private var asana: Bool { draft.source == .asana }
-    private var name: String { draft.source.name }
+    private var name: String { todoist ? "Todoist" : draft.source.name }
     private var destination: String {
-        asana ? l("Project ID", "ID do projeto") : l("List ID", "ID da lista")
+        asana || todoist ? l("Project ID", "ID do projeto") : l("List ID", "ID da lista")
     }
     private var allowed: Bool {
         model.professional && model.enabled && model.unlocked && !model.hub.locked && !model.changingHistory
@@ -63,10 +64,14 @@ struct TaskDestinationView: View {
                     if model.preview, let key = ProcessInfo.processInfo.environment["CHRONA_TASK_DESTINATION"] {
                         identifier = "123"
                         if key.hasSuffix("Review") {
-                            let sample =
+                            var sample =
                                 asana
                                 ? #"{"data":{"gid":"123","name":"Design","archived":false,"workspace":{"gid":"100","name":"Studio"}}}"#
                                 : #"{"id":"123","name":"Design","archived":false,"space":{"id":"100","name":"Studio"}}"#
+                            if todoist {
+                                sample =
+                                    #"{"id":"123","name":"Design","is_archived":false,"is_deleted":false,"is_frozen":false,"is_shared":true}"#
+                            }
                             review = try? TaskDestination(
                                 draft.source, id: identifier, response: Data(sample.utf8))
                         }
@@ -77,16 +82,24 @@ struct TaskDestinationView: View {
 
     private var setup: some View {
         VStack(alignment: .leading, spacing: 11) {
-            hint(
-                asana
-                    ? l(
-                        "Use an Asana token with projects:read and tasks:write. Check the project before creating a task.",
-                        "Use um token do Asana com projects:read e tasks:write. Confira o projeto antes de criar a tarefa."
-                    )
-                    : l(
-                        "Use a ClickUp personal token. Lists with mandatory custom fields may require creation in ClickUp.",
-                        "Use um token pessoal do ClickUp. Listas com campos obrigatórios podem exigir a criação no ClickUp."
+            if todoist {
+                hint(
+                    l(
+                        "Use a Todoist API token and project ID. Remove @ from the title to avoid creating labels.",
+                        "Use um token da API do Todoist e o ID do projeto. Remova @ do título para evitar a criação de etiquetas."
                     ))
+            } else {
+                hint(
+                    asana
+                        ? l(
+                            "Use an Asana token with projects:read and tasks:write. Check the project before creating a task.",
+                            "Use um token do Asana com projects:read e tasks:write. Confira o projeto antes de criar a tarefa."
+                        )
+                        : l(
+                            "Use a ClickUp personal token. Lists with mandatory custom fields may require creation in ClickUp.",
+                            "Use um token pessoal do ClickUp. Listas com campos obrigatórios podem exigir a criação no ClickUp."
+                        ))
+            }
             field(destination, $identifier)
             field(l("Outgoing title", "Título a enviar"), $title)
             let key = l("API token", "Token da API")
@@ -110,8 +123,18 @@ struct TaskDestinationView: View {
     @ViewBuilder private func confirmation(_ value: TaskDestination) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                detail(asana ? "Workspace" : l("Space", "Espaço"), value.parent + " · " + value.parentID)
-                detail(asana ? l("Project", "Projeto") : l("List", "Lista"), value.name + " · " + value.id)
+                if let shared = value.shared {
+                    detail(
+                        l("Sharing", "Compartilhamento"),
+                        shared
+                            ? l("Shared project", "Projeto compartilhado")
+                            : l("No sharing reported", "Sem compartilhamento informado"))
+                    if !value.parentID.isEmpty { detail(l("Workspace ID", "ID do espaço"), value.parentID) }
+                } else {
+                    detail(asana ? "Workspace" : l("Space", "Espaço"), value.parent + " · " + value.parentID)
+                }
+                detail(
+                    asana || todoist ? l("Project", "Projeto") : l("List", "Lista"), value.name + " · " + value.id)
                 detail(l("Outgoing title", "Título a enviar"), title)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }.frame(height: 165)
@@ -166,7 +189,8 @@ struct TaskDestinationView: View {
 
     private var validTitle: Bool {
         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return (1...175).contains(clean.count) && clean.rangeOfCharacter(from: .controlCharacters) == nil
+        return (!todoist || !clean.contains("@")) && (1...175).contains(clean.count)
+            && clean.rangeOfCharacter(from: .controlCharacters) == nil
             && clean.unicodeScalars.allSatisfy { !$0.properties.isBidiControl }
     }
 

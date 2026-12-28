@@ -19,7 +19,7 @@ let common = [
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
 let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "weekend", "rules"]
-let complete = common + personal + ["work.automation", "work.automationCompare", "work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.publicTrack", "work.publicSaved", "work.watchTasks", "work.watchActive", "work.asanaTask", "work.clickupTask", "work.asanaReview", "work.clickupReview", "work.ghIssue", "work.ghReview", "work.issue", "work.issueTeam", "work.issueReview", "detours", "work.detours", "scenario", "work.scenario", "phases", "phaseApps", "goalHistory", "work.limitHistory", "goalSelection", "goalRows", "newGoal", "goalSubjects", "work.editGoal", "scenarioDays", "work.scenarioDays", "scenarioLimit", "work.scenarioLimit", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.estimates", "work.accuracy", "work.monthlyCapacity", "work.weeklyCapacity", "work.dayEntries", "work.projectEntries", "work.sendTime", "work.confirmTime", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "values", "smart", "commits", "experiments", "work.event", "work.eventDay", "work.eventList", "work.notion", "work.todoist", "work.github", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
+let complete = common + personal + ["work.automation", "work.automationCompare", "work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.publicTrack", "work.publicSaved", "work.watchTasks", "work.watchActive", "work.todoistTask", "work.todoistReview", "work.asanaTask", "work.clickupTask", "work.asanaReview", "work.clickupReview", "work.ghIssue", "work.ghReview", "work.issue", "work.issueTeam", "work.issueReview", "detours", "work.detours", "scenario", "work.scenario", "phases", "phaseApps", "goalHistory", "work.limitHistory", "goalSelection", "goalRows", "newGoal", "goalSubjects", "work.editGoal", "scenarioDays", "work.scenarioDays", "scenarioLimit", "work.scenarioLimit", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.estimates", "work.accuracy", "work.monthlyCapacity", "work.weeklyCapacity", "work.dayEntries", "work.projectEntries", "work.sendTime", "work.confirmTime", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "values", "smart", "commits", "experiments", "work.event", "work.eventDay", "work.eventList", "work.notion", "work.todoist", "work.github", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
     "work.tasks", "work.planning", "work.timesheet", "work.settings",
@@ -64,6 +64,9 @@ func reviewOrder(_ page: String, _ language: String) -> [String] {
     case "work.confirmTime":
         return [title("Start", "Início"), title("End", "Fim"), "Workspace", title("Task ID", "ID da tarefa"),
                 cancel, back, title("Create time entry", "Criar lançamento")]
+    case "work.todoistReview":
+        return ["api.todoist.com", title("Shared project", "Projeto compartilhado"), "Design · 123",
+            "Interface audit", cancel, back, title("Create task", "Criar tarefa")]
     case "work.asanaReview", "work.clickupReview":
         return [page == "work.asanaReview" ? "app.asana.com" : "api.clickup.com", "Studio · 100", "Design · 123",
             "Interface audit", cancel, back, title("Create task", "Criar tarefa")]
@@ -173,7 +176,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
         env["CHRONA_ASK"] = language == "en" ? "Total last 48 hours" : "Tempo total nas últimas 48 horas"
         env["CHRONA_ASK_CHART"] = "1"
     }
-    if let step = ["work.asanaTask":"asana", "work.clickupTask":"clickup",
+    if let step = ["work.todoistTask":"todoist", "work.todoistReview":"todoistReview", "work.asanaTask":"asana", "work.clickupTask":"clickup",
         "work.asanaReview":"asanaReview", "work.clickupReview":"clickupReview"][page] {
         env["CHRONA_PAGE"] = "planning"
         env["CHRONA_TASK_DESTINATION"] = step
@@ -395,7 +398,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
         print("Missing or out of order in \(page) \(language) after \(matched) checks · \(order[matched])")
         return false
     }
-    if ["work.directory","work.booksPost","work.watchTasks","work.asanaTask","work.clickupTask","work.ghIssue","work.issue","work.sendTime","work.xero","work.xeroDraft","work.quickBooks","work.notion","work.todoist","work.github", "work.clickup", "work.linear", "work.linearProjects", "work.asana"].contains(page) && !secure {
+    if ["work.directory","work.booksPost","work.watchTasks","work.todoistTask","work.asanaTask","work.clickupTask","work.ghIssue","work.issue","work.sendTime","work.xero","work.xeroDraft","work.quickBooks","work.notion","work.todoist","work.github", "work.clickup", "work.linear", "work.linearProjects", "work.asana"].contains(page) && !secure {
         print("Missing secure field")
         return false
     }

@@ -8,6 +8,15 @@ public struct TaskDestination: Sendable, Equatable {
     public let name: String
     public let parent: String
     public let parentID: String
+    public let shared: Bool?
+    private let creator: String?
+
+    private struct TodoistProject: Decodable {
+        let id, name: String
+        let is_archived, is_deleted, is_frozen, is_shared: Bool
+        let creator_uid: String?
+        let workspace_id: String?
+    }
 
     private struct Space: Decodable {
         let name: String
@@ -31,9 +40,22 @@ public struct TaskDestination: Sendable, Equatable {
     }
 
     public init(_ source: PlanImport.Source, id: String, response: Data) throws {
-        guard response.count <= PlanImport.limit, Self.numeric(id) else { throw Failure.invalid }
+        guard response.count <= PlanImport.limit, Self.validID(id, source: source) else { throw Failure.invalid }
         let decoder = JSONDecoder()
+        var sharing: Bool?
+        var author: String?
         switch source {
+        case .todoist:
+            let project = try decoder.decode(TodoistProject.self, from: response)
+            guard !project.is_archived, !project.is_deleted, !project.is_frozen, project.id == id else {
+                throw Failure.changed
+            }
+            parent = "Todoist"
+            parentID = project.workspace_id ?? ""
+            guard parentID.isEmpty || Self.validID(parentID, source: .todoist) else { throw Failure.changed }
+            name = project.name
+            sharing = project.is_shared
+            author = project.creator_uid
         case .asana:
             let project = try decoder.decode(ProjectInfo.self, from: response).data
             guard !project.archived, project.gid == id, let gid = project.workspace.gid else {
@@ -52,7 +74,21 @@ public struct TaskDestination: Sendable, Equatable {
         }
         self.id = id
         self.source = source
-        guard Self.numeric(parentID), Self.label(name), Self.label(parent) else { throw Failure.changed }
+        shared = sharing
+        creator = author
+        guard source == .todoist || Self.numeric(parentID), Self.label(name), Self.label(parent) else {
+            throw Failure.changed
+        }
+    }
+
+    private static func validID(_ value: String, source: PlanImport.Source) -> Bool {
+        if source == .todoist {
+            return (1...64).contains(value.utf8.count)
+                && value.utf8.allSatisfy {
+                    (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0)
+                }
+        }
+        return numeric(value)
     }
 
     private static func numeric(_ value: String) -> Bool {
@@ -67,7 +103,9 @@ public struct TaskDestination: Sendable, Equatable {
     private static func request(_ source: PlanImport.Source, id: String, token: String, title: String? = nil)
         throws -> URLRequest
     {
-        guard source == .clickup || source == .asana else { throw Failure.invalid }
+        guard [.clickup, .asana, .todoist].contains(source), validID(id, source: source) else {
+            throw Failure.invalid
+        }
         var request = try PlanConnection.request(source, token: token, database: id, cursor: nil)
         guard let url = request.url, var path = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             throw Failure.invalid
@@ -77,7 +115,11 @@ public struct TaskDestination: Sendable, Equatable {
             guard Self.label(title), title.count <= 175 else { throw Failure.invalid }
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            if source == .asana {
+            if source == .todoist {
+                // Todoist turns @name into a label and removes it from the title.
+                guard !title.contains("@") else { throw Failure.invalid }
+                request.httpBody = try JSONSerialization.data(withJSONObject: ["project_id": id, "content": title])
+            } else if source == .asana {
                 path.path = "/api/1.0/tasks"
                 path.queryItems = [URLQueryItem(name: "opt_fields", value: "gid,name,completed,projects.gid")]
                 request.httpBody = try JSONSerialization.data(withJSONObject: [
@@ -88,6 +130,8 @@ public struct TaskDestination: Sendable, Equatable {
                     "name": title, "check_required_custom_fields": true,
                 ])
             }
+        } else if source == .todoist {
+            path.path = "/api/v1/projects/" + id
         } else if source == .asana {
             path.path = "/api/1.0/projects/" + id
             path.queryItems = [
@@ -185,6 +229,17 @@ public struct TaskDestination: Sendable, Equatable {
                 throw Failure.uncertain
             }
             return task.gid
+        }
+        if source == .todoist {
+            struct Todoist: Decodable {
+                let id, project_id, content: String
+                let checked, is_deleted: Bool
+            }
+            let task = try decoder.decode(Todoist.self, from: data)
+            guard Self.validID(task.id, source: .todoist), task.project_id == id, !task.checked,
+                !task.is_deleted, task.content == title
+            else { throw Failure.uncertain }
+            return task.id
         }
         let task = try decoder.decode(ClickUp.self, from: data)
         guard task.list.id == id, task.name == title, Self.label(task.id),

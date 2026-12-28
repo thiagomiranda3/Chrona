@@ -192,6 +192,7 @@ public enum PlanConnection {
         guard request.httpMethod == "POST", let url = request.url, url.scheme == "https",
             url.host == source.connectionHost, url.port == nil, url.user == nil, url.password == nil,
             (source == .asana && url.path == "/api/1.0/tasks")
+                || (source == .todoist && url.path == "/api/v1/tasks" && url.query == nil)
                 || (source == .clickup && url.path.wholeMatch(of: /\/api\/v2\/list\/[0-9]+\/task/) != nil)
         else { throw Issue.invalid }
         let session = ephemeralSession()

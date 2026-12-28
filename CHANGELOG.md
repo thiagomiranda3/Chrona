@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Review a Todoist project and create a linked task from Professional Planner.
 - Compare time per repeated task before and after a change with a volume-adjusted setup estimate.
 - Review completed days, weeks and months for each goal or limit and isolate misses.
 - Save and reuse up to eight Professional timer drafts in the browser without reading the active tab.

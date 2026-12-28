@@ -22,6 +22,8 @@ sheets = {
     "work.publicSaved": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_PUBLIC_TRACK": "saved"}),
     "work.watchTasks": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_WATCH_TASKS": "1", "CHRONA_CONNECT": "github"}),
     "work.watchActive": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_WATCH_ACTIVE": "1"}),
+    "work.todoistTask": ("planning", {"CHRONA_TASK_DESTINATION": "todoist"}),
+    "work.todoistReview": ("planning", {"CHRONA_TASK_DESTINATION": "todoistReview"}),
     "work.asanaTask": ("planning", {"CHRONA_TASK_DESTINATION": "asana"}),
     "work.clickupTask": ("planning", {"CHRONA_TASK_DESTINATION": "clickup"}),
     "work.asanaReview": ("planning", {"CHRONA_TASK_DESTINATION": "asanaReview"}),
