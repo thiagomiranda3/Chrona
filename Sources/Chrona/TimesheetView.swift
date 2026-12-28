@@ -247,7 +247,8 @@ struct TimesheetView: View {
             stat(l("After expenses", "Após despesas"), money(sheet.value - sheet.cost), "chart.line.uptrend.xyaxis")
         }
         ProfitView(model: model, book: book, sheet: sheet, revision: reportRevision)
-        panel(l("Project budgets", "Orçamentos por projeto")) {
+        BudgetOutlookView(model: model, projects: projects.filter { project == nil || $0.id == project }, warningsOnly: false)
+        panel(l("Project budgets · selected period", "Orçamentos · período selecionado")) {
             hint(
                 l(
                     "Selected period at current rates, less expenses. Set a billing budget in Projects. Use All time for lifetime totals.",

@@ -92,7 +92,7 @@ enum Demo {
                     ]
                 }
                 book.plans = [plan, WorkPlan("Prototype", project: "Mobile", due: now, minutes: 45)]
-                if ProcessInfo.processInfo.environment["CHRONA_PAGE"] == "planning" {
+                if ProcessInfo.processInfo.environment["CHRONA_PAGE"] == "planning" || ProcessInfo.processInfo.environment["CHRONA_BUDGET"] != nil {
                     if ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "capacity" || ProcessInfo.processInfo.environment["CHRONA_WEEK"] != nil {
                         let member = StaffMember(name:"Alex",role:"Design",minutes:30)
                         try book.configure(member)

@@ -229,6 +229,10 @@ In Professional → Timesheet → Financials, use Hourly costs and rates. This M
 
 As in the [Harvest profitability report](https://support.getharvest.com/hc/en-us/articles/25342727197581-Profitability-report), compare revenue, labor, expenses and profit. Client and project results apply local project expenses directly. Matching task titles, team names or first tags group together with expenses on a separate line. Rounding by group can cause small differences. Person includes approved daily totals only without client, workspace or project filters. Imported totals have no local project assignments. Expenses stay with this Mac.
 
+## Budget alerts
+
+Set a billing budget and hourly rate in Professional → Projects. The Planner shows an alert if projected usage reaches 90%, could reach the limit or has already reached it. Open Timesheet → Financials for the projection and the first scheduled block that could reach the limit. The outlook combines all saved local billable hours with the next 30 days of scheduled, incomplete work assigned to this Mac. It assumes all these future blocks are billable at current rates. In-progress timers, unscheduled estimates, other people's hours and expenses stay out. The period-specific comparison remains separate.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -339,7 +343,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, search, client and project sorting, drag scheduling, recurring calendar blocks, stacked project weeks, team capacity by day, month and day comparisons, editable work drafts and independent browser actions | Portable attachment copies, service-specific controls and live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, offline client dashboard with reviewed Stripe and Square links, partial payment ledger and QuickBooks/Xero invoice CSVs | Fixed-fee allocation, hosted dashboard with revocable access, automatic payment reconciliation and live accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |
-| [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts per-client billing reports, role-based signed approvals and scheduled activity CSVs | Automation opportunities, forecast alerts and end-to-end validation of file exchange between Macs |
+| [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts, local 30-day budget warnings, per-client billing reports, role-based signed approvals and scheduled activity CSVs | Automation opportunities and end-to-end validation of file exchange between Macs |
 
 ## Delivery rules
 

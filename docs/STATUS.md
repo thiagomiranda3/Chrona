@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Professional budget warnings
+
+191 regular tests and the encrypted image test passed, along with smoke, mode isolation, universal build and native runtime. Verified partial blocks at both ends of the next 30 days, completed and delegated tasks, exclusion of the running timer, near and reached limits and missing rates. Reviewed the narrow Planner and Financials in both languages. All 176 controls in the four accessibility snapshots had names. No background permission required.
+
 ## Unreleased · Profit estimates by work dimension
 
 190 regular tests, encrypted image, smoke, modes, universal build and native runtime passed locally. Verified remote totals across a date boundary, local-only filters, negative and fractional rate rejection, missing rates, non-billable labor, overhead, primary tag selection and backup restore. Reviewed narrow Financials and hourly cost sheets in English and Portuguese. 190 controls across four screens had names.

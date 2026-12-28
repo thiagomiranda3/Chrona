@@ -125,6 +125,9 @@ struct PlanningView: View {
                 }
             }
             if section == 0 {
+                BudgetOutlookView(model: model, projects: model.projects.filter {
+                    workspace == nil || workspace == ($0.workspace ?? "")
+                }, warningsOnly: true)
                 Toggle(l("Start timers as billable", "Iniciar cronômetros como faturáveis"), isOn: $billable)
                 if let active = model.workTimer {
                     Button(l("Open timer · ", "Abrir cronômetro · ") + active.title, action: showTimer)

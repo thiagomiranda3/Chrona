@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Flag project budgets at risk in Planner and preview the next 30 days of scheduled work in Financials.
 - Estimate profit after labor and expenses by client, project, task, first tag, team or person.
 - Compare scheduled and logged hours by week, see team capacity by day and review stacked project totals.
 - Link local documents to Professional tasks and reveal them in Finder on demand.

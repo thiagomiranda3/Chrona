@@ -2429,3 +2429,41 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(throws: WorkError.invalid) { try book.configure(me) }
     }
 }
+
+@Test func budgetOutlookRespectsLocalScopeRunningTimerAndHorizon() throws {
+    try stores { personal, work in
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let projects = [
+            Project("A", client: "Client", rate: 100, budget: 175),
+            Project("B", client: "Client", rate: 0, budget: 300),
+            Project("C", client: "Client", rate: 90, budget: 100),
+            Project("D", client: "Client", rate: 100, budget: 100),
+            Project("No budget", client: "Client", rate: 90),
+        ]
+        let active = try work.saveWork(WorkEntry(title: "Running", project: "A", start: stamp(-3600), end: origin, billable: true))
+        _ = try work.saveWork(WorkEntry(title: "Saved", project: "A", start: stamp(-7200), end: stamp(-3600), billable: true))
+        _ = try work.saveWork(WorkEntry(title: "Other", project: "A", start: stamp(-10800), end: stamp(-7200), billable: false))
+        var plan = WorkPlan("Task", project: "A", due: origin, minutes: 60)
+        plan.blocks = [PlannedBlock(start: stamp(-1800), minutes: 60), PlannedBlock(start: stamp(30*86400-1800), minutes: 120)]
+        var done = WorkPlan("Done", project: "A", due: origin, minutes: 60)
+        done.done = true
+        done.blocks = [PlannedBlock(start: stamp(3600), minutes: 60)]
+        var book = BusinessBook()
+        let remote = StaffMember(name: "Team")
+        try book.configure(remote)
+        var assigned = WorkPlan("Remote", project: "A", due: origin, minutes: 60)
+        assigned.member = remote.id
+        assigned.blocks = [PlannedBlock(start: stamp(7200), minutes: 60)]
+        book.plans = [plan, done, assigned]
+        try work.saveBusiness(book, replacing: BusinessBook())
+        let rows = try work.budgetOutlook(projects: projects, excluding: active.id, at: origin, calendar: cal)
+        let item = try #require(rows.first)
+        #expect(item.id == "A" && item.actual == 100 && item.projected == 200)
+        #expect(item.availableHours == Decimal(string: "0.75") && item.crossing == stamp(30*86400-1800))
+        #expect(rows.map(\.status) == [.risk, .within, .within, .missingRate])
+        let actual = BudgetOutlook.estimate(projects, totals: ["C":3600,"D":3600], plans: [], now: origin)
+        #expect(actual.map(\.status) == [.exceeded, .close, .within, .missingRate])
+        #expect(throws: ModeError.self) { try personal.budgetOutlook(projects: projects, excluding: nil) }
+    }
+}
