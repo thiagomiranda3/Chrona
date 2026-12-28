@@ -1,179 +1,217 @@
 # Changelog
 
-## Unreleased
+## 2.5.0
+
+### Personal
+
+- **Explore your time.** Select an hour on an app’s profile to see the dates behind it, then open a single hour in Timeline. Compare workdays with days off, inspect your busiest app sequences and revisit missed goals.
+- **Review your routine.** Plan an ideal week, track habits and study milestones, and compare time quality, mood and energy over 7, 30 or 90 days. Missing ratings stay blank. Private activity stays out of category comparisons.
+- **Ask Chrona.** Ask follow-up questions in English or Brazilian Portuguese, filter by project or tag and open the underlying chart or dates.
+
+### Professional
+
+- **Plan and log work.** Compare scheduled blocks with logged hours, review unlogged intervals and import a single person’s time from a detailed CSV. Check overlaps before saving and undo the latest unchanged, unbilled import.
+- **Review project health.** Compare estimates with actual time, forecast team capacity, inspect budget warnings and track profit, invoice balances and payments.
+- **Choose your connections.** Review tasks and issues from services including GitHub, GitLab, Jira Cloud and Linear. Browser timers, Calendar actions and accounting integrations are optional.
+
+### Across the Mac app
+
+- Review suggested app categories in batches, customize the dashboard and navigate more charts with the keyboard. Chrona cancels obsolete reports when you change views. Personal and Professional retain separate histories and permissions.
+
+### Detailed changes
+
+#### Personal routines, goals and daily review
 
 - Compare average visible time by category across rating levels on completed Personal days, with sample counts and separate labels for missing and zero activity.
 - Compare Personal time quality, mood and energy across two equal windows with accessible daily ratings and direct links back to Daily review.
-- Open an app’s hourly bars to see contributing dates, rank them by usage and inspect a single occurrence in Timeline.
-- Search for a CSV source time zone by city or region with localized time zone names.
-- Review dates and undo the latest Professional CSV import while all its entries are unchanged and unbilled.
-- Preview and import single-person time CSVs from Chrona or compatible detailed reports, with explicit project and billing choices, skipped reasons and atomic conflict checks.
-- Review up to ten public Jira Cloud issues by key, or import a local JSON file with due dates and original estimates.
 - Review previous daily outcomes, filter open ones and reuse their text without overwriting a draft.
-- Inspect all 24 hours in Time Machine, filter by category and see which apps changed at the selected hour.
-- Sort Professional profitability by time, revenue, profit or margin and cancel outdated calculations when changing the report.
-- Compare weekly activity by category and jump to sessions for either date, with missing days labeled separately.
-- Review open intervals in planned work, edit individual drafts or save selected non-billable time with all-or-nothing conflict checks.
-- Move through planner dates with the arrow keys and keep keyboard focus across month and week changes.
-- Compare scheduled and logged work side by side with the month and edit complete saved entries from the day agenda.
-- Send one saved Professional entry to a reviewed GitLab.com issue with local protection against repeated submissions.
-- Open a full range from the weekly review and Chrona Wrapped, or inspect and open individual intervals by category with the keyboard.
-- Search, filter and categorize matching apps together, confirm all pending changes and recognize more editor formats.
-- Create and link a GitLab issue after reviewing one Professional task title and the project’s visibility.
-- Find consecutive days of app use and explore keyboard-selectable chart values and gaps in App journey.
-- Compare estimated process power and interrupt wakeups in Local diagnostics.
-- Check idle recovery using real battery conditions and stop stale local context calculations.
-- Stop obsolete report and chart calculations when switching between periods.
-- Search and rank app journeys, inspect activity over time and open selected dates or ranges in Timeline.
-- Remember a public GitLab.com project on this Mac for optional hourly checks and review incoming changes before applying them.
-- Review public GitLab.com issues in Professional Planning with optional temporary checks, estimates and due dates.
-- Export a planned deadline and selected work blocks to a local iCalendar file, with a generic event name by default.
-- Share a planned task with a Zapier Catch Hook after reviewing the exact fields, local due date and estimate.
-- Browse daily activity by workday and day off, including gaps, keyboard range selection and direct Timeline access.
-- Compare workdays with days off by app and category, search the results and filter increases or decreases per active day.
-- Optionally start a Professional task on a new browser launch and keep foreground usage independent as you switch apps.
-- Optionally save a task started by the browser extension when the originating browser process quits.
-- Associate an optional exact HTTPS site with a browser favorite and fill an empty timer draft on demand.
-- Remove repeated picker names and verify reading order for twelve more desktop workflows in English and Brazilian Portuguese.
-- Suggest service names for Slack and Teams messages, Google and Outlook mail, chat and calendars without copying conversation details.
-- Compare Atlas periods by app or category, rank increases and decreases, and inspect signed differences for every match.
-- Prepare only the selected Atlas chart, cancel obsolete work and compare periods without loading a second full timeline.
-- Send a saved Professional entry to a Zapier Catch Hook once after reviewing the exact JSON and optional labels.
-- Search new plans and proposed edits by title or project and reveal filtered selections before saving.
-- Recognize more Mac editors through their own document formats and skip ambiguous or viewer-only associations.
-- Offer up to ten pages in one manual Planner review while keeping the 500-item ceiling and existing background limits.
-- Compare two local resource measurements, including CPU, memory, scheduled checks and changes in power conditions.
-- Opt into hourly authenticated Planner reads with an encrypted local connection and manual unlock.
-- Create a title-only Notion page after reviewing the destination and its title column.
-- Review a Todoist project and create a linked task from Professional Planner.
-- Compare time per repeated task before and after a change with a volume-adjusted setup estimate.
 - Review completed days, weeks and months for each goal or limit and isolate misses.
-- Save and reuse up to eight Professional timer drafts in the browser without reading the active tab.
 - Compare daily changes by app and category across two Personal journal phases without loading two full dashboards.
-- Create and link a reviewed task in an Asana project or ClickUp list without sharing recorded time or notes.
 - Search goal targets, filter goals and limits, edit durations in place and confirm removals.
 - Review a simulated daily limit with optional separate minutes on days off and preserve combined app, category and tag filters.
 - Inspect individual dates and app contributions behind usage simulations and isolate days above a cap.
-- Optionally remember one public GitHub repository for hourly, credential-free checks while Professional is open and tracking.
-- Review a GitHub repository and its visibility before creating an issue from an unlinked task.
 - Inspect the longest distraction sequences by app, with private activity and gaps separating the results.
 - Compare daily limits with percentage reductions for apps, categories and tags without reloading history for each scenario.
-- Inspect monthly and weekly staffing forecasts with per-day capacity warnings, recorded time and upcoming work.
-- Compare task estimates, overruns and remaining time by client or project in Planner.
-- Review and schedule multiple non-billable Calendar timers for one project and cancel queued events together.
 - Review daily challenge results, missing days and exceeded limits without reloading your full session history.
-- Insert a custom date range in Ask Chrona or type two dates in English or Portuguese.
-- Suggest task labels for Figma, FigJam, Miro, Canva, Confluence, Google Drawings, Drive, Meet, Zoom and Teams without copying links.
-- Combine project and activity filters in local questions, comparisons, charts and source records.
-- Cancel outdated task calculations and keep expanded entries visible across refreshes.
-- Select people from a Linear workspace for local capacity planning and keep existing schedules intact.
-- Review and create a single US QuickBooks service invoice with a sandbox default and separate live confirmation.
-- Optionally check a planning source for two hours and review incoming changes before saving.
-- Create a Linear issue after reviewing the team and title, then link it to the existing plan.
-- Ask about recent minutes, hours or parts of a day and compare matching local time windows.
-- Review title, due date and estimate changes to imported tasks and save selected edits and new tasks together.
-- Check a saved Professional task against ClickUp and explicitly confirm a single time entry.
-- Review the individual time entries behind each daily or project total and filter by billable status.
-- Cancel outdated timesheet requests and keep hours and invoice status consistent across filters.
-- Prepare a single Xero invoice draft with explicit confirmation, contact and duplicate checks, and no automatic approval or email.
-- Select a range of bars with Shift and arrow keys, open it with Return or clear it with Escape.
-- Expand local answers into interactive charts with calendar-aware peaks, category legends and filtered drill-downs.
-- Review open ClickUp tasks, deadlines, estimates and project suggestions before importing.
-- Choose a project per imported task and optionally match unique names from Linear or JSON.
-- Import Linear projects and assigned issues into Professional planning from JSON or a one-time read.
-- Firefox’s optional inline timer variant adds a removable task review button with session-only pairing.
-- Ask Chrona shows time by project, including unassigned time, with app and session details.
-- Ask Chrona compares time by app tag and opens details from app, category and tag rankings.
 - Compare routine blocks with actual categories in a keyboard-accessible list and separate future time from past gaps.
-- Add a Firefox timer-only build, an optional task menu and separate Firefox data permissions. Re-pair existing Firefox domain bridges after upgrading.
-- Look up a single Stripe Checkout event with an independently configured CLI before confirming a local payment.
-- Import open GitHub issues from a one-time read, JSON or automatic file intake and improve connection forms.
-- Review Professional project names from Shortcuts and translate Mac action labels into Brazilian Portuguese.
-- Cancel obsolete budget queries and release the ledger before calculating the 30-day projection.
-- Review open Asana project tasks from local JSON, folder intake or a one-time connection.
-- Navigate both annual Atlas charts with one Tab stop, arrow keys and an accessible date summary.
-- Preview and merge approved staff totals, including signed decisions from this Mac, with explicit conflict and removal confirmation.
-- Offer an optional revocable HTTPS statement link through a user-managed reverse proxy on the same Mac.
-- Compare selected invoice balances against Xero and QuickBooks Online using a local response or a one-time read.
-- Read and search values from all ten Atlas charts in a keyboard-accessible list.
-- Add opt-in, revocable import of new Professional tasks or projects from one local JSON file.
 - Create local smart reminders by weekday, time, session length, app or category, with private previews and snooze controls.
-- Compare local Git commit timing with recorded workspace intervals in an accessible daily chart.
 - Speed up Personal experiment scoring, release detailed history after comparison and cancel obsolete reads.
-- Queue one-time Professional timers for selected Calendar events, with revalidation and automatic stopping.
-- Read Notion and Todoist on demand with one-time credentials, local review and an access record.
-- Review JSON imports of Notion pages, Todoist tasks and projects or custom task batches in Professional planning.
-- Start optional non-billable Professional timers on foreground app use and stop at the recorded idle or switch boundary.
-- Offer a temporary client statement on this Mac with expiry and revocation on lock.
-- Offer a removable in-page review button on supported Chromium task tabs.
-- Navigate the activity year from a single Tab stop, inspect days by keyboard and hear hourly summaries.
-- Draw custom charts with Core Graphics on Intel to avoid a SwiftUI Canvas crash on virtual graphics hardware.
-- Match local Stripe Checkout event files to invoices with explicit review and duplicate checks.
-- Offer an optional Chromium page menu that opens an editable task draft without starting a timer.
-- Save selected task attachments into a new local folder without modifying the originals.
-- Estimate fixed-fee project profit by contract day and split revenue evenly or by recorded time.
-- Find recurring Professional work and compare hypothetical time savings with setup costs in Timesheet.
-- Suggest timer labels for Google editors, Airtable and Notion, plus ticket codes for Basecamp, Help Scout, Freshdesk and Sentry.
-- Skip unused reminder work, check weekly summaries and software costs hourly and keep active reminders on their own minute schedule.
-- Flag project budgets at risk in Planner and preview the next 30 days of scheduled work in Financials.
-- Estimate profit after labor and expenses by client, project, task, first tag, team or person.
-- Compare scheduled and logged hours by week, see team capacity by day and review stacked project totals.
-- Link local documents to Professional tasks and reveal them in Finder on demand.
-- Add typed fields to planned tasks, search across task details and sort by client, project, priority or due date.
-- Prevent continuous typing from being lost when sampling coincides with the idle deadline.
-- Use ⌘/ for the dashboard shortcut guide. Review dates from the keyboard and keep presentation changes in the selected window.
-- Draft Professional timer labels from recognized task IDs on 13 services without copying page titles.
-- Attach reviewed Stripe or Square links to individual outstanding invoices in the client HTML export.
-- Category break reminders now count apps beyond the first five in the menu. Menu refreshes skip unnecessary hourly calculations.
-- Improve accessible names, grouped summary values, hourly and daily chart details, and automated checks for nested sleep and lock events.
 - Personal coaching can silence prompts during calendar events and ask about next steps afterward.
-- Connect manually started and saved Professional timers to optional Mac shortcuts with separate, reviewable data permissions.
-- Schedule daily, weekly or monthly activity reports for authorized Professional projects in a selected folder.
-- Chrome, Edge and Brave now have a timer-only extension package and per-browser setup from source.
-- Professional can exchange signed work summaries and decisions with contacts authorized for a specific workspace.
 - Choose a daily intention, review local coaching suggestions and opt into occasional check-ins. Reduce menu redraws on foreground changes.
 - Draft Personal activities from session purposes, categories and tags, then review exactly what enters a text file or journal note.
-- Start and stop Professional tasks from Safari or Firefox with a separate optional timer grant.
-- Preview a local client dashboard with optional project and payment details, save offline HTML and prepare invoice files for QuickBooks Online or Xero.
-- Plan staffing across workspaces, account for time off and compare recorded hours with future assignments and billable capacity.
-- Review project suggestions and save non-billable timesheet drafts from uncovered Professional activity.
-- Schedule recurring tasks in the Professional calendar, compare plans with logged hours and review a day's work before recording it.
-- Review integrations, revoke grants and inspect a bounded access log without saving query text or results.
-- Export verified open records and stage an encrypted Mac transfer with separate histories, integrity checks and a paused start.
-- Move each mode to a verified local folder or an encrypted APFS disk image and recover a previous copy if the volume is unavailable.
-- Preview and schedule retention by app, category, history type and optional activity fields, separately for each mode.
-- Use six offline community templates, undo dashboard imports and exchange report designs without personal titles or history.
-- Preview selected journal notes as Markdown for Obsidian and open date-specific views with Raycast Script Commands.
-- Grant extensions scoped access through the bundled CLI, review usage and export grouped activity as JSON or CSV.
-- Ask Siri for spoken totals, start a focus session and select individual pages or application names for Spotlight.
-- Choose an encrypted iCloud Drive folder, preserve conflicting copies and withdraw this Mac’s shared file.
 - Compare technology spending by year, rate apps, record equipment, track renewal prices and estimate savings with adjustable projections.
 - Preview and schedule themes, switch Personal profiles, change chart measures and choose app and menu symbols.
-- Place and resize dashboard components independently and share layouts without activity history.
 - Set Personal rules for focus, category breaks, displays, meeting silence, approved shortcuts and local weekly reports.
 - Scan local apps on demand, compare space, cost and usage, and opt into version history.
 - Draft editable recurring blocks from priorities, availability and recent activity.
 - Review weekly narratives, recurring app sequences and proposed goals. Accept optional context labels when editing a visit.
-- Follow up on questions in either language and inspect the records behind answers.
 - Track study and hobby goals with milestones, linked apps and completion estimates by quarter and year.
 - Choose exact pause deadlines, review selected Reminders lists and start or plan tasks from local Calendar events.
-- Link focus to a Professional project, edit tasks while running and filter hours by team and tags.
 - Plan recurring blocks by week, review past weeks and pause Personal goals and reminders for time off.
 - Draft a personal journal, annotate the timeline, search early records, revisit capsules and compare phases. Add milestones and correct returning interests in Memories.
-- Collapse the sidebar, use smaller windows and see peak hours on wide dashboards.
-- Load filtered dashboards more efficiently and adapt periodic checks to battery power.
-- Preview retention changes, review database growth and apply cleanup atomically.
-- Customize the menu, pinned shortcuts and floating panel separately in each mode.
-- Group related apps and categories, label individual visits and review new apps and category coverage.
-- Review unbilled work by project, record partial payments and export separate client statements in Professional.
 - Compare Wrapped periods with last year and preview a summary PNG. Review category and habit changes across years.
-- Explore hours on a dial, compare categories and review transitions and focus days.
 - Review short visits, record time quality, mood and energy, and opt into wind-down reminders.
-- Ask about changes over time, check a range for today, compare routines and choose weekly focus suggestions.
 - Plan a recurring ideal day, compare activity, set category budgets and track offline habits, streaks, rest days and long-term goals in Personal.
 - Set separate daily targets on days off and choose challenges lasting up to 90 days.
+
+#### App history, comparisons and local questions
+
+- Open an app’s hourly bars to see contributing dates, rank them by usage and inspect a single occurrence in Timeline.
+- Inspect all 24 hours in Time Machine, filter by category and see which apps changed at the selected hour.
+- Compare weekly activity by category and jump to sessions for either date, with missing days labeled separately.
+- Open a full range from the weekly review and Chrona Wrapped, or inspect and open individual intervals by category with the keyboard.
+- Search, filter and categorize matching apps together, confirm all pending changes and recognize more editor formats.
+- Find consecutive days of app use and explore keyboard-selectable chart values and gaps in App journey.
+- Search and rank app journeys, inspect activity over time and open selected dates or ranges in Timeline.
+- Browse daily activity by workday and day off, including gaps, keyboard range selection and direct Timeline access.
+- Compare workdays with days off by app and category, search the results and filter increases or decreases per active day.
+- Compare Atlas periods by app or category, rank increases and decreases, and inspect signed differences for every match.
+- Recognize more Mac editors through their own document formats and skip ambiguous or viewer-only associations.
+- Insert a custom date range in Ask Chrona or type two dates in English or Portuguese.
+- Combine project and activity filters in local questions, comparisons, charts and source records.
+- Ask about recent minutes, hours or parts of a day and compare matching local time windows.
+- Expand local answers into interactive charts with calendar-aware peaks, category legends and filtered drill-downs.
+- Ask Chrona shows time by project, including unassigned time, with app and session details.
+- Ask Chrona compares time by app tag and opens details from app, category and tag rankings.
+- Read and search values from all ten Atlas charts in a keyboard-accessible list.
+- Compare local Git commit timing with recorded workspace intervals in an accessible daily chart.
+- Follow up on questions in either language and inspect the records behind answers.
+- Group related apps and categories, label individual visits and review new apps and category coverage.
+- Explore hours on a dial, compare categories and review transitions and focus days.
+- Ask about changes over time, check a range for today, compare routines and choose weekly focus suggestions.
 - Review the source and confidence of category suggestions. Recognize more system panels and game launchers.
+
+#### Timesheets, tasks and planning
+
+- Search for a CSV source time zone by city or region with localized time zone names.
+- Review dates and undo the latest Professional CSV import while all its entries are unchanged and unbilled.
+- Preview and import single-person time CSVs from Chrona or compatible detailed reports, with explicit project and billing choices, skipped reasons and atomic conflict checks.
+- Review open intervals in planned work, edit individual drafts or save selected non-billable time with all-or-nothing conflict checks.
+- Move through planner dates with the arrow keys and keep keyboard focus across month and week changes.
+- Compare scheduled and logged work side by side with the month and edit complete saved entries from the day agenda.
+- Export a planned deadline and selected work blocks to a local iCalendar file, with a generic event name by default.
+- Search new plans and proposed edits by title or project and reveal filtered selections before saving.
+- Compare time per repeated task before and after a change with a volume-adjusted setup estimate.
+- Inspect monthly and weekly staffing forecasts with per-day capacity warnings, recorded time and upcoming work.
+- Compare task estimates, overruns and remaining time by client or project in Planner.
+- Review and schedule multiple non-billable Calendar timers for one project and cancel queued events together.
+- Cancel outdated task calculations and keep expanded entries visible across refreshes.
+- Review title, due date and estimate changes to imported tasks and save selected edits and new tasks together.
+- Review the individual time entries behind each daily or project total and filter by billable status.
+- Choose a project per imported task and optionally match unique names from Linear or JSON.
+- Preview and merge approved staff totals, including signed decisions from this Mac, with explicit conflict and removal confirmation.
+- Queue one-time Professional timers for selected Calendar events, with revalidation and automatic stopping.
+- Start optional non-billable Professional timers on foreground app use and stop at the recorded idle or switch boundary.
+- Save selected task attachments into a new local folder without modifying the originals.
+- Find recurring Professional work and compare hypothetical time savings with setup costs in Timesheet.
+- Compare scheduled and logged hours by week, see team capacity by day and review stacked project totals.
+- Link local documents to Professional tasks and reveal them in Finder on demand.
+- Add typed fields to planned tasks, search across task details and sort by client, project, priority or due date.
+- Connect manually started and saved Professional timers to optional Mac shortcuts with separate, reviewable data permissions.
+- Professional can exchange signed work summaries and decisions with contacts authorized for a specific workspace.
+- Plan staffing across workspaces, account for time off and compare recorded hours with future assignments and billable capacity.
+- Review project suggestions and save non-billable timesheet drafts from uncovered Professional activity.
+- Schedule recurring tasks in the Professional calendar, compare plans with logged hours and review a day's work before recording it.
+- Link focus to a Professional project, edit tasks while running and filter hours by team and tags.
 - Start a Professional timer without a title, repeat previous work, review inactivity and add time directly from Timesheet.
+
+#### Business reports, invoices and payments
+
+- Sort Professional profitability by time, revenue, profit or margin and cancel outdated calculations when changing the report.
+- Review and create a single US QuickBooks service invoice with a sandbox default and separate live confirmation.
+- Prepare a single Xero invoice draft with explicit confirmation, contact and duplicate checks, and no automatic approval or email.
+- Look up a single Stripe Checkout event with an independently configured CLI before confirming a local payment.
+- Offer an optional revocable HTTPS statement link through a user-managed reverse proxy on the same Mac.
+- Compare selected invoice balances against Xero and QuickBooks Online using a local response or a one-time read.
+- Offer a temporary client statement on this Mac with expiry and revocation on lock.
+- Match local Stripe Checkout event files to invoices with explicit review and duplicate checks.
+- Estimate fixed-fee project profit by contract day and split revenue evenly or by recorded time.
+- Flag project budgets at risk in Planner and preview the next 30 days of scheduled work in Financials.
+- Estimate profit after labor and expenses by client, project, task, first tag, team or person.
+- Attach reviewed Stripe or Square links to individual outstanding invoices in the client HTML export.
+- Preview a local client dashboard with optional project and payment details, save offline HTML and prepare invoice files for QuickBooks Online or Xero.
+- Review unbilled work by project, record partial payments and export separate client statements in Professional.
+
+#### Optional integrations and browser tools
+
+- Review up to ten public Jira Cloud issues by key, or import a local JSON file with due dates and original estimates.
+- Send one saved Professional entry to a reviewed GitLab.com issue with local protection against repeated submissions.
+- Create and link a GitLab issue after reviewing one Professional task title and the project’s visibility.
+- Remember a public GitLab.com project on this Mac for optional hourly checks and review incoming changes before applying them.
+- Review public GitLab.com issues in Professional Planning with optional temporary checks, estimates and due dates.
+- Share a planned task with a Zapier Catch Hook after reviewing the exact fields, local due date and estimate.
+- Optionally start a Professional task on a new browser launch and keep foreground usage independent as you switch apps.
+- Optionally save a task started by the browser extension when the originating browser process quits.
+- Associate an optional exact HTTPS site with a browser favorite and fill an empty timer draft on demand.
+- Suggest service names for Slack and Teams messages, Google and Outlook mail, chat and calendars without copying conversation details.
+- Send a saved Professional entry to a Zapier Catch Hook once after reviewing the exact JSON and optional labels.
+- Offer up to ten pages in one manual Planner review while keeping the 500-item ceiling and existing background limits.
+- Opt into hourly authenticated Planner reads with an encrypted local connection and manual unlock.
+- Create a title-only Notion page after reviewing the destination and its title column.
+- Review a Todoist project and create a linked task from Professional Planner.
+- Save and reuse up to eight Professional timer drafts in the browser without reading the active tab.
+- Create and link a reviewed task in an Asana project or ClickUp list without sharing recorded time or notes.
+- Optionally remember one public GitHub repository for hourly, credential-free checks while Professional is open and tracking.
+- Review a GitHub repository and its visibility before creating an issue from an unlinked task.
+- Suggest task labels for Figma, FigJam, Miro, Canva, Confluence, Google Drawings, Drive, Meet, Zoom and Teams without copying links.
+- Select people from a Linear workspace for local capacity planning and keep existing schedules intact.
+- Optionally check a planning source for two hours and review incoming changes before saving.
+- Create a Linear issue after reviewing the team and title, then link it to the existing plan.
+- Check a saved Professional task against ClickUp and explicitly confirm a single time entry.
+- Review open ClickUp tasks, deadlines, estimates and project suggestions before importing.
+- Import Linear projects and assigned issues into Professional planning from JSON or a one-time read.
+- Firefox’s optional inline timer variant adds a removable task review button with session-only pairing.
+- Add a Firefox timer-only build, an optional task menu and separate Firefox data permissions. Re-pair existing Firefox domain bridges after upgrading.
+- Import open GitHub issues from a one-time read, JSON or automatic file intake and improve connection forms.
+- Review Professional project names from Shortcuts and translate Mac action labels into Brazilian Portuguese.
+- Review open Asana project tasks from local JSON, folder intake or a one-time connection.
+- Add opt-in, revocable import of new Professional tasks or projects from one local JSON file.
+- Read Notion and Todoist on demand with one-time credentials, local review and an access record.
+- Review JSON imports of Notion pages, Todoist tasks and projects or custom task batches in Professional planning.
+- Offer a removable in-page review button on supported Chromium task tabs.
+- Offer an optional Chromium page menu that opens an editable task draft without starting a timer.
+- Suggest timer labels for Google editors, Airtable and Notion, plus ticket codes for Basecamp, Help Scout, Freshdesk and Sentry.
+- Draft Professional timer labels from recognized task IDs on 13 services without copying page titles.
+- Schedule daily, weekly or monthly activity reports for authorized Professional projects in a selected folder.
+- Chrome, Edge and Brave now have a timer-only extension package and per-browser setup from source.
+- Start and stop Professional tasks from Safari or Firefox with a separate optional timer grant.
+- Preview selected journal notes as Markdown for Obsidian and open date-specific views with Raycast Script Commands.
+- Grant extensions scoped access through the bundled CLI, review usage and export grouped activity as JSON or CSV.
+- Ask Siri for spoken totals, start a focus session and select individual pages or application names for Spotlight.
+
+#### Local storage, privacy and portability
+
+- Review integrations, revoke grants and inspect a bounded access log without saving query text or results.
+- Export verified open records and stage an encrypted Mac transfer with separate histories, integrity checks and a paused start.
+- Move each mode to a verified local folder or an encrypted APFS disk image and recover a previous copy if the volume is unavailable.
+- Preview and schedule retention by app, category, history type and optional activity fields, separately for each mode.
+- Choose an encrypted iCloud Drive folder, preserve conflicting copies and withdraw this Mac’s shared file.
+- Preview retention changes, review database growth and apply cleanup atomically.
+
+#### Interface, accessibility and performance
+
+- Compare estimated process power and interrupt wakeups in Local diagnostics.
+- Check idle recovery using real battery conditions and stop stale local context calculations.
+- Stop obsolete report and chart calculations when switching between periods.
+- Remove repeated picker names and verify reading order for twelve more desktop workflows in English and Brazilian Portuguese.
+- Prepare only the selected Atlas chart, cancel obsolete work and compare periods without loading a second full timeline.
+- Compare two local resource measurements, including CPU, memory, scheduled checks and changes in power conditions.
+- Cancel outdated timesheet requests and keep hours and invoice status consistent across filters.
+- Select a range of bars with Shift and arrow keys, open it with Return or clear it with Escape.
+- Cancel obsolete budget queries and release the ledger before calculating the 30-day projection.
+- Navigate both annual Atlas charts with one Tab stop, arrow keys and an accessible date summary.
+- Navigate the activity year from a single Tab stop, inspect days by keyboard and hear hourly summaries.
+- Draw custom charts with Core Graphics on Intel to avoid a SwiftUI Canvas crash on virtual graphics hardware.
+- Skip unused reminder work, check weekly summaries and software costs hourly and keep active reminders on their own minute schedule.
+- Prevent continuous typing from being lost when sampling coincides with the idle deadline.
+- Use ⌘/ for the dashboard shortcut guide. Review dates from the keyboard and keep presentation changes in the selected window.
+- Category break reminders now count apps beyond the first five in the menu. Menu refreshes skip unnecessary hourly calculations.
+- Improve accessible names, grouped summary values, hourly and daily chart details, and automated checks for nested sleep and lock events.
+- Use six offline community templates, undo dashboard imports and exchange report designs without personal titles or history.
+- Place and resize dashboard components independently and share layouts without activity history.
+- Collapse the sidebar, use smaller windows and see peak hours on wide dashboards.
+- Load filtered dashboards more efficiently and adapt periodic checks to battery power.
+- Customize the menu, pinned shortcuts and floating panel separately in each mode.
 
 ## 2.4.0
 
