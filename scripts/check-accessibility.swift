@@ -19,7 +19,7 @@ let common = [
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
 let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "weekend", "rules"]
-let complete = common + personal + ["work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.publicTrack", "work.publicSaved", "work.watchTasks", "work.watchActive", "work.asanaTask", "work.clickupTask", "work.asanaReview", "work.clickupReview", "work.ghIssue", "work.ghReview", "work.issue", "work.issueTeam", "work.issueReview", "detours", "work.detours", "scenario", "work.scenario", "phases", "phaseApps", "goalHistory", "work.limitHistory", "goalSelection", "goalRows", "newGoal", "goalSubjects", "work.editGoal", "scenarioDays", "work.scenarioDays", "scenarioLimit", "work.scenarioLimit", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.estimates", "work.accuracy", "work.monthlyCapacity", "work.weeklyCapacity", "work.dayEntries", "work.projectEntries", "work.sendTime", "work.confirmTime", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "values", "smart", "commits", "experiments", "work.event", "work.eventDay", "work.eventList", "work.notion", "work.todoist", "work.github", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
+let complete = common + personal + ["work.automation", "work.automationCompare", "work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.publicTrack", "work.publicSaved", "work.watchTasks", "work.watchActive", "work.asanaTask", "work.clickupTask", "work.asanaReview", "work.clickupReview", "work.ghIssue", "work.ghReview", "work.issue", "work.issueTeam", "work.issueReview", "detours", "work.detours", "scenario", "work.scenario", "phases", "phaseApps", "goalHistory", "work.limitHistory", "goalSelection", "goalRows", "newGoal", "goalSubjects", "work.editGoal", "scenarioDays", "work.scenarioDays", "scenarioLimit", "work.scenarioLimit", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.estimates", "work.accuracy", "work.monthlyCapacity", "work.weeklyCapacity", "work.dayEntries", "work.projectEntries", "work.sendTime", "work.confirmTime", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "values", "smart", "commits", "experiments", "work.event", "work.eventDay", "work.eventList", "work.notion", "work.todoist", "work.github", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
     "work.tasks", "work.planning", "work.timesheet", "work.settings",
@@ -300,9 +300,9 @@ func check(_ page: String, _ language: String) throws -> Bool {
         env["CHRONA_PLANNER"] = "calendar"
         env["CHRONA_WEEK"] = String(index)
     }
-    if page == "work.automation" {
+    if page == "work.automation" || page == "work.automationCompare" {
         env["CHRONA_PAGE"] = "timesheet"
-        env["CHRONA_AUTOMATE"] = "1"
+        env["CHRONA_AUTOMATE"] = page == "work.automation" ? "1" : "compare"
     }
     if ["work.profit", "work.rates", "work.fee", "work.split"].contains(page) {
         env["CHRONA_PAGE"] = "timesheet"
@@ -311,7 +311,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
         env["CHRONA_PROFIT"] = codes[page] ?? "client"
     }
     env["CHRONA_SMALL"] = "narrow"
-    env["CHRONA_PERIOD"] = page == "work.automation" ? "month" : "seven"
+    env["CHRONA_PERIOD"] = "seven"
     app.environment = env
     app.standardOutput = FileHandle.nullDevice
     try app.run()

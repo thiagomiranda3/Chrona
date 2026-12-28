@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Compare time per repeated task before and after a change with a volume-adjusted setup estimate.
 - Review completed days, weeks and months for each goal or limit and isolate misses.
 - Save and reuse up to eight Professional timer drafts in the browser without reading the active tab.
 - Compare daily changes by app and category across two Personal journal phases without loading two full dashboards.

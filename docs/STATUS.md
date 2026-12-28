@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Compare repeated tasks
+
+Professional task review now compares average time per entry before and after a selected date. A temporary timesheet with a daylight saving transition, shuffled rows, excluded tags and unequal entry counts verifies the projection, strict minimums and setup cost. 323 Swift tests with three benchmarks skipped, isolated mode checks, smoke, narrow English and Portuguese previews, focus and accessibility checks, universal build and native arm64 startup passed locally. Intel 52319456982 failed to type-check the phase change table on 5315e59. The fix is being validated separately.
+
 ## Unreleased · Completed goal and limit history
 
 A cancellable, read-only stream reevaluates completed periods when the history sheet opens. Tests cover a 23-hour day, exact thresholds, tagged and private activity, grouped focus, overlapping time off, multi-day visits, mode isolation, cancellation and agreement with Report across all three period types. 322 Swift tests with three benchmarks skipped, mode isolation, smoke checks, six PT/EN focus cycles and accessibility scans, universal build and arm64 runtime passed locally. The six scans found no unnamed controls. No manual VoiceOver test. Intel 52319456982 and ARM 52318213323 are running on earlier revisions.

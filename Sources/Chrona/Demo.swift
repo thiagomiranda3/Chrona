@@ -164,12 +164,12 @@ enum Demo {
                             planID: i == 0 ? plan.id : nil, tags: i == 1 ? "Design" : "Review, Mac",
                             team: i == 1 ? "Studio" : "Core"))
                 }
-                if ProcessInfo.processInfo.environment["CHRONA_AUTOMATE"] == "1" {
+                if ProcessInfo.processInfo.environment["CHRONA_AUTOMATE"] != nil {
                     for offset in 1...5 {
                         let day = cal.date(byAdding: .day, value: -offset, to: now)!
                         let begin = cal.date(bySettingHour: 10, minute: 0, second: 0, of: day)!
                         try db.saveWork(WorkEntry(title: l("Client report", "Relatório do cliente"),
-                            project: projects[0].id, start: begin, end: begin.addingTimeInterval(1500), team: "Core"))
+                            project: projects[0].id, start: begin, end: begin.addingTimeInterval(offset >= 4 ? 1500 : 900), team: "Core"))
                     }
                 }
                 if ProcessInfo.processInfo.environment["CHRONA_PLAN_CHANGES"] != nil {

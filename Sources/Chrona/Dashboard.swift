@@ -378,6 +378,11 @@ struct Dashboard: View {
         }
         if page == .tasks || page == .timesheet { filter = nil }
         if page == .timesheet && period != .month { period = .week }
+        #if DEBUG
+            if model.preview, page == .timesheet, ProcessInfo.processInfo.environment["CHRONA_AUTOMATE"] != nil {
+                period = .seven
+            }
+        #endif
         if page == .journey {
             period = .all
             filter = nil
