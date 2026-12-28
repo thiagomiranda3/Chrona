@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Select chart ranges from the keyboard
+
+The main usage plot and answer charts now keep a keyboard anchor while extending or reversing a selection. The selected range and sum are available to accessibility clients. Isolated AppKit key events verified forward, reverse, cancellation and selection of a two-day range in English and Portuguese alongside existing keyboard tests. Inspected both shortcut sheets. Local 259-test suite passed with three benchmarks and the public fixture skipped. Encrypted APFS, HTTPS, smoke, mode, universal and arm64 launch checks passed. Manual VoiceOver is pending.
+
 ## Unreleased · Explore answers as a chart
 
 On-demand calendar bins reuse the cached SQL statement for clipped comparison totals. Checked both DST transitions, hidden apps, project and tag filters, partial windows, midnight, gaps and year changes. All 259 tests passed locally in release configuration including encrypted APFS, HTTPS, public GitHub and benchmarks. One chart aggregation measured 8.6 ms for 15,000 sessions and 612 ms for 1,000,000 sessions on this Mac. Both matched reference totals. These measurements exclude drawing. Mode checks, smoke, universal build and arm64 runtime passed. Reviewed narrow PT-BR and English charts and verified keyboard focus loops. GitHub 52291456475 expired without a hosted arm64 runner.

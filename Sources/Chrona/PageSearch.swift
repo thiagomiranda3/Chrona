@@ -89,8 +89,15 @@ struct PageSearch: View {
             shortcut(l("Choose date", "Escolher data"), "⇧ ⌘ D", "Shift Command D")
             shortcut(l("Refresh", "Atualizar"), "⌘ R", "Command R")
             Divider()
+            shortcut(
+                l("Select a chart range", "Selecionar intervalo no gráfico"), "⇧ ← / →",
+                l("Shift left or right", "Shift esquerda ou direita"))
+            shortcut(
+                l("Open or clear selection", "Abrir ou limpar seleção"), "↩ / Esc",
+                l("Return or Escape", "Return ou Escape"))
+            Divider()
             Button(l("Find a page", "Buscar uma página")) { guide = false }.keyboardShortcut("k")
-        }.padding(18).frame(width: 415, height: 420).background(Color.page)
+        }.padding(18).frame(width: 436, height: 490).background(Color.page)
     }
 
     var body: some View {
@@ -160,7 +167,7 @@ struct PageSearch: View {
                 Button(l("Keyboard shortcuts", "Atalhos de teclado") + "  ⌘/") { guide = true }
                     .keyboardShortcut("/").buttonStyle(.link)
             }.font(.caption)
-        }.padding(18).frame(width: 415, height: 420).background(Color.page).onAppear { focused = true }
+        }.padding(18).frame(width: 436, height: 490).background(Color.page).onAppear { focused = true }
     }
 }
 
@@ -237,6 +244,26 @@ struct PageSearch: View {
                 }
                 sheet.selectNextKeyView(nil)
                 try? await Task.sleep(for: .milliseconds(60))
+            }
+            return
+        }
+        if ProcessInfo.processInfo.environment["CHRONA_RANGE_KEYS"] == "1" {
+            let keys: [(String, UInt16, Bool)] = [
+                ("\u{f703}", 124, false), ("\u{f702}", 123, true), ("\u{1b}", 53, false),
+                ("\u{f703}", 124, true), ("\u{f703}", 124, true), ("\u{f702}", 123, true), ("\r", 36, false),
+            ]
+            for (text, code, extend) in keys {
+                var flags: NSEvent.ModifierFlags = code > 120 ? [.numericPad, .function] : []
+                if extend { flags.insert(.shift) }
+                guard
+                    let press = NSEvent.keyEvent(
+                        with: .keyDown, location: .zero, modifierFlags: flags,
+                        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                        context: nil,
+                        characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: code)
+                else { return }
+                window.sendEvent(press)
+                try? await Task.sleep(for: .milliseconds(80))
             }
             return
         }

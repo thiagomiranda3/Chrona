@@ -441,6 +441,10 @@ In Professional → Planning → Open → Import, choose ClickUp. Choose JSON ac
 
 Expand Usage over time under an answer. Compare both periods separately. A day uses hourly bars, longer periods use days, months or years. Repeated local hours remain separate. The chart cuts off at the current time and leaves gaps for intervals without matching records. Colors show categories. Expand All categories for totals. Choose the peak, select a bar or drag across a range to ask about that period with the same filters. Use ← and → to inspect bars and Return to open a selection.
 
+## Keyboard ranges
+
+Focus a usage chart, inspect a bar with ← or → and hold Shift while moving to extend the selection in either direction. The highlight shows the combined duration. Return opens that interval when the chart supports navigation. Esc clears the selection. Open the keyboard guide with ⌘/.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

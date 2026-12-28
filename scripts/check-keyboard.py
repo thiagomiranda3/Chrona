@@ -51,3 +51,17 @@ for language in ["en", "pt-BR"]:
         if rows != ["interval row 1", "interval row 0"]:
             raise SystemExit(f"routine {language} missing arrow navigation\n{result.stdout}")
         print("routine", language, "interval keyboard selection passed")
+
+for language in ["en", "pt-BR"]:
+    with TemporaryDirectory() as folder:
+        env = {key: value for key, value in os.environ.items() if not key.startswith("CHRONA_")}
+        env.update(HOME=folder, TMPDIR=folder + "/", CFFIXED_USER_HOME=folder,
+                   CHRONA_PAGE="ask", CHRONA_SMALL="narrow", CHRONA_KEYS="1", CHRONA_ASK="Total last week",
+                   CHRONA_ASK_CHART="1", CHRONA_RANGE_KEYS="1")
+        result = subprocess.run([binary, "--preview", "--check-runtime", "-language", language],
+                                env=env, capture_output=True, check=True, text=True, timeout=25)
+        moves = [line for line in result.stdout.splitlines() if line.startswith("chart ")]
+        if moves != ["chart move 1 1", "chart move -1 2", "chart move 1 2", "chart move 1 3",
+                     "chart move -1 2", "chart selected 2"]:
+            raise SystemExit(f"chart {language} unexpected range selection {moves}")
+        print("chart", language, "keyboard range, cancellation and activation passed")

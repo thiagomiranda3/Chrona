@@ -25,22 +25,51 @@ struct UsagePlot: View {
                 let span = TimeBin.selection(
                     in: bins, from: index(event.startLocation.x), through: index(event.location.x))
             else { return }
+            anchor = nil
             choose?(span)
         }
     }
     @State private var hover: Int?
     @FocusState private var focused: Bool
     @State private var cursor: Int?
+    @State private var anchor: Int?
+    private var marked: ClosedRange<Int>? {
+        guard let anchor, let cursor, bins.indices.contains(anchor), bins.indices.contains(cursor) else {
+            return nil
+        }
+        return min(anchor, cursor)...max(anchor, cursor)
+    }
+    #if DEBUG
+        private var testingRange: Bool {
+            aggregation == .day && ProcessInfo.processInfo.arguments.contains("--preview")
+                && ProcessInfo.processInfo.environment["CHRONA_RANGE_KEYS"] == "1"
+        }
+    #endif
     private var firstActive: Int? { bins.firstIndex { $0.total > 0 } ?? bins.indices.first }
-    private func moveCursor(_ offset: Int) {
+    private func moveCursor(_ offset: Int, extend: Bool = false) {
         guard let start = firstActive else { return }
-        cursor = min(bins.count - 1, max(0, (selection ?? start) + offset))
+        let base = selection ?? start
+        anchor = extend ? (anchor ?? base) : nil
+        cursor = min(bins.count - 1, max(0, base + offset))
+        #if DEBUG
+            if testingRange { print("chart move", offset, marked?.count ?? 1) }
+        #endif
         hover = nil
     }
     private func activate() {
-        guard let i = selection ?? firstActive, let span = TimeBin.selection(in: bins, from: i, through: i) else {
+        guard let i = selection ?? firstActive,
+            let span = TimeBin.selection(in: bins, from: marked?.lowerBound ?? i, through: marked?.upperBound ?? i)
+        else {
             return
         }
+        #if DEBUG
+            if testingRange {
+                print(
+                    "chart selected",
+                    Calendar.current.dateComponents([.day], from: span.start, to: span.end).day ?? -1)
+            }
+        #endif
+        anchor = nil
         choose?(span)
     }
     private var selection: Int? {
@@ -101,6 +130,7 @@ struct UsagePlot: View {
         return bins.indices.filter { $0 % stride == 0 }
     }
     var body: some View {
+        let range = drag ?? marked
         let maxValue = highest
         let ticks = [120.0, 600, 1200, 7200, 14400, 28800].contains(maxValue) ? 4 : 3
         GeometryReader { box in
@@ -146,7 +176,7 @@ struct UsagePlot: View {
                             continue
                         }
                         var layer = context
-                        let highlighted = drag?.contains(i) ?? (selection == nil || selection == i)
+                        let highlighted = range?.contains(i) ?? (selection == nil || selection == i)
                         layer.opacity = highlighted ? 1 : 0.38
                         layer.clip(
                             to: Path(
@@ -178,7 +208,7 @@ struct UsagePlot: View {
                     Text(date(bins[n].start, bin: bins[n])).fixedSize()
                         .position(x: min(w - 14, max(14, (CGFloat(n) + 0.5) * pitch)), y: h + 17)
                 }
-                if let drag, bins.indices.contains(drag.upperBound) {
+                if let drag = range, bins.indices.contains(drag.upperBound) {
                     let length = CGFloat(drag.count) * pitch
                     let start = CGFloat(drag.lowerBound) * pitch
                     RoundedRectangle(cornerRadius: 5).fill(Color.sea.opacity(0.11))
@@ -200,29 +230,41 @@ struct UsagePlot: View {
                 .contentShape(Rectangle())
                 .onContinuousHover { phase in
                     switch phase {
-                    case .active(let point): hover = Int(point.x / max(0.1, pitch))
+                    case .active(let point): if anchor == nil { hover = Int(point.x / max(0.1, pitch)) }
                     case .ended: hover = nil
                     }
                 }
                 .gesture(brush(pitch: pitch))
                 .onTapGesture { point in
+                    anchor = nil
                     let i = Int(point.x / max(0.1, pitch))
                     if let span = TimeBin.selection(in: bins, from: i, through: i) { choose?(span) }
                 }
         }.padding(.leading, compact ? 0 : 43).padding(.bottom, 25).padding(.top, 6)
             .focusable(!compact)
             .focused($focused)
-            .onChange(of: focused) { cursor = focused ? firstActive : nil }
+            #if DEBUG
+                .onAppear {
+                    if testingRange { focused = true }
+                }
+            #endif
+            .onChange(of: focused) {
+                anchor = nil
+                cursor = focused ? firstActive : nil
+            }
             .onChange(of: bins.first?.start) {
+                anchor = nil
                 cursor = focused ? firstActive : nil
                 hover = nil
             }
-            .onKeyPress(.leftArrow) {
-                moveCursor(-1)
+            .onKeyPress(keys: [.leftArrow, .rightArrow], phases: [.down, .repeat]) { key in
+                guard key.modifiers.intersection([.command, .control, .option]).isEmpty else { return .ignored }
+                moveCursor(key.key == .leftArrow ? -1 : 1, extend: key.modifiers.contains(.shift))
                 return .handled
             }
-            .onKeyPress(.rightArrow) {
-                moveCursor(1)
+            .onKeyPress(.escape) {
+                guard anchor != nil else { return .ignored }
+                anchor = nil
                 return .handled
             }
             .onKeyPress(.return) {
@@ -236,8 +278,9 @@ struct UsagePlot: View {
                 compact
                     ? ""
                     : l(
-                        "Use arrow keys to inspect intervals and Return to open one.",
-                        "Use as setas para percorrer os intervalos e Return para abrir um deles.")
+                        "Use arrow keys to inspect intervals, Shift and arrows to select a range, Return to open, or Escape to clear the selection.",
+                        "Use as setas para navegar, Shift e setas para selecionar um intervalo, Return para abrir ou Esc para limpar a seleção."
+                    )
             )
             .accessibilityAdjustableAction { direction in
                 switch direction {
@@ -249,6 +292,13 @@ struct UsagePlot: View {
             .accessibilityAction { activate() }
     }
     private var accessibleValue: String {
+        if let marked {
+            let first = bins[marked.lowerBound]
+            let last = bins[marked.upperBound]
+            let total = bins[marked].reduce(0.0) { $0 + $1.total }
+            return date(first.start, bin: first, detail: true) + " – " + date(last.start, bin: last, detail: true)
+                + ", " + total.elapsed
+        }
         guard let i = selection ?? firstActive else { return l("No activity", "Sem atividade") }
         let bin = bins[i]
         var parts = [date(bin.start, bin: bin, detail: true), bin.total.elapsed]

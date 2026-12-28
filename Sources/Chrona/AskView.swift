@@ -444,8 +444,8 @@ private struct AnswerChart: View {
                         AnswerLegend(bins: series.bins)
                         hint(
                             l(
-                                "Select a bar or drag across a range. Empty bars have no matching records.",
-                                "Selecione uma barra ou arraste sobre um intervalo. Barras vazias indicam ausência de registros correspondentes."
+                                "Click a bar, drag or use Shift and arrows. Return opens a selection. Empty bars have no matching records.",
+                                "Clique, arraste ou use Shift e as setas. Return abre a seleção. Barras vazias indicam ausência de registros correspondentes."
                             ))
                     } else {
                         hint(l("No matching records", "Sem registros correspondentes"))

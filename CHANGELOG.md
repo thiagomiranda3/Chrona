@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Select a range of bars with Shift and arrow keys, open it with Return or clear it with Escape.
 - Expand local answers into interactive charts with calendar-aware peaks, category legends and filtered drill-downs.
 - Review open ClickUp tasks, deadlines, estimates and project suggestions before importing.
 - Choose a project per imported task and optionally match unique names from Linear or JSON.
