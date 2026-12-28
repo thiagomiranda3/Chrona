@@ -119,7 +119,7 @@ struct PermissionCenter: View {
                 Button(l("Refresh", "Atualizar")) { refresh() }
             } label: {
                 Label(
-                    model.mode.title + " · \(active.count + grants.count + reviewers.count) "
+                    model.mode.title + " · \(active.count + grants.count + reviewers.count + model.deliveries.count) "
                         + l("active grants", "permissões ativas"),
                     systemImage: "checkmark.shield")
             }
@@ -145,7 +145,7 @@ struct PermissionCenter: View {
         .onChange(of: model.searchGeneration) { refresh() }
     }
     @ViewBuilder private var permissions: some View {
-        if reviewers.isEmpty && active.isEmpty && grants.isEmpty {
+        if model.deliveries.isEmpty && reviewers.isEmpty && active.isEmpty && grants.isEmpty {
             hint(l("No continuing grants for this mode.", "Nenhuma permissão contínua para este modo."))
         }
         ForEach(active) { item in
@@ -165,6 +165,18 @@ struct PermissionCenter: View {
         ) { item in
             Button(l("Revoke", "Revogar") + " · " + item.title, role: .destructive) {
                 change { try model.revokePermission(item) }
+            }
+        }
+        ForEach(model.deliveries) { report in
+            HStack {
+                VStack(alignment: .leading) {
+                    Text("CSV · " + report.client)
+                    hint(report.folder.path)
+                }
+                Spacer()
+                Button(l("Revoke", "Revogar"), role: .destructive) {
+                    change { try model.scheduleReport(report, remove: true) }
+                }.disabled(model.preview || model.changingHistory)
             }
         }
         ForEach(reviewers) { person in

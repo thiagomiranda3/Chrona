@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Schedule daily, weekly or monthly activity reports for authorized Professional projects in a selected folder.
 - Chrome, Edge and Brave now have a timer-only extension package and per-browser setup from source.
 - Professional can exchange signed work summaries and decisions with contacts authorized for a specific workspace.
 - Choose a daily intention, review local coaching suggestions and opt into occasional check-ins. Reduce menu redraws on foreground changes.

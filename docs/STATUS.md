@@ -1,5 +1,11 @@
 # Implementation ledger
 
+## Unreleased · Professional report schedules and build queue
+
+180 regular tests plus the encrypted image test, smoke, mode checks, universal build and arm64 runtime passed locally. Temporary stores and directories covered project changes, scope, missing and replaced folders, conflicts, wrong Mac, active timers, replays, empty periods, midnight splitting, revocation, clear history and a week containing a 23-hour day. Reviewed the narrow panel in both languages. No real folder was authorized. A multi-day background soak is pending.
+
+GitHub confirmed no hosted Mac was assigned to 4b813bf. Main pushes now share a [concurrency group](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency). The active build can finish while the latest pending main build supersedes older waiting ones. Each version tag and pull request still has a unique group. Local YAML parsing passed. Hosted queue behavior needs observation.
+
 ## Unreleased · Chromium timer and resource comparison
 
 178 regular tests, universal build and arm64 runtime passed. Smoke coverage includes mocked HTTP, private and internal tabs, origin validation, timer-only native framing, three separate package builds and setup/removal with a temporary home and helper. Portuguese and English timer popups reviewed using nonpersistent WebKit with a mock grant. No live browser registration. GitHub passed 27b6366. The 2605862 job expired unassigned per the runner capacity annotation. Newer pushes include these changes.

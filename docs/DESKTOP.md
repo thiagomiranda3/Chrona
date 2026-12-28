@@ -157,6 +157,14 @@ Chrona accepts requests and responses up to 30 days after creation. Only the mos
 
 [Build the timer-only extension](BROWSERS.md#chrome-edge-and-brave-timer) for one browser at a time. A normal active HTTP or HTTPS tab, a paired timer key and an explicit start or stop are required. The Professional timer grant is independent of domain collection on Chrome, Edge and Brave.
 
+## Scheduled client reports
+
+In Professional → Timesheet → Export, choose a workspace, a named client and optionally a project. Clear team and tag filters. Expand Scheduled reports, select a cadence and choose a local folder. Review the previous completed period and the exact projects before authorizing. A folder synced by another app may copy your files elsewhere. Choose a private location.
+
+The first report is due at the end of the period containing setup. Delivery runs on the original Mac during eligible tracking while Professional is enabled and any protected dashboard is unlocked. Chrona uses the original time zone, Monday weeks and calendar months. It checks the latest complete period after downtime and skips empty periods. An overlapping running timer defers delivery. The CSV contains one row per recorded day with date, total, billable and non-billable seconds. Task names, client names, project names, tags, rates and app history stay out. Project names identify projects locally. New projects are excluded. Removing or reassigning a selected project blocks delivery while the selection differs.
+
+A schedule ID and period start identify each file. Conflicts and replaced folders block delivery. Inspect the schedule for the next date, last result and pending issues. Delivery errors retry during eligible use. Revoke in Export or the Permission center. Clearing or replacing history also removes schedules. Already written files and any copies remain. No email is sent.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -267,7 +275,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, drag scheduling, recurring calendar blocks, month and day comparisons, editable work drafts and independent browser actions | Live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements, offline client dashboard, partial payment ledger and QuickBooks/Xero invoice CSVs | Hosted dashboard with revocable access, payment providers and live accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review and optional local coaching | Live reminder delivery verification and optional meeting prompts |
-| [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts per-client billing reports and role-based signed approvals | Scheduled activity reports |
+| [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts per-client billing reports, role-based signed approvals and scheduled activity CSVs | End-to-end validation of file exchange between Macs |
 
 ## Delivery rules
 

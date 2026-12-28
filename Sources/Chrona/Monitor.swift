@@ -35,6 +35,10 @@ final class Monitor: NSObject, ObservableObject {
     var mode: TrackingMode { store.mode }
     var professional: Bool { mode == .professional }
     let storage: StorageController
+    @Published var deliveries = [PeriodicReport]()
+    @Published var deliveryIssues = Set<UUID>()
+    var deliveryJob: Task<Set<UUID>, Never>?
+    var deliveryRetry = Date.distantPast
     var enabled = false
     var wakeAfter: Double?
     private var previousZone: WorkSchedule?
@@ -312,6 +316,7 @@ final class Monitor: NSObject, ObservableObject {
             workdays = try store.get("workdays", [2, 3, 4, 5, 6])
             focus = try store.get("focus", 25)
             mcp = try store.get("mcp", false)
+            if professional { try refreshPeriodicReports() }
             if !professional {
                 inventoryEnabled = try store.inventoryLog() != nil
                 if let data = defaults.data(forKey: "personalRules"),
@@ -411,6 +416,7 @@ final class Monitor: NSObject, ObservableObject {
             .combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!)
     }
     func stop(_ reason: String, at now: Date = .now, elapsed: Double? = nil) {
+        deliveryJob?.cancel()
         if widgetEnabled && lastWidget != .distantPast { clearWidget() }
         saveTimer(at: now)
         if clock.until != nil { clock.toggle(resample: false) }
@@ -590,6 +596,7 @@ final class Monitor: NSObject, ObservableObject {
         if rules.displays && boardAttached == nil { updateRuleLayout() }
         if hasScheduledRules { runPeriodicRules(at: now) }
         storage.tick(now, db: store)
+        if professional && !deliveries.isEmpty { exportDueReports(now) }
         if now.timeIntervalSince(lastCategoryScan) >= 604800 { refreshCategories(unresolvedOnly: true) }
         if now.timeIntervalSince(lastPrune) >= 86400 {
             UpdateService.shared.checkForUpdates()

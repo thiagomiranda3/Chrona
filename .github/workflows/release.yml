@@ -7,6 +7,11 @@ on:
     branches: [main]
 permissions:
   contents: read
+# Complete the active main build and keep only its newest waiting successor.
+# Every release tag and PR gets an independent run.
+concurrency:
+  group: chrona-verify-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main' || github.run_id }}
+  cancel-in-progress: false
 jobs:
   verify:
     runs-on: macos-15

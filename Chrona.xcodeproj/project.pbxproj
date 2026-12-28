@@ -47,6 +47,7 @@
 		B5B1F68FCFFF2A5DDA377171 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19116D452B55A389FFCC204 /* Studio.swift */; };
 		B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */; };
 		F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */; };
+		DB26A6A12B372BF1150935A3 /* PeriodicReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 291EC30FFC0BE9B9F8C42F34 /* PeriodicReportView.swift */; };
 		C78A32036041527B2C9DECAD /* SignedReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D6AE61266BFA359F3E082E9 /* SignedReviewView.swift */; };
 		4BABD601ECACABD33873B63F /* CoachingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 007F5782FF4CA9B79B4A2952 /* CoachingView.swift */; };
 		40A0EC9D4D780A15E51F8F16 /* ActivityReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCA4531955887B0010173C4D /* ActivityReviewView.swift */; };
@@ -95,6 +96,7 @@
 		00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */; };
 		0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5ED777FD5F8B686879FEA /* WorkLedger.swift */; };
 		E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8802553068A9648D8279DE3 /* DailyReview.swift */; };
+		2A589F01183AB2B3D26AF806 /* PeriodicReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504CB07DE357440933E59666 /* PeriodicReport.swift */; };
 		82213310525A0FB19D4996D1 /* SignedReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F34EEC931877D892F6721C2 /* SignedReview.swift */; };
 		1E4774C5169E55F51F584FB0 /* Accounting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93492A0BDE26C95CB7045DFA /* Accounting.swift */; };
 		D7E574E49520E9257F39EE9B /* ClientPortal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B28BDFA7A9643E680BD165F3 /* ClientPortal.swift */; };
@@ -209,6 +211,7 @@
 		8BCC679EC7A23711A66754FE /* Lab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lab.swift; sourceTree = "<group>"; };
 		7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewView.swift; sourceTree = "<group>"; };
+		291EC30FFC0BE9B9F8C42F34 /* PeriodicReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeriodicReportView.swift; sourceTree = "<group>"; };
 		5D6AE61266BFA359F3E082E9 /* SignedReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignedReviewView.swift; sourceTree = "<group>"; };
 		007F5782FF4CA9B79B4A2952 /* CoachingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachingView.swift; sourceTree = "<group>"; };
 		BCA4531955887B0010173C4D /* ActivityReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityReviewView.swift; sourceTree = "<group>"; };
@@ -254,6 +257,7 @@
 		6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSnapshot.swift; sourceTree = "<group>"; };
 		30E5ED777FD5F8B686879FEA /* WorkLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkLedger.swift; sourceTree = "<group>"; };
 		D8802553068A9648D8279DE3 /* DailyReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReview.swift; sourceTree = "<group>"; };
+		504CB07DE357440933E59666 /* PeriodicReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeriodicReport.swift; sourceTree = "<group>"; };
 		5F34EEC931877D892F6721C2 /* SignedReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignedReview.swift; sourceTree = "<group>"; };
 		93492A0BDE26C95CB7045DFA /* Accounting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Accounting.swift; sourceTree = "<group>"; };
 		B28BDFA7A9643E680BD165F3 /* ClientPortal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientPortal.swift; sourceTree = "<group>"; };
@@ -349,6 +353,7 @@
 				2E619E8E009DAC0AC2D1B08E /* Discover.swift */,
 				7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */,
 				8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */,
+				291EC30FFC0BE9B9F8C42F34 /* PeriodicReportView.swift */,
 				5D6AE61266BFA359F3E082E9 /* SignedReviewView.swift */,
 				007F5782FF4CA9B79B4A2952 /* CoachingView.swift */,
 				BCA4531955887B0010173C4D /* ActivityReviewView.swift */,
@@ -420,6 +425,7 @@
 				6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */,
 				30E5ED777FD5F8B686879FEA /* WorkLedger.swift */,
 				D8802553068A9648D8279DE3 /* DailyReview.swift */,
+				504CB07DE357440933E59666 /* PeriodicReport.swift */,
 				5F34EEC931877D892F6721C2 /* SignedReview.swift */,
 				93492A0BDE26C95CB7045DFA /* Accounting.swift */,
 				B28BDFA7A9643E680BD165F3 /* ClientPortal.swift */,
@@ -707,6 +713,7 @@
 				00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */,
 				0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */,
 				E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */,
+				2A589F01183AB2B3D26AF806 /* PeriodicReport.swift in Sources */,
 				82213310525A0FB19D4996D1 /* SignedReview.swift in Sources */,
 				1E4774C5169E55F51F584FB0 /* Accounting.swift in Sources */,
 				D7E574E49520E9257F39EE9B /* ClientPortal.swift in Sources */,
@@ -788,6 +795,7 @@
 				56D7F92B1DAC8C66D8EA21AF /* Discover.swift in Sources */,
 				B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */,
 				F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */,
+				DB26A6A12B372BF1150935A3 /* PeriodicReportView.swift in Sources */,
 				C78A32036041527B2C9DECAD /* SignedReviewView.swift in Sources */,
 				4BABD601ECACABD33873B63F /* CoachingView.swift in Sources */,
 				40A0EC9D4D780A15E51F8F16 /* ActivityReviewView.swift in Sources */,

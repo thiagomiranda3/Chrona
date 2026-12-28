@@ -53,7 +53,7 @@ struct TimesheetView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 workspacePicker(model, selection: $workspace).onChange(of: workspace) {
-                    client = nil
+                    client = model.preview && ProcessInfo.processInfo.environment["CHRONA_REPORTS"] != nil ? "Orbit Studio" : nil
                     project = nil
                 }
                 Picker(l("Client", "Cliente"), selection: $client) {
@@ -100,7 +100,10 @@ struct TimesheetView: View {
                 switch section {
                 case 1: financials(sheet)
                 case 2: billing(sheet)
-                case 3: WorkExport(model: model, sheet: sheet, period: dateTitle, workspace: workspace)
+                case 3:
+                    PeriodicReportView(model: model, workspace: workspace, client: client, project: project,
+                                       filtered: team != nil || tag != nil)
+                    WorkExport(model: model, sheet: sheet, period: dateTitle, workspace: workspace)
                 default: hours(sheet)
                 }
             } else {

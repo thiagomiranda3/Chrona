@@ -2007,3 +2007,78 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(try author.workEntries().isEmpty)
     }
 }
+
+@Test func reportsStayWithinAuthorizedProjectsFolderAndDates() throws {
+    try stores { home, work in
+        let root = URL.temporaryDirectory.appending(path:UUID().uuidString)
+        let folder = root.appending(path:"reports")
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+        defer { try? FileManager.default.removeItem(at:root) }
+        let folderGrant = try ReportFolder(folder)
+        let device = UUID()
+        let utc = TimeZone(secondsFromGMT:0)!
+        let scope = Project("Design",client:"Acme",rate:19,workspace:"One")
+        let other = Project("Secret",client:"Acme",rate:23,workspace:"One")
+        try work.set("projects",[scope,other])
+        let report = try PeriodicReport(workspace:"One",client:"Acme",projects:[scope.id],
+            frequency:.daily,folder:folderGrant,device:device,now:origin,timeZone:utc)
+        let row = WorkEntry(title:"Private",project:scope.id,start:stamp(-90),end:stamp(61.125),billable:true)
+        let excluded = WorkEntry(title:"Other",project:other.id,start:stamp(62),end:stamp(126))
+        try work.saveWork(row)
+        try work.saveWork(excluded)
+        let tomorrow = stamp(86400)
+        #expect(report.due == tomorrow)
+        #expect(throws: ModeError.self) { try home.configureReport(report) }
+        try work.configureReport(report)
+        #expect(throws: HistoryError.self) { try work.configureReport(report) }
+        #expect(throws: HistoryError.self) { try work.deliverReport(report,device:device,at:origin) }
+        #expect(throws: HistoryError.self) { try work.deliverReport(report,device:UUID(),at:tomorrow) }
+        #expect(throws: WorkError.self) { try work.deliverReport(report,device:device,at:tomorrow,running:row) }
+        let expected = PeriodicReport.header + "\r\n2025-01-01,61.125,61.125,0.000\r\n"
+        #expect(try work.reportPreview(report,at:tomorrow) == expected)
+        try work.set("projects",[other])
+        #expect(throws: WorkError.self) { try work.deliverReport(report,device:device,at:tomorrow) }
+        try work.set("projects",[scope,other])
+        try FileManager.default.moveItem(at:folder,to:root.appending(path:"original"))
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+        #expect(throws: HistoryError.self) { try work.deliverReport(report,device:device,at:tomorrow) }
+        try FileManager.default.removeItem(at:folder)
+        try FileManager.default.moveItem(at:root.appending(path:"original"),to:folder)
+        #expect(try FileManager.default.contentsOfDirectory(atPath:folder.path).isEmpty)
+        try work.deliverReport(report,device:device,at:tomorrow)
+        let next = try #require(work.periodicReports().first)
+        let url = try folder.appending(path:#require(next.lastFile))
+        #expect(try String(contentsOf:url,encoding:.utf8) == expected)
+        #expect(try work.accesses().first?.operation == "csv")
+        #expect(throws: WorkError.self) { try work.deliverReport(report,device:device,at:tomorrow) }
+        try work.deliverReport(next,device:device,at:stamp(4*86400))
+        let empty = try #require(work.periodicReports().first)
+        #expect(empty.lastFile == nil && empty.due == stamp(5*86400))
+        #expect(try FileManager.default.contentsOfDirectory(atPath:folder.path).count == 1)
+        try work.configureReport(empty,remove:true)
+        #expect(throws: WorkError.self) { try work.deliverReport(empty,device:device,at:empty.due) }
+        try work.configureReport(report)
+        #expect(throws:CocoaError.self) { try work.deliverReport(report,device:device,at:tomorrow) }
+        try work.clearHistory()
+        #expect(try work.periodicReports().isEmpty)
+        #expect(try String(contentsOf:url,encoding:.utf8) == expected)
+    }
+}
+
+@Test func periodicReportsUseOriginalZoneAndCompleteCalendarPeriods() throws {
+    let zone = try #require(TimeZone(identifier:"America/New_York"))
+    var cal = Calendar(identifier:.iso8601)
+    cal.timeZone = zone
+    let now = try #require(cal.date(from:DateComponents(year:2025,month:3,day:10,hour:10)))
+    let directory = URL.temporaryDirectory.appending(path:UUID().uuidString)
+    try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
+    defer { try? FileManager.default.removeItem(at:directory) }
+    let folder = try ReportFolder(directory)
+    func previous(_ frequency:PeriodicReport.Frequency) throws -> DateInterval {
+        try PeriodicReport(workspace:"",client:"A",projects:["Draft"],frequency:frequency,
+                           folder:folder,device:UUID(),now:now,timeZone:zone).period(at:now)
+    }
+    #expect(try previous(.daily).duration == 23 * 3600)
+    #expect(try previous(.weekly).duration == 167 * 3600)
+    #expect(try previous(.monthly).duration == 28 * 86400)
+}
