@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Encrypted Mac folder sync
+
+The 160 regular tests passed on temporary stores including wrong-password preservation and device-specific removal. Reviewed Storage in both languages. The preceding technology build passed universal compilation and arm64 synthetic runtime checks (20.6–21.2 MB menu and 55.4–57.0 MB dashboard physical footprint). A real iCloud Drive account, download conflicts and propagation between two Macs remain untested.
+
 ## Unreleased · Personal technology costs
 
 160 regular tests passed locally, with two optional benchmarks skipped. Temporary stores covered dated renewal prices, leap years, purchase dates, retained hours, partial visits, filtered simulations, duplicate rejection, mode isolation and full encrypted restore. Reviewed the lab and spending views at narrow widths in Portuguese and English. The Mac hourly estimate uses retained Personal hours on this timeline, without device attribution.

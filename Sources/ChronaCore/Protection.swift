@@ -150,7 +150,60 @@ public struct DeviceSummary: Sendable {
         self.unreadable = unreadable
     }
 }
+public enum SyncIssue: Error { case conflictingVersion, downloading, unverified }
+
 public enum PrivateSync {
+    private static func check(_ file: URL) throws {
+        guard FileManager.default.fileExists(atPath: file.path) else { return }
+        let info = try file.resourceValues(forKeys: [
+            .isSymbolicLinkKey, .isRegularFileKey, .isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey,
+            .ubiquitousItemHasUnresolvedConflictsKey,
+        ])
+        guard info.isSymbolicLink != true, info.isRegularFile == true else { throw SyncIssue.unverified }
+        if info.ubiquitousItemHasUnresolvedConflicts == true { throw SyncIssue.conflictingVersion }
+        if info.isUbiquitousItem == true, let status = info.ubiquitousItemDownloadingStatus, status != .current {
+            try FileManager.default.startDownloadingUbiquitousItem(at: file)
+            throw SyncIssue.downloading
+        }
+    }
+
+    private static func change(_ file: URL, mode: TrackingMode, password: String, data: Archive?) throws {
+        try check(file)
+        var error: NSError?
+        var result: Result<Void, Error>?
+        let coordinator = NSFileCoordinator()
+        coordinator.coordinate(
+            writingItemAt: file, options: data == nil ? .forDeleting : .forReplacing, error: &error
+        ) { target in
+            result = Result {
+                try Task.checkCancellation()
+                guard target.standardizedFileURL == file.standardizedFileURL else { throw SyncIssue.unverified }
+                if FileManager.default.fileExists(atPath: target.path) {
+                    try check(target)
+                    do { try mode.validate(Backup.openEncrypted(target, password: password)) } catch {
+                        throw SyncIssue.unverified
+                    }
+                } else if data == nil {
+                    return
+                }
+                if let data {
+                    try Backup.writeVerified(data, to: target, password: password, replace: true)
+                } else {
+                    try Task.checkCancellation()
+                    try FileManager.default.removeItem(at: target)
+                }
+            }
+        }
+        if let error { throw error }
+        guard let result else { throw SyncIssue.unverified }
+        try result.get()
+    }
+
+    public static func withdraw(folder: URL, device: UUID, mode: TrackingMode, password: String) throws {
+        let own = folder.appending(path: device.uuidString + "." + mode.syncExtension)
+        try change(own, mode: mode, password: password, data: nil)
+    }
+
     public static func share(_ local: Archive, folder: URL, device: UUID, password: String, range: DateInterval)
         throws -> DeviceSummary
     {
@@ -170,7 +223,7 @@ public enum PrivateSync {
         let data = Archive(
             apps: local.apps.filter { used.contains($0.id) }.map { AppInfo($0.id, $0.name) }, sessions: rows,
             mode: mode)
-        try Backup.writeVerified(data, to: own, password: password, replace: true)
+        try change(own, mode: mode, password: password, data: data)
         var sources = [(id, Date.now, data)]
         var failures = 0
         let files = try FileManager.default.contentsOfDirectory(
@@ -182,6 +235,7 @@ public enum PrivateSync {
                 other != id
             else { continue }
             do {
+                try check(file)
                 let archive = try Backup.openEncrypted(file, password: password)
                 try mode.validate(archive)
                 let updated =

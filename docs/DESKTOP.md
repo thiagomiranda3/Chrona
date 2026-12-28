@@ -52,6 +52,12 @@ Open Personal → Lab to enter software prices, rate usefulness and record equip
 
 Simulate a reduction for selected subscriptions, set annual price growth and a yearly equipment budget and compare future calendar years. The simulation leaves saved rates untouched. Use one currency for all prices. Personal full backups include equipment and dated rates. Partial history sharing excludes them.
 
+## Encrypted iCloud Drive folder
+
+Each mode can select iCloud Drive in Settings → Storage. Use a private, downloaded folder with the same password on each Mac. Chrona checks the selected location using [FileManager](https://developer.apple.com/documentation/foundation/filemanager/isubiquitousitem(at:)). A shared folder also works without iCloud. macOS manages delivery. The device-only Keychain stores the password. Every 30 minutes this Mac publishes its own encrypted window of 30 days of app names, identifiers and times. The combined summary stays read-only. Local time wins overlaps, then stable device ID. Projects, purposes, domain names, equipment and notes stay out.
+
+Chrona requests unavailable downloads and skips unreadable or conflicted peers. Local conflicts or a failed password check stop replacement. Resolve versions in Finder, then run again. Disable stops future jobs and removes the password. Disable and delete also attempts to remove only this mode’s verified file for this Mac. Check the folder if removal fails. Other Macs and provider recovery copies may retain data. Revoke on each Mac.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

@@ -204,7 +204,7 @@ Let people enable, test and disable individual rules. Respect pauses, exclusions
 - [ ] Explore spatial history visualizations on Vision Pro.
 - [ ] Extend Siri support to spoken queries and commands.
 - [ ] Let users choose which Chrona information is searchable in Spotlight.
-- [ ] Offer optional encrypted iCloud synchronization with clear conflict handling and consent withdrawal.
+- [x] Offer optional encrypted iCloud synchronization with clear conflict handling and consent withdrawal.
 
 #### 3.9 · Extensibility and integrations
 

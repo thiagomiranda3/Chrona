@@ -895,6 +895,18 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
         let after = try PrivateSync.share(
             Archive(apps: [], sessions: []), folder: folder, device: one, password: key, range: range)
         #expect(after.total == 60)
+        let own = folder.appending(path: one.uuidString + ".chronasync")
+        let original = try Data(contentsOf: own)
+        #expect(throws: SyncIssue.self) {
+            try PrivateSync.share(first, folder: folder, device: one, password: UUID().uuidString, range: range)
+        }
+        #expect(throws: SyncIssue.self) {
+            try PrivateSync.withdraw(folder: folder, device: one, mode: .personal, password: UUID().uuidString)
+        }
+        #expect(try Data(contentsOf: own) == original)
+        try PrivateSync.withdraw(folder: folder, device: one, mode: .personal, password: key)
+        #expect(!FileManager.default.fileExists(atPath: own.path))
+        #expect(FileManager.default.fileExists(atPath: folder.appending(path: two.uuidString + ".chronasync").path))
         #expect(try db.history().sessions.isEmpty)
     }
 }

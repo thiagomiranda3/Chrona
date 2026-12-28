@@ -64,10 +64,14 @@ enum StorageJob: String, CaseIterable {
         preferences.set(id.uuidString, forKey: "deviceUUID")
         return id
     }
-    func configure(_ job: StorageJob, folder: URL, secret: String, db: Store) throws {
+    var cloud: Bool { preferences.bool(forKey: "sync.iCloud") }
+    func configure(_ job: StorageJob, folder: URL, secret: String, db: Store, iCloud: Bool = false) throws {
+        guard !busy.contains(job), self.folder(job) == nil else { throw HistoryError.invalid }
+        if iCloud && !FileManager.default.isUbiquitousItem(at: folder) { throw CloudFolderError() }
         guard secret.count >= 12 else { throw ProtectionError.shortPassword }
         try job.removeSecret(mode)
         try job.save(secret, mode: mode)
+        if job == .sync { preferences.set(iCloud, forKey: "sync.iCloud") }
         preferences.set(folder, forKey: job.path)
         run(job, db: db)
     }
@@ -77,8 +81,44 @@ enum StorageJob: String, CaseIterable {
         preferences.removeObject(forKey: job.last)
         due[job] = nil
         state[job] = nil
-        if job == .sync { summary = nil }
+        if job == .sync {
+            preferences.removeObject(forKey: "sync.iCloud")
+            summary = nil
+        }
         try job.removeSecret(mode)
+    }
+    func withdraw() {
+        guard let url = folder(.sync), !busy.contains(.sync) else { return }
+        let id = device
+        let mode = self.mode
+        busy.insert(.sync)
+        let work = Task.detached(priority: .utility) {
+            try PrivateSync.withdraw(folder: url, device: id, mode: mode, password: StorageJob.sync.read(mode))
+        }
+        tasks[.sync] = Task {
+            defer {
+                busy.remove(.sync)
+                tasks[.sync] = nil
+            }
+            do {
+                try await withTaskCancellationHandler {
+                    try await work.value
+                } onCancel: {
+                    work.cancel()
+                }
+                guard !Task.isCancelled else { return }
+                try disable(.sync)
+            } catch {
+                guard !Task.isCancelled else { return }
+                do { try disable(.sync) } catch {
+                    state[.sync] = error.localizedDescription
+                    return
+                }
+                state[.sync] = l(
+                    "Sharing stopped. Check the folder to remove the encrypted copy.",
+                    "Sincronização interrompida. Confira a pasta para remover a cópia criptografada.")
+            }
+        }
     }
     func suspend() {
         for task in tasks.values { task.cancel() }
@@ -95,9 +135,11 @@ enum StorageJob: String, CaseIterable {
     func run(_ job: StorageJob, db: Store) {
         guard let url = folder(job), !busy.contains(job) else { return }
         let id = device
+        let requiresCloud = job == .sync && cloud
         busy.insert(job)
         state[job] = nil
         let work = Task.detached(priority: .utility) { () throws -> DeviceSummary? in
+            if requiresCloud && !FileManager.default.isUbiquitousItem(at: url) { throw CloudFolderError() }
             let password = try job.read(db.mode)
             try Task.checkCancellation()
             if job == .backup {
@@ -131,10 +173,31 @@ enum StorageJob: String, CaseIterable {
                 due[job] = Date().addingTimeInterval(job.interval)
             } catch {
                 guard !Task.isCancelled else { return }
-                state[job] = error.localizedDescription
+                switch error {
+                case SyncIssue.downloading:
+                    state[job] = l(
+                        "Waiting for iCloud Drive. Retry after download.",
+                        "Aguardando o iCloud Drive. Tente após o download.")
+                case SyncIssue.conflictingVersion:
+                    state[job] = l(
+                        "Resolve the conflicting file in Finder before retrying.",
+                        "Resolva o conflito no Finder antes de tentar de novo.")
+                case SyncIssue.unverified:
+                    state[job] = l(
+                        "Cannot verify this Mac’s copy. Check the password or choose a new folder.",
+                        "Não foi possível verificar a cópia deste Mac. Confira a senha ou escolha outra pasta.")
+                default: state[job] = error.localizedDescription
+                }
                 due[job] = Date().addingTimeInterval(1800)
             }
         }
+    }
+}
+struct CloudFolderError: LocalizedError {
+    var errorDescription: String? {
+        l(
+            "Choose a downloaded folder inside iCloud Drive in Finder.",
+            "Escolha uma pasta baixada do iCloud Drive no Finder.")
     }
 }
 struct JobView: View {
@@ -143,6 +206,8 @@ struct JobView: View {
     @ObservedObject var controller: StorageController
     @State private var password = ""
     @State private var confirmation = ""
+    @State private var iCloud = false
+    @State private var removing = false
     var body: some View {
         Section(job.label) {
             if job == .sync {
@@ -169,20 +234,59 @@ struct JobView: View {
                         controller.busy.contains(job))
                     Button(l("Disable", "Desativar")) { model.attempt { try controller.disable(job) } }
                 }
+                if job == .sync {
+                    if controller.cloud { Label("iCloud Drive", systemImage: "icloud") }
+                    Button(
+                        l("Disable and delete this Mac’s copy…", "Desativar e apagar a cópia deste Mac…"),
+                        role: .destructive
+                    ) {
+                        removing = true
+                    }.disabled(controller.busy.contains(job))
+                        .confirmationDialog(
+                            l(
+                                "Remove this mode’s encrypted file from the shared folder? Other Macs keep their own files.",
+                                "Excluir o arquivo criptografado deste modo da pasta compartilhada? Os outros Macs mantêm seus arquivos."
+                            ), isPresented: $removing, titleVisibility: .visible
+                        ) {
+                            Button(l("Disable and delete", "Desativar e apagar"), role: .destructive) {
+                                controller.withdraw()
+                            }
+                        }
+                }
                 if let date = controller.last(job) {
                     LabeledContent(l("Last success", "Último sucesso"), value: date.formatted())
                 }
             } else {
+                if job == .sync {
+                    Picker(l("Location", "Local"), selection: $iCloud) {
+                        Text(l("Shared folder", "Pasta compartilhada")).tag(false)
+                        Text("iCloud Drive").tag(true)
+                    }.pickerStyle(.segmented)
+                    if iCloud {
+                        Text(
+                            l(
+                                "Choose a private iCloud Drive folder in Finder and keep it downloaded. Conflicts pause updates until resolved. Apple handles transfers.",
+                                "Escolha uma pasta privada no iCloud Drive pelo Finder e mantenha o download. Conflitos suspendem atualizações até a resolução. A Apple faz a transferência."
+                            )
+                        ).font(.caption)
+                    }
+                }
                 SecureField(l("Password · 12+ characters", "Senha · 12 ou mais caracteres"), text: $password)
                 SecureField(l("Confirm password", "Confirmar senha"), text: $confirmation)
                 Button(
                     l("Choose folder and save password in Keychain…", "Escolher pasta e salvar senha nas Chaves…")
                 ) {
                     let panel = NSOpenPanel()
+                    if iCloud {
+                        panel.message = l("Select a folder in iCloud Drive", "Selecione uma pasta no iCloud Drive")
+                    }
                     panel.canChooseDirectories = true
                     panel.canChooseFiles = false
                     guard panel.runModal() == .OK, let url = panel.url else { return }
-                    model.attempt { try controller.configure(job, folder: url, secret: password, db: model.store) }
+                    model.attempt {
+                        try controller.configure(
+                            job, folder: url, secret: password, db: model.store, iCloud: iCloud)
+                    }
                     password = ""
                     confirmation = ""
                 }.disabled(password.count < 12 || password != confirmation || controller.busy.contains(job))
@@ -205,8 +309,13 @@ struct JobView: View {
                         value: d.total.elapsed)
                 }
                 if data.unreadable > 0 {
-                    Text(l("Unreadable files · ", "Arquivos ilegíveis · ") + String(data.unreadable))
-                        .foregroundStyle(.orange)
+                    Text(
+                        l(
+                            "Skipped files (check downloads, passwords or conflicts) · ",
+                            "Arquivos ignorados (verifique downloads, senhas ou conflitos) · ")
+                            + String(data.unreadable)
+                    )
+                    .foregroundStyle(.orange)
                 }
                 ForEach(ranking(data.top).prefix(8), id: \.key) { row in
                     HStack {
