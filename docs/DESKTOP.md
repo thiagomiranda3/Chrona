@@ -327,6 +327,12 @@ In Personal lab → Experiments, only days with recorded activity whose cutoff h
 
 Under Mac & code → Developer insights, select a repository root and assign an alias. Editor activity in the selected workspace depends on the optional Accessibility integration. Compare commits reads local HEAD timestamps on demand between the first and last editor activity in the selected data. The daily chart merges overlapping activity and counts up to 5,000 commits inside those intervals, in the next 15 minutes or at other times within the comparison. The panel reports truncation and includes all authors. It is unsuitable for attributing work to anyone. Chrona keeps the comparison in memory. The access record contains the type of read without the repository path, timestamps of commits or source code.
 
+## Personal smart reminders
+
+In Personal → Rules → Reminders, create up to 20 local reminders. Choose weekdays, earliest local time, any eligible app or a specific app or category, and optionally a minimum time in the current activity interval. Each interval starts over after a session split. Only time since local midnight qualifies. Enable notifications in General. Chrona uses existing foreground samples. It waits during focus, quiet meetings, excluded activity and paused or private time. Delivery also depends on macOS notification settings.
+
+Rules run once per local day. Skip today or snooze for one hour to allow another check. Smart alerts are spaced at least a minute apart. Preview sends nothing. Only opt in to showing custom text if it can appear in Notification Center. Protected history always hides the message. Deleting usage preserves these settings. Replacing history from a portable archive clears them and Mac transfer includes the rules with notifications and message previews disabled. Full open JSON exports include reminder text. No access to Apple Reminders is required.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

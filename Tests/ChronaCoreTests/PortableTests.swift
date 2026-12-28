@@ -109,6 +109,9 @@ func encryptedImageEjectUnlockAndRecover() throws {
         try source.save(row)
         try source.db.write { try $0.execute(sql: "INSERT INTO reviewedSessions VALUES (?)", arguments: [row.id]) }
         try source.setInventory(["one": "1"])
+        var reminder = SmartReminder("Test reminder")
+        reminder.reveal = true
+        try source.saveReminders([reminder], replacing: [])
         try source.set("mcp", true)
         let key = try source.grant("Example", scopes: [.totals], days: 1, lifetime: 1)
         _ = try source.dataset(LocalQuery(.total), key: key)
@@ -126,6 +129,8 @@ func encryptedImageEjectUnlockAndRecover() throws {
         #expect(throws: (any Error).self) { try TransferDocument.decode(bytes.dropLast(), password: password) }
         let verified = try TransferDocument.decode(bytes, password: password)
         #expect(verified.access.count == 1 && verified.reviewed == [row.id])
+        #expect(verified.smartReminders == [reminder])
+        #expect(verified.counts["smartReminders"] == 1)
         let target = folder.appending(path: "new/history.sqlite")
         let route = StorageRoute(mode: .personal, root: target)
         let other = StorageRoute(mode: .professional, root: target)
@@ -144,6 +149,9 @@ func encryptedImageEjectUnlockAndRecover() throws {
         #expect(try ready.document().counts == verified.counts)
         #expect(try ready.document().inventory != nil)
         #expect(try ready.inventoryLog() == nil)
+        reminder.enabled = false
+        reminder.reveal = false
+        #expect(try ready.smartReminders() == [reminder])
         #expect(try !ready.get("mcp", false))
         #expect(try ready.clients().isEmpty)
         #expect(try ready.history().sessions == [row])

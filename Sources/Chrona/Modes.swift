@@ -808,6 +808,14 @@ extension ModeChoice {
                   restored.pausedUntil == .distantFuture, !restored.retentionPolicy.active,
                   !restored.defaults.bool(forKey: "spokenTotals"),
                   try !restored.store.get("transferArrival", true) else { throw HistoryError.invalid }
+            let reminder = SmartReminder("Temporary")
+            try home.store.saveReminders([reminder], replacing: [])
+            home.reload()
+            guard home.smartReminders == [reminder], restored.smartReminders.isEmpty else { throw HistoryError.invalid }
+            try home.store.set("transferArrival", true)
+            try home.handleArrival()
+            guard home.smartReminders.first?.enabled == false,
+                try home.store.smartReminders().first?.enabled == false else { throw HistoryError.invalid }
         }
     }
 #endif

@@ -47,6 +47,7 @@
 		B5B1F68FCFFF2A5DDA377171 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19116D452B55A389FFCC204 /* Studio.swift */; };
 		B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */; };
 		F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */; };
+		6A4441B8FA99775FACD206FE /* SmartReminderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B4C2A0C5F003BCAA9E7C5D4 /* SmartReminderView.swift */; };
 		7D7C643FB6EB5C3E27614FB9 /* GitActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE237D8872302F779ABFEBE6 /* GitActivityView.swift */; };
 		B3D7FF073AD53C005ADABD32 /* EventTimerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38DAAB5E82299155DA72B260 /* EventTimerView.swift */; };
 		DFE04E738E5694D02E7A717C /* PlanConnectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47C6BE3F36ECE27E66F8EEC6 /* PlanConnectionView.swift */; };
@@ -111,6 +112,7 @@
 		00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */; };
 		0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5ED777FD5F8B686879FEA /* WorkLedger.swift */; };
 		E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8802553068A9648D8279DE3 /* DailyReview.swift */; };
+		8EBD66A9D1F7D47A14845A8C /* SmartReminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1EBA07CBE1002EB5F9F5465 /* SmartReminder.swift */; };
 		4B0C6ECD41A20DFE2A39C804 /* GitActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8E348BDAC7681E03CF9465E /* GitActivity.swift */; };
 		18322BBB43B3FD259C85B4DF /* ExperimentComparison.swift in Sources */ = {isa = PBXBuildFile; fileRef = B39BA3D12A6A65B522B27948 /* ExperimentComparison.swift */; };
 		DCCFD112C02112301F5FE395 /* EventTimer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB87E5CF32573F61E4008AA4 /* EventTimer.swift */; };
@@ -242,6 +244,7 @@
 		8BCC679EC7A23711A66754FE /* Lab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lab.swift; sourceTree = "<group>"; };
 		7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewView.swift; sourceTree = "<group>"; };
+		3B4C2A0C5F003BCAA9E7C5D4 /* SmartReminderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartReminderView.swift; sourceTree = "<group>"; };
 		EE237D8872302F779ABFEBE6 /* GitActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitActivityView.swift; sourceTree = "<group>"; };
 		38DAAB5E82299155DA72B260 /* EventTimerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventTimerView.swift; sourceTree = "<group>"; };
 		47C6BE3F36ECE27E66F8EEC6 /* PlanConnectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanConnectionView.swift; sourceTree = "<group>"; };
@@ -303,6 +306,7 @@
 		6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSnapshot.swift; sourceTree = "<group>"; };
 		30E5ED777FD5F8B686879FEA /* WorkLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkLedger.swift; sourceTree = "<group>"; };
 		D8802553068A9648D8279DE3 /* DailyReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReview.swift; sourceTree = "<group>"; };
+		D1EBA07CBE1002EB5F9F5465 /* SmartReminder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartReminder.swift; sourceTree = "<group>"; };
 		A8E348BDAC7681E03CF9465E /* GitActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitActivity.swift; sourceTree = "<group>"; };
 		B39BA3D12A6A65B522B27948 /* ExperimentComparison.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExperimentComparison.swift; sourceTree = "<group>"; };
 		DB87E5CF32573F61E4008AA4 /* EventTimer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventTimer.swift; sourceTree = "<group>"; };
@@ -415,6 +419,7 @@
 				2E619E8E009DAC0AC2D1B08E /* Discover.swift */,
 				7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */,
 				8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */,
+				3B4C2A0C5F003BCAA9E7C5D4 /* SmartReminderView.swift */,
 				EE237D8872302F779ABFEBE6 /* GitActivityView.swift */,
 				38DAAB5E82299155DA72B260 /* EventTimerView.swift */,
 				47C6BE3F36ECE27E66F8EEC6 /* PlanConnectionView.swift */,
@@ -502,6 +507,7 @@
 				6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */,
 				30E5ED777FD5F8B686879FEA /* WorkLedger.swift */,
 				D8802553068A9648D8279DE3 /* DailyReview.swift */,
+				D1EBA07CBE1002EB5F9F5465 /* SmartReminder.swift */,
 				A8E348BDAC7681E03CF9465E /* GitActivity.swift */,
 				B39BA3D12A6A65B522B27948 /* ExperimentComparison.swift */,
 				DB87E5CF32573F61E4008AA4 /* EventTimer.swift */,
@@ -806,6 +812,7 @@
 				00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */,
 				0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */,
 				E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */,
+				8EBD66A9D1F7D47A14845A8C /* SmartReminder.swift in Sources */,
 				4B0C6ECD41A20DFE2A39C804 /* GitActivity.swift in Sources */,
 				18322BBB43B3FD259C85B4DF /* ExperimentComparison.swift in Sources */,
 				DCCFD112C02112301F5FE395 /* EventTimer.swift in Sources */,
@@ -904,6 +911,7 @@
 				56D7F92B1DAC8C66D8EA21AF /* Discover.swift in Sources */,
 				B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */,
 				F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */,
+				6A4441B8FA99775FACD206FE /* SmartReminderView.swift in Sources */,
 				7D7C643FB6EB5C3E27614FB9 /* GitActivityView.swift in Sources */,
 				B3D7FF073AD53C005ADABD32 /* EventTimerView.swift in Sources */,
 				DFE04E738E5694D02E7A717C /* PlanConnectionView.swift in Sources */,

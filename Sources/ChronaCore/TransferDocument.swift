@@ -13,6 +13,15 @@ public struct TransferDocument: Codable, Sendable {
     public let access: [AccessEvent]
     public let inventory: InventoryLog?
     public let recap: LocalRecap?
+    public let smartReminders: [SmartReminder]?
+    private var inactiveReminders: [SmartReminder]? {
+        smartReminders?.map { value in
+            var rule = value
+            rule.enabled = false
+            rule.reveal = false
+            return rule
+        }
+    }
     public let counts: [String: Int]
     private static let header = Data("ChronaTransfer1".utf8)
     public var mode: TrackingMode { archive.mode ?? .personal }
@@ -28,7 +37,10 @@ public struct TransferDocument: Codable, Sendable {
         access = try Store.value(db, "access.v1", [])
         inventory = try Store.value(db, "inventory", nil)
         recap = try Store.value(db, "ruleRecap", nil)
+        let rules = try Store.value(db, "reminders.v1", [SmartReminder]())
+        smartReminders = rules.isEmpty ? nil : rules
         var totals = [String: Int]()
+        if let smartReminders { totals["smartReminders"] = smartReminders.count }
         let tables: [String] =
             ["apps", "sessions", "reviewedSessions"] + (store.mode == .personal ? ["journal"] : ["workEntries"])
         for table in tables { totals[table] = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM \(table)") }
@@ -41,13 +53,15 @@ public struct TransferDocument: Codable, Sendable {
         ]
         if mode == .personal {
             expected["journal"] = archive.journal?.count
+            if let smartReminders { expected["smartReminders"] = smartReminders.count }
         } else {
             expected["workEntries"] = archive.workEntries?.count
         }
         guard version == 1, archive.mode != nil, counts == expected,
             Set(reviewed).count == reviewed.count, Set(reviewed).isSubset(of: Set(archive.sessions.map(\.id))),
             access.count <= 100, storageTrend.count <= 30, categoryTrend.count <= 2,
-            mode == .personal || (inventory == nil && recap == nil && timeOff.isEmpty)
+            Store.validReminders(smartReminders ?? []), smartReminders?.isEmpty != true,
+            mode == .personal || (inventory == nil && recap == nil && timeOff.isEmpty && smartReminders == nil)
         else { throw StorageIssue.failedVerification }
     }
     public func write(to file: URL, password: String?) throws {
@@ -105,6 +119,7 @@ public struct TransferDocument: Codable, Sendable {
             try Store.put(db, "access.v1", encoder.encode(access))
             if target.mode == .personal {
                 try Store.put(db, "timeOff", encoder.encode(timeOff))
+                if let inactiveReminders { try Store.put(db, "reminders.v1", encoder.encode(inactiveReminders)) }
                 if let recap { try Store.put(db, "ruleRecap", encoder.encode(recap)) }
                 if let inventory {
                     try Store.put(db, "inventory", encoder.encode(inventory))
@@ -114,7 +129,7 @@ public struct TransferDocument: Codable, Sendable {
         }
         let checked = try target.document()
         guard checked.counts == counts, checked.reviewed == reviewed, checked.mode == mode,
-            checked.archive.sessions == archive.sessions,
+            checked.archive.sessions == archive.sessions, checked.smartReminders == inactiveReminders,
             checked.archive.workEntries == archive.workEntries, checked.archive.journal == archive.journal
         else { throw StorageIssue.failedVerification }
     }

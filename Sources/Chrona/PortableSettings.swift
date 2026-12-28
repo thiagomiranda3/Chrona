@@ -217,6 +217,12 @@ extension Monitor {
             defaults.set(false, forKey: key)
         }
         if !professional {
+            var dormant = smartReminders
+            for i in dormant.indices { dormant[i].enabled = false }
+            if dormant != smartReminders {
+                try store.saveReminders(dormant, replacing: smartReminders)
+                smartReminders = dormant
+            }
             rules.shortcutEnabled = false
             defaults.set(try JSONEncoder().encode(rules), forKey: "personalRules")
         }

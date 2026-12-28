@@ -51,13 +51,16 @@ struct RulesView: View {
                     Text(l("Displays", "Telas")).tag(1)
                     Text(l("Shortcuts", "Atalhos")).tag(2)
                     Text(l("Report", "Relatório")).tag(3)
+                    Text(l("Reminders", "Lembretes")).tag(4)
                 }.pickerStyle(.segmented).labelsHidden()
                 Spacer()
-                Button(l("Reset", "Reverter")) { draft = model.rules }.disabled(model.rules == draft)
-                Button(l("Save", "Salvar")) { if changedShortcut { approve = true } else { save() } }
-                    .disabled(!valid || model.rules == draft)
+                if section != 4 {
+                    Button(l("Reset", "Reverter")) { draft = model.rules }.disabled(model.rules == draft)
+                    Button(l("Save", "Salvar")) { if changedShortcut { approve = true } else { save() } }
+                        .disabled(!valid || model.rules == draft)
+                }
             }
-            if !valid {
+            if !valid && section != 4 {
                 hint(
                     l(
                         "Choose the missing settings or turn off the affected rules before saving.",
@@ -69,17 +72,20 @@ struct RulesView: View {
             case 1: displayFields
             case 2: shortcutFields
             case 3: reportFields
+            case 4: SmartReminderView(model: model)
             default: focusFields
             }
             if !preview.isEmpty {
                 Label(preview, systemImage: "checkmark.circle").foregroundStyle(Color.sea)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            hint(
-                l(
-                    "Tests simulate triggers without changing your Mac. Save to apply rules. Pauses, private hours and exclusions still apply.",
-                    "Os testes simulam gatilhos sem alterar o Mac. Salve para aplicar as regras. Pausas, horários privados e exclusões continuam valendo."
-                ))
+            if section != 4 {
+                hint(
+                    l(
+                        "Tests simulate triggers without changing your Mac. Save to apply rules. Pauses, private hours and exclusions still apply.",
+                        "Os testes simulam gatilhos sem alterar o Mac. Salve para aplicar as regras. Pausas, horários privados e exclusões continuam valendo."
+                    ))
+            }
         }
         .onAppear {
             draft = model.rules

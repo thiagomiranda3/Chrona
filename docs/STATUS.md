@@ -1,5 +1,13 @@
 # Implementation ledger
 
+## Native Intel verification
+
+[Run 52276350331](https://github.com/thiagomiranda3/Chrona/actions/runs/52276350331) passed on a hosted Intel Mac at c201123. Tests, mode isolation, the universal package and disk image, MCP, all three menu configurations and both dashboards completed. This exercises the Intel chart fallback after the earlier dashboard crash. Changes after c201123 still need CI.
+
+## Unreleased · Personal smart reminders
+
+Added custom reminders with foreground targets, local weekdays and times, optional minimum session length, message privacy, one-hour snoozing and daily skips. The checks share the existing activity loop. Personal-only persistence rejects stale edits. The mode test verifies transfer disables reminders. A separate full encrypted transfer test checks restoration from the document, including a disabled message preview at the destination. A temporary store covers ordinary history deletion, replacement, app exclusions, snooze and the spring clock change. Local results include 224 tests with three benchmarks skipped, encrypted APFS, smoke, mode, universal build and ARM launch checks. PT/EN Rules and the editor passed keyboard and accessibility label tests. Notification delivery was not exercised on a real account. Fixed literal newline escapes in three Git ignore rules. Matching test paths are ignored and no matching files are tracked.
+
 ## Unreleased · Workspace and Git activity
 
 Extended the existing local timestamp counter into a paginated comparison with editor durations by day. Added explicit scope logging and invalidation after a workspace, view or consent change. A real throwaway repository and synthetic timestamps covered parent discovery, overlap, midnight, daylight saving, bounds and clipping. Local results include 221 tests with three optional benchmarks skipped, encrypted APFS, mode isolation, universal build and native ARM runtime checks. PT and EN labels and keyboard cycles passed for the detail view. GitHub ARM 52276351633 expired without acquiring a hosted runner.

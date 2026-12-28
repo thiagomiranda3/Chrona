@@ -231,7 +231,7 @@ Let people enable, test and disable individual rules. Respect pauses, exclusions
 ## Additional desktop workflows
 
 - [x] Compare Git timestamps and editor activity by workspace and local day.
-- [ ] Configure general-purpose smart reminders.
+- [x] Configure general-purpose smart reminders.
 
 ## Release verification for 2.0
 

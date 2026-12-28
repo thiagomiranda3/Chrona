@@ -323,6 +323,11 @@ final class Monitor: NSObject, ObservableObject {
         storage.suspend()
         hideHistory()
     }
+    @Published var smartReminders = [SmartReminder]()
+    var sendingSmartReminder = false
+    var smartApp = ""
+    var lastSmartCheck = Date.distantPast
+    var lastSmartAlert = Date.distantPast
     @Published var rules = PersonalRules()
     @Published var ruleStatus = ""
     var meetingQuiet = false
@@ -356,6 +361,7 @@ final class Monitor: NSObject, ObservableObject {
             mcp = try store.get("mcp", false)
             if professional { try refreshPeriodicReports() }
             if !professional {
+                smartReminders = try store.smartReminders()
                 inventoryEnabled = try store.inventoryLog() != nil
                 if let data = defaults.data(forKey: "personalRules"),
                     let value = try? JSONDecoder().decode(PersonalRules.self, from: data), value.valid
@@ -657,6 +663,7 @@ final class Monitor: NSObject, ObservableObject {
             refreshToday()
         }
         if preview { return }
+        if !smartReminders.isEmpty { checkSmartReminders(at: now) }
         if rules.displays && boardAttached == nil { updateRuleLayout() }
         if hasScheduledRules { runPeriodicRules(at: now) }
         storage.tick(now, db: store)
