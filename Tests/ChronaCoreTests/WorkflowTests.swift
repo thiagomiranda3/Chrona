@@ -2308,3 +2308,42 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
     #expect(PlanField.valid(Array(fields.prefix(16))))
     #expect(!PlanField.valid(fields))
 }
+
+@Test func linkedPlanFilesAreDeviceLocalAndTransactional() throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let file = folder.appending(path: "Private synthetic source.txt")
+    try Data("Local sample".utf8).write(to: file)
+    let reference = try PlanFile(url: file)
+    let alias = folder.appending(path: "alias")
+    try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: file)
+    #expect(throws: PlanFile.Failure.unsupported) { try PlanFile(url: folder) }
+    #expect(throws: PlanFile.Failure.unsupported) { try PlanFile(url: alias) }
+    #expect(throws: PlanFile.Failure.duplicate) { try PlanFile.validate([reference, PlanFile(url: file)]) }
+    #expect(throws: PlanFile.Failure.limit) { try PlanFile.validate(Array(repeating: reference, count: 13)) }
+    try stores { personal, work in
+        let plan = WorkPlan("QA", project: "Atlas", due: origin, minutes: 90)
+        var book = BusinessBook()
+        book.plans = [plan]
+        let add = PlanFileEdit(planID: plan.id, replacing: [], with: [reference])
+        try work.saveBusiness(book, replacing: BusinessBook(), fileEdit: add)
+        #expect(try work.planFiles(for: plan.id) == [reference])
+        #expect(throws: ModeError.self) { try personal.planFiles(for: plan.id) }
+        var changed = book
+        changed.plans[0].title = "Changed"
+        #expect(throws: BillingError.stale) { try work.saveBusiness(changed, replacing: book, fileEdit: add) }
+        #expect(try work.business() == book)
+        let backup = try work.history()
+        #expect(try !String(decoding: JSONEncoder().encode(backup), as: UTF8.self).contains(reference.name))
+        try work.restore(backup)
+        #expect(try work.planFiles(for: plan.id).isEmpty)
+        try work.saveBusiness(book, replacing: book, fileEdit: add)
+        try work.saveBusiness(BusinessBook(), replacing: book)
+        #expect(try work.planFiles(for: plan.id).isEmpty)
+        #expect(try Data(contentsOf: reference.resolve()) == Data("Local sample".utf8))
+    }
+    try FileManager.default.removeItem(at: file)
+    try Data("Other document".utf8).write(to: file)
+    #expect(throws: (any Error).self) { try reference.resolve() }
+}

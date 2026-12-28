@@ -23,11 +23,13 @@ extension WorkPlan.Repeat {
 }
 
 extension Monitor {
-    func updateBusiness(_ old: BusinessBook, _ change: (inout BusinessBook) throws -> Void) throws {
+    func updateBusiness(
+        _ old: BusinessBook, fileEdit: PlanFileEdit? = nil, _ change: (inout BusinessBook) throws -> Void
+    ) throws {
         guard enabled, unlocked, !changingHistory, professional else { throw BillingError.stale }
         var next = old
         try change(&next)
-        try store.saveBusiness(next, replacing: old)
+        try store.saveBusiness(next, replacing: old, fileEdit: fileEdit)
         revision += 1
     }
 }
@@ -275,6 +277,8 @@ struct PlanEditor: View {
     @State var draft: WorkPlan
     @State private var tab = 0
     @State private var fields = [PlanField]()
+    @State private var savedFiles: [PlanFile]?
+    @State private var files = [PlanFile]()
     init(model: Monitor, book: BusinessBook, draft: WorkPlan) {
         self.model = model
         self.book = book
@@ -284,6 +288,8 @@ struct PlanEditor: View {
         #if DEBUG
             if model.preview, ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "fields" {
                 _tab = State(initialValue: 1)
+            } else if model.preview, ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "files" {
+                _tab = State(initialValue: 2)
             }
         #endif
     }
@@ -299,8 +305,15 @@ struct PlanEditor: View {
             HStack(spacing: 4) {
                 pane(0, l("Details", "Detalhes"), "checklist")
                 pane(1, l("Fields", "Campos") + " (\(fields.count))", "list.bullet.rectangle")
+                pane(2, l("Files", "Arquivos") + " (\(files.count))", "paperclip")
             }.padding(4).background(Color.control, in: RoundedRectangle(cornerRadius: 12))
-            if tab == 1 {
+            if tab == 2 {
+                if savedFiles != nil {
+                    PlanFilesView(model: model, files: $files, readOnly: draft.done)
+                } else if message.isEmpty {
+                    ProgressView()
+                }
+            } else if tab == 1 {
                 PlanFieldsView(fields: $fields, readOnly: draft.done)
             } else {
                 ScrollView {
@@ -311,6 +324,19 @@ struct PlanEditor: View {
             if !message.isEmpty { Text(message).foregroundStyle(Color.rose) }
             controls
         }.padding(20).frame(width: 510, height: 570).background(Color.page)
+            .task {
+                guard savedFiles == nil else { return }
+                let store = model.store
+                let id = draft.id
+                do {
+                    let links = try await Task.detached { try store.planFiles(for: id) }.value
+                    guard !Task.isCancelled, model.unlocked else { return }
+                    savedFiles = links
+                    files = links
+                } catch {
+                    message = l("Could not load file links.", "Não foi possível carregar os vínculos.")
+                }
+            }
     }
     private func pane(_ id: Int, _ title: String, _ symbol: String) -> some View {
         Button {
@@ -364,7 +390,9 @@ struct PlanEditor: View {
                 Button(l("Delete", "Apagar"), role: .destructive) { deleting = true }
                     .disabled(model.workTimer?.planID == draft.id)
                     .confirmationDialog(
-                        l("Delete plan and keep logged time?", "Apagar plano e manter horas registradas?"),
+                        l(
+                            "Delete task and links? Files and logged time stay.",
+                            "Apagar tarefa e vínculos? Arquivos e horas serão mantidos."),
                         isPresented: $deleting
                     ) {
                         Button(l("Delete", "Apagar"), role: .destructive) { save(remove: true) }
@@ -400,7 +428,11 @@ struct PlanEditor: View {
             item.steps.indices.contains($0) && item.steps[$0] == draft.steps[$0]
         }
         do {
-            try model.updateBusiness(book) { next in
+            var edit: PlanFileEdit?
+            if !remove, let savedFiles, savedFiles != files {
+                edit = PlanFileEdit(planID: draft.id, replacing: savedFiles, with: files)
+            }
+            try model.updateBusiness(book, fileEdit: edit) { next in
                 next.plans.removeAll { $0.id == item.id }
                 if !remove { next.plans.append(item) }
             }

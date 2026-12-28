@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Local file links on Professional tasks
+
+188 regular tests, the encrypted image test, modes, smoke, universal build and arm64 runtime passed. Verified temporary local files, invalid references, duplicate rejection, replacement detection, stale edit rollback, Personal refusal and removal on deletion and restore. The Files tab had 54 controls with no empty names in each language. No user document or Finder window was opened. GitHub reported no available hosted macOS runner for aa61ac4. A later main run is queued.
+
 ## Unreleased · Professional task metadata
 
 187 regular tests, encrypted image, modes and smoke passed. Old plans, invalid restore rollback, recurrence, numeric and date limits, duplicate names and MCP exclusion are covered. Reviewed both languages in narrow windows and inspected accessibility labels on the list and both editor tabs. Zero unnamed controls on these six surfaces after fixing search. Universal build and native runtime passed on the initial editor. Repeat with the final accessibility and dropdown refinements in the next build. Rechecked the desktop comparison for missed workflows.

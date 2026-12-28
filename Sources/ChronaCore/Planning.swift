@@ -142,7 +142,7 @@ extension Store {
     static func checkUnbilled(_ db: Database, _ id: String) throws {
         guard try !value(db, "business", BusinessBook()).billed.contains(id) else { throw BillingError.locked }
     }
-    public func saveBusiness(_ book: BusinessBook, replacing old: BusinessBook) throws {
+    public func saveBusiness(_ book: BusinessBook, replacing old: BusinessBook, fileEdit: PlanFileEdit? = nil) throws {
         guard mode == .professional else { throw ModeError.wrongHistory }
         guard book.valid else { throw BillingError.invalid }
         try db.write { db in
@@ -155,6 +155,7 @@ extension Store {
                     current.workspace == invoice.workspace
                 else { throw BillingError.stale }
             }
+            try Self.updatePlanFiles(db, old: old, new: book, edit: fileEdit)
             try Self.put(db, "business", JSONEncoder().encode(book))
         }
     }

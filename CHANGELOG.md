@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Link local documents to Professional tasks and reveal them in Finder on demand.
 - Add typed fields to planned tasks, search across task details and sort by client, project, priority or due date.
 - Prevent continuous typing from being lost when sampling coincides with the idle deadline.
 - Use ⌘/ for the dashboard shortcut guide. Review dates from the keyboard and keep presentation changes in the selected window.

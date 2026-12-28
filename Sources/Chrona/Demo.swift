@@ -104,7 +104,19 @@ enum Demo {
                     try book.schedule(book.plans[1].id, at: start.addingTimeInterval(14400), minutes: 45, repeatEvery: .daily, times: 18)
                 }
                 book.expenses = [Expense("Materials", project: "Atlas", date: now, amount: 12)]
-                try db.saveBusiness(book, replacing: BusinessBook())
+                var links: PlanFileEdit?
+                if ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "files" {
+                    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    defer { try? FileManager.default.removeItem(at: folder) }
+                    let files = try ["Design review.txt", "Checklist.md"].map { name in
+                        let file = folder.appending(path: name)
+                        try Data("Sample".utf8).write(to: file)
+                        return try PlanFile(url: file)
+                    }
+                    links = PlanFileEdit(planID: plan.id, replacing: [], with: files)
+                }
+                try db.saveBusiness(book, replacing: BusinessBook(), fileEdit: links)
                 for (i, name) in ["Interface audit", "Accessibility review", "Prototype"].enumerated() {
                     let begin = now.addingTimeInterval(-Double(3 - i) * 3600)
                     try db.saveWork(

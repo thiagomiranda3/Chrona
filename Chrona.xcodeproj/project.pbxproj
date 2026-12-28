@@ -47,6 +47,7 @@
 		B5B1F68FCFFF2A5DDA377171 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19116D452B55A389FFCC204 /* Studio.swift */; };
 		B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */; };
 		F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */; };
+		C4690C8FB9E6C89945959946 /* PlanFilesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B82B1D4CC29AD7CFA534DEC0 /* PlanFilesView.swift */; };
 		F99A88E937108A2BCFCA89A7 /* PlanFieldView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14CC40E8D73FD8EEF0C76EEF /* PlanFieldView.swift */; };
 		4E05A19D129C3CDE9056B895 /* MeetingCoach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 036C20BAB5EFB123B4BAB38B /* MeetingCoach.swift */; };
 		2FF97EBF62516A0B5F327516 /* TimerAutomationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10A4F6DE87EB31C1C3307ABC /* TimerAutomationView.swift */; };
@@ -99,6 +100,7 @@
 		00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */; };
 		0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5ED777FD5F8B686879FEA /* WorkLedger.swift */; };
 		E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8802553068A9648D8279DE3 /* DailyReview.swift */; };
+		DC30955E5207F744575E23A6 /* PlanFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = C60EA88241984C17F6BC5226 /* PlanFile.swift */; };
 		E362594DB203819F0162B086 /* PlanField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A271666C259EF5CB2E4D1F1 /* PlanField.swift */; };
 		CAD865BFFF1213E13A99E511 /* TimerAutomation.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE25FA037CF21EC29125E891 /* TimerAutomation.swift */; };
 		2A589F01183AB2B3D26AF806 /* PeriodicReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504CB07DE357440933E59666 /* PeriodicReport.swift */; };
@@ -216,6 +218,7 @@
 		8BCC679EC7A23711A66754FE /* Lab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lab.swift; sourceTree = "<group>"; };
 		7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewView.swift; sourceTree = "<group>"; };
+		B82B1D4CC29AD7CFA534DEC0 /* PlanFilesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanFilesView.swift; sourceTree = "<group>"; };
 		14CC40E8D73FD8EEF0C76EEF /* PlanFieldView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanFieldView.swift; sourceTree = "<group>"; };
 		036C20BAB5EFB123B4BAB38B /* MeetingCoach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetingCoach.swift; sourceTree = "<group>"; };
 		10A4F6DE87EB31C1C3307ABC /* TimerAutomationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerAutomationView.swift; sourceTree = "<group>"; };
@@ -265,6 +268,7 @@
 		6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSnapshot.swift; sourceTree = "<group>"; };
 		30E5ED777FD5F8B686879FEA /* WorkLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkLedger.swift; sourceTree = "<group>"; };
 		D8802553068A9648D8279DE3 /* DailyReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReview.swift; sourceTree = "<group>"; };
+		C60EA88241984C17F6BC5226 /* PlanFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanFile.swift; sourceTree = "<group>"; };
 		7A271666C259EF5CB2E4D1F1 /* PlanField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanField.swift; sourceTree = "<group>"; };
 		EE25FA037CF21EC29125E891 /* TimerAutomation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerAutomation.swift; sourceTree = "<group>"; };
 		504CB07DE357440933E59666 /* PeriodicReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeriodicReport.swift; sourceTree = "<group>"; };
@@ -363,6 +367,7 @@
 				2E619E8E009DAC0AC2D1B08E /* Discover.swift */,
 				7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */,
 				8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */,
+				B82B1D4CC29AD7CFA534DEC0 /* PlanFilesView.swift */,
 				14CC40E8D73FD8EEF0C76EEF /* PlanFieldView.swift */,
 				036C20BAB5EFB123B4BAB38B /* MeetingCoach.swift */,
 				10A4F6DE87EB31C1C3307ABC /* TimerAutomationView.swift */,
@@ -438,6 +443,7 @@
 				6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */,
 				30E5ED777FD5F8B686879FEA /* WorkLedger.swift */,
 				D8802553068A9648D8279DE3 /* DailyReview.swift */,
+				C60EA88241984C17F6BC5226 /* PlanFile.swift */,
 				7A271666C259EF5CB2E4D1F1 /* PlanField.swift */,
 				EE25FA037CF21EC29125E891 /* TimerAutomation.swift */,
 				504CB07DE357440933E59666 /* PeriodicReport.swift */,
@@ -728,6 +734,7 @@
 				00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */,
 				0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */,
 				E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */,
+				DC30955E5207F744575E23A6 /* PlanFile.swift in Sources */,
 				E362594DB203819F0162B086 /* PlanField.swift in Sources */,
 				CAD865BFFF1213E13A99E511 /* TimerAutomation.swift in Sources */,
 				2A589F01183AB2B3D26AF806 /* PeriodicReport.swift in Sources */,
@@ -812,6 +819,7 @@
 				56D7F92B1DAC8C66D8EA21AF /* Discover.swift in Sources */,
 				B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */,
 				F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */,
+				C4690C8FB9E6C89945959946 /* PlanFilesView.swift in Sources */,
 				F99A88E937108A2BCFCA89A7 /* PlanFieldView.swift in Sources */,
 				4E05A19D129C3CDE9056B895 /* MeetingCoach.swift in Sources */,
 				2FF97EBF62516A0B5F327516 /* TimerAutomationView.swift in Sources */,
