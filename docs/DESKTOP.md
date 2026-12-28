@@ -2,6 +2,10 @@
 
 The current scope is macOS. Keep the [Personal roadmap](PLAN.md#personal-after-240) and [implementation ledger](STATUS.md) in sync. Skip work requiring iPhone, iPad, Watch, TV or Vision Pro. Desktop widgets, Siri, Spotlight, Shortcuts and optional Mac integrations are in scope. Work through remaining items, then revisit measured reliability, accessibility, resource use and new workflow improvements.
 
+## Database and cleanup
+
+Settings → Data shows allocated database space, reusable pages and changes in used space across up to 30 readings on different days when opened. Journal and backup files are separate. Choose a retention period to preview the number of rows that would be deleted or truncated, removed time, and affected check-ins or tasks. Previewing does not change the policy. Apply saves the policy for automatic cleanup. The financial ledger and plans remain. Removing sessions can free database pages for reuse without shrinking the file.
+
 ## Menu and floating panel
 
 In Settings → General, customize each mode independently. Choose whether to show activity, total time, the active app, focus time and controls, as well as zero to five top apps. Pin up to three shortcuts. The Professional task control remains visible while a task is running. The floating panel has compact, wide and two-row layouts and can show session length, today’s total, today’s focus or an active Professional task. The active app’s name is optional. Dashboard protection hides metrics. Restore defaults resets only these controls.

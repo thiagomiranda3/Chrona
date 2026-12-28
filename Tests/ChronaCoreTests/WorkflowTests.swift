@@ -625,3 +625,69 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(try db.categoryCheckpoints().isEmpty)
     }
 }
+
+@Test func retentionPreviewMatchesAtomicCleanupAndDoesNotDeleteAnything() throws {
+    try stores { home, work in
+        for db in [home, work] {
+            try db.save(AppInfo("a", "A"))
+            try db.save(Session("a", stamp(-50), stamp(0)))
+            try db.save(Session("a", stamp(10), stamp(90)))
+            try db.save(Session("a", stamp(100), stamp(120)))
+        }
+        try work.saveWork(WorkEntry(title: "One", project: "", start: stamp(-60), end: stamp(0)))
+        let keep = try work.saveWork(WorkEntry(title: "Two", project: "", start: stamp(0), end: stamp(70)))
+        var plan = Routine()
+        var habit = Habit("Run", start: stamp(-200000))
+        habit.minutes[Habit.key(stamp(-190000))] = 15
+        habit.rest.insert(Habit.key(stamp(-90000)))
+        plan.habits = [habit]
+        var rating = Reflection()
+        rating.energy = 4
+        plan.reflect(rating, on: stamp(-90000), period: 1)
+        try home.saveRoutine(plan, replacing: Routine())
+        let cutoff = stamp(40)
+        let user = try home.previewRetention(before: cutoff)
+        #expect(user.sessions.removed == 1 && user.sessions.clipped == 1 && user.sessions.seconds == 80)
+        #expect(user.habitDays == 1 && user.restDays == 1 && user.reflections == 1 && user.tasks == nil)
+        #expect(try home.history().sessions.count == 3)
+        #expect(try home.routine() == plan)
+        let pro = try work.previewRetention(before: cutoff)
+        #expect(pro.tasks?.removed == 1 && pro.tasks?.clipped == 1 && pro.tasks?.seconds == 100)
+        try work.db.write { db in
+            try db.execute(
+                sql:
+                    "CREATE TRIGGER stopRetention BEFORE DELETE ON workEntries BEGIN SELECT RAISE(ABORT,'test'); END"
+            )
+        }
+        #expect(throws: (any Error).self) { try work.retainHistory(from: cutoff) }
+        #expect(try work.history().sessions.count == 3)
+        #expect(try work.workEntries(in: nil).count == 2)
+        try work.db.write { db in try db.execute(sql: "DROP TRIGGER stopRetention") }
+        try work.retainHistory(from: cutoff)
+        let result = try work.workEntries(in: nil)
+        #expect(result.count == 1 && result.first?.id == keep.id && result.first?.seconds == 30)
+        #expect(try work.history().sessions.first?.start == cutoff)
+        try home.retainHistory(from: cutoff)
+        let after = try home.previewRetention(before: cutoff)
+        #expect(
+            after.sessions.seconds == 0 && after.habitDays == 0 && after.restDays == 0 && after.reflections == 0)
+        #expect(try home.routine().habits.count == 1)
+        #expect(throws: HistoryError.invalid) { try home.retainHistory(from: .distantFuture) }
+    }
+}
+
+@Test func storageTrendIsBoundedAndModeLocal() throws {
+    try stores { db, work in
+        let value = try db.storageReading()
+        #expect(value.allocated > 0 && value.occupied <= value.allocated && value.occupied > 0)
+        for index in 1...32 {
+            try db.sampleStorage(at: stamp(Double(index * 86400)))
+            try db.sampleStorage(at: stamp(Double(index * 86400 + 10)))
+        }
+        let history = try db.storageTrend()
+        #expect(history.count == 30 && history.first?.date == stamp(3 * 86400))
+        #expect(try work.storageTrend().isEmpty)
+        try db.clearHistory()
+        #expect(try db.storageTrend().isEmpty)
+    }
+}

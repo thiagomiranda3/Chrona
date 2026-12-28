@@ -111,7 +111,7 @@ Keep every feature free, open source and useful offline. Use only the selected P
 - [ ] **Responsive layouts.** Refine compact windows and make better use of large displays.
 - [ ] **Resource use.** Reduce memory and CPU in the background and with the dashboard open. Compare measurements against the existing targets.
 - [ ] **Battery saver.** Adapt background work automatically to power conditions and verify collection accuracy and unplugged energy use.
-- [ ] **Storage diagnostics.** Show database size, growth over time and the effect of retention settings.
+- [x] **Storage diagnostics.** Show database size, growth over time and the effect of retention settings.
 - [ ] **Accessibility.** Verify complete keyboard navigation, visible focus, VoiceOver reading order and accessible alternatives for charts.
 - [ ] **Stability.** Exercise upgrades, recovery, long histories, sleep and wake with temporary stores before release.
 

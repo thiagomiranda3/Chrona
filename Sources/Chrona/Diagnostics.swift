@@ -99,3 +99,121 @@ struct Diagnostics: View {
         }.onDisappear { measurement?.cancel() }
     }
 }
+
+struct StorageDiagnostics: View {
+    @ObservedObject var model: Monitor
+    @AppStorage("retention") private var retention = 0
+    @State private var days = 0
+    @State private var now: Date = .now
+    @State private var current: StorageReading?
+    @State private var history: [StorageReading] = []
+    @State private var effect: RetentionPreview?
+    @State private var loadedDays: Int?
+    @State private var errorText = ""
+    private func size(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+    private func description(_ days: Int) -> String {
+        days == 0 ? l("Forever", "Sempre") : "\(days) " + l("days", "dias")
+    }
+    private func result(_ impact: RetentionPreview.Impact) -> String {
+        let a = "\(impact.removed) " + l("removed", "removidos")
+        let b = "\(impact.clipped) " + l("shortened", "encurtados")
+        return [a, b, impact.seconds.elapsed].joined(separator: " · ")
+    }
+    @ViewBuilder private var trend: some View {
+        if let current {
+            LabeledContent(l("Database", "Banco de dados"), value: size(current.allocated))
+            LabeledContent(l("Reusable space", "Espaço reutilizável"), value: size(current.reusable))
+            if let first = history.first, first.date < current.date,
+                !Calendar.current.isDate(first.date, inSameDayAs: current.date)
+            {
+                let change = current.occupied - first.occupied
+                let delta = (change > 0 ? "+" : "") + size(change)
+                LabeledContent(l("Used space since ", "Uso desde ") + studioDate(first.date), value: delta)
+                DisclosureGroup(l("Recent readings", "Medições recentes")) {
+                    ForEach(history.reversed(), id: \.date) { row in
+                        LabeledContent(studioDate(row.date), value: size(row.occupied))
+                    }
+                }
+            }
+            hint(
+                l(
+                    "Up to 30 daily readings, taken when this page opens. Cleanup can free SQLite pages without shrinking the file.",
+                    "Até 30 medições diárias, ao abrir esta tela. A limpeza pode liberar espaço dentro do SQLite sem reduzir o arquivo."
+                ))
+        }
+    }
+
+    @ViewBuilder private var preview: some View {
+        if loadedDays == days {
+            if let effect {
+                LabeledContent(l("App intervals", "Intervalos de apps"), value: result(effect.sessions))
+                if let tasks = effect.tasks {
+                    LabeledContent(l("Task entries", "Lançamentos"), value: result(tasks))
+                } else {
+                    LabeledContent(
+                        l("Habit entries and rest days", "Registros e folgas"),
+                        value: String(effect.habitDays + effect.restDays))
+                    LabeledContent(l("Personal ratings", "Avaliações pessoais"), value: String(effect.reflections))
+                }
+                hint(l("Estimate as of ", "Estimativa em ") + displayDate(now))
+            } else {
+                hint(l("All history stays on this Mac.", "O histórico permanece neste Mac."))
+            }
+        } else if errorText.isEmpty {
+            ProgressView().controlSize(.small)
+        }
+        if !errorText.isEmpty { Text(errorText).foregroundStyle(Color.rose) }
+    }
+    var body: some View {
+        Section(l("Storage and retention", "Armazenamento e retenção")) {
+            trend
+            LabeledContent(l("Current retention", "Retenção atual"), value: description(retention))
+            Picker(l("Preview retention", "Simular retenção"), selection: $days) {
+                ForEach([0, 30, 90, 180, 365], id: \.self) { count in Text(description(count)).tag(count) }
+            }
+            preview
+            HStack {
+                Button(l("Refresh", "Atualizar")) { now = .now }
+                Spacer()
+                Button(l("Apply retention", "Aplicar retenção")) { retention = days }
+                    .disabled(loadedDays != days || days == retention || model.changingHistory || !model.unlocked)
+            }
+            hint(
+                l(
+                    "Preview does not delete records. Applying the policy changes the next automatic cleanup.",
+                    "A simulação não apaga registros. Aplicar muda a próxima limpeza automática."))
+        }
+        .onAppear { days = retention }
+        .task(id: "\(days)-\(now)-\(model.changingHistory)") { await load() }
+    }
+    private func load() async {
+        loadedDays = nil
+        guard model.unlocked, !model.changingHistory else { return }
+        let db = model.store
+        let selected = days
+        let date = now
+        errorText = ""
+        let job = Task.detached(priority: .utility) {
+            try db.sampleStorage(at: date)
+            let today = try db.storageReading(at: date)
+            let readings = try db.storageTrend()
+            var estimate: RetentionPreview?
+            if selected > 0, let cutoff = Calendar.current.date(byAdding: .day, value: -selected, to: date) {
+                estimate = try db.previewRetention(before: cutoff)
+            }
+            return (today, readings, estimate)
+        }
+        do {
+            let values = try await withTaskCancellationHandler {
+                try await job.value
+            } onCancel: {
+                job.cancel()
+            }
+            guard !Task.isCancelled, model.unlocked else { return }
+            (current, history, effect) = values
+            loadedDays = selected
+        } catch { if !Task.isCancelled { errorText = error.localizedDescription } }
+    }
+}

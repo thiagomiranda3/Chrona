@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Storage
+
+Added bounded database size readings and a preview of retention impact. Daily cleanup uses one transaction with bulk deletes and clips instead of decoding and deleting old sessions one at a time. Verified rollback with a simulated write failure, retained IDs and clipped times, separate Personal and Professional previews, mode-local readings and deletion on clearing history. Reviewed the narrow Data preview. 133 regular tests passed with two benchmarks skipped. Split the family ranking expression after Xcode 26.3 timed out in CI.
+
 ## Unreleased · Menu and floating panel
 
 Per-mode menu metrics, controls, top app count, pinned actions, floating layouts and timer choices are configurable from General settings. Active work timers remain reachable. The 131 regular tests passed. Reviewed the isolated options and pinned menu previews. Live panel resizing with multiple displays is pending.

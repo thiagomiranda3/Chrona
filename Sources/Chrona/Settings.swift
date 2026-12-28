@@ -11,7 +11,6 @@ struct SettingsView: View {
     @AppStorage("language", store: .standard) var language = "auto"
     @AppStorage("idleMinutes") var idle = 3
     @AppStorage("label") var label = 0
-    @AppStorage("retention") var retention = 0
     @AppStorage("notifications") var notices = false
     @AppStorage("hotkey", store: .standard) var hotkey = false
     @AppStorage("protect") var protect = false
@@ -292,11 +291,8 @@ struct SettingsView: View {
                             }
                         }
                     }
+                    StorageDiagnostics(model:model)
                     Section(l("Data", "Dados")) {
-                        Picker(l("Keep history", "Manter histórico"), selection: $retention) {
-                            Text(l("Forever", "Sempre")).tag(0)
-                            ForEach([30, 90, 180, 365], id: \.self) { Text("\($0) " + l("days", "dias")).tag($0) }
-                        }
                         Text(
                             l(
                                 "Daily cleanup deletes older sessions. Enter a password to encrypt or restore a backup. Blank creates a plain JSON file including optional context, habits and experiments.",

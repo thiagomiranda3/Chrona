@@ -472,14 +472,7 @@ final class Monitor: NSObject, ObservableObject {
             lastPrune = now
             let keep = defaults.integer(forKey: "retention")
             if keep > 0, let cutoff = Calendar.current.date(byAdding: .day, value: -keep, to: now) {
-                attempt {
-                    try store.remove(DateInterval(start: Date(timeIntervalSince1970: 0), end: cutoff))
-                    if professional {
-                        try store.pruneWork(before: cutoff)
-                    } else {
-                        try store.pruneRoutine(before: cutoff)
-                    }
-                }
+                attempt { try store.retainHistory(from: cutoff) }
             }
         }
         let delay = TrackingPolicy.interval(
