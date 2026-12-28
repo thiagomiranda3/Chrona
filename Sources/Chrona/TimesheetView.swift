@@ -208,6 +208,7 @@ struct TimesheetView: View {
                 l("Non-billable", "Não faturável"), max(0, sheet.seconds - sheet.billable).elapsed,
                 "clock.badge.xmark")
         }
+        AutomationReviewView(sheet: sheet, revision: reportRevision)
         panel(l("Daily hours", "Horas por dia")) {
             hint(
                 l(

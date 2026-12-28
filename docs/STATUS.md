@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Repeated work review
+
+195 regular tests and the encrypted APFS check passed including range clipping over DST, same-day fragments, team, project and tag boundaries, scenario costs and planner search. Verified isolated modes, the universal build and native arm64 previews. Checked the empty week and populated month at narrow width in both languages. The expanded screen had 46 named controls in each language. GitHub 52268649627 also hit the earlier planner error. Cancelled the still-queued Intel verification of that old expression to test the fix instead.
+
 ## Unreleased · Planning compiler compatibility
 
 GitHub run 52267872225 on 6b13820 reached Xcode 26.3 and timed out type checking the planner filter expression. Split search from sorting in ChronaCore. Keep localized field text supplied by the app and look up projects once per search. Local tests cover steps, fields, status, workspace and all four sort choices. Both local planner accessibility checks found 42 labeled controls. A new GitHub run must verify Xcode 26.3.

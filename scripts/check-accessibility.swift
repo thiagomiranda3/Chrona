@@ -53,13 +53,17 @@ func check(_ page: String, _ language: String) throws -> Bool {
         env["CHRONA_PLANNER"] = "calendar"
         env["CHRONA_WEEK"] = String(index)
     }
+    if page == "work.automation" {
+        env["CHRONA_PAGE"] = "timesheet"
+        env["CHRONA_AUTOMATE"] = "1"
+    }
     if ["work.profit", "work.rates"].contains(page) {
         env["CHRONA_PAGE"] = "timesheet"
         env["CHRONA_SHEET"] = "1"
         env["CHRONA_PROFIT"] = page == "work.rates" ? "rate" : "client"
     }
     env["CHRONA_SMALL"] = "narrow"
-    env["CHRONA_PERIOD"] = "seven"
+    env["CHRONA_PERIOD"] = page == "work.automation" ? "month" : "seven"
     app.environment = env
     app.standardOutput = FileHandle.nullDevice
     try app.run()

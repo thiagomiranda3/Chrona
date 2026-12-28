@@ -243,6 +243,12 @@ Maintainers can run Test and release manually on main to test the universal app�
 
 The [service integrations supported by Toggl](https://support.toggl.com/en-us/article/toggl-track-browser-extension-132qk56/) include work documents and customer support. In Chrona, use Suggest task from this tab to insert a ticket reference or a generic document service. Add a short description before starting. The [supported formats](BROWSERS.md#professional-timer) avoid copying document IDs, private workspace names or ticket subjects.
 
+## Repeated work review
+
+In Professional → Timesheet → Hours, expand What could I automate? to run a local [automation audit](https://rize.io/blog/find-automation-opportunities-time-audit). It ranks completed local entries by time in the current selection. A candidate needs the same normalized task title, project and team on at least three distinct local start dates after clipping. Blank and default untitled tasks are ignored.
+
+Review the dates, choose a hypothetical percentage of time saved and set a one-time setup cost in minutes per task. Negative results show extra time. Suggestions point to recurring tasks, calendar review, scheduled reports or timer shortcuts. The analysis does not activate them, change records or predict future usage.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -353,7 +359,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, search, client and project sorting, drag scheduling, recurring calendar blocks, stacked project weeks, team capacity by day, month and day comparisons, editable work drafts and independent browser actions | Portable attachment copies, service-specific controls and live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, offline client dashboard with reviewed Stripe and Square links, partial payment ledger and QuickBooks/Xero invoice CSVs | Fixed-fee allocation, hosted dashboard with revocable access, automatic payment reconciliation and live accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |
-| [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts, local 30-day budget warnings, per-client billing reports, role-based signed approvals and scheduled activity CSVs | Automation opportunities and end-to-end validation of file exchange between Macs |
+| [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts, local 30-day budget warnings, per-client billing reports, role-based signed approvals, scheduled activity CSVs and automation opportunities with editable savings scenarios | End-to-end validation of file exchange between Macs |
 
 ## Delivery rules
 
