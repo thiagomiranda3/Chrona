@@ -106,6 +106,7 @@
 		00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */; };
 		0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5ED777FD5F8B686879FEA /* WorkLedger.swift */; };
 		E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8802553068A9648D8279DE3 /* DailyReview.swift */; };
+		EE7F0DE11A58494CED0ECA33 /* ActivityYear.swift in Sources */ = {isa = PBXBuildFile; fileRef = 134A9D6EF9E37DB995ACD0E7 /* ActivityYear.swift */; };
 		787BA5278294BA78A5E1299B /* PaymentMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDE0D245B81C01A1CC27650 /* PaymentMatch.swift */; };
 		99F040B0B9019D7479C3F575 /* FixedFee.swift in Sources */ = {isa = PBXBuildFile; fileRef = 704CB0A264E6532CAB705812 /* FixedFee.swift */; };
 		B3AB1053A5E0E758A3C1FB8F /* AutomationReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BCF88F6326A28719FD420EE /* AutomationReview.swift */; };
@@ -285,6 +286,7 @@
 		6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSnapshot.swift; sourceTree = "<group>"; };
 		30E5ED777FD5F8B686879FEA /* WorkLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkLedger.swift; sourceTree = "<group>"; };
 		D8802553068A9648D8279DE3 /* DailyReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReview.swift; sourceTree = "<group>"; };
+		134A9D6EF9E37DB995ACD0E7 /* ActivityYear.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityYear.swift; sourceTree = "<group>"; };
 		9BDE0D245B81C01A1CC27650 /* PaymentMatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentMatch.swift; sourceTree = "<group>"; };
 		704CB0A264E6532CAB705812 /* FixedFee.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixedFee.swift; sourceTree = "<group>"; };
 		1BCF88F6326A28719FD420EE /* AutomationReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutomationReview.swift; sourceTree = "<group>"; };
@@ -471,6 +473,7 @@
 				6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */,
 				30E5ED777FD5F8B686879FEA /* WorkLedger.swift */,
 				D8802553068A9648D8279DE3 /* DailyReview.swift */,
+				134A9D6EF9E37DB995ACD0E7 /* ActivityYear.swift */,
 				9BDE0D245B81C01A1CC27650 /* PaymentMatch.swift */,
 				704CB0A264E6532CAB705812 /* FixedFee.swift */,
 				1BCF88F6326A28719FD420EE /* AutomationReview.swift */,
@@ -767,6 +770,7 @@
 				00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */,
 				0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */,
 				E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */,
+				EE7F0DE11A58494CED0ECA33 /* ActivityYear.swift in Sources */,
 				787BA5278294BA78A5E1299B /* PaymentMatch.swift in Sources */,
 				99F040B0B9019D7479C3F575 /* FixedFee.swift in Sources */,
 				B3AB1053A5E0E758A3C1FB8F /* AutomationReview.swift in Sources */,

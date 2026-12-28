@@ -291,6 +291,13 @@ extension Dashboard {
             if !data.domains.isEmpty { panel(l("Domains", "Domínios")) { bars(data.domains, selection: nil) } }
         }
     }
+    private func activitySummary(_ day: Date) -> String {
+        let hours = data.heat[day] ?? [:]
+        return hours.keys.sorted().compactMap { hour -> String? in
+            guard let seconds = hours[hour], seconds > 0 else { return nil }
+            return String(format: "%02d:00", hour) + " · " + seconds.preciseElapsed
+        }.joined(separator: ", ")
+    }
     var activity: some View {
         Group {
             panel(l("Activity calendar", "Calendário de atividade")) {
@@ -319,22 +326,35 @@ extension Dashboard {
                     }
                 }
                 let peak = data.heat.values.flatMap { $0.values }.max() ?? 1
-                ForEach(data.daily.keys.sorted(by: >), id: \.self) { day in
-                    HStack(spacing: 3) {
-                        Text(day.formatted(.dateTime.locale(uiLocale).day().month(.abbreviated).year())).frame(
-                            width: 108, alignment: .leading)
-                        ForEach(0..<24, id: \.self) { hour in
-                            let seconds = data.heat[day]?[hour] ?? 0
-                            RoundedRectangle(cornerRadius: 3).fill(
-                                Color.wave.opacity(0.07 + 0.93 * seconds / peak)
-                            )
-                            .frame(height: 18)
-                            .help("\(hour)h · " + seconds.elapsed)
+                LazyVStack(spacing: 7) {
+                    ForEach(data.daily.keys.sorted(by: >), id: \.self) { day in
+                        HStack(spacing: 3) {
+                            Text(day.formatted(.dateTime.locale(uiLocale).day().month(.abbreviated).year()))
+                                .font(.callout).lineLimit(1).minimumScaleFactor(0.8).frame(
+                                    width: 108, alignment: .leading)
+                            ForEach(0..<24, id: \.self) { hour in
+                                let seconds = data.heat[day]?[hour] ?? 0
+                                RoundedRectangle(cornerRadius: 3).fill(
+                                    Color.wave.opacity(0.07 + 0.93 * seconds / peak)
+                                )
+                                .frame(height: 18)
+                                .help("\(hour)h · " + seconds.elapsed)
+                            }
                         }
-                    }.onTapGesture {
-                        anchor = day
-                        period = .day
-                        page = .timeline
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(day.formatted(.dateTime.locale(uiLocale).day().month().year()))
+                        .accessibilityValue(activitySummary(day))
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction {
+                            anchor = day
+                            period = .day
+                            page = .timeline
+                        }
+                        .contentShape(Rectangle()).onTapGesture {
+                            anchor = day
+                            period = .day
+                            page = .timeline
+                        }
                     }
                 }
             }
@@ -738,41 +758,118 @@ struct YearGrid: View {
     let daily: [Date: Double]
     let year: Date
     let choose: (Date) -> Void
-    var body: some View {
-        let cal = Calendar.current
-        let bounds = cal.dateInterval(of: .year, for: year)!
-        let start = cal.dateInterval(of: .weekOfYear, for: bounds.start)!.start
-        let peak = daily.values.max() ?? 1
-        let count = (cal.dateComponents([.day], from: start, to: bounds.end).day! + 6) / 7
-        VStack(spacing: 6) {
-            HStack(spacing: 0) {
-                ForEach(0..<12, id: \.self) { i in
-                    let month = cal.date(byAdding: .month, value: i, to: bounds.start)!
-                    Text(month.formatted(.dateTime.locale(uiLocale).month(.abbreviated))).font(.caption)
-                        .foregroundStyle(Color.quiet).frame(maxWidth: .infinity, alignment: .leading)
+    private let layout: ActivityYear
+    @State private var cursor: Int?
+    @State private var hover: Int?
+    @FocusState private var focused: Bool
+
+    init(daily: [Date: Double], year: Date, choose: @escaping (Date) -> Void) {
+        self.daily = daily
+        self.year = year
+        self.choose = choose
+        layout = ActivityYear(anchor: year)
+    }
+
+    private var current: Int { layout.move(cursor ?? layout.initial, days: 0) }
+    private var visible: Int { layout.move(hover ?? current, days: 0) }
+    private func summary(_ index: Int) -> String {
+        let date = layout.dates[index]
+        let total = daily[date]?.elapsed ?? l("No activity recorded", "Sem atividade registrada")
+        return date.formatted(.dateTime.locale(uiLocale).weekday().day().month().year()) + " · " + total
+    }
+    private func move(_ days: Int) -> KeyPress.Result {
+        hover = nil
+        cursor = layout.move(current, days: days)
+        return .handled
+    }
+
+    private func graph(_ size: CGSize) -> some View {
+        let peak = max(1, daily.values.max() ?? 0)
+        let width = size.width / CGFloat(layout.columns)
+        let height = size.height / 7
+        let highlight = visible
+        let active = focused || hover != nil
+        return PlotCanvas { context, _ in
+            for (index, day) in layout.dates.enumerated() {
+                let cell = index + layout.leading
+                let rect = CGRect(
+                    x: CGFloat(cell / 7) * width, y: CGFloat(cell % 7) * height,
+                    width: width, height: height
+                ).insetBy(dx: 1, dy: 1)
+                let shape = Path(roundedRect: rect, cornerRadius: 2)
+                let seconds = daily[day, default: 0]
+                let opacity = seconds > 0 ? 0.2 + 0.8 * seconds / peak : 0.075
+                context.fill(shape, with: .color(.wave.opacity(opacity)))
+                if index == highlight {
+                    context.stroke(shape, with: .color(active ? .ink : .quiet), lineWidth: active ? 2 : 1)
                 }
             }
-            HStack(spacing: 2) {
-                ForEach(0..<count, id: \.self) { column in
-                    VStack(spacing: 2) {
-                        ForEach(0..<7, id: \.self) { row in
-                            let day = cal.date(byAdding: .day, value: column * 7 + row, to: start)!
-                            let seconds = daily[day, default: 0]
-                            let valid = day >= bounds.start && day < bounds.end
-                            Button {
-                                choose(day)
-                            } label: {
-                                RoundedRectangle(cornerRadius: 2).fill(
-                                    Color.wave.opacity(valid ? 0.09 + 0.9 * seconds / peak : 0)
-                                ).aspectRatio(1, contentMode: .fit)
-                            }.buttonStyle(.plain).disabled(!valid)
-                                .help(
-                                    day.formatted(.dateTime.locale(uiLocale).day().month(.abbreviated).year())
-                                        + " · " + seconds.elapsed)
-                        }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { point in
+            if let i = layout.hit(x: point.x, y: point.y, width: size.width, height: size.height) {
+                choose(layout.dates[i])
+            }
+        }
+        .onContinuousHover { phase in
+            switch phase {
+            case .active(let point):
+                hover = layout.hit(x: point.x, y: point.y, width: size.width, height: size.height)
+            case .ended: hover = nil
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 0) {
+                let first = layout.dates[0]
+                let months = Calendar.current.range(of: .month, in: .year, for: year)?.count ?? 12
+                ForEach(0..<months, id: \.self) { offset in
+                    if let month = Calendar.current.date(byAdding: .month, value: offset, to: first) {
+                        Text(month.formatted(.dateTime.locale(uiLocale).month(.abbreviated))).font(.caption)
+                            .foregroundStyle(Color.quiet).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-            }
+            }.accessibilityHidden(true)
+            GeometryReader { proxy in graph(proxy.size) }
+                .aspectRatio(CGFloat(layout.columns) / 7, contentMode: .fit)
+                .focusable()
+                .focused($focused)
+                .onKeyPress(.leftArrow) { move(-7) }
+                .onKeyPress(.rightArrow) { move(7) }
+                .onKeyPress(.upArrow) { move(-1) }
+                .onKeyPress(.downArrow) { move(1) }
+                .onKeyPress(.return) {
+                    choose(layout.dates[current])
+                    return .handled
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(l("Daily activity", "Atividade diária"))
+                .accessibilityValue(summary(current))
+                .accessibilityHint(
+                    l(
+                        "Up and down change days. Left and right change weeks. Return opens the timeline.",
+                        "Acima e abaixo mudam o dia. Esquerda e direita mudam a semana. Return abre a linha do tempo."
+                    )
+                )
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: _ = move(1)
+                    case .decrement: _ = move(-1)
+                    @unknown default: break
+                    }
+                }
+                .accessibilityAction { choose(layout.dates[current]) }
+            HStack {
+                Text(summary(visible)).monospacedDigit().font(.callout).foregroundStyle(Color.ink)
+                Spacer()
+                Text(l("↑↓ Day   ←→ Week   ↩ Open", "↑↓ Dia   ←→ Semana   ↩ Abrir")).font(.caption)
+                    .foregroundStyle(Color.quiet)
+            }.accessibilityHidden(true)
+        }.onChange(of: year) {
+            cursor = nil
+            hover = nil
         }
     }
 }

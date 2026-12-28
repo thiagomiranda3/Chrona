@@ -1,0 +1,50 @@
+"""Inspect AppKit focus cycles only in isolated debug previews. No global events or system settings."""
+import argparse
+import os
+from pathlib import Path
+import re
+import subprocess
+from tempfile import TemporaryDirectory
+
+root = Path(__file__).resolve().parents[1]
+common = ("overview daily timeline applications categories calendar focus insights ask atlas intelligence "
+          "context records goals reports settings").split()
+personal = "routine journal discover lab inventory memories journey weekend rules".split()
+work = common + ["tasks", "planning", "timesheet", "projects"]
+all_pages = common + personal + ["work." + page for page in work]
+standard = ["overview", "applications", "settings", "work.planning", "work.timesheet", "work.tasks"]
+sheets = {
+    "work.copies": ("planning", {"CHRONA_PLANNER": "files", "CHRONA_COPIES": "1"}),
+    "work.match": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_MATCH": "1"}),
+    "work.fee": ("timesheet", {"CHRONA_SHEET": "1", "CHRONA_PROFIT": "fee"}),
+    "work.checkout": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_LINKS": "1"}),
+}
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--all", action="store_true", help="Include every page and selected sheets")
+parser.add_argument("--english", action="store_true")
+parser.add_argument("pages", nargs="*")
+args = parser.parse_args()
+pages = args.pages or (all_pages + list(sheets) if args.all else standard)
+failed = []
+for name in pages:
+    if name not in all_pages and name not in sheets:
+        parser.error(f"Unknown preview {name}")
+    page, extra = sheets.get(name, (name.split(".")[-1], {}))
+    for language in (["en"] if args.english else ["en", "pt-BR"]):
+        with TemporaryDirectory() as home:
+            env = {key: value for key, value in os.environ.items() if not key.startswith("CHRONA_")}
+            env.update(HOME=home, TMPDIR=home + "/", CFFIXED_USER_HOME=home,
+                       CHRONA_PAGE=page, CHRONA_PERIOD="seven", CHRONA_SMALL="narrow",
+                       CHRONA_KEYS="1", CHRONA_TAB="1", **extra)
+            cmd = [root / ".build/debug/Chrona", "--preview", "--check-runtime", "-language", language]
+            if name.startswith("work."):
+                cmd.append("--professional")
+            result = subprocess.run(cmd, env=env, text=True, capture_output=True, timeout=35)
+            line = next((s for s in result.stdout.splitlines() if s.startswith("focus ")), "no result")
+            cycle = re.fullmatch(r"focus cycle (\d+)", line)
+            label = name + " " + language
+            if result.returncode or not cycle or int(cycle[1]) < 2:
+                failed.append(label)
+            print(label, line, flush=True)
+if failed:
+    raise SystemExit("Focus checks need review for " + ", ".join(failed))

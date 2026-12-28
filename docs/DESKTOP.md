@@ -277,6 +277,12 @@ A local file is unverified. Check the account, recipient, currency, amount, refu
 
 Custom charts use a flipped AppKit drawing view on Intel and SwiftUI Canvas on Apple Silicon. Shared geometry keeps gradients, clipping, interaction and text consistent. To inspect the Intel rendering path on an Apple Silicon development Mac, use a debug preview with `CHRONA_QUARTZ=1`. The packaged Intel verification still exercises both dashboards and all three menu configurations.
 
+## Activity calendar navigation
+
+Tab into the year and use Up or Down for days and Left or Right for weeks. Return opens the selected timeline. Pointer users can inspect a date under the grid or click it to open. Each hourly row exposes a single spoken summary.
+
+After a debug build, run `python3 scripts/check-navigation.py --all` to walk the native key-view loops in both languages including selected dialogs. This checks reachability around the loop and reverse order, using AppKit field-editor commands for text fields. It cannot confirm every control is present, that focus is visible or that VoiceOver reads the intended order.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

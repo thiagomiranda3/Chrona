@@ -165,8 +165,58 @@ struct PageSearch: View {
 }
 
 #if DEBUG
+    /// Walk the native focus loop in a preview. Never log field contents or send global key events.
+    @MainActor private func checkKeyLoop(_ window: NSWindow) async {
+        func advance(reverse: Bool) async -> ObjectIdentifier? {
+            if let editor = window.firstResponder as? NSTextView, editor.isFieldEditor {
+                if reverse { editor.insertBacktab(nil) } else { editor.insertTab(nil) }
+            } else if reverse {
+                window.selectPreviousKeyView(nil)
+            } else {
+                window.selectNextKeyView(nil)
+            }
+            try? await Task.sleep(for: .milliseconds(14))
+            guard let responder = window.firstResponder, responder !== window else { return nil }
+            // Text fields can share a window's field editor.
+            if let editor = responder as? NSTextView, editor.isFieldEditor, let owner = editor.delegate {
+                return ObjectIdentifier(owner)
+            }
+            return ObjectIdentifier(responder)
+        }
+        var path = [ObjectIdentifier]()
+        var seen = Set<ObjectIdentifier>()
+        for _ in 0..<256 {
+            guard let current = await advance(reverse: false) else {
+                print("focus missing", path.count)
+                return
+            }
+            if !seen.insert(current).inserted {
+                guard current == path.first else {
+                    print("focus subcycle", path.count, path.firstIndex(of: current) ?? -1)
+                    return
+                }
+                for (index, expected) in path.reversed().enumerated() {
+                    guard await advance(reverse: true) == expected else {
+                        print("focus asymmetric", path.count, index)
+                        return
+                    }
+                }
+                print("focus cycle", path.count)
+                return
+            }
+            path.append(current)
+        }
+        print("focus limit", path.count)
+    }
+
     /// Dispatch to the isolated preview only, without global key events or Accessibility access.
     @MainActor func checkPreviewKeys(_ window: NSWindow) async {
+        if ProcessInfo.processInfo.environment["CHRONA_TAB"] == "1" {
+            var front = window
+            while let sheet = front.attachedSheet { front = sheet }
+            await checkKeyLoop(front)
+            return
+        }
         func command(
             _ key: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = .command,
             name: String? = nil

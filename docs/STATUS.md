@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Activity calendar and native keyboard navigation
+
+In isolated debug previews, 94 of 98 initial focus-loop checks passed. Both Activity calendars in both languages exhausted the original limit of 256 steps. A single navigable year grid replaces the hundreds of individual buttons. All four retests passed with cycles of 37 Personal or 32 Professional controls. The accessibility scan found no unnamed controls on those views. 203 regular tests plus encrypted APFS passed, including leap dates, week starts and calendar hit testing. Real VoiceOver reading order and visible focus in every state remain open.
+
 ## Unreleased · Intel graphics compatibility
 
 Native Intel run 52269499558 passed Xcode 26.3 tests, mode, smoke, package, archive verification, MCP and all three menu launches on 22a9669. Opening a dashboard aborted in MTLLoader with the same assertion as [runner-images issue 15251](https://github.com/actions/runner-images/issues/15251). Ten custom plots now share geometry between SwiftUI on Apple Silicon and Core Graphics on Intel. Inspected the corrected Quartz dashboard previews in Portuguese and English, confirmed stacked bars and category arcs and repeated local tests, shortcuts and mode checks. Native Intel dashboard retest pending.
