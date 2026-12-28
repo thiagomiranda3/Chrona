@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Draft a personal journal, annotate the timeline, search early records, revisit capsules and compare phases. Add milestones and correct returning interests in Memories.
 - Collapse the sidebar, use smaller windows and see peak hours on wide dashboards.
 - Load filtered dashboards more efficiently and adapt periodic checks to battery power.
 - Preview retention changes, review database growth and apply cleanup atomically.

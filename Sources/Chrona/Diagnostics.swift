@@ -170,6 +170,9 @@ struct StorageDiagnostics: View {
                         l("Habit entries and rest days", "Registros e folgas"),
                         value: String(effect.habitDays + effect.restDays))
                     LabeledContent(l("Personal ratings", "Avaliações pessoais"), value: String(effect.reflections))
+                    LabeledContent(
+                        l("Journal entries, including capsules", "Registros do diário, incluindo cápsulas"),
+                        value: String(effect.journalEntries))
                 }
                 hint(l("Estimate as of ", "Estimativa em ") + displayDate(now))
             } else {

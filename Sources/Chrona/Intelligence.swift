@@ -243,6 +243,57 @@ struct Memories: View {
     @ObservedObject var model: Monitor
     let revision: Int
     @State var book: MemoryBook?
+    @State private var milestones = [JournalEntry]()
+    @State private var journalEdit: JournalEdit?
+    private func correct(_ event: MemoryBook.ReturningInterest?) {
+        model.attempt {
+            let plan = try model.store.routine()
+            var changed = plan
+            if let event { changed.dismissReturn(event) } else { changed.resetReturns() }
+            try model.store.saveRoutine(changed, replacing: plan)
+            model.revision &+= 1
+        }
+    }
+    @ViewBuilder private func returning(_ book: MemoryBook) -> some View {
+        if !book.interests.isEmpty || book.hasDismissals {
+            panel(l("Interests revisited", "Possíveis interesses retomados")) {
+                hint(
+                    l(
+                        "At least 15 minutes on two earlier days, then another 15-minute day after 30 or more days below that mark. Gaps in tracking may affect this suggestion.",
+                        "Pelo menos 15 minutos em dois dias anteriores e outro dia com 15 minutos após 30 ou mais dias abaixo desse tempo. Lacunas no registro podem influenciar a sugestão."
+                    ))
+                ForEach(book.interests) { event in
+                    HStack {
+                        studioValue(
+                            categoryName(event.category),
+                            studioDate(event.date) + " · " + String(event.gap) + l(" days", " dias"),
+                            "arrow.uturn.backward")
+                        Button(l("Not an interest", "Não é um interesse")) { correct(event) }
+                    }
+                }
+                if book.hasDismissals {
+                    Button(l("Restore dismissed suggestions", "Restaurar sugestões descartadas")) { correct(nil) }
+                }
+            }
+        }
+    }
+    private var personalMilestones: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            ForEach(milestones) { entry in
+                Button {
+                    journalEdit = JournalEdit(entry, existing: true)
+                } label: {
+                    studioValue(entry.text, studioDate(entry.start), "flag.fill", .sea)
+                }.buttonStyle(HoverButton())
+            }
+            Button {
+                let date = Date()
+                journalEdit = JournalEdit(.init(.milestone, start: date, end: date.addingTimeInterval(1)))
+            } label: {
+                Label(l("Add milestone", "Adicionar marco"), systemImage: "plus")
+            }
+        }.sheet(item: $journalEdit) { JournalEditor(model: model, edit: $0) }
+    }
     @State var report: Report?
     @AppStorage("challengeDays") var challengeDays = 7
     @AppStorage("badges") var badges = false
@@ -294,6 +345,7 @@ struct Memories: View {
                     }
                 }
                 panel(l("Milestones", "Marcos pessoais")) {
+                    if !model.professional { personalMilestones }
                     if let day = book.topDay {
                         studioValue(
                             l("Most recorded time", "Maior tempo registrado"),
@@ -323,6 +375,7 @@ struct Memories: View {
                         }
                     }
                 }
+                if !model.professional { returning(book) }
                 panel(l("Back after 30 days", "Retornos após 30 dias")) {
                     ForEach(book.rediscovered.keys.sorted(), id: \.self) { key in
                         studioValue(
@@ -409,10 +462,11 @@ struct Memories: View {
                     let apps = raw.apps.filter { !$0.ignored && $0.id != Confidential.id }
                     let r = Report(Archive(apps: apps, sessions: raw.sessions), focusMinutes: focus)
                     let plan = db.mode == .personal ? try db.routine() : nil
-                    return (r, MemoryBook(r, plan: plan))
+                    let markers = db.mode == .personal ? try db.journal(.milestone) : []
+                    return (r, MemoryBook(r, plan: plan), markers)
                 }.value
                 guard !Task.isCancelled else { return }
-                (report, book) = result
+                (report, book, milestones) = result
             } catch { model.errorMessage = error.localizedDescription }
         }
     }

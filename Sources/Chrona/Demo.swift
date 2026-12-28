@@ -128,6 +128,24 @@ enum Demo {
                     routine.habits.append(habit)
                 }
                 try db.saveRoutine(routine, replacing: Routine())
+                if ProcessInfo.processInfo.environment["CHRONA_JOURNAL"] != nil {
+                    let today = cal.startOfDay(for: Date())
+                    let day = cal.date(byAdding: .day, value: -2, to: today)!
+                    let middle = cal.date(byAdding: .day, value: -14, to: today)!
+                    try db.saveJournal(
+                        .init(
+                            .milestone, start: day, end: day.addingTimeInterval(1),
+                            text: l("My first Swift app", "Meu primeiro app em Swift")))
+                    try db.saveJournal(
+                        .init(
+                            .note, start: day.addingTimeInterval(36000), end: day.addingTimeInterval(37800),
+                            text: l("Swift practice", "Prática de Swift")))
+                    try db.saveJournal(
+                        .init(.capsule, start: today, end: today.addingTimeInterval(86400), text: "Sealed"))
+                    try db.saveJournal(
+                        .init(.phase, start: first, end: middle, text: l("Learning", "Aprendizado")))
+                    try db.saveJournal(.init(.phase, start: middle, end: today, text: l("Building", "Construção")))
+                }
             #endif
             try db.set(
                 "licenses",

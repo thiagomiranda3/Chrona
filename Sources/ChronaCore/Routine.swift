@@ -133,6 +133,12 @@ public struct IdealBlock: Codable, Sendable, Identifiable, Equatable {
 
 public struct Routine: Codable, Equatable, Sendable {
     public var habits: [Habit] = []
+    public private(set) var dismissedReturns: [String: Date]?
+    public mutating func dismissReturn(_ event: MemoryBook.ReturningInterest) {
+        if dismissedReturns == nil { dismissedReturns = [:] }
+        dismissedReturns?[event.category] = event.date
+    }
+    public mutating func resetReturns() { dismissedReturns = nil }
     public private(set) var reflections: [Int: Reflection]?
 
     public func reflection(on date: Date, period: Int, calendar: Calendar = .current) -> Reflection {
@@ -220,6 +226,7 @@ public struct Routine: Codable, Equatable, Sendable {
 
     public var valid: Bool {
         guard
+            dismissedReturns?.allSatisfy({ !$0.key.isEmpty && $0.value.timeIntervalSince1970 >= 0 }) != false,
             reflections?.allSatisfy({
                 Habit.validDate($0.key / 10) && (0...3).contains($0.key % 10) && $0.value.valid
             }) != false,
@@ -249,6 +256,8 @@ public struct Routine: Codable, Equatable, Sendable {
     mutating func prune(before cutoff: Date, calendar: Calendar = .current) {
         let key = Habit.key(cutoff, calendar)
         reflections = reflections?.filter { $0.key / 10 >= key }
+        dismissedReturns = dismissedReturns?.filter { $0.value >= cutoff }
+        if dismissedReturns?.isEmpty == true { resetReturns() }
         feedback = feedback?.filter { $0.value.last >= cutoff }
         if reflections?.isEmpty == true { reflections = nil }
         if feedback?.isEmpty == true { feedback = nil }
@@ -260,6 +269,7 @@ public struct Routine: Codable, Equatable, Sendable {
 
     mutating func clearCheckIns() {
         reflections = nil
+        resetReturns()
         resetFeedback()
         for i in habits.indices {
             habits[i].minutes.removeAll()

@@ -11,7 +11,7 @@ extension Page {
                 title: l("Workspace", "Painel"),
                 pages: professional
                     ? [.overview, .daily, .timeline, .applications, .categories]
-                    : [.overview, .daily, .routine, .timeline, .applications, .categories]),
+                    : [.overview, .daily, .routine, .journal, .timeline, .applications, .categories]),
             professional
                 ? Group(
                     title: l("Work", "Trabalho"),

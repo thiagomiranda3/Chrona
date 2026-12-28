@@ -245,6 +245,7 @@ public struct Archive: Codable, Sendable {
     public var licenses: [LicenseCost]?
     public var experiments: [Experiment]?
     public var routine: Routine?
+    public var journal: [JournalEntry]?
     public var business: BusinessBook?
     public var workEntries: [WorkEntry]?
     // Optional fields keep old JSON and encrypted backups readable. Consent stays on this Mac.
@@ -254,8 +255,9 @@ public struct Archive: Codable, Sendable {
         apps: [AppInfo], sessions: [Session], projects: [Project] = [], goals: [Goal] = [],
         workdays: Set<Int>? = nil, focusMinutes: Int? = nil, mode: TrackingMode? = nil,
         licenses: [LicenseCost]? = nil, experiments: [Experiment]? = nil, workEntries: [WorkEntry]? = nil,
-        business: BusinessBook? = nil, routine: Routine? = nil
+        business: BusinessBook? = nil, routine: Routine? = nil, journal: [JournalEntry]? = nil
     ) {
+        self.journal = journal
         self.routine = routine
         self.business = business
         self.workEntries = workEntries

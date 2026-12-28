@@ -746,3 +746,127 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         }
     }
 }
+
+@Test func personalJournalExcludesPrivateContentAndClipsGaps() throws {
+    var hidden = AppInfo("h", "Hidden")
+    hidden.ignored = true
+    let archive = Archive(
+        apps: [AppInfo("a", "Book"), hidden, AppInfo(Confidential.id, "Private")],
+        sessions: [
+            Session("a", stamp(-2), stamp(20)), Session("h", stamp(20), stamp(70)),
+            Session("a", stamp(80), stamp(150)), Session(Confidential.id, stamp(150), stamp(500)),
+            Session("a", stamp(500), stamp(900)),
+        ])
+    let value = JournalDraft(archive, during: .init(start: stamp(0), end: stamp(700)))
+    #expect(value.blocks.map(\.gap) == [false, true, false])
+    #expect(value.blocks.flatMap(\.names) == ["Book", "Book"])
+    #expect(value.recorded == 290 && value.missing == 410)
+    #expect(value.blocks[1].range.duration == 350)
+    let empty = JournalDraft(archive, during: .init(start: stamp(200), end: stamp(220)))
+    #expect(empty.blocks.count == 1 && empty.blocks[0].gap && empty.recorded == 0)
+}
+
+@Test func journalIsPersonalAndAtomicDuringRestoreAndCleanup() throws {
+    try stores { home, work in
+        let item = JournalEntry(.daily, start: stamp(0), end: stamp(86400), text: "A short note")
+        let other = JournalEntry(.daily, start: stamp(0), end: stamp(86400), text: "Another")
+        #expect(try !work.db.read { try $0.tableExists("journal") })
+        #expect(throws: ModeError.self) { try work.saveJournal(item) }
+        #expect(throws: ModeError.self) { try work.searchJournal("note") }
+        try home.saveJournal(item)
+        #expect(throws: ProtectionError.self) { try home.saveJournal(other) }
+        var revised = item
+        revised.text = "Research"
+        try home.saveJournal(revised, replacing: item)
+        #expect(throws: ProtectionError.self) { try home.removeJournal(item) }
+        try home.set("mcp", true)
+        #expect(try home.history(mcp: true).journal == nil)
+        #expect(try home.history(.init(start: stamp(0), end: stamp(700))).journal == nil)
+        #expect(try home.dashboard(nil).journal == nil)
+        let backup = try Backup.encode(home.history(), password: "synthetic password")
+        let verified = try Backup.decode(backup, password: "synthetic password")
+        #expect(verified.journal == [revised])
+        var invalid = verified
+        invalid.journal = [item, other]
+        #expect(throws: (any Error).self) { try home.restore(invalid) }
+        #expect(try home.journal() == [revised])
+        #expect(try home.previewRetention(before: stamp(1)).journalEntries == 1)
+        try home.retainHistory(from: stamp(1))
+        #expect(try home.journal().isEmpty)
+        try home.restore(verified)
+        #expect(try home.journal() == [revised])
+        try home.clearHistory()
+        #expect(try home.journal().isEmpty)
+    }
+}
+
+@Test func searchOrdersEvidenceAndDoesNotRevealFutureCapsulesOrPrivateSessions() throws {
+    try stores { db, _ in
+        var hidden = AppInfo("hidden", "Swift Hidden")
+        hidden.ignored = true
+        try db.save(hidden)
+        try db.save(AppInfo("book", "Book"))
+        try db.save(AppInfo("dev", "Swift Studio"))
+        try db.save(Session("hidden", stamp(1), stamp(2), project: "Swift"))
+        try db.save(Session("book", stamp(3), stamp(4), project: "Swift book"))
+        try db.save(Session("dev", stamp(10), stamp(12), project: "Swift", domain: "secret.invalid"))
+        let sealed = JournalEntry(.capsule, start: stamp(0), end: stamp(60), text: "Swift")
+        let note = JournalEntry(.note, start: stamp(6), end: stamp(7), text: "Swift · São Paulo")
+        try db.saveJournal(sealed)
+        #expect(try db.journalForDay(.init(start: stamp(0), end: stamp(60))).isEmpty)
+        #expect(try db.journalForDay(.init(start: stamp(60), end: stamp(70))) == [sealed])
+        try db.saveJournal(note)
+        for q in ["When did I start learning Swift?", "Quando comecei a aprender Swift?", " swift "] {
+            let hits = try db.searchJournal(q, now: stamp(20))
+            #expect(hits.map(\.start) == [stamp(3), stamp(6), stamp(10)])
+        }
+        #expect(try db.searchJournal("Swift", now: stamp(60)).first?.entry == sealed)
+        #expect(try db.searchJournal("sao").first?.entry == note)
+        #expect(try db.searchJournal("secret").isEmpty)
+        #expect(try db.searchJournal("   ").isEmpty)
+        #expect(try db.journal(.note, in: .init(start: stamp(7), end: stamp(9))).isEmpty)
+    }
+}
+
+@Test func phaseSummariesUseCivilDaysAndExcludePrivateSessions() throws {
+    try stores { db, work in
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/New_York")!
+        let start = cal.date(from: DateComponents(year: 2025, month: 3, day: 9))!
+        let end = cal.date(byAdding: .day, value: 2, to: start)!
+        let phase = JournalEntry(.phase, start: start, end: end, text: "Music")
+        #expect(end.timeIntervalSince(start) == 47 * 3600)
+        try db.save(AppInfo("visible", "Player", category: "Music"))
+        try db.save(AppInfo(Confidential.id, "Private"))
+        try db.save(Session("visible", start.addingTimeInterval(-5), start.addingTimeInterval(3600)))
+        try db.save(Session(Confidential.id, start.addingTimeInterval(3600), end))
+        let value = try PhaseSummary(store: db, phase: phase, focus: 25, now: end, calendar: cal)
+        #expect(value.days == 1 && value.length == 2 && value.total == 3600 && value.average == 1800)
+        #expect(value.top == "Music" && value.focus == 3600)
+        #expect(throws: ModeError.self) { try PhaseSummary(store: work, phase: phase, focus: 25) }
+        #expect(try db.searchJournal("música", categories: ["Music": "Música"]).count == 1)
+    }
+}
+
+@Test func returningInterestsRequireActivityAndRespectCorrections() throws {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(secondsFromGMT: 0)!
+    func day(_ n: Int) -> Date { stamp(Double(n) * 86400) }
+    let app = AppInfo("p", "Piano", category: "Music")
+    let rows = [0, 1, 10, 32, 64].map { index in
+        Session("p", day(index), day(index).addingTimeInterval(index == 10 ? 60 : 900))
+    }
+    func book(_ n: Int, _ plan: Routine) -> MemoryBook {
+        let report = Report(.init(apps: [app], sessions: Array(rows.prefix(n))), calendar: cal)
+        return MemoryBook(report, now: day(65), calendar: cal, plan: plan)
+    }
+    var plan = Routine()
+    #expect(book(3, plan).interests.isEmpty)
+    let interest = try #require(book(4, plan).interests.first)
+    #expect(interest.gap == 30 && interest.category == "Music")
+    plan.dismissReturn(interest)
+    #expect(book(4, plan).interests.isEmpty)
+    #expect(book(5, plan).interests.first?.date == day(64))
+    plan.prune(before: day(35), calendar: cal)
+    #expect(plan.dismissedReturns == nil)
+}

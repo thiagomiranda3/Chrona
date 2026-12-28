@@ -228,6 +228,9 @@ struct Timeline: View {
     @ObservedObject var model: Monitor
     let data: Report
     let revision: Int
+    let range: DateInterval?
+    @State private var note: JournalEdit?
+    @State private var notes = [JournalEntry]()
     private struct Request: Equatable {
         let revision: Int
         let selection: DateInterval?
@@ -314,6 +317,41 @@ struct Timeline: View {
                 l("Zoom in", "Ampliar"))
         }.toggleStyle(.switch).controlSize(.small).buttonStyle(HoverButton())
     }
+    private var timelineNotes: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Button {
+                    let end = min(Date(), range?.end ?? .now)
+                    let defaultSpan = DateInterval(start: end.addingTimeInterval(-1800), end: end)
+                    let span = selection ?? defaultSpan
+                    note = JournalEdit(.init(.note, start: span.start, end: span.end))
+                } label: {
+                    Label(
+                        selection == nil
+                            ? l("New time note", "Nova nota de intervalo")
+                            : l("Annotate selection", "Anotar seleção"), systemImage: "square.and.pencil")
+                }
+                Spacer()
+            }
+            if !notes.isEmpty {
+                DisclosureGroup(l("Time notes", "Notas de intervalo") + " · \(notes.count)") {
+                    ForEach(notes) { entry in
+                        Button {
+                            note = JournalEdit(entry, existing: true)
+                        } label: {
+                            HStack {
+                                Text(displayDate(entry.start)).foregroundStyle(Color.quiet)
+                                Text(entry.text).lineLimit(1)
+                                Spacer()
+                                Image(systemName: "chevron.right").foregroundStyle(Color.faint)
+                            }.padding(7)
+                        }.buttonStyle(HoverButton())
+                    }
+                }
+            }
+        }
+    }
+
     func breakLabel(_ gap: TimeInterval) -> some View {
         Label(gap.elapsed + l(" between sessions", " entre sessões"), systemImage: "pause.circle")
             .font(.caption).foregroundStyle(Color.quiet)
@@ -336,11 +374,20 @@ struct Timeline: View {
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.faint)
             }.padding(.horizontal, 14).frame(height: 42)
         }.buttonStyle(HoverButton()).help(l("Edit original session", "Editar sessão original"))
+            .contextMenu {
+                Button(l("Edit original session", "Editar sessão original")) { edit(row) }
+                if !model.professional {
+                    Button(l("Add time note", "Adicionar nota ao intervalo")) {
+                        note = JournalEdit(.init(.note, start: row.start, end: row.end))
+                    }
+                }
+            }
     }
     var body: some View {
         let request = Request(revision: revision, selection: selection, hideShort: hideShort)
         VStack(spacing: 14) {
             controls
+            if !model.professional { timelineNotes }
             if loaded == request, let slice {
                 if !slice.rows.isEmpty {
                     ActivityMap(model: model, slice: slice, selection: $selection).id(selection)
@@ -351,27 +398,39 @@ struct Timeline: View {
             } else {
                 ProgressView().frame(height: 100)
             }
-        }.padding(18).surface().task(id: request) {
-            guard loaded != request else { return }
-            let source = data.sessions
-            let work = Task.detached(priority: .userInitiated) {
-                try TimelineSlice(source, selection: request.selection, hideShort: request.hideShort)
+        }.padding(18).surface()
+            .sheet(item: $note) { JournalEditor(model: model, edit: $0) }
+            .task(id: request) {
+                guard !model.professional else { return }
+                notes = []
+                let interval = selection ?? range
+                let store = model.store
+                do {
+                    let rows = try await Task.detached { try store.journal(.note, in: interval) }.value
+                    if !Task.isCancelled { notes = rows }
+                } catch { model.errorMessage = error.localizedDescription }
             }
-            do {
-                let result = try await withTaskCancellationHandler {
-                    try await work.value
-                } onCancel: {
-                    work.cancel()
+            .task(id: request) {
+                guard loaded != request else { return }
+                let source = data.sessions
+                let work = Task.detached(priority: .userInitiated) {
+                    try TimelineSlice(source, selection: request.selection, hideShort: request.hideShort)
                 }
-                try Task.checkCancellation()
-                if loaded?.selection != selection || loaded?.hideShort != hideShort {
-                    collapsed = []
-                    visible = 80
-                }
-                slice = result
-                loaded = request
-            } catch is CancellationError {} catch { model.errorMessage = error.localizedDescription }
-        }
+                do {
+                    let result = try await withTaskCancellationHandler {
+                        try await work.value
+                    } onCancel: {
+                        work.cancel()
+                    }
+                    try Task.checkCancellation()
+                    if loaded?.selection != selection || loaded?.hideShort != hideShort {
+                        collapsed = []
+                        visible = 80
+                    }
+                    slice = result
+                    loaded = request
+                } catch is CancellationError {} catch { model.errorMessage = error.localizedDescription }
+            }
         if loaded == request, let slice { list(slice.rows) }
     }
     @ViewBuilder func list(_ rows: [Session]) -> some View {

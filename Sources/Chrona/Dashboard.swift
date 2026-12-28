@@ -7,7 +7,7 @@ enum Page: String, CaseIterable, Identifiable {
     case intelligence
     case memories
     case atlas
-    case lab, routine
+    case lab, routine, journal
     case context
     case records
     case overview, timeline, applications, journey, weekend, categories, calendar, focus, insights, projects,
@@ -23,6 +23,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .intelligence: l("Intelligence", "Inteligência")
         case .memories: l("Memories", "Memórias")
         case .atlas: l("Atlas", "Atlas")
+        case .journal: l("Journal", "Diário")
         case .routine: l("My routine", "Minha rotina")
         case .lab: l("Personal lab", "Laboratório")
         case .context: l("Mac & code", "Mac e código")
@@ -53,6 +54,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .intelligence: "brain"
         case .memories: "clock.arrow.circlepath"
         case .atlas: "globe.americas"
+        case .journal: "book.closed"
         case .routine: "calendar.day.timeline.left"
         case .lab: "flask"
         case .context: "macbook"
@@ -338,7 +340,8 @@ struct Dashboard: View {
             }
     }
     var isDated: Bool {
-        page != .routine && page != .planning && page != .ask && page != .lab && page != .memories
+        page != .journal && page != .routine && page != .planning && page != .ask && page != .lab
+            && page != .memories
             && page != .settings
             && page != .goals && page != .discover
     }
@@ -590,6 +593,16 @@ struct Dashboard: View {
                 TasksView(model: model, report: data, range: range, revision: loadedRevision)
             }
         case .intelligence: IntelligenceView(model: model, data: data, revision: loadedRevision)
+        case .journal:
+            if !model.professional {
+                JournalView(model: model) { span in
+                    anchor = span.start
+                    period = .day
+                    filter = nil
+                    timelineTarget = span
+                    page = .timeline
+                }
+            }
         case .memories: Memories(model: model, revision: model.revision)
         case .atlas:
             AtlasView(
@@ -630,7 +643,7 @@ struct Dashboard: View {
         case .timeline:
             if period == .day { CalendarEvents(day: anchor).id(anchor) }
             Timeline(
-                model: model, data: data, revision: loadedRevision, editing: $editingSession,
+                model: model, data: data, revision: loadedRevision, range: range, editing: $editingSession,
                 selection: $timelineTarget)
         case .categories: categories
         case .calendar: activity

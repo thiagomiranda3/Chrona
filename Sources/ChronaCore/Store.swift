@@ -93,6 +93,19 @@ public final class Store: Sendable {
                         """)
             }
         }
+        if mode == .personal {
+            migrator.registerMigration("personal-journal") { db in
+                try db.execute(
+                    sql: """
+                        CREATE TABLE journal(id TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL,
+                            start DATETIME NOT NULL, end DATETIME NOT NULL, text TEXT NOT NULL,
+                            CHECK(end > start));
+                        CREATE INDEX journalDate ON journal(start);
+                        CREATE INDEX journalProjects ON sessions(start) WHERE project != '';
+                        CREATE UNIQUE INDEX journalDaily ON journal(start) WHERE kind = 'daily';
+                        """)
+            }
+        }
         try migrator.migrate(db)
     }
     public func save(_ app: AppInfo) throws { try db.write { try app.save($0) } }
@@ -209,7 +222,9 @@ public final class Store: Sendable {
                 business: interval == nil && !mcp && self.mode == .professional
                     ? try Self.value(db, "business", BusinessBook()) : nil,
                 routine: interval == nil && !mcp && self.mode == .personal
-                    ? try Self.value(db, "routine", Routine()) : nil)
+                    ? try Self.value(db, "routine", Routine()) : nil,
+                journal: try interval == nil && !mcp && self.mode == .personal && (try db.tableExists("journal"))
+                    ? JournalEntry.order(Column("start"), Column("id")).fetchAll(db) : nil)
         }
     }
     /// Sum clipped intervals in SQLite, reading one result per app instead of decoding every session.
@@ -250,7 +265,10 @@ public final class Store: Sendable {
         let ids = Set(archive.apps.map(\.id))
         let latest = Date.now.addingTimeInterval(1)
         let entries = (archive.workEntries ?? []).sorted { $0.start < $1.start }
-        guard mode == .professional || (archive.workEntries == nil && archive.business == nil),
+        let journal = archive.journal ?? []
+        guard mode == .personal || archive.journal == nil,
+            journal.allSatisfy(\.valid), Set(journal.map(\.id)).count == journal.count,
+            mode == .professional || (archive.workEntries == nil && archive.business == nil),
             archive.business?.valid != false,
             Set(entries.map(\.id)).count == entries.count, entries.allSatisfy({ $0.valid(at: latest) }),
             zip(entries, entries.dropFirst()).allSatisfy({ $0.end <= $1.start }),
@@ -295,6 +313,10 @@ public final class Store: Sendable {
                 for row in entries { try row.insert(db) }
                 if let book = archive.business { try Self.put(db, "business", JSONEncoder().encode(book)) }
             }
+            if self.mode == .personal {
+                try db.execute(sql: "DELETE FROM journal")
+                for entry in journal { try entry.insert(db) }
+            }
             for app in archive.apps { try app.insert(db) }
             for row in sorted { try row.insert(db) }
             try Self.put(db, "projects", JSONEncoder().encode(archive.projects))
@@ -317,6 +339,7 @@ public final class Store: Sendable {
             )
             if self.mode == .personal {
                 var routine = try Self.value(db, "routine", Routine())
+                try db.execute(sql: "DELETE FROM journal")
                 routine.clearCheckIns()
                 try Self.put(db, "routine", JSONEncoder().encode(routine))
             }
@@ -466,7 +489,7 @@ public struct RetentionPreview: Equatable, Sendable {
     }
     public let sessions: Impact
     public let tasks: Impact?
-    public let habitDays, restDays, reflections: Int
+    public let habitDays, restDays, reflections, journalEntries: Int
 }
 
 extension Store {
@@ -528,7 +551,9 @@ extension Store {
             return RetentionPreview(
                 sessions: try impact(false), tasks: self.mode == .professional ? try impact(true) : nil,
                 habitDays: logs, restDays: rest,
-                reflections: plan.reflections?.keys.filter { $0 / 10 < day }.count ?? 0)
+                reflections: plan.reflections?.keys.filter { $0 / 10 < day }.count ?? 0,
+                journalEntries: self.mode == .personal
+                    ? try JournalEntry.filter(Column("start") < cutoff).fetchCount(db) : 0)
         }
     }
 
@@ -544,6 +569,7 @@ extension Store {
                 try db.execute(
                     sql: "UPDATE workEntries SET start = ? WHERE start < ?", arguments: [cutoff, cutoff])
             } else {
+                try db.execute(sql: "DELETE FROM journal WHERE start < ?", arguments: [cutoff])
                 let old = try Self.value(db, "routine", Routine())
                 var next = old
                 next.prune(before: cutoff, calendar: cal)

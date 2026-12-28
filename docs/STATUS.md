@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Personal journal
+
+Desktop 3.1 scope implemented. Personal-only journal migration with optimistic edits, full backup verification, restore rollback and retention preview. 141 regular tests passed with two benchmarks skipped, including gaps, redaction, sealed capsules, earliest matches, duplicate drafts, comparisons on clock changes and dismissible returns. Reviewed compact PT-BR and English day, library, search, phase, timeline and empty previews. Capsule dates use the system clock. Opening is a presentation feature, not a security boundary.
+
 ## Unreleased · Window layout
 
 The dashboard adapts down to 848 × 650 and shows the busiest hours alongside apps and categories at 1,390 points and above. Reviewed compact PT-BR settings, daily review, overview and Professional tasks and wide English overview using synthetic data. The activity chart exposes per-category values. Full VoiceOver traversal remains a manual check. The preceding battery and query build passed universal compilation, arm64 MCP and five runtime scenarios. Synthetic physical footprints at three seconds were 21.1–21.8M for menus and 49.2–49.5M for dashboards.

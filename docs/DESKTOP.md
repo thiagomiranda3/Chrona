@@ -2,6 +2,14 @@
 
 The current scope is macOS. Keep the [Personal roadmap](PLAN.md#personal-after-240) and [implementation ledger](STATUS.md) in sync. Skip work requiring iPhone, iPad, Watch, TV or Vision Pro. Desktop widgets, Siri, Spotlight, Shortcuts and optional Mac integrations are in scope. Work through remaining items, then revisit measured reliability, accessibility, resource use and new workflow improvements.
 
+## Personal journal
+
+Open Journal → Day to create a draft. The outline uses only retained visible app names and times. A gap of five minutes splits blocks. All missing time, including shorter gaps, is excluded from active time. A draft becomes a record only when saved. Notes attach to intervals from the day or timeline, including gaps. Memories shows custom milestones alongside automatic ones. A category can be suggested as a returning interest after two earlier days of at least 15 minutes and a gap of at least 30 days below that threshold. Dismiss a suggestion without altering the underlying data.
+
+Search shows the first 50 matches across saved text, visible app names, categories, tags and project names. Try “When did I start learning Swift?” or “Quando comecei a aprender Swift?”. A first recorded match does not establish the actual start date. Compare phases by active time, daily average across all covered dates, recorded days, focus, switches and leading category.
+
+Capsules appear on their opening day and hide their text in the interface until then. They are not separately encrypted. Full Personal backups include all journal entries, even unopened capsules. Use a password to encrypt a backup. Period queries, MCP and Mac session sync omit the journal. Retention removes entries starting before the cutoff, including future capsules created before that cutoff. Clearing history deletes the journal.
+
 ## Window layout
 
 Click the Chrona symbol or press Option-Command-S for an icon sidebar. Press the same keys to reveal names again. Below 960 points, names open in a popover. Command-K searches all pages in the current mode. At wide widths, the overview ranks hours by recorded time across the current selection. On the activity plot use Left and Right, then Return to open an interval.
@@ -77,7 +85,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, focus rounds, post-timer idle review, reports | Browser and calendar controls, project-linked focus, team and tag filters, automation connectors |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities and recorded work | Drag to arrange planned work on a calendar, month and day comparison, recurring calendar blocks, task details and browser actions |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements and partial payment ledger | Opt-in client portal and accounting integrations |
-| [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins | Day-end drafts with task and tag suggestions, coaching, precise pause intervals, review before sharing |
+| [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily activity drafts | Task and tag suggestions, coaching, precise pause intervals, review before sharing |
 | [Rize](https://rize.io/) | App and optional domain summaries, dashboards and file-based timesheet review | Reviewable project attribution, draft timesheets, capacity, utilization and staffing forecasts, role-based approvals and client-level reporting |
 
 ## Delivery rules

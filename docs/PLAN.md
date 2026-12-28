@@ -121,13 +121,13 @@ These proposed milestones extend the earlier Personal backlog. Keep basic time t
 
 #### 3.1 · Digital memory and personal journal
 
-- [ ] Draft an editable daily journal from recorded activity, clearly marking gaps.
-- [ ] Attach personal notes to time ranges on the timeline.
-- [ ] Search past events across notes and activity. For “When did I start learning Swift?”, show the earliest supporting records and their dates.
-- [ ] Create digital time capsules to revisit on a chosen date.
-- [ ] Compare user-defined phases of life using the same measures.
-- [ ] Record personal milestones alongside the automatic milestones in Memories.
-- [ ] Highlight interests that faded and later returned, with a way to correct the interpretation.
+- [x] Draft an editable daily journal from recorded activity, clearly marking gaps.
+- [x] Attach personal notes to time ranges on the timeline.
+- [x] Search past events across notes and activity. For “When did I start learning Swift?”, show the earliest supporting records and their dates.
+- [x] Create digital time capsules to revisit on a chosen date.
+- [x] Compare user-defined phases of life using the same measures.
+- [x] Record personal milestones alongside the automatic milestones in Memories.
+- [x] Highlight interests that faded and later returned, with a way to correct the interpretation.
 
 #### 3.2 · Life planning
 

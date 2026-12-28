@@ -305,6 +305,9 @@ struct SettingsView: View {
                                     "Backups include tasks, plans, invoices and expenses. History cleanup removes time entries and keeps plans and financial records.",
                                     "O backup inclui tarefas, planos, faturas e despesas. A limpeza do histórico apaga lançamentos de horas e mantém planos e dados financeiros."
                                 ))
+                        } else {
+                            hint(l("Backups include the journal and unopened capsules. Cleanup removes entries by start date, even if their opening date is later.",
+                                "O backup inclui o diário e as cápsulas fechadas. A limpeza remove registros pela data inicial, mesmo antes da abertura de uma cápsula."))
                         }
                         SecureField(l("Backup password", "Senha do backup"), text: $password)
                         HStack {
@@ -365,18 +368,18 @@ struct SettingsView: View {
             clearing
                 ? (model.professional
                     ? l("Delete all activity and task entries?", "Apagar todas as atividades e tarefas?")
-                    : l("Delete all recorded sessions?", "Apagar todas as sessões registradas?"))
+                    : l("Delete all sessions, check-ins and journal entries?", "Apagar todas as sessões, registros de hábitos e o diário?"))
                 : (model.professional
                     ? l(
                         "Replace history, tasks, plans, invoices, expenses, rules, goals and projects?",
                         "Substituir histórico, tarefas, planos, faturas, despesas, regras, metas e projetos?")
                     : l(
-                        "Replace history, rules, goals and projects?",
-                        "Substituir histórico, regras, metas e projetos?")),
+                        "Replace history, journal, rules, goals and projects?",
+                        "Substituir histórico, diário, regras, metas e projetos?")),
             isPresented: $confirm, titleVisibility: .visible
         ) {
             Button(
-                clearing ? l("Delete sessions", "Apagar sessões") : l("Restore backup", "Restaurar backup"),
+                clearing ? l("Clear history", "Apagar histórico") : l("Restore backup", "Restaurar backup"),
                 role: .destructive
             ) {
                 guard clearing || pending != nil else { return }

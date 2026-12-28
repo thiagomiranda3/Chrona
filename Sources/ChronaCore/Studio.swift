@@ -115,6 +115,36 @@ public struct MemoryBook: Sendable {
     public var anniversaries = [Date: [String: Double]]()
     public var dormant = [String]()
     public var rediscovered = [String: Date]()
+    public struct ReturningInterest: Sendable, Identifiable {
+        public let category: String
+        public let date: Date
+        public let gap: Int
+        public var id: String { category }
+    }
+    public private(set) var interests: [ReturningInterest] = []
+    public private(set) var hasDismissals = false
+
+    private mutating func findReturns(_ plan: Routine?, calendar: Calendar) {
+        var prior = [String: Date]()
+        var seen = [String: Int]()
+        var candidates = [String: ReturningInterest]()
+        hasDismissals = plan?.dismissedReturns?.isEmpty == false
+        for day in dailyCategory.keys.sorted() {
+            for (category, seconds) in dailyCategory[day] ?? [:] where seconds >= 900 {
+                guard !["System", "Utilities", "Private", "Uncategorized"].contains(category) else { continue }
+                if let previous = prior[category], seen[category, default: 0] >= 2 {
+                    let delta = calendar.dateComponents([.day], from: previous, to: day).day ?? 0
+                    if delta > 30 {
+                        candidates[category] = ReturningInterest(category: category, date: day, gap: delta - 1)
+                    }
+                }
+                prior[category] = day
+                seen[category, default: 0] += 1
+            }
+        }
+        interests = candidates.values.filter { plan?.dismissedReturns?[$0.category] != $0.date }
+            .sorted { a, b in a.date == b.date ? a.category < b.category : a.date > b.date }
+    }
     public var records = [String: Date]()
     public var first = [String: Date]()
     public var milestones = [String: Date]()
@@ -182,6 +212,7 @@ public struct MemoryBook: Sendable {
                 cursor = stop
             }
         }
+        findReturns(plan, calendar: cal)
         for month in months.keys.sorted() {
             guard let values = months[month],
                 let leader = values.keys.sorted().max(by: { values[$0]! < values[$1]! }),
