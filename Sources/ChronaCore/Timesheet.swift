@@ -19,6 +19,8 @@ public struct Invoice: Codable, Sendable, Equatable, Identifiable {
         public let id: UUID
         public let date: Date
         public let amount: Decimal
+        var match: String? = nil
+        public var imported: Bool { match != nil }
     }
     public internal(set) var paid = false
     // A paid 2.4 invoice has no dated payment records. Preserve that distinction.

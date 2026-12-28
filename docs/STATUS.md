@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Offline Stripe event matching
+
+202 regular tests plus encrypted APFS passed, including opt-in reference generation, stale balances, duplicate event types, payment backup, limited currency scope, test-mode rejection and oversized files. Mode check and accessible labels passed for the review sheet and checkout links in both languages. Rebuilt the universal app and exercised arm64 previews and MCP. Synthetic files only. No provider account, webhook, credentials, charges, refunds or external messages.
+
 ## Unreleased · Optional Chromium page menu
 
 Verified native popup opening, worker, local synthetic pairing, persistence, removal and unavailable page data before a gesture on a disposable headless Chromium profile in Portuguese and English using Playwright 1.66.1. Simulated exact, stale, wrong-frame, changed-tab, unpaired, private and failed popup requests for three packages. Smoke, universal build and arm64 runtime checks passed. The real context-menu gesture, native forwarding from branded browsers and extension distribution remain pending.

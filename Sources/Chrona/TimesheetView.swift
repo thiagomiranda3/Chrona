@@ -310,6 +310,9 @@ struct TimesheetView: View {
             (client == nil || item.client == client) && (workspace == nil || item.workspace == workspace)
                 && (project == nil || item.lines.contains { $0.project == project })
         }
+        if items.contains(where: { !$0.paid }) {
+            PaymentMatchView(model: model, book: book, scope: Set(items.map(\.id))).id(selection)
+        }
         if !items.isEmpty && project == nil {
             panel(l("Client statements · all dates", "Extratos por cliente · todas as datas")) {
                 ForEach(ClientStatement.groups(items)) { row in StatementView(model: model, statement: row) }
@@ -519,6 +522,7 @@ private struct InvoiceDetails: View {
                     ForEach(payments) { row in
                         HStack {
                             Text(studioDate(row.date))
+                            if row.imported { Text("Stripe").foregroundStyle(Color.quiet) }
                             Spacer()
                             Text(money(row.amount, item.currency))
                             RemoveRecord(

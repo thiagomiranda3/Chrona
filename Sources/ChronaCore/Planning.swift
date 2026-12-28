@@ -114,7 +114,7 @@ public struct BusinessBook: Codable, Sendable, Equatable {
     public var billed: Set<String> { Set(invoices.flatMap { $0.lines.flatMap(\.entries) }) }
     var valid: Bool {
         let ids = invoices.flatMap { $0.lines.flatMap(\.entries) }
-        return feesValid && staffingValid && scheduleValid && Set(plans.map(\.id)).count == plans.count
+        return uniqueMatches && feesValid && staffingValid && scheduleValid && Set(plans.map(\.id)).count == plans.count
             && plans.allSatisfy(\.valid)
             && Set(expenses.map(\.id)).count == expenses.count
             && expenses.allSatisfy {
@@ -156,12 +156,16 @@ public struct BusinessBook: Codable, Sendable, Equatable {
     }
 
     public mutating func recordPayment(_ id: UUID, amount: Decimal, date: Date = .now) throws {
+        try appendPayment(id, amount: amount, date: date, match: nil)
+    }
+
+    mutating func appendPayment(_ id: UUID, amount: Decimal, date: Date, match: String?) throws {
         guard let i = invoices.firstIndex(where: { $0.id == id }) else { throw BillingError.stale }
         guard !invoices[i].paid, Invoice.accepts(amount), amount <= invoices[i].outstanding,
             date <= Date(), date.timeIntervalSince1970.isFinite
         else { throw BillingError.invalid }
         let completes = amount == invoices[i].outstanding
-        let payment = Invoice.Payment(id: UUID(), date: date, amount: amount)
+        let payment = Invoice.Payment(id: UUID(), date: date, amount: amount, match: match)
         invoices[i].payments = (invoices[i].payments ?? []) + [payment]
         invoices[i].paid = completes
     }

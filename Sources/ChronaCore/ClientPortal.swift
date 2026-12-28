@@ -5,8 +5,12 @@ public struct InvoiceCheckout: Equatable, Sendable {
     public let invoice: Invoice
     public let provider: String
     public let url: String
+    public let includeReference: Bool
+    public var destination: String {
+        includeReference ? url + "?client_reference_id=" + invoice.checkoutReference : url
+    }
 
-    public init(_ url: String, for invoice: Invoice) throws {
+    public init(_ url: String, for invoice: Invoice, includeReference: Bool = false) throws {
         guard invoice.valid, !invoice.paid, invoice.outstanding > 0, url.utf8.count < 240 else {
             throw BillingError.invalid
         }
@@ -19,6 +23,7 @@ public struct InvoiceCheckout: Equatable, Sendable {
         } else {
             throw BillingError.invalid
         }
+        self.includeReference = includeReference && provider == "Stripe"
         self.invoice = invoice
         self.url = url
     }
@@ -106,7 +111,7 @@ extension ClientStatement {
                     list += "<span class=\"pay\">\(label) · \(t("Preview","Prévia"))</span>"
                 } else {
                     list += """
-                        <a class="pay" href="\(escape(link.url))" target="_blank" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer">\(label)</a>
+                        <a class="pay" href="\(escape(link.destination))" target="_blank" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer">\(label)</a>
                         """
                 }
                 list += """

@@ -189,7 +189,7 @@ Personal category reminders count eligible apps below the menu's first five, inc
 
 ## Payment links
 
-Under Client dashboard → Payment links, paste a direct [Stripe payment link](https://docs.stripe.com/payment-links/share) on buy.stripe.com or a [Square checkout link](https://developer.squareup.com/reference/square/checkout-api/retrieve-payment-link) on square.link/u/ for each open balance. Custom hosts, parameters and Stripe test links are unsupported. Confirm the recipient, currency and current balance with the provider, then attach. Each URL can serve one invoice in this export. Return to the preview to save.
+Under Client dashboard → Payment links, paste a direct [Stripe payment link](https://docs.stripe.com/payment-links/share) on buy.stripe.com or a [Square checkout link](https://developer.squareup.com/reference/square/checkout-api/retrieve-payment-link) on square.link/u/ for each open balance. Custom hosts, user-supplied parameters and Stripe test links are unsupported. Confirm the recipient, currency and current balance with the provider, then attach. Each URL can serve one invoice in this export. Return to the preview to save.
 
 The preview has inert labels. Only the saved HTML contains working links. Closing the dashboard discards the drafts. If any invoice changes, reopen and review the statement. The link format does not verify who owns it, the amount or payment status. After payment, disable that link with the provider and record the payment in Chrona. Removing it from a new copy cannot recall an earlier file.
 
@@ -264,6 +264,14 @@ The destination must be on a local volume. Files with matching names receive num
 ## Browser page menu
 
 Build the [optional Chromium menu](BROWSERS.md#optional-chromium-page-menu) to review a Professional task from a page’s context menu. It prepares a draft on a normal HTTPS tab and requires an explicit Start. The default bundle retains toolbar-only controls.
+
+## Review Stripe Checkout files
+
+For a Stripe link only, optionally send the displayed invoice code on click. The saved link then includes a [Stripe client reference](https://docs.stripe.com/payment-links/url-parameters). It is a matching hint that can be edited by anyone with the URL. It does not authenticate an invoice.
+
+In Professional → Timesheet → Invoices → Match Stripe event, choose a single JSON event up to 1 MiB. Chrona checks for a live, paid, one-time [Checkout session](https://docs.stripe.com/api/checkout/sessions/object) in a completed or async payment succeeded event. It checks the invoice code across the ledger, current filters, date, amount and currency. Supported [two-decimal currencies](https://docs.stripe.com/currencies) are BRL, USD, EUR, GBP, CAD, AUD, CHF, NZD, MXN and INR.
+
+A local file is unverified. Check the account, recipient, currency, amount, refunds and manual entries in Stripe and Chrona before confirming. Confirmation records the event time, amount and a fingerprint of the PaymentIntent ID. Duplicate protection lasts while the payment remains recorded. The full file, customer details and original payment ID are discarded. This feature does not process payments or monitor refunds. Live verification would need a separately authorized [provider integration](https://docs.stripe.com/payments/checkout/fulfill-orders).
 
 ## Optional day controls
 
@@ -373,7 +381,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | --- | --- | --- |
 | [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, task codes from 17 services, six document service labels, optional Chromium page-menu drafts and timer triggers for Shortcuts | Inline task controls, live connector checks and additional service integrations |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, selected file copies, search, client and project sorting, drag scheduling, recurring calendar blocks, stacked project weeks, team capacity by day, month and day comparisons, editable work drafts and independent browser actions | Service-specific controls and live extension verification |
-| [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, hourly and fixed-fee profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, offline client dashboard with reviewed Stripe and Square links, partial payment ledger and QuickBooks/Xero invoice CSVs | Hosted dashboard with revocable access, automatic payment reconciliation and live accounting sync |
+| [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, hourly and fixed-fee profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, offline client dashboard with reviewed Stripe and Square links, local Stripe event matching, partial payment ledger and QuickBooks/Xero invoice CSVs | Hosted dashboard with revocable access, live payment reconciliation and accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |
 | [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts, local 30-day budget warnings, per-client billing reports, role-based signed approvals, scheduled activity CSVs and automation opportunities with editable savings scenarios | End-to-end validation of file exchange between Macs |
 

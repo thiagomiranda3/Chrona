@@ -27,9 +27,10 @@ private struct CheckoutRow: View {
     @Binding var links: [InvoiceCheckout]
     @State private var draft = ""
     @State private var confirmed = false
+    @State private var reference = false
 
     private var existing: InvoiceCheckout? { links.first { $0.invoice.id == invoice.id } }
-    private var candidate: InvoiceCheckout? { try? InvoiceCheckout(draft, for: invoice) }
+    private var candidate: InvoiceCheckout? { try? InvoiceCheckout(draft, for: invoice, includeReference: reference) }
     private var duplicate: Bool { links.contains { $0.url == draft } }
     private var amount: String {
         invoice.outstanding.formatted(.currency(code: invoice.currency).locale(uiLocale)) + " " + invoice.currency
@@ -46,7 +47,7 @@ private struct CheckoutRow: View {
             if let existing {
                 HStack {
                     Label(existing.provider, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                    Text(verbatim: existing.url).font(.caption.monospaced()).textSelection(.enabled)
+                    Text(verbatim: existing.destination).font(.caption.monospaced()).textSelection(.enabled)
                     Spacer()
                     Button(l("Remove", "Remover")) { links.removeAll { $0 == existing } }
                 }
@@ -56,10 +57,15 @@ private struct CheckoutRow: View {
                     prompt: Text("https://buy.stripe.com/…  ·  https://square.link/u/…")
                 )
                 .textFieldStyle(.roundedBorder)
-                .onChange(of: draft) { confirmed = false }
+                .onChange(of: draft) { confirmed = false; reference = false }
                 if duplicate {
                     hint(l("Already attached to another invoice.", "Este link já está em outra fatura."))
                 } else if let candidate {
+                    if candidate.provider == "Stripe" {
+                        Toggle(l("Send invoice code to Stripe on click", "Enviar código da fatura ao Stripe ao clicar")
+                            + " · " + invoice.checkoutReference, isOn: $reference)
+                            .onChange(of: reference) { confirmed = false }
+                    }
                     HStack {
                         Toggle(
                             l("I verified the recipient and amount of ", "Conferi o destinatário e o valor de ") + amount
