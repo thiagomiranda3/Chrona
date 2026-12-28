@@ -110,6 +110,7 @@
 		00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */; };
 		0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5ED777FD5F8B686879FEA /* WorkLedger.swift */; };
 		E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8802553068A9648D8279DE3 /* DailyReview.swift */; };
+		18322BBB43B3FD259C85B4DF /* ExperimentComparison.swift in Sources */ = {isa = PBXBuildFile; fileRef = B39BA3D12A6A65B522B27948 /* ExperimentComparison.swift */; };
 		DCCFD112C02112301F5FE395 /* EventTimer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB87E5CF32573F61E4008AA4 /* EventTimer.swift */; };
 		3340B9DD10DEADEA100F5582 /* PlanConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF8491F8DA1F98D7B453579C /* PlanConnection.swift */; };
 		7A8A080FF2A974BD1D02121B /* PlanImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D5B331FA874FCFF9B27C67B /* PlanImport.swift */; };
@@ -299,6 +300,7 @@
 		6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSnapshot.swift; sourceTree = "<group>"; };
 		30E5ED777FD5F8B686879FEA /* WorkLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkLedger.swift; sourceTree = "<group>"; };
 		D8802553068A9648D8279DE3 /* DailyReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReview.swift; sourceTree = "<group>"; };
+		B39BA3D12A6A65B522B27948 /* ExperimentComparison.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExperimentComparison.swift; sourceTree = "<group>"; };
 		DB87E5CF32573F61E4008AA4 /* EventTimer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventTimer.swift; sourceTree = "<group>"; };
 		BF8491F8DA1F98D7B453579C /* PlanConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanConnection.swift; sourceTree = "<group>"; };
 		8D5B331FA874FCFF9B27C67B /* PlanImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanImport.swift; sourceTree = "<group>"; };
@@ -495,6 +497,7 @@
 				6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */,
 				30E5ED777FD5F8B686879FEA /* WorkLedger.swift */,
 				D8802553068A9648D8279DE3 /* DailyReview.swift */,
+				B39BA3D12A6A65B522B27948 /* ExperimentComparison.swift */,
 				DB87E5CF32573F61E4008AA4 /* EventTimer.swift */,
 				BF8491F8DA1F98D7B453579C /* PlanConnection.swift */,
 				8D5B331FA874FCFF9B27C67B /* PlanImport.swift */,
@@ -797,6 +800,7 @@
 				00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */,
 				0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */,
 				E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */,
+				18322BBB43B3FD259C85B4DF /* ExperimentComparison.swift in Sources */,
 				DCCFD112C02112301F5FE395 /* EventTimer.swift in Sources */,
 				3340B9DD10DEADEA100F5582 /* PlanConnection.swift in Sources */,
 				7A8A080FF2A974BD1D02121B /* PlanImport.swift in Sources */,

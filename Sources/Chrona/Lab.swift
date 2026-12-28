@@ -91,8 +91,9 @@ struct LabView: View {
                 : l("Add or update a license", "Adicionar ou editar licença")
         ) {
             if test {
-                TextField(l("Hypothesis or habit", "Hipótese ou hábito"), text: $name).textFieldStyle(
-                    .roundedBorder)
+                TextField(l("Hypothesis or habit", "Hipótese ou hábito"), text: $name)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityLabel(l("Hypothesis or habit", "Hipótese ou hábito"))
             }
             HStack {
                 Picker(l("App", "App"), selection: $app) {
@@ -303,9 +304,7 @@ struct LabView: View {
 struct StudyView: View {
     @ObservedObject var model: Monitor
     let item: Experiment
-    @State var before: Report?
-    @State var current: Report?
-    @State var score = (0, 0)
+    @State private var result: ExperimentComparison?
     private var descriptionText: String {
         let title = model.apps[item.app]?.name ?? item.app
         let unit = l("days", "dias")
@@ -314,36 +313,49 @@ struct StudyView: View {
     var body: some View {
         panel(item.name) {
             Text(descriptionText)
-            if let before, let current { comparison(before, current) }
+            if let result { comparison(result.before, result.current, result.score) }
         }.task(id: model.revision) { await load() }
     }
-    @ViewBuilder private func comparison(_ before: Report, _ current: Report) -> some View {
+    @ViewBuilder private func comparison(
+        _ before: ExperimentComparison.Sample, _ current: ExperimentComparison.Sample, _ score: (Int, Int)
+    ) -> some View {
         studioValue(
             l("Days within limit", "Dias dentro da meta"), "\(score.0) / \(score.1)", "checkmark.circle")
         hint(l("Before → experiment · days with activity", "Antes → experimento · dias com atividade"))
-        studioValue(l("Sample", "Amostra"), "\(before.daily.count) → \(current.daily.count)", "calendar")
+        studioValue(l("Sample", "Amostra"), "\(before.days) → \(current.days)", "calendar")
         studioValue(
-            l("Focus", "Foco"), before.focusSeconds.elapsed + " → " + current.focusSeconds.elapsed, "scope"
+            l("Focus", "Foco"), before.focus.elapsed + " → " + current.focus.elapsed, "scope"
         )
         studioValue(
             l("Context changes", "Trocas de contexto"),
             "\(before.interruptions) → \(current.interruptions)", "arrow.left.arrow.right")
-        let original = before.ratings["Productive", default: 0].elapsed
-        let latest = current.ratings["Productive", default: 0].elapsed
+        let original = before.productive.elapsed
+        let latest = current.productive.elapsed
         studioValue(l("Productive apps", "Apps produtivos"), "\(original) → \(latest)", "bolt")
     }
     private func load() async {
-        guard let (a, b) = item.intervals(now: .now) else { return }
+        guard !model.professional, model.enabled, model.unlocked, !model.changingHistory else { return }
         let db = model.store
         let focus = model.focus
+        let revision = model.revision
+        let work = Task.detached(priority: .userInitiated) { [item] in
+            try ExperimentComparison(store: db, experiment: item, focus: focus)
+        }
         do {
-            let result: (Report, Report, (Int, Int)) = try await Task.detached {
-                let prior = Report(try db.history(a), in: a, focusMinutes: focus)
-                let current = Report(try db.history(b), in: b, focusMinutes: focus)
-                return (prior, current, item.adherence(current, through: b.end))
-            }.value
-            if !Task.isCancelled { (before, current, score) = result }
-        } catch { model.errorMessage = error.localizedDescription }
+            let next = try await withTaskCancellationHandler {
+                try await work.value
+            } onCancel: {
+                work.cancel()
+            }
+            guard !Task.isCancelled, model.enabled, model.unlocked, !model.changingHistory,
+                revision == model.revision else { return }
+            result = next
+        } catch {
+            guard !Task.isCancelled, model.enabled, model.unlocked, !model.changingHistory,
+                revision == model.revision else { return }
+            result = nil
+            model.errorMessage = error.localizedDescription
+        }
     }
 }
 

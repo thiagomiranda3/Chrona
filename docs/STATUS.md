@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Personal experiment cancellation and scoring
+
+Reproduced a stale error path in StudyView by code review. Replaced both history reads with cancellable dashboard queries and retained only card metrics. Canceled or superseded loads no longer publish results or errors. Scoring advances through sorted daily windows and handles spanning sessions. Synthetic release comparison on this Mac with 90,000 sessions and 180 days measured 553 ms for the reference calculation and 4.48 ms for the new calculation once. This measures scoring only. Both results agree. Tests cover spring and autumn time changes, cancellation and mode boundaries. Local suite reported 219 tests including encrypted APFS with three optional benchmarks skipped. Ran the three ExperimentTests separately in release mode with the benchmark enabled. Universal build, ARM runtime and mode checks passed. Added a missing hypothesis label. PT/EN preview checks have 36 focus stops and 41 named controls per language.
+
 ## Unreleased · One-time Calendar timers
 
 Professional Tasks supports queued, non-billable timers with a second EventKit check and cancellation. The isolated monitor test injects an already verified occurrence, checks a start two seconds late and an end observed ten seconds late, protects a manual timer, skips missed starts and tests idle, lock and disable. Event identity, renames, overlaps, project validity and grace periods have dedicated checks. 216 tests reported, two optional benchmarks skipped, encrypted APFS, modes, smoke, universal build and ARM launch checks passed. PT/EN Tasks and event confirmation passed keyboard and accessibility label checks. Real Calendar access, delivery and background timing need separate verification.

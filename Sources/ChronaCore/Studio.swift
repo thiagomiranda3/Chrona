@@ -291,21 +291,7 @@ public struct Experiment: Codable, Sendable, Identifiable, Equatable {
         return (DateInterval(start: before, end: beforeEnd), DateInterval(start: a, end: min(now, b)))
     }
     public func adherence(_ report: Report, through: Date, calendar cal: Calendar = .current) -> (Int, Int) {
-        var pass = 0
-        var count = 0
-        for day in report.daily.keys {
-            guard let end = cal.date(byAdding: .day, value: 1, to: day),
-                let edge = hour == 24 ? end : cal.date(bySettingHour: hour, minute: 0, second: 0, of: day),
-                edge <= through
-            else { continue }
-            let window = DateInterval(start: day, end: edge)
-            let seconds = report.sessions.lazy.filter { $0.app == app }.compactMap {
-                $0.clipped(to: window)?.seconds
-            }.reduce(0, +)
-            count += 1
-            if seconds <= Double(limit) * 60 { pass += 1 }
-        }
-        return (pass, count)
+        score(report, through: through, calendar: cal) {}
     }
 }
 public struct LicenseCost: Codable, Identifiable, Sendable, Equatable {

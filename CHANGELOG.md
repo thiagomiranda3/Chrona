@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Speed up Personal experiment scoring, release detailed history after comparison and cancel obsolete reads.
 - Queue one-time Professional timers for selected Calendar events, with revalidation and automatic stopping.
 - Read Notion and Todoist on demand with one-time credentials, local review and an access record.
 - Review JSON imports of Notion pages, Todoist tasks and projects or custom task batches in Professional planning.
