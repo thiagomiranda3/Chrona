@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Create and link a Linear issue
+
+Added an explicit team read, editable shared title, confirmation and local source link for previously unlinked Professional tasks. Tests used synthetic responses for paging, secure request boundaries, changed teams, concurrent actions, ambiguous responses and local edits during submission. No external issue was created. The 280-test suite passed with benchmarks and the public fixture skipped. Verified encrypted storage, HTTPS, PT-BR and English team, title and review layouts, keyboard focus, smoke, mode separation, universal build and arm64 runtime. Accessibility inspection and live provider verification remain open.
+
 ## Unreleased · Ask about recent hours and local parts of the day
 
 The local grammar supports elapsed windows, day parts and paired comparisons. Added hourly chart bins for recent windows spanning midnight. Narrow previews exposed overlapping labels from a short first bin. Fixed label density and marked date changes. All 276 optimized tests passed including public GitHub, APFS, HTTPS and benchmarks. On one million synthetic sessions the answer chart query took 612 ms and the filtered dashboard median was 184 ms. Verified keyboard checks, PT-BR and English layouts, smoke, modes, universal ZIP and DMG contents and arm64 launches. Added accessibility inspections for recent answers, time entry sheets, ClickUp and planning edits. Live accessibility checks await an unlocked session. GitHub 52296944040 could not acquire an arm64 host.

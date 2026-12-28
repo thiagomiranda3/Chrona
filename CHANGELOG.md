@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Create a Linear issue after reviewing the team and title, then link it to the existing plan.
 - Ask about recent minutes, hours or parts of a day and compare matching local time windows.
 - Review title, due date and estimate changes to imported tasks and save selected edits and new tasks together.
 - Check a saved Professional task against ClickUp and explicitly confirm a single time entry.

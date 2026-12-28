@@ -43,6 +43,7 @@ struct PlanningView: View {
     @State private var importing = false
     @State private var loadedRevision: Int?
     @State private var editing: WorkPlan?
+    @State private var issue: WorkPlan?
     @State private var section = 0
     @State private var query = ""
     @State private var order = WorkPlan.Order.priority
@@ -152,6 +153,9 @@ struct PlanningView: View {
                     if model.preview, ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "intake" {
                         importing = true
                     }
+                    if model.preview, ProcessInfo.processInfo.environment["CHRONA_NEW_ISSUE"] != nil {
+                        issue = book.plans.first
+                    }
                     if model.preview,
                         ["fields", "details", "files"].contains(
                             ProcessInfo.processInfo.environment["CHRONA_PLANNER"] ?? "")
@@ -162,6 +166,7 @@ struct PlanningView: View {
             } catch { model.errorMessage = workMessage(error) }
         }
         .sheet(isPresented: $importing) { PlanImportView(model: model, book: book) }
+        .sheet(item: $issue) { plan in LinearIssueView(model: model, plan: plan) }
         .sheet(item: $editing) { plan in
             PlanEditor(model: model, book: book, draft: plan)
         }
@@ -245,13 +250,20 @@ struct PlanningView: View {
                 ).disabled(plan.done)
             }
             if !plan.done {
-                Button(
-                    plan.recurrence == .never
-                        ? l("Complete", "Concluir") : l("Complete and schedule next", "Concluir e agendar próxima")
-                ) {
-                    save { try $0.finish(plan.id) }
-                }.disabled(model.workTimer?.planID == plan.id || plan.checked.count != plan.steps.count)
-                    .accessibilityHint(plan.title)
+                HStack {
+                    Button(
+                        plan.recurrence == .never
+                            ? l("Complete", "Concluir") : l("Complete and schedule next", "Concluir e agendar próxima")
+                    ) {
+                        save { try $0.finish(plan.id) }
+                    }.disabled(model.workTimer?.planID == plan.id || plan.checked.count != plan.steps.count)
+                        .accessibilityHint(plan.title)
+                    if plan.sourceKey == nil {
+                        Spacer()
+                        Button(l("Create Linear issue…", "Criar tarefa no Linear…")) { issue = plan }
+                            .accessibilityHint(plan.title)
+                    }
+                }
             }
         }.padding(18).surface()
     }
