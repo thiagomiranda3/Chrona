@@ -18,15 +18,27 @@ struct PlanConnectionView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label(source == .notion ? "Notion" : "Todoist", systemImage: "arrow.down.circle")
-                .font(.title2.bold()).accessibilityAddTraits(.isHeader)
-            Text(source == .notion ? "api.notion.com" : "api.todoist.com").font(.body.monospaced())
+            Label(
+                source == .asana ? "Asana" : source == .notion ? "Notion" : "Todoist",
+                systemImage: "arrow.down.circle"
+            )
+            .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Text(source == .asana ? "app.asana.com" : source == .notion ? "api.notion.com" : "api.todoist.com")
+                .font(.body.monospaced())
             hint(
                 l(
                     "Read up to five pages now. Chrona sends the token to this service for this request only. Your history stays on this Mac. Review the results before importing.",
                     "Consulte até cinco páginas agora. O Chrona envia o token a esse serviço só para esta consulta. Seu histórico fica no Mac. Revise os resultados antes de importar."
                 ))
-            if source == .notion {
+            if source == .asana {
+                TextField(l("Project ID", "ID do projeto"), text: $database)
+                    .accessibilityLabel(l("Asana project ID", "ID do projeto no Asana")).disabled(pending != nil)
+                hint(
+                    l(
+                        "Use a numeric project ID and a token with tasks:read. Chrona requests open tasks and their due dates.",
+                        "Use o ID numérico do projeto e um token com tasks:read. O Chrona solicita as tarefas abertas e seus prazos."
+                    ))
+            } else if source == .notion {
                 TextField(l("Data source ID", "ID da fonte de dados"), text: $database)
                     .accessibilityLabel(l("Notion data source ID", "ID da fonte de dados do Notion"))
                     .disabled(pending != nil)
@@ -52,7 +64,8 @@ struct PlanConnectionView: View {
                 if pending != nil { ProgressView().controlSize(.small) }
                 Button(l("Fetch for review", "Consultar para revisão"), action: fetch)
                     .disabled(
-                        !allowed || pending != nil || token.isEmpty || (source == .notion && database.isEmpty))
+                        !allowed || pending != nil || token.isEmpty
+                            || ((source == .notion || source == .asana) && database.isEmpty))
             }
         }
         .textFieldStyle(.roundedBorder)

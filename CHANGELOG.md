@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Review open Asana project tasks from local JSON, folder intake or a one-time connection.
 - Navigate both annual Atlas charts with one Tab stop, arrow keys and an accessible date summary.
 - Preview and merge approved staff totals, including signed decisions from this Mac, with explicit conflict and removal confirmation.
 - Offer an optional revocable HTTPS statement link through a user-managed reverse proxy on the same Mac.

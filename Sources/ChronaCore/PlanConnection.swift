@@ -34,6 +34,21 @@ public enum PlanConnection {
             var body: [String: Any] = ["page_size": 50, "result_type": "page"]
             if let cursor { body["start_cursor"] = cursor }
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        case .asana:
+            guard !token.hasPrefix("ntn_"), !token.hasPrefix("secret_"),
+                (1...40).contains(database.utf8.count), database.utf8.allSatisfy({ (48...57).contains($0) })
+            else { throw Issue.invalid }
+            var components = URLComponents()
+            components.scheme = "https"
+            components.host = "app.asana.com"
+            components.path = "/api/1.0/projects/\(database)/tasks"
+            components.queryItems = [
+                URLQueryItem(name: "limit", value: "50"), URLQueryItem(name: "completed_since", value: "now"),
+                URLQueryItem(name: "opt_fields", value: "gid,resource_type,name,completed,due_on,due_at"),
+            ]
+            if let cursor { components.queryItems?.append(URLQueryItem(name: "offset", value: cursor)) }
+            guard let url = components.url else { throw Issue.invalid }
+            request = URLRequest(url: url)
         case .projects, .todoist:
             guard !token.hasPrefix("ntn_"), !token.hasPrefix("secret_") else { throw Issue.invalid }
             var components = URLComponents()
@@ -108,6 +123,7 @@ public enum PlanConnection {
         page: (URLRequest) async throws -> Data
     ) async throws -> PlanImport {
         struct Continuation: Decodable {
+            let next_page: PlanImport.AsanaCursor?
             let next_cursor: String?
             let has_more: Bool?
         }
@@ -121,7 +137,8 @@ public enum PlanConnection {
             guard data.count <= PlanImport.limit else { throw PlanImport.Issue.large }
             pages.append(data)
             let result = try JSONDecoder().decode(Continuation.self, from: data)
-            guard result.has_more != false, let next = result.next_cursor, !next.isEmpty else { break }
+            let offset = source == .asana ? result.next_page?.offset : result.next_cursor
+            guard result.has_more != false, let next = offset, !next.isEmpty else { break }
             guard seen.insert(next).inserted else { throw Issue.response }
             cursor = next
         }
@@ -132,7 +149,7 @@ public enum PlanConnection {
 extension Store {
     public func auditPlanRead(_ source: PlanImport.Source, at now: Date = .now) throws {
         guard mode == .professional, source != .tasks else { throw HistoryError.disabled }
-        let client = source == .notion ? "Notion" : "Todoist"
+        let client = source == .notion ? "Notion" : source == .asana ? "Asana" : "Todoist"
         let permission = source == .notion ? "pages.read" : source == .projects ? "projects.read" : "tasks.read"
         try db.write { db in
             try Self.recordAccess(

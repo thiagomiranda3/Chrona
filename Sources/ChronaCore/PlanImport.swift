@@ -3,7 +3,7 @@ import Foundation
 import GRDB
 
 public struct PlanImport: Sendable {
-    public enum Source: String, CaseIterable, Sendable, Codable { case notion, todoist, projects, tasks }
+    public enum Source: String, CaseIterable, Sendable, Codable { case notion, todoist, projects, asana, tasks }
     public enum Issue: Error { case malformed, large, stale, duplicate }
     public static let limit = 2 * 1024 * 1024
 
@@ -25,6 +25,12 @@ public struct PlanImport: Sendable {
         let has_more: Bool?
     }
 
+    struct AsanaCursor: Decodable { let offset: String }
+    private struct AsanaPage: Decodable {
+        let data: [Record]
+        let next_page: AsanaCursor?
+    }
+
     private struct Record: Decodable {
         struct Property: Decodable {
             struct Span: Decodable { let plain_text: String }
@@ -38,7 +44,12 @@ public struct PlanImport: Sendable {
             let amount: Int?
             let unit: String?
         }
-        let id: String
+        let id: String?
+        let gid: String?
+        let resource_type: String?
+        let completed: Bool?
+        let due_on: String?
+        let due_at: String?
         let object: String?
         let name: String?
         let content: String?
@@ -78,18 +89,27 @@ public struct PlanImport: Sendable {
         var hasMore = false
         for data in pages {
             guard data.count <= Self.limit else { throw Issue.large }
-            let page = try JSONDecoder().decode(Page.self, from: data)
-            guard records.count + page.results.count <= 500 else { throw Issue.large }
-            records += page.results
-            hasMore = page.has_more == true || page.next_cursor?.isEmpty == false
+            let entries: [Record]
+            if source == .asana {
+                let page = try JSONDecoder().decode(AsanaPage.self, from: data)
+                entries = page.data
+                hasMore = page.next_page != nil
+            } else {
+                let page = try JSONDecoder().decode(Page.self, from: data)
+                entries = page.results
+                hasMore = page.has_more == true || page.next_cursor?.isEmpty == false
+            }
+            guard records.count + entries.count <= 500 else { throw Issue.large }
+            records += entries
         }
         self.source = source
         more = hasMore
         var rows = [Item]()
         var keys = Set<String>()
         for record in records {
+            guard let identifier = source == .asana ? record.gid : record.id else { throw Issue.malformed }
             guard record.is_deleted != true, record.is_archived != true, record.archived != true,
-                record.in_trash != true, record.checked != true, !record.id.hasPrefix("tmp-")
+                record.in_trash != true, record.checked != true, !identifier.hasPrefix("tmp-")
             else { continue }
             var day: String?
             var minutes: Int?
@@ -104,6 +124,19 @@ public struct PlanImport: Sendable {
                 name = spans.map(\.plain_text).joined()
                 let dates = properties.values.filter { $0.type == "date" }
                 if dates.count == 1 { day = dates.first?.date?.start }
+            case .asana:
+                guard record.completed == false, record.resource_type == nil || record.resource_type == "task"
+                else { continue }
+                name = record.name
+                day = record.due_on
+                if day == nil, let raw = record.due_at {
+                    guard
+                        let time =
+                            (try? Date(raw, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
+                            ?? (try? Date(raw, strategy: .iso8601))
+                    else { throw Issue.malformed }
+                    day = StaffMember.dayKey(time, calendar: calendar)
+                }
             case .todoist:
                 name = record.content
                 day = record.due?.date
@@ -116,10 +149,11 @@ public struct PlanImport: Sendable {
                 day = record.day
             }
             guard let title = name?.trimmingCharacters(in: .whitespacesAndNewlines), title.isWorkLabel,
-                title.rangeOfCharacter(from: .controlCharacters) == nil, record.id.isWorkLabel,
+                title.rangeOfCharacter(from: .controlCharacters) == nil, identifier.isWorkLabel,
                 minutes.map({ (1...600000).contains($0) }) ?? true
             else { continue }
-            let key = Data(SHA256.hash(data: Data((source.rawValue + "/" + record.id).utf8))).base64EncodedString()
+            let key = Data(SHA256.hash(data: Data((source.rawValue + "/" + identifier).utf8)))
+                .base64EncodedString()
             guard keys.insert(key).inserted else { throw Issue.duplicate }
             let date = try day.map { try Self.localDate($0, calendar: calendar) }
             rows.append(Item(id: key, title: title, due: date, minutes: minutes))

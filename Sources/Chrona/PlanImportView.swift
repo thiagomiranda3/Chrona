@@ -6,6 +6,7 @@ extension PlanImport.Source {
     var name: String {
         switch self {
         case .notion: "Notion"
+        case .asana: "Asana"
         case .todoist: l("Todoist tasks", "Tarefas do Todoist")
         case .projects: l("Todoist projects", "Projetos do Todoist")
         case .tasks: l("Other apps", "Outros apps")
@@ -82,10 +83,11 @@ struct PlanImportView: View {
         #if DEBUG
             .onAppear {
                 if model.preview, let provider = ProcessInfo.processInfo.environment["CHRONA_CONNECT"] {
-                    source = provider == "todoist" ? .todoist : .notion
+                    source = PlanImport.Source(rawValue: provider) ?? .notion
                     connecting = true
                 } else if model.preview, ProcessInfo.processInfo.environment["CHRONA_FEED"] == nil,
-                    ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "intake" {
+                    ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "intake"
+                {
                     let json = """
                         {"results":[{"object":"page","id":"a","properties":{"Name":{"type":"title","title":[{"plain_text":"Orbit Studio"}]}}},
                           {"object":"page","id":"b","properties":{"Name":{"type":"title","title":[{"plain_text":"Chrona Desktop"}]}}},

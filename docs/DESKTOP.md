@@ -299,19 +299,19 @@ Rules stay on this Mac. Remove them here or in Settings → Privacy. Ignored and
 
 ## Import into planning
 
-In Professional → Planning → Open → Import, select a source and choose a JSON file. Use one page of [Notion data source query results](https://developers.notion.com/reference/query-a-data-source), one [Todoist API](https://developer.todoist.com/api/v1/) tasks or projects page, or choose Other apps for this schema.
+In Professional → Planning → Open → Import, select a source and choose a JSON file. Use one page of [Asana project tasks](https://developers.asana.com/reference/gettasksforproject), [Notion data source query results](https://developers.notion.com/reference/query-a-data-source), one [Todoist API](https://developer.todoist.com/api/v1/) tasks or projects page, or choose Other apps for this schema.
 
 ```json
 {"results":[{"id":"example-1","title":"Review","day":"2027-01-25","minutes":30}]}
 ```
 
-Use a stable ID per source. Prefix custom IDs with the system and workspace. Limit each file to 2 MiB and 500 rows. A single Notion date property supplies the day. Todoist tasks use their due day and duration in minutes if available. Time zones do not shift the source day. Set the fallback day, minutes and destination project before choosing rows. Review each extra result page separately. Imported tasks keep a digest of the source and ID to prevent duplicates while the plan exists. Completed local plans count too. New Todoist projects start with no client and a zero rate. Names already present are skipped. No time or billing entries are created.
+Use a stable ID per source. Prefix custom IDs with the system and workspace. Limit each file to 2 MiB and 500 rows. A single Notion date property supplies the day. Todoist tasks use their due day and duration in minutes if available. Calendar dates keep their source day. Timed Asana deadlines use the Mac time zone. Set the fallback day, minutes and destination project before choosing rows. Review each extra result page separately. Imported tasks keep a digest of the source and ID to prevent duplicates while the plan exists. Completed local plans count too. New Todoist projects start with no client and a zero rate. Names already present are skipped. No time or billing entries are created.
 
 ## Connect once for task review
 
-In Professional → Planning → Open → Import, select Notion, Todoist tasks or Todoist projects. Choose Connect once and check the destination domain. For [Notion](https://developers.notion.com/reference/query-a-data-source), use a read-only connection and a data source ID with access granted. For [Todoist](https://developer.todoist.com/api/v1/), use a token for the selected account. Keep credentials out of files, screenshots, issues and logs.
+In Professional → Planning → Open → Import, select Asana, Notion, Todoist tasks or Todoist projects. Choose Connect once and check the destination domain. For [Notion](https://developers.notion.com/reference/query-a-data-source), use a read-only connection and a data source ID with access granted. For [Todoist](https://developer.todoist.com/api/v1/), use a token for the selected account. Keep credentials out of files, screenshots, issues and logs.
 
-Fetch for review sends the token to the provider over HTTPS. Requests use the Notion data source ID when applicable, pagination parameters and a page cursor when needed. No Chrona history is sent. The app requests up to five pages of 50 results, 2 MiB each. Additional pages can be imported as JSON. Cancel stops pending work. Completed requests cannot be recalled. Chrona keeps no stored token, follows no redirects and logs the provider, request time and type of read locally. Disable the credential at the provider to revoke it. Saving reviewed items is a separate step.
+Fetch for review sends the token to the provider over HTTPS. Requests use the selected project or data source ID when applicable, pagination parameters and a page cursor when needed. No Chrona history is sent. The app requests up to five pages of 50 results, 2 MiB each. Additional pages can be imported as JSON. Cancel stops pending work. Completed requests cannot be recalled. Chrona keeps no stored token, follows no redirects and logs the provider, request time and type of read locally. Disable the credential at the provider to revoke it. Saving reviewed items is a separate step.
 
 ## Schedule a Calendar timer once
 
@@ -372,6 +372,10 @@ New days only preserves saved dates. Update overlaps also replaces changed dates
 ## Navigate an Atlas year
 
 In Activity calendar or Year in pixels the full year takes one Tab stop. Up and Down move a day, Left and Right move a week and Return selects the date. The grid announces the date, time and top category, where available. Hover to compare another date or click to keep the selection. The main Calendar page uses the same keys and opens the timeline on Return.
+
+## Asana project tasks
+
+In Connect once, enter the numeric Asana project ID and a token authorized to read its tasks (`tasks:read`). Review the open tasks and choose the destination project in Chrona. Asana tasks must include an explicit incomplete status. Fetching requests only task identity, name, status and due fields. A deadline with a time appears on the local day of that instant. A date without a time stays on the original calendar day. For a local import or automatic folder intake, include the same fields in a [project tasks response](https://developers.asana.com/reference/gettasksforproject). Use a complete page for automatic intake.
 
 ## Optional day controls
 
@@ -483,7 +487,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, selected file copies, search, client and project sorting, drag scheduling, recurring calendar blocks, stacked project weeks, team capacity by day, month and day comparisons, editable work drafts and independent browser actions and optional inline task review | Live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, hourly and fixed-fee profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, temporary on-device or reverse-proxied HTTPS client view, offline dashboard with reviewed Stripe and Square links, local Stripe event matching, partial payment ledger and QuickBooks/Xero invoice CSVs and one-time balance reads | External hosting verification, live payment reconciliation, connected account verification and accounting writes |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |
-| [Rize](https://rize.io/) | One-time Notion and Todoist reads, reviewed task and project JSON imports, automatic local intake, app and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts, local 30-day budget warnings, per-client billing reports, role-based signed approvals, scheduled activity CSVs and automation opportunities with editable savings scenarios | Live provider checks and a physical two-Mac walkthrough of signed file exchange |
+| [Rize](https://rize.io/) | One-time Asana, Notion and Todoist reads, reviewed task and project JSON imports, automatic local intake, app and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts, local 30-day budget warnings, per-client billing reports, role-based signed approvals, scheduled activity CSVs and automation opportunities with editable savings scenarios | Live provider checks and a physical two-Mac walkthrough of signed file exchange |
 
 ## Delivery rules
 

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Asana project tasks
+
+Added one-time project reads, reviewed JSON and optional folder intake. Tested fixed origin, offset handling, malformed project IDs, incomplete rows, skipped completed tasks and local day conversion in São Paulo with synthetic responses. Local suite reported 238 tests with the image and TLS fixtures enabled and three optional benchmarks skipped. Both desktop languages passed keyboard and accessibility checks for the connector. Reviewed narrow windows in both themes. Mode checks, smoke, universal packaging and arm64 runtime passed. A live Asana account check remains open.
+
 ## Unreleased · Atlas keyboard navigation
 
 Reproduced the 256-stop limit on both annual Atlas views. The redesigned windows completed forward and backward loops in 51 stops per language with one calendar control. Direct key dispatch inside each synthetic preview moves one week and one day in both directions and selects the expected day with Return. AX checks now require a single labeled selector with a date and value. Inspected narrow PT and EN layouts, a forced Quartz preview and exported month labels. Local checks include 235 tests with three optional benchmarks skipped, encrypted APFS, HTTPS proxy, mode isolation, universal build and ARM runtime. Manual VoiceOver checks remain separate.
