@@ -785,6 +785,10 @@ In Professional → Timesheet, use Import time next to Add time. Choose a local 
 
 Descriptions become work titles. Task or Title is used if Description is absent. Unnamed rows use a generic label. Exact project matching, billable flags and labels are optional and off initially. A default project applies to unmatched names. The preview shows the effective values in this Mac's time zone. Skipped lists invalid records, overlaps, future intervals and work after the start of the running timer. Within the file the earliest valid start wins, then the first record in file order. Only selected rows become manual work entries. Import ignores dashboard filters and never creates Personal activity, projects, rates, invoices or payments.
 
+## Undo a time import
+
+After an import, check the entry count, dates and exact duration above Timesheet. Those dates can fall outside the selected reporting period. Use Undo import and confirm to remove this batch together. Editing, deleting or invoicing an imported entry blocks the entire undo. Unrelated entries stay intact. Dismissing this summary, leaving Timesheet, locking history or completing another import discards the receipt. No undo file is stored.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

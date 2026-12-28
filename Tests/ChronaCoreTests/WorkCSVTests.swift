@@ -151,3 +151,48 @@ private func options() -> WorkCSV.Options {
     let remote = try #require(URL(string: "https://example.org/sample.csv"))
     await #expect(throws: WorkCSV.Issue.invalid) { try await WorkCSV.read(remote) }
 }
+
+@Test func workCSVUndoRequiresTheSameStoreAndAllRowsUnchangedAndUnbilled() async throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = try Store(url: folder.appending(path: "work.sqlite"), mode: .professional)
+    let other = try Store(url: folder.appending(path: "other.sqlite"), mode: .professional)
+    let personal = try Store(url: folder.appending(path: "home.sqlite"))
+    let projects = [Project("Studio", client: "C", rate: 80)]
+    try store.set("projects", projects)
+    let file = try csv(headers + firstRow + secondRow)
+    var choice = options()
+    choice.billable = true
+    choice.matchProjects = true
+    let review = try await store.reviewCSV(file, options: choice)
+    let receipt = try await store.importCSV([2, 3], from: review)
+    #expect(receipt.count == 2)
+    #expect(receipt.seconds == 6302)
+    #expect(receipt.interval?.start == review.rows.first?.entry?.start)
+    #expect(receipt.interval?.end == review.rows.last?.entry?.end)
+    await #expect(throws: WorkError.stale) { try await other.importCSV([2], from: review) }
+    await #expect(throws: WorkError.stale) { try await other.undoCSV(receipt) }
+    await #expect(throws: ModeError.wrongHistory) { try await personal.undoCSV(receipt) }
+    let entered = try store.workEntries()
+    let first = try #require(entered.first)
+    let last = try #require(entered.last)
+    let independent = WorkEntry(
+        title: "Other task", project: "", start: last.end, end: last.end.addingTimeInterval(90))
+    try store.saveWork(independent)
+    var changed = last
+    changed.title = "Changed"
+    try store.saveWork(changed, replacing: last)
+    await #expect(throws: WorkError.stale) { try await store.undoCSV(receipt) }
+    #expect(try store.workEntries() == [first, changed, independent])
+    try store.saveWork(last, replacing: changed)
+    var book = BusinessBook()
+    let invoice = try Invoice(entries: [first], projects: projects, currency: "USD")
+    try book.issue(invoice)
+    try store.saveBusiness(book, replacing: BusinessBook())
+    await #expect(throws: BillingError.locked) { try await store.undoCSV(receipt) }
+    #expect(try store.workEntries() == entered + [independent])
+    try store.saveBusiness(BusinessBook(), replacing: book)
+    try await store.undoCSV(receipt)
+    #expect(try store.workEntries() == [independent])
+    await #expect(throws: WorkError.stale) { try await store.undoCSV(receipt) }
+}

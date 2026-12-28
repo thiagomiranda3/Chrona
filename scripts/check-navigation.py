@@ -160,6 +160,7 @@ sheets = {
     "work.temporary": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_TEMP": "1"}),
     "work.stripeCLI": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_MATCH": "cli"}),
     "work.match": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_MATCH": "1"}),
+    "work.csvUndo": ("timesheet", {"CHRONA_WORK_UNDO": "1"}),
     "work.csvIntro": ("timesheet", {"CHRONA_WORK_CSV": "empty"}),
     "work.csvSetup": ("timesheet", {"CHRONA_WORK_CSV": "setup"}),
     "work.csvReview": ("timesheet", {"CHRONA_WORK_CSV": "review"}),

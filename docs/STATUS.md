@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Reversible Professional time import
+
+Only the originating store can commit a review or reverse its latest receipt. The in-memory receipt contains exact stored values. One transaction rejects any changed, deleted or invoiced row and rolls back prior deletions, preserving unrelated work. Passed 396 tests with three gated benchmarks, modes, smoke, eight keyboard cycles and eight accessibility checks. Both compact language previews show dates and duration independently of the displayed reporting range. ARM workflow 52353321303 expired without a runner due to hosted capacity. Fresh universal packaging pending.
+
 ## Unreleased · Reviewed work CSV import
 
 The Professional ledger now previews single-person CSVs in isolation, requires explicit selection, rejects overlaps across workspaces and rechecks the timer cutoff and project snapshot during a single write. Fixtures exercise local files, escaped fields, mixed authors, the 2,000-row limit, malformed dates, 30 and 60 minute clock changes, cross-midnight work, cancellation, stale state and millisecond UTC round trips. Passed 395 tests with three gated benchmarks, modes, smoke and twelve navigation cycles. The initial AX harness selected Financials in place of CSV. Corrected the route and passed twelve AX checks including three eligible and two skipped entries. Compact PT and EN previews and isolated Select all and Clear actions showed 02:30:30 and zero, respectively. No personal files or external export accounts used. Hosted Intel 52350079778 on deb589f passed the complete workflow including packaged x86_64 startup. Local universal build with isolated arm64 startup passed. CSVs used synthetic records only.

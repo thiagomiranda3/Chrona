@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct WorkCSVView: View {
     @ObservedObject var model: Monitor
+    let imported: (WorkCSV.Receipt) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var choosing = false
     @State private var file: WorkCSV?
@@ -116,8 +117,10 @@ struct WorkCSVView: View {
             }
             guard allowed, model.store === store else { return }
             do {
-                try await store.importCSV(ids, from: review, before: model.workTimer?.start ?? Date())
+                let result = try await store.importCSV(
+                    ids, from: review, before: model.workTimer?.start ?? Date())
                 guard model.store === store else { return }
+                if allowed { imported(result) }
                 model.revision += 1
                 dismiss()
             } catch {
@@ -362,5 +365,83 @@ struct WorkCSVView: View {
                     }
                 }
             #endif
+    }
+}
+
+struct WorkCSVNotice: View {
+    @ObservedObject var model: Monitor
+    let receipt: WorkCSV.Receipt
+    let close: () -> Void
+    @State private var confirming = false
+    @State private var saving = false
+    @State private var error = ""
+
+    private var allowed: Bool {
+        model.enabled && model.unlocked && model.professional && !model.hub.locked && !model.changingHistory
+    }
+
+    private func undo() {
+        guard allowed, !saving else { return }
+        let store = model.store
+        saving = true
+        Task {
+            defer { saving = false }
+            guard allowed, model.store === store else { return }
+            do {
+                try await store.undoCSV(receipt)
+                guard model.store === store else { return }
+                model.revision += 1
+                close()
+            } catch {
+                self.error = l(
+                    "Unable to undo. Check for edited, missing or invoiced entries. Nothing was removed.",
+                    "Não foi possível desfazer. Confira se há lançamentos editados, ausentes ou faturados. Nada foi removido."
+                )
+            }
+        }
+    }
+
+    var body: some View {
+        let title = l("Undo import", "Desfazer importação")
+        let text =
+            l("Imported entries", "Lançamentos importados") + " · \(receipt.count) · "
+            + receipt.seconds.preciseElapsed
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Label(text, systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(Color.sea)
+                Spacer()
+                if saving { ProgressView().controlSize(.small) }
+                Button(title + "…") { confirming = true }.disabled(saving || !allowed)
+                Button(action: close) {
+                    Image(systemName: "xmark")
+                }.buttonStyle(.plain).accessibilityLabel(
+                    l("Dismiss import summary", "Fechar resumo da importação")
+                )
+                .disabled(saving)
+            }
+            if let interval = receipt.interval {
+                let dates = (interval.start..<interval.displayEnd).formatted(
+                    .interval.year().month(.abbreviated).day().locale(uiLocale))
+                Text(l("Dates in this batch", "Datas do lote") + " · " + dates)
+                    .font(.callout.weight(.medium))
+            }
+            if !error.isEmpty {
+                Text(error).foregroundStyle(Color.rose).font(.callout)
+            } else {
+                hint(
+                    l(
+                        "Undo is available here until you dismiss this summary, leave Timesheet or import again.",
+                        "Desfaça antes de fechar este resumo, sair da folha de horas ou importar novamente."))
+            }
+        }.padding(14).surface()
+            .confirmationDialog(title, isPresented: $confirming, titleVisibility: .visible) {
+                Button(title, role: .destructive) { undo() }
+                Button(l("Cancel", "Cancelar"), role: .cancel) {}
+            } message: {
+                Text(
+                    l(
+                        "Remove only this batch if all its entries are still unchanged and unbilled?",
+                        "Remover só este lote se todos os lançamentos ainda estiverem intactos e sem fatura?"))
+            }
     }
 }

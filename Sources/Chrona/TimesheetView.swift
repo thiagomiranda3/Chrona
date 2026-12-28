@@ -25,6 +25,7 @@ struct TimesheetView: View {
     @State private var detail: TimesheetDetail?
     @State private var adding = false
     @State private var importing = false
+    @State private var receipt: WorkCSV.Receipt?
     @State private var quickEntry: WorkEntry?
     @State private var invoice: Invoice?
     @State private var payment: Invoice?
@@ -98,6 +99,9 @@ struct TimesheetView: View {
                 }
                 .disabled((range?.start ?? .distantPast) >= (model.workTimer?.start ?? .now))
             }
+            if let receipt {
+                WorkCSVNotice(model: model, receipt: receipt) { self.receipt = nil }
+            }
             if section == 4 {
                 WorkSuggestionsView(
                     model: model, range: range, workspace: workspace, client: client, project: project
@@ -125,6 +129,14 @@ struct TimesheetView: View {
         }
         #if DEBUG
             .onAppear {
+                if model.preview && ProcessInfo.processInfo.environment["CHRONA_WORK_UNDO"] != nil {
+                    Task { @MainActor in
+                        let text = "Task,Start Date,Start Time,Duration\nCalendar,2021-09-01,09:00,00:30:00\nReview,2021-09-01,10:00,01:45:00"
+                        guard let file = try? WorkCSV(Data(text.utf8)),
+                            let batch = try? await model.store.reviewCSV(file, options: WorkCSV.Options()) else { return }
+                        receipt = try? await model.store.importCSV([2, 3], from: batch)
+                    }
+                }
                 if model.preview && ProcessInfo.processInfo.environment["CHRONA_WORK_CSV"] != nil {
                     importing = true
                 }
@@ -136,9 +148,12 @@ struct TimesheetView: View {
             }
         #endif
         .onChange(of: refreshKey) { detail = nil }
-        .onChange(of: model.unlocked) { detail = nil }
-        .onChange(of: model.changingHistory) { detail = nil }
-        .sheet(isPresented: $importing) { WorkCSVView(model: model) }
+        .onChange(of: model.unlocked) { detail = nil; receipt = nil }
+        .onChange(of: model.changingHistory) { detail = nil; receipt = nil }
+        .onDisappear { receipt = nil }
+        .sheet(isPresented: $importing) {
+            WorkCSVView(model: model) { receipt = $0 }
+        }
         .sheet(item: $detail) { item in
             TimesheetEntriesView(detail: item)
         }

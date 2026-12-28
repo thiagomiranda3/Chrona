@@ -12,7 +12,19 @@ public struct WorkCSV: Sendable {
         public let problem: Problem?
         public let sourceProject: String
     }
+    /// In-memory evidence of exactly what this Store wrote, including SQLite date precision.
+    public struct Receipt: Sendable {
+        fileprivate let store: ObjectIdentifier
+        fileprivate let rows: [WorkEntry]
+        public var count: Int { rows.count }
+        public var interval: DateInterval? {
+            guard let start = rows.first?.start, let end = rows.last?.end else { return nil }
+            return DateInterval(start: start, end: end)
+        }
+        public var seconds: Double { rows.reduce(0) { $0 + $1.seconds } }
+    }
     public struct Review: Sendable {
+        fileprivate let store: ObjectIdentifier
         public let rows: [Row]
         fileprivate let projects: [Project]
         fileprivate let until: Date
@@ -302,11 +314,15 @@ extension Store {
             guard let problem = conflicts[item.id] else { return item }
             return WorkCSV.Row(id: item.id, entry: item.entry, problem: problem, sourceProject: item.sourceProject)
         }
-        return WorkCSV.Review(rows: reviewed, projects: projects, until: until)
+        return WorkCSV.Review(store: ObjectIdentifier(self), rows: reviewed, projects: projects, until: until)
     }
 
-    public func importCSV(_ selection: Set<Int>, from review: WorkCSV.Review, before: Date = .now) async throws {
+    @discardableResult
+    public func importCSV(_ selection: Set<Int>, from review: WorkCSV.Review, before: Date = .now)
+        async throws -> WorkCSV.Receipt
+    {
         guard mode == .professional else { throw ModeError.wrongHistory }
+        guard review.store == ObjectIdentifier(self) else { throw WorkError.stale }
         let rows = review.eligible.filter { selection.contains($0.id) }.compactMap(\.entry).sorted {
             $0.start < $1.start
         }
@@ -315,7 +331,8 @@ extension Store {
         else { throw WorkError.invalid }
         let until = min(review.until, before, Date())
         try Task.checkCancellation()
-        try await db.write { db in
+        let origin = ObjectIdentifier(self)
+        return try await db.write { db in
             let projects: [Project] = try Self.value(db, "projects", [])
             guard projects == review.projects else { throw WorkError.stale }
             let range = DateInterval(start: first.start, end: last.end)
@@ -332,9 +349,31 @@ extension Store {
                 if let other = busy, other.start < row.end { throw WorkError.overlap }
                 previous = row.end
             }
+            var written = [WorkEntry]()
             for row in rows {
                 try Task.checkCancellation()
                 try row.insert(db)
+                guard let saved = try WorkEntry.fetchOne(db, key: row.id) else { throw WorkError.stale }
+                written.append(saved)
+            }
+            try Task.checkCancellation()
+            return WorkCSV.Receipt(store: origin, rows: written)
+        }
+    }
+
+    public func undoCSV(_ receipt: WorkCSV.Receipt) async throws {
+        guard mode == .professional else { throw ModeError.wrongHistory }
+        guard receipt.store == ObjectIdentifier(self), !receipt.rows.isEmpty else { throw WorkError.stale }
+        try Task.checkCancellation()
+        try await db.write { db in
+            let book: BusinessBook = try Self.value(db, "business", BusinessBook())
+            let billed = book.billed
+            guard !receipt.rows.contains(where: { billed.contains($0.id) }) else { throw BillingError.locked }
+            for row in receipt.rows {
+                try Task.checkCancellation()
+                guard try WorkEntry.fetchOne(db, key: row.id) == row,
+                    try WorkEntry.deleteOne(db, key: row.id)
+                else { throw WorkError.stale }
             }
             try Task.checkCancellation()
         }

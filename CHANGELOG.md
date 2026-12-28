@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Review dates and undo the latest Professional CSV import while all its entries are unchanged and unbilled.
 - Preview and import single-person time CSVs from Chrona or compatible detailed reports, with explicit project and billing choices, skipped reasons and atomic conflict checks.
 - Review up to ten public Jira Cloud issues by key, or import a local JSON file with due dates and original estimates.
 - Review previous daily outcomes, filter open ones and reuse their text without overwriting a draft.
