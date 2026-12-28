@@ -374,3 +374,61 @@ extension Store {
         }
     }
 }
+
+/// Local calendar boundaries include the repeated hour on a fall-back day.
+/// The chart is built only on request and holds grouped totals, never raw visits.
+public struct HistorySeries: Sendable {
+    public let unit: Calendar.Component
+    public let bins: [TimeBin]
+
+    public init(store: Store, question: HistoryQuestion, now: Date = .now, calendar: Calendar = .current) throws {
+        let span = question.range
+        let start = span.start
+        let end = min(span.end, now)
+        let days = calendar.dateComponents([.day], from: start, to: span.end).day ?? 0
+        let component: Calendar.Component
+        if days > 400 {
+            component = .year
+        } else if days > 93 {
+            component = .month
+        } else if calendar.isDate(start, inSameDayAs: span.end.addingTimeInterval(-0.001)) {
+            component = .hour
+        } else {
+            component = .day
+        }
+        unit = component
+        guard end > start else {
+            bins = []
+            return
+        }
+        bins = try store.db.read { db in
+            let filter = question.subject.filter
+            let project = question.subject.projectID
+            let apps = try AppInfo.fetchAll(db).filter {
+                !$0.ignored && $0.id != Confidential.id && (filter?.matches($0) ?? true)
+            }
+            guard !apps.isEmpty else { return [] }
+            let categories = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0.category) })
+            var result = [TimeBin]()
+            var date = start
+            var iterations = 0
+            while date < end {
+                try Task.checkCancellation()
+                iterations += 1
+                guard iterations <= 128, let boundary = calendar.dateInterval(of: component, for: date)?.end,
+                    boundary > date
+                else { throw HistoryError.invalid }
+                let interval = DateInterval(start: date, end: min(end, boundary))
+                var report = Report(Archive(apps: [], sessions: []))
+                try Store.addUsage(
+                    db, in: interval, categories: categories, includeProjects: false, project: project, to: &report
+                )
+                if start.timeIntervalSince1970 != 0 || report.total > 0 || !result.isEmpty {
+                    result.append(TimeBin(start: date, end: interval.end, values: report.categories))
+                }
+                date = interval.end
+            }
+            return result
+        }
+    }
+}

@@ -16,6 +16,7 @@ standard = ["overview", "applications", "settings", "work.planning", "work.times
 sheets = {
     "work.projectRanks": ("ask", {"CHRONA_ASK": "Top projects last week"}),
     "work.projectDetail": ("ask", {"CHRONA_ASK": "Time in project Atlas last week"}),
+    "answerChart": ("ask", {"CHRONA_ASK": "Total last 30 days", "CHRONA_ASK_CHART": "1"}),
     "tagRanks": ("ask", {"CHRONA_ASK": "Top tags last week"}),
     "planValues": ("routine", {"CHRONA_PLAN_VALUES": "1"}),
     "work.account": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_ACCOUNT": "export"}),

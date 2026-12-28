@@ -8,6 +8,7 @@ struct UsagePlot: View {
     var plot = BoardStyle.Plot.gradient
     var plotTint: Color?
     var metric = BoardStyle.Measure.activity
+    var aggregation: Calendar.Component?
     var choose: ((DateInterval) -> Void)?
     @GestureState private var drag: ClosedRange<Int>?
     private func brush(pitch: CGFloat) -> some Gesture {
@@ -61,6 +62,13 @@ struct UsagePlot: View {
     func date(_ d: Date, bin: TimeBin, detail: Bool = false) -> String {
         let span = bin.end.timeIntervalSince(bin.start)
         var fmt = Date.FormatStyle().locale(uiLocale)
+        switch aggregation {
+        case .year: return d.formatted(fmt.year())
+        case .month: return d.formatted(detail ? fmt.month(.abbreviated).year() : fmt.month(.abbreviated))
+        case .day: return d.formatted(fmt.day().month(.abbreviated))
+        case .hour where detail: return d.formatted(fmt.hour().minute().timeZone(.specificName(.short)))
+        default: break
+        }
         if span < 3600 * 20 {
             let c = Calendar.current.dateComponents([.hour, .minute, .second], from: d)
             let base = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)

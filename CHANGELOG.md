@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Expand local answers into interactive charts with calendar-aware peaks, category legends and filtered drill-downs.
 - Review open ClickUp tasks, deadlines, estimates and project suggestions before importing.
 - Choose a project per imported task and optionally match unique names from Linear or JSON.
 - Import Linear projects and assigned issues into Professional planning from JSON or a one-time read.

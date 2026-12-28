@@ -7,6 +7,12 @@ private func askRange(_ period: DateInterval) -> String {
     }
     let last = max(period.start, period.end.addingTimeInterval(-0.001))
     let first = studioDate(period.start)
+    if Calendar.current.isDate(period.start, inSameDayAs: last), period.duration < 23 * 3600 {
+        func time(_ date: Date) -> String {
+            date.formatted(.dateTime.locale(uiLocale).hour().minute().timeZone(.specificName(.short)))
+        }
+        return first + " · " + time(period.start) + " – " + time(period.end)
+    }
     return Calendar.current.isDate(period.start, inSameDayAs: last) ? first : first + " – " + studioDate(last)
 }
 
@@ -125,6 +131,12 @@ struct AskView: View {
                             answerRow(answer, index: i)
                         }
                     }
+                    if answer.context.range.duration > 3600 {
+                        chart(answer.context, compares: answer.prior != nil)
+                    }
+                    if let prior = answer.prior, prior.duration > 3600 {
+                        chart(HistoryQuestion(range: prior, subject: answer.context.subject), compares: true)
+                    }
                     HistorySources(
                         store: model.store, range: answer.context.range, filter: answer.context.subject.filter,
                         project: answer.context.subject.projectID)
@@ -168,6 +180,20 @@ struct AskView: View {
             } catch {
                 if !Task.isCancelled && id == requestID { self.error = error.localizedDescription }
             }
+        }
+    }
+
+    private func chart(_ context: HistoryQuestion, compares: Bool) -> some View {
+        AnswerChart(store: model.store, question: context, preview: model.preview, compares: compares) { span in
+            let label: String
+            switch context.subject {
+            case .applications: label = l("Apps", "Apps")
+            case .categories: label = l("Categories", "Categorias")
+            case .tags: label = l("Tags", "Etiquetas")
+            case .projects: label = l("Projects", "Projetos")
+            default: label = l("Selected period", "Período selecionado")
+            }
+            ask(label, selected: HistoryQuestion(range: span, subject: context.subject))
         }
     }
 
@@ -382,6 +408,107 @@ struct HistorySources: View {
                 error = ""
                 more = false
             }
+        }
+    }
+}
+
+private struct AnswerChart: View {
+    let store: Store
+    let question: HistoryQuestion
+    let preview: Bool
+    let compares: Bool
+    let open: (DateInterval) -> Void
+    @State private var expanded = false
+    @State private var series: HistorySeries?
+    @State private var failed = false
+
+    var body: some View {
+        DisclosureGroup(
+            l("Usage over time", "Uso ao longo do tempo") + (compares ? " · " + askRange(question.range) : ""),
+            isExpanded: $expanded
+        ) {
+            VStack(alignment: .leading, spacing: 10) {
+                if let series {
+                    if let peak = series.bins.max(by: { $0.total < $1.total }), peak.total > 0 {
+                        let range = DateInterval(start: peak.start, end: peak.end)
+                        Button {
+                            open(range)
+                        } label: {
+                            Label(
+                                l("Peak", "Pico") + " · " + askRange(range) + " · " + peak.total.elapsed,
+                                systemImage: "chart.bar.fill")
+                        }.buttonStyle(.link)
+                        UsagePlot(bins: series.bins, stacked: true, aggregation: series.unit) { span in
+                            if span != question.range { open(span) }
+                        }.frame(height: 152)
+                        AnswerLegend(bins: series.bins)
+                        hint(
+                            l(
+                                "Select a bar or drag across a range. Empty bars have no matching records.",
+                                "Selecione uma barra ou arraste sobre um intervalo. Barras vazias indicam ausência de registros correspondentes."
+                            ))
+                    } else {
+                        hint(l("No matching records", "Sem registros correspondentes"))
+                    }
+                } else if failed {
+                    hint(l("Unable to load the chart.", "Não foi possível carregar o gráfico."))
+                } else {
+                    ProgressView().controlSize(.small)
+                }
+            }.padding(.top, 10)
+        }
+        .task(id: expanded) {
+            guard expanded else {
+                series = nil
+                return
+            }
+            failed = false
+            let task = Task.detached(priority: .userInitiated) { [store, question] in
+                try HistorySeries(store: store, question: question)
+            }
+            do {
+                let value = try await withTaskCancellationHandler {
+                    try await task.value
+                } onCancel: {
+                    task.cancel()
+                }
+                if !Task.isCancelled { series = value }
+            } catch { if !Task.isCancelled { failed = true } }
+        }
+        #if DEBUG
+            .onAppear {
+                if preview && ProcessInfo.processInfo.environment["CHRONA_ASK_CHART"] == "1" { expanded = true }
+            }
+        #endif
+    }
+}
+
+private struct AnswerLegend: View {
+    let bins: [TimeBin]
+    @State private var all = false
+
+    var body: some View {
+        let categories = ranking(
+            bins.reduce(into: [String: Double]()) { totals, bin in
+                for (category, seconds) in bin.values { totals[category, default: 0] += seconds }
+            })
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 172), spacing: 16)], alignment: .leading, spacing: 7) {
+            ForEach(categories.prefix(all ? categories.count : 3), id: \.key) { item in
+                HStack(spacing: 6) {
+                    Circle().fill(shade(item.key)).frame(width: 8, height: 8).accessibilityHidden(true)
+                    Text(categoryName(item.key)).lineLimit(2)
+                    Spacer(minLength: 0)
+                    Text(item.value.elapsed).monospacedDigit().foregroundStyle(Color.quiet)
+                }.font(.caption).accessibilityElement(children: .combine)
+            }
+        }
+        if categories.count > 3 {
+            Button(
+                all
+                    ? l("Show less", "Mostrar menos")
+                    : l("All categories", "Todas as categorias") + " · " + String(categories.count)
+            ) { all.toggle() }
+            .buttonStyle(.link).font(.caption)
         }
     }
 }

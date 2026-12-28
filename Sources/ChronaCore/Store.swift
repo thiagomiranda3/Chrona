@@ -7,7 +7,9 @@ public final class Store: Sendable {
         URL.applicationSupportDirectory.appending(path: "Chrona/history.sqlite")
     }
     public let mode: TrackingMode
-    public convenience init(url: URL = Store.location, readOnly: Bool = false, mode: TrackingMode = .personal) throws {
+    public convenience init(url: URL = Store.location, readOnly: Bool = false, mode: TrackingMode = .personal)
+        throws
+    {
         try self.init(url: url, readOnly: readOnly, mode: mode, migrate: !readOnly)
     }
     public static func forClient(url: URL, mode: TrackingMode) throws -> Store {
@@ -249,10 +251,10 @@ public final class Store: Sendable {
     /// GRDB stores these dates to milliseconds. Round each difference before addition to avoid
     /// accumulating Julian-day floating point errors over long periods.
     public func comparison(
-        in interval: DateInterval, filter: UsageFilter? = nil, visibleOnly: Bool = false, includeTags: Bool = false,
+        in interval: DateInterval, filter: UsageFilter? = nil, visibleOnly: Bool = false,
+        includeTags: Bool = false,
         includeProjects: Bool = false, project: String? = nil
-    ) throws -> Report
-    {
+    ) throws -> Report {
         try db.read { db in
             var result = Report(Archive(apps: [], sessions: []))
             let apps = try AppInfo.fetchAll(db).filter {
@@ -260,31 +262,9 @@ public final class Store: Sendable {
             }
             let categories = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0.category) })
             guard !categories.isEmpty else { return result }
-            try Task.checkCancellation()
-            var arguments = StatementArguments([interval.end, interval.start]) + Self.bounds(interval)
-            if let project { arguments += [project] }
-            let grouping = includeProjects ? "app, project" : "app"
-            let totals = try Row.fetchCursor(
-                db,
-                sql: """
-                    SELECT \(grouping), SUM(CAST(ROUND(
-                        (julianday(MIN("end", ?)) - julianday(MAX(start, ?))) * 86400000
-                    ) AS INTEGER)) AS milliseconds
-                    FROM (\(Self.overlapping))
-                    \(project == nil ? "" : "WHERE project = ?")
-                    GROUP BY \(grouping)
-                    """, arguments: arguments)
-            while let row = try totals.next() {
-                try Task.checkCancellation()
-                let id: String = row["app"]
-                let ms: Int64 = row["milliseconds"]
-                guard ms > 0, let category = categories[id] else { continue }
-                let duration = Double(ms) / 1000
-                result.total += duration
-                result.apps[id, default: 0] += duration
-                result.categories[category, default: 0] += duration
-                if includeProjects { result.projects[row["project"] as String, default: 0] += duration }
-            }
+            try Self.addUsage(
+                db, in: interval, categories: categories, includeProjects: includeProjects, project: project,
+                to: &result)
             if includeTags {
                 for app in apps {
                     guard let seconds = result.apps[app.id] else { continue }
@@ -294,6 +274,37 @@ public final class Store: Sendable {
             return result
         }
     }
+    static func addUsage(
+        _ db: Database, in interval: DateInterval, categories: [String: String], includeProjects: Bool,
+        project: String?, to result: inout Report
+    ) throws {
+        try Task.checkCancellation()
+        var arguments = StatementArguments([interval.end, interval.start]) + Self.bounds(interval)
+        if let project { arguments += [project] }
+        let grouping = includeProjects ? "app, project" : "app"
+        let statement = try db.cachedStatement(
+            sql: """
+                SELECT \(grouping), SUM(CAST(ROUND(
+                    (julianday(MIN("end", ?)) - julianday(MAX(start, ?))) * 86400000
+                ) AS INTEGER)) AS milliseconds
+                FROM (\(Self.overlapping))
+                \(project == nil ? "" : "WHERE project = ?")
+                GROUP BY \(grouping)
+                """)
+        let totals = try Row.fetchCursor(statement, arguments: arguments)
+        while let row = try totals.next() {
+            try Task.checkCancellation()
+            let id: String = row["app"]
+            let ms: Int64 = row["milliseconds"]
+            guard ms > 0, let category = categories[id] else { continue }
+            let duration = Double(ms) / 1000
+            result.total += duration
+            result.apps[id, default: 0] += duration
+            result.categories[category, default: 0] += duration
+            if includeProjects { result.projects[row["project"] as String, default: 0] += duration }
+        }
+    }
+
     public func restore(_ archive: Archive) throws {
         try mode.validate(archive)
         let sorted = archive.sessions.sorted { $0.start < $1.start }

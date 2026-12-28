@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Explore answers as a chart
+
+On-demand calendar bins reuse the cached SQL statement for clipped comparison totals. Checked both DST transitions, hidden apps, project and tag filters, partial windows, midnight, gaps and year changes. All 259 tests passed locally in release configuration including encrypted APFS, HTTPS, public GitHub and benchmarks. One chart aggregation measured 8.6 ms for 15,000 sessions and 612 ms for 1,000,000 sessions on this Mac. Both matched reference totals. These measurements exclude drawing. Mode checks, smoke, universal build and arm64 runtime passed. Reviewed narrow PT-BR and English charts and verified keyboard focus loops. GitHub 52291456475 expired without a hosted arm64 runner.
+
 ## Unreleased · ClickUp task review
 
 Open home-list tasks can come from a single read, a JSON response or the existing local file intake. Tests used synthetic responses for time zone conversion, estimate rounding, closed and nested work, optional list matching and capped pagination. Verified the 257-test local suite with three benchmarks and public repository check skipped. The encrypted volume, proxy, smoke, mode isolation, narrow English and PT-BR dialogs, keyboard cycles, universal build and arm64 runtime passed. No live account was used.

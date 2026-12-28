@@ -36,6 +36,12 @@ func comparisonBenchmark() throws {
         #expect(actual.total == Double(count * perDay * 60))
         #expect(actual.total == expected.total)
         #expect(actual.categories == expected.categories)
+        let chart = HistoryQuestion(range: range, subject: .total)
+        let duration = try clock.measure {
+            let series = try HistorySeries(store: store, question: chart, now: end)
+            #expect(series.bins.reduce(0) { $0 + $1.total } == actual.total)
+        }
+        print("Answer chart sessions=\(count * perDay) elapsed=\(duration)")
         if count == days {
             let id = apps[0].id
             var before = [Duration]()

@@ -437,6 +437,10 @@ Set a default project when importing several tasks. Each row lets you keep that 
 
 In Professional → Planning → Open → Import, choose ClickUp. Choose JSON accepts a [Get Tasks](https://developer.clickup.com/reference/gettasks) response. Connect once takes a numeric list ID and a [personal token](https://developer.clickup.com/docs/authentication). The request is limited to five pages of 100. It excludes subtasks, archived items and completed work. Chrona keeps names, due days and estimates rounded up to whole minutes. The list name can suggest a local project. Review [dates](https://developer.clickup.com/docs/general-time) in the Mac’s time zone, especially when list members use different zones. Tracked hours and descriptions are ignored. No account changes are made.
 
+## Explore answer charts
+
+Expand Usage over time under an answer. Compare both periods separately. A day uses hourly bars, longer periods use days, months or years. Repeated local hours remain separate. The chart cuts off at the current time and leaves gaps for intervals without matching records. Colors show categories. Expand All categories for totals. Choose the peak, select a bar or drag across a range to ask about that period with the same filters. Use ← and → to inspect bars and Return to open a selection.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
