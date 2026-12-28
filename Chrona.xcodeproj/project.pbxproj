@@ -48,6 +48,7 @@
 		B5B1F68FCFFF2A5DDA377171 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19116D452B55A389FFCC204 /* Studio.swift */; };
 		B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */; };
 		F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */; };
+		C275A65AEECCC1EDD3DD245B /* TimesheetEntriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6BD0A532879FD6DEBE16179 /* TimesheetEntriesView.swift */; };
 		4D247C50A698E73B617B48FC /* StaffReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58F9FE269A26302F04A5B8D1 /* StaffReviewView.swift */; };
 		F3B85D5E42958DD3DE03A251 /* InvoiceComparisonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D69E166F36F20116426E1F56 /* InvoiceComparisonView.swift */; };
 		46A8BE41E3F710A7298C0B72 /* XeroDraftView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC6A1A21708B31A5B57B10BA /* XeroDraftView.swift */; };
@@ -254,6 +255,7 @@
 		8BCC679EC7A23711A66754FE /* Lab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lab.swift; sourceTree = "<group>"; };
 		7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewView.swift; sourceTree = "<group>"; };
+		C6BD0A532879FD6DEBE16179 /* TimesheetEntriesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimesheetEntriesView.swift; sourceTree = "<group>"; };
 		58F9FE269A26302F04A5B8D1 /* StaffReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StaffReviewView.swift; sourceTree = "<group>"; };
 		D69E166F36F20116426E1F56 /* InvoiceComparisonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvoiceComparisonView.swift; sourceTree = "<group>"; };
 		AC6A1A21708B31A5B57B10BA /* XeroDraftView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XeroDraftView.swift; sourceTree = "<group>"; };
@@ -437,6 +439,7 @@
 				2E619E8E009DAC0AC2D1B08E /* Discover.swift */,
 				7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */,
 				8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */,
+				C6BD0A532879FD6DEBE16179 /* TimesheetEntriesView.swift */,
 				58F9FE269A26302F04A5B8D1 /* StaffReviewView.swift */,
 				D69E166F36F20116426E1F56 /* InvoiceComparisonView.swift */,
 				AC6A1A21708B31A5B57B10BA /* XeroDraftView.swift */,
@@ -942,6 +945,7 @@
 				56D7F92B1DAC8C66D8EA21AF /* Discover.swift in Sources */,
 				B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */,
 				F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */,
+				C275A65AEECCC1EDD3DD245B /* TimesheetEntriesView.swift in Sources */,
 				4D247C50A698E73B617B48FC /* StaffReviewView.swift in Sources */,
 				F3B85D5E42958DD3DE03A251 /* InvoiceComparisonView.swift in Sources */,
 				46A8BE41E3F710A7298C0B72 /* XeroDraftView.swift in Sources */,

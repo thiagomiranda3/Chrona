@@ -22,6 +22,7 @@ struct TimesheetView: View {
     @State private var snapshot: Timesheet?
     @State private var reportRevision = UUID()
     @State private var loaded: Selection?
+    @State private var detail: TimesheetDetail?
     @State private var adding = false
     @State private var quickEntry: WorkEntry?
     @State private var invoice: Invoice?
@@ -127,6 +128,12 @@ struct TimesheetView: View {
                 }
             }
         #endif
+        .onChange(of: refreshKey) { detail = nil }
+        .onChange(of: model.unlocked) { detail = nil }
+        .onChange(of: model.changingHistory) { detail = nil }
+        .sheet(item: $detail) { item in
+            TimesheetEntriesView(detail: item)
+        }
         .sheet(item: $quickEntry) { row in
             WorkForm(model: model, original: nil, plans: book.plans, row: row)
         }
@@ -199,6 +206,15 @@ struct TimesheetView: View {
             reportRevision = UUID()
             loaded = key
             limit = 31
+            #if DEBUG
+                if model.preview, let mode = ProcessInfo.processInfo.environment["CHRONA_ENTRIES"] {
+                    if mode == "day", let day = result.1.days.max(by: { $0.seconds < $1.seconds }) {
+                        detail = TimesheetDetail(sheet: result.1, source: .day(day), period: dateTitle)
+                    } else if mode == "project", let item = result.1.balances.max(by: { $0.seconds < $1.seconds }) {
+                        detail = TimesheetDetail(sheet: result.1, source: .project(item.id), period: dateTitle)
+                    }
+                }
+            #endif
         } catch {
             guard !Task.isCancelled, request == refreshKey, model.unlocked, !model.changingHistory else { return }
             model.errorMessage = workMessage(error)
@@ -216,32 +232,43 @@ struct TimesheetView: View {
         panel(l("Daily hours", "Horas por dia")) {
             hint(
                 l(
-                    "Saved tasks only. The filled portion shows billable time.",
-                    "Apenas tarefas salvas. A parte preenchida mostra o tempo faturável."))
+                    "Select a day or project to see saved entries. The bar shows the billable share.",
+                    "Escolha um dia ou projeto para ver os lançamentos salvos. A barra mostra a parte faturável."))
             if sheet.days.isEmpty {
                 ContentUnavailableView(l("No logged time", "Nenhum tempo registrado"), systemImage: "clock")
             }
             ForEach(sheet.days.prefix(limit)) { day in
-                HStack {
-                    Text(day.id.formatted(.dateTime.locale(uiLocale).weekday().month().day().year())).frame(
-                        width: 172, alignment: .leading)
-                    Track(ratio: day.billable / max(day.seconds, 0.001), color: Color.sea).accessibilityHidden(
-                        true)
-                    Text(day.billable.elapsed).foregroundStyle(Color.sea).frame(width: 106, alignment: .trailing)
-                        .accessibilityLabel(l("Billable ", "Faturável ") + day.billable.elapsed)
-                    Text(day.seconds.elapsed).frame(width: 106, alignment: .trailing).accessibilityLabel(
-                        "Total " + day.seconds.elapsed)
-                }.monospacedDigit().accessibilityElement(children: .combine)
+                Button {
+                    detail = TimesheetDetail(sheet: sheet, source: .day(day), period: dateTitle)
+                } label: {
+                    HStack {
+                        Text(day.id.formatted(.dateTime.locale(uiLocale).weekday().month().day().year())).frame(
+                            width: 172, alignment: .leading)
+                        Track(ratio: day.billable / max(day.seconds, 0.001), color: Color.sea).accessibilityHidden(
+                            true)
+                        Text(day.billable.elapsed).foregroundStyle(Color.sea).frame(width: 106, alignment: .trailing)
+                            .accessibilityLabel(l("Billable ", "Faturável ") + day.billable.elapsed)
+                        Text(day.seconds.elapsed).frame(width: 106, alignment: .trailing).accessibilityLabel(
+                            "Total " + day.seconds.elapsed)
+                        Image(systemName: "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
+                    }.contentShape(Rectangle()).monospacedDigit().accessibilityElement(children: .combine)
+                }.buttonStyle(.plain).accessibilityHint(l("Show entries", "Ver lançamentos"))
             }
             if sheet.days.count > limit { Button(l("Show more", "Mostrar mais")) { limit += 31 } }
         }
         panel(l("By project", "Por projeto")) {
             ForEach(sheet.balances) { item in
-                HStack {
-                    Text(item.id.isEmpty ? l("No project", "Sem projeto") : item.id)
-                    Spacer()
-                    Text(item.seconds.elapsed).monospacedDigit()
-                }.accessibilityElement(children: .combine)
+                Button {
+                    detail = TimesheetDetail(sheet: sheet, source: .project(item.id), period: dateTitle)
+                } label: {
+                    HStack {
+                        Text(item.id.isEmpty ? l("No project", "Sem projeto") : item.id)
+                        Spacer()
+                        Text(item.seconds.elapsed).monospacedDigit()
+                        Image(systemName: "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
+                    }.contentShape(Rectangle()).accessibilityElement(children: .combine)
+                }.buttonStyle(.plain).disabled(item.seconds == 0)
+                    .accessibilityHint(l("Show entries", "Ver lançamentos"))
             }
         }
     }

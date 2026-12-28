@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Review the individual time entries behind each daily or project total and filter by billable status.
 - Cancel outdated timesheet requests and keep hours and invoice status consistent across filters.
 - Prepare a single Xero invoice draft with explicit confirmation, contact and duplicate checks, and no automatic approval or email.
 - Select a range of bars with Shift and arrow keys, open it with Return or clear it with Escape.

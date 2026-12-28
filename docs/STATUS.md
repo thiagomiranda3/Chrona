@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Inspect timesheet totals
+
+Added day and project detail sheets with cancellable, on-demand billing filters. Tested both DST transitions, cross-midnight splits, projectless tasks, preserved IDs, totals and cancellation. Local 266-test suite passed with three benchmarks and public GitHub skipped. Verified narrow PT-BR and English windows, focus loops, encrypted APFS, TLS, modes, smoke, universal build and arm64 launch. Intel Action 52294137220 succeeded at aa3db7d. Action 52294138044 for the same revision expired without an available arm64 host.
+
 ## Unreleased · Interrupt outdated timesheet requests
 
 Professional hours and accounting data now share a database snapshot. The reader excludes the running timer and releases the database before grouping. Added cancellation checks during filtering, calendar splitting and financial calculations, with guards against obsolete responses and errors. Local 264-test suite passed with three benchmarks and the public repository test skipped. Verified encrypted storage, HTTPS proxy, mode isolation, smoke, narrow English and PT-BR layouts, focus cycles, universal build and arm64 launch. System accessibility inspection is pending while the Mac is locked.

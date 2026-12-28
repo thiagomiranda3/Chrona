@@ -57,3 +57,53 @@ import Testing
         #expect(calls == 4)
     }
 }
+
+@Test func timesheetBreakdownMatchesLocalDaysAndProjectTotals() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+    for (month, day, hours) in [(3, 10, 23), (11, 3, 25)] {
+        let start = try #require(calendar.date(from: DateComponents(year: 2024, month: month, day: day)))
+        let end = start.addingTimeInterval(Double(hours * 3600))
+        let long = WorkEntry(
+            title: "Shift", project: "A", start: start.addingTimeInterval(-3600),
+            end: end.addingTimeInterval(3600), timed: true, billable: true, tags: "review")
+        let manual = WorkEntry(
+            title: "Wrap up", project: "", start: long.end, end: long.end.addingTimeInterval(3600), tags: "Review")
+        let excluded = WorkEntry(
+            title: "Hidden", project: "A", start: manual.end, end: manual.end.addingTimeInterval(60))
+        let sheet = Timesheet(
+            entries: [long, manual, excluded], projects: [], book: BusinessBook(),
+            range: DateInterval(start: start.addingTimeInterval(-30), end: excluded.end), tag: "REVIEW",
+            calendar: calendar)
+        #expect(sheet.days.count == 3)
+        var combined = 0.0
+        for item in sheet.days {
+            let all = try sheet.breakdown(.day(item))
+            let billable = try sheet.breakdown(.day(item), billing: .billable)
+            let other = try sheet.breakdown(.day(item), billing: .nonbillable)
+            #expect(all.seconds == item.seconds)
+            #expect(billable.seconds == item.billable)
+            #expect(other.seconds + billable.seconds == item.seconds)
+            combined += all.seconds
+            if item.id == start {
+                let entry = try #require(all.entries.first)
+                #expect(entry.id == long.id && entry.timed && entry.start == start && entry.end == end)
+                #expect(entry.seconds == Double(hours * 3600))
+            }
+        }
+        #expect(combined == sheet.seconds)
+        #expect(try sheet.breakdown(.project("")).entries == [manual])
+        #expect(try sheet.breakdown(.project("A")).seconds == long.seconds - 3570)
+        #expect(try sheet.breakdown(.project("A"), billing: .nonbillable).entries.isEmpty)
+        #expect(sheet.rows.count == 2 && sheet.rows.first?.start == start.addingTimeInterval(-30))
+    }
+}
+
+@Test func timesheetBreakdownStopsOnCancellation() async {
+    let sheet = Timesheet(entries: [], projects: [], book: BusinessBook(), range: nil)
+    let task = Task {
+        withUnsafeCurrentTask { $0?.cancel() }
+        return try sheet.breakdown(.project(""))
+    }
+    await #expect(throws: CancellationError.self) { try await task.value }
+}

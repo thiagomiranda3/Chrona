@@ -90,6 +90,7 @@ public struct Invoice: Codable, Sendable, Equatable, Identifiable {
 public struct Timesheet: Sendable {
     public struct Day: Identifiable, Sendable {
         public let id: Date
+        let end: Date
         public var seconds = 0.0
         public var billable = 0.0
     }
@@ -182,7 +183,7 @@ public struct Timesheet: Sendable {
                 if cursor != row.start { try check() }
                 let stop = min(day.end, row.end)
                 let length = stop.timeIntervalSince(cursor)
-                grouped[day.start, default: Day(id: day.start)].seconds += length
+                grouped[day.start, default: Day(id: day.start, end: day.end)].seconds += length
                 if row.billable == true { grouped[day.start]?.billable += length }
                 cursor = stop
             }
@@ -232,6 +233,44 @@ public struct Timesheet: Sendable {
         partial = crossing
         balances = totals.values.sorted { $0.id < $1.id }
         days = grouped.values.sorted { $0.id < $1.id }
+    }
+
+    public enum Source: Sendable {
+        case day(Day)
+        case project(String)
+    }
+
+    public enum Billing: Sendable { case all, billable, nonbillable }
+
+    public struct Breakdown: Sendable {
+        public fileprivate(set) var entries: [WorkEntry] = []
+        public fileprivate(set) var seconds = 0.0
+    }
+
+    /// Reuse the filtered, period-clipped rows and the original aggregation calendar's day boundaries.
+    public func breakdown(_ source: Source, billing: Billing = .all) throws -> Breakdown {
+        var result = Breakdown()
+        for index in rows.indices.reversed() {
+            let entry = rows[index]
+            if index.isMultiple(of: 128) { try Task.checkCancellation() }
+            if billing == .billable && entry.billable != true { continue }
+            if billing == .nonbillable && entry.billable == true { continue }
+            let row: WorkEntry
+            switch source {
+            case .project(let id):
+                guard entry.project == id else { continue }
+                row = entry
+            case .day(let day):
+                guard entry.start < day.end, entry.end > day.id,
+                    let part = entry.clipped(to: DateInterval(start: day.id, end: day.end))
+                else { continue }
+                row = part
+            }
+            result.entries.append(row)
+            result.seconds += row.seconds
+        }
+        try Task.checkCancellation()
+        return result
     }
 
     public func csv(includeTitles: Bool, includeLabels: Bool = false) -> String {

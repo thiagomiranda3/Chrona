@@ -457,6 +457,10 @@ Stop waiting cannot recall a request. Check the number in Xero before retrying a
 
 Changing dates, team, tags or project cancels the previous request. Hours, expenses and invoice status come from the same local read. Only saved, stopped entries contribute to totals.
 
+## Inspect logged hours
+
+Open Professional → Timesheet → Hours and select a day or project to see the individual entries. Switch between all time, billable time and non-billable time. Each row shows manual or timed origin, local timestamps, team and tags. Only the portion inside the selected period and day counts. Opening the list leaves the original entries and invoices intact.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
