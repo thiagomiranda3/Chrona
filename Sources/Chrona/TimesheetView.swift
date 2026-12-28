@@ -26,7 +26,7 @@ struct TimesheetView: View {
     @State private var invoice: Invoice?
     @State private var payment: Invoice?
     @State private var limit = 31
-    private struct Selection: Equatable {
+    private struct Selection: Hashable {
         let range: DateInterval?
         let workspace, client, project, running, team, tag: String?
 
@@ -34,6 +34,7 @@ struct TimesheetView: View {
     private struct RefreshKey: Equatable {
         let selection: Selection
         let revision: Int
+        let drafting: Bool
     }
     private var selection: Selection {
         Selection(
@@ -69,6 +70,7 @@ struct TimesheetView: View {
             HStack {
                 Picker(l("View", "Visualização"), selection: $section) {
                     Text(l("Hours", "Horas")).tag(0)
+                    Text(l("Drafts", "Rascunhos")).tag(4)
                     Text(l("Financials", "Financeiro")).tag(1)
                     Text(l("Invoices", "Faturas")).tag(2)
                     Text(l("Export", "Exportar")).tag(3)
@@ -86,7 +88,12 @@ struct TimesheetView: View {
                 }
                 .disabled((range?.start ?? .distantPast) >= (model.workTimer?.start ?? .now))
             }
-            if let sheet = snapshot, loaded == selection {
+            if section == 4 {
+                WorkSuggestionsView(
+                    model: model, range: range, workspace: workspace, client: client, project: project
+                )
+                .id(selection)
+            } else if let sheet = snapshot, loaded == selection {
                 if filterHours && (!sheet.teams.isEmpty || !sheet.tags.isEmpty || team != nil || tag != nil) {
                     labelFilters(sheet)
                 }
@@ -100,7 +107,9 @@ struct TimesheetView: View {
                 ProgressView()
             }
         }
-        .task(id: RefreshKey(selection: selection, revision: model.revision)) { await refresh(selection) }
+        .task(id: RefreshKey(selection: selection, revision: model.revision, drafting: section == 4)) {
+            if section != 4 { await refresh(selection) }
+        }
         #if DEBUG
             .onAppear {
                 if model.preview, let raw = ProcessInfo.processInfo.environment["CHRONA_SHEET"], let tab = Int(raw)

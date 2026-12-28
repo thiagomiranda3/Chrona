@@ -1690,3 +1690,60 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(try work.business() == book)
     }
 }
+
+@Test func workSuggestionsExplainEvidenceHidePrivateTimeAndRecheckBatch() throws {
+    try stores { home, work in
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let range = DateInterval(start: stamp(0), end: stamp(900))
+        let projects = ["A","B"].map { Project($0, client:"Client", rate:1) }
+        let app = AppInfo("dev", "Editor")
+        var assigned = AppInfo("design", "Studio")
+        assigned.project = "B"
+        var hidden = AppInfo("ignore", "Hidden")
+        hidden.ignored = true
+        let apps = [app, assigned, hidden, AppInfo(Confidential.id, "Private")]
+        try work.restore(Archive(apps:apps, sessions:[], projects:projects, mode:.professional))
+        let samples: [Session] = [
+            Session("dev", stamp(-500), stamp(-400), project:"A"),
+            Session("dev", stamp(-400), stamp(-300), project:"A"),
+            Session("dev", stamp(-300), stamp(-200), project:"A"),
+            Session("dev", stamp(-20), stamp(120), domain:"example.com"),
+            Session("dev", stamp(120), stamp(180), project:"A"),
+            Session("design", stamp(180), stamp(300)),
+            Session("ignore", stamp(300), stamp(400)),
+            Session(Confidential.id, stamp(400), stamp(500)),
+            Session("dev", stamp(500), stamp(940), project:"deleted")
+        ]
+        for sample in samples { try work.save(sample) }
+        var book = BusinessBook()
+        var plan = WorkPlan("Scheduled", project:"B", due:stamp(90),minutes:2)
+        plan.tags = "Planning"
+        plan.team = "North"
+        book.plans = [plan]
+        try book.schedule(plan.id, at:stamp(60), minutes:2)
+        try work.saveBusiness(book,replacing: BusinessBook())
+        try work.saveWork(WorkEntry(title:"Saved", project:"B", start:stamp(15), end:stamp(30)))
+        #expect(throws: ModeError.self) { try home.suggestions(in: range) }
+        let report = try work.suggestions(in:range,calendar:cal)
+        let rows = report.rows
+        #expect(rows.map(\.evidence) == [.history,.history,.scheduled,.recorded,.assigned,.unknown])
+        #expect(rows.map(\.seconds) == [15,30,60,60,120,400])
+        #expect(rows.map(\.project) == ["A","A","B","A","B",""])
+        #expect(rows[2].draft().tags == "Planning" && rows[3].task == nil)
+        #expect(throws: WorkError.invalid) { try work.accept([stamp(0),stamp(500)],from:report) }
+        #expect(throws: ModeError.self) { try home.accept([stamp(0)],from:report) }
+        #expect(throws: WorkError.invalid) { try work.accept([stamp(0),stamp(60)],from:report,before:stamp(90)) }
+        #expect(try work.workEntries().count == 1)
+        try work.accept([stamp(60)],from: report)
+        #expect(throws: WorkError.stale) { try work.accept([stamp(0),stamp(60)],from: report) }
+        assigned.ignored = true
+        try work.save(assigned)
+        #expect(throws: WorkError.stale) { try work.accept([stamp(0),stamp(180)],from: report) }
+        let saved = try work.workEntries()
+        #expect(saved.count == 2 && saved.last?.billable == false)
+        #expect(saved.last?.team == "North" && saved.last?.title == "Scheduled")
+        #expect(try work.history().sessions.count == samples.count)
+        #expect(try work.suggestions(in:range, calendar:cal).rows.count == 4)
+    }
+}

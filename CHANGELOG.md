@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Review project suggestions and save non-billable timesheet drafts from uncovered Professional activity.
 - Schedule recurring tasks in the Professional calendar, compare plans with logged hours and review a day's work before recording it.
 - Review integrations, revoke grants and inspect a bounded access log without saving query text or results.
 - Export verified open records and stage an encrypted Mac transfer with separate histories, integrity checks and a paused start.

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Professional activity drafts
+
+171 regular tests and the opt-in encrypted image test passed locally. Verified project precedence, private and ignored exclusions, clipping around logged work, 28-day project evidence, unknown projects, cutoff checks and rollback of stale or partly invalid batches. Reviewed narrow Portuguese and English layouts. The calendar build passed universal compilation and isolated arm64 startup (20.5–21.2 MB menu, 55.8–58.0 MB dashboard). GitHub confirmed that the standalone b682045 job could not get a runner. Two later builds already passed its compilation step.
+
 ## Unreleased · Professional task calendar
 
 170 regular tests plus the optional encrypted image test passed locally. Verified January 31 → February 29 → March 31 recurrence, midnight clipping, a rejected overlapping series without partial writes, individual moves, deleting future repeats, backup round trips, mode isolation and deliberate conversion into non-billable work. Smoke and mode checks passed. Reviewed the narrow calendar with synthetic records in Portuguese and English. Universal and hosted checks are pending.

@@ -108,6 +108,12 @@ Planner → Calendar shows scheduled and recorded hours on a common scale within
 
 Each day shows its own share of overnight work. Log time opens a non-billable draft for the selected portion of a block. Review the times and confirm to create an entry. Timers appear after stopping. The calendar never adjusts foreground time. See [TrackingTime's manual entry workflow](https://support.trackingtime.co/en/articles/2437023-track-hours-manually) for the comparison.
 
+## Reviewable work drafts
+
+Professional → Timesheet → Drafts shows up to seven days at a time within the selected period. Chrona subtracts saved work across all projects and stops at the start of any active timer. Recorded projects take precedence, followed by a matching calendar block, the app's default and a project with at least three sessions and 80% of the app’s assignments to existing projects during the preceding 28 days. A removed project stays unassigned. Ignored and private apps never appear.
+
+Review opens the normal entry editor. Bulk selection covers up to 200 displayed rows with a project. Confirmation checks for changes again and saves the whole selection as non-billable. Suggested titles use the task or project. App names remain visible only as evidence. The foreground timeline stays unchanged. See [Rize’s project attribution workflow](https://rize.io/).
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -218,7 +224,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, drag scheduling, recurring calendar blocks, month and day comparisons, editable work drafts | Browser actions |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements and partial payment ledger | Opt-in client portal and accounting integrations |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily activity drafts and precise pauses | Task and tag suggestions, coaching and review before sharing |
-| [Rize](https://rize.io/) | App and optional domain summaries, dashboards and file-based timesheet review | Reviewable project attribution, draft timesheets, capacity, utilization and staffing forecasts, role-based approvals and client-level reporting |
+| [Rize](https://rize.io/) | App and optional domain summaries, dashboards reviewable project suggestions, draft timesheets and file-based review | Capacity, utilization and staffing forecasts, role-based approvals and client-level reporting |
 
 ## Delivery rules
 
