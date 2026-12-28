@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Reviewed work CSV import
+
+The Professional ledger now previews single-person CSVs in isolation, requires explicit selection, rejects overlaps across workspaces and rechecks the timer cutoff and project snapshot during a single write. Fixtures exercise local files, escaped fields, mixed authors, the 2,000-row limit, malformed dates, 30 and 60 minute clock changes, cross-midnight work, cancellation, stale state and millisecond UTC round trips. Passed 395 tests with three gated benchmarks, modes, smoke and twelve navigation cycles. The initial AX harness selected Financials in place of CSV. Corrected the route and passed twelve AX checks including three eligible and two skipped entries. Compact PT and EN previews and isolated Select all and Clear actions showed 02:30:30 and zero, respectively. No personal files or external export accounts used. Hosted Intel 52350079778 on deb589f passed the complete workflow including packaged x86_64 startup. Local universal build with isolated arm64 startup passed. CSVs used synthetic records only.
+
 ## Unreleased · Jira Cloud issue review
 
 One-time public issue reads accept up to ten distinct keys at a single Jira Cloud site, with a bounded response total and no credentials, cookies, redirects, stored connection or scheduled access. Offline import supports one issue or a page of v3 issues. Synthetic checks cover cross-site and moved-key mismatches, cancellation, identity, status, estimates, deadlines, duplicates and reviewed revisions. Passed 389 tests with three gated benchmarks, mode isolation, smoke and twelve focus cycles. Checked narrow PT and EN setup and review layouts. The accessibility check needed the source project in each label. Twelve AX checks passed after updating the two review fixtures. ARM run 52351600822 had no runner. No live Jira request was made. Local universal packaging and isolated arm64 MCP, menu and dashboard startup passed.

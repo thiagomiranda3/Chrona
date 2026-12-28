@@ -24,6 +24,7 @@ struct TimesheetView: View {
     @State private var loaded: Selection?
     @State private var detail: TimesheetDetail?
     @State private var adding = false
+    @State private var importing = false
     @State private var quickEntry: WorkEntry?
     @State private var invoice: Invoice?
     @State private var payment: Invoice?
@@ -82,6 +83,9 @@ struct TimesheetView: View {
                     Text(l("Export", "Exportar")).tag(3)
                 }.pickerStyle(.segmented).labelsHidden().accessibilityLabel(
                     l("Timesheet section", "Seção da folha de horas"))
+                Button { importing = true } label: {
+                    Label(l("Import time", "Importar horas"), systemImage: "square.and.arrow.down")
+                }.labelStyle(.iconOnly).help(l("Import time from CSV", "Importar horas de CSV"))
                 Button {
                     let now = min(model.workTimer?.start ?? .now, .now)
                     let end = min(now, range?.end ?? now)
@@ -121,6 +125,9 @@ struct TimesheetView: View {
         }
         #if DEBUG
             .onAppear {
+                if model.preview && ProcessInfo.processInfo.environment["CHRONA_WORK_CSV"] != nil {
+                    importing = true
+                }
                 if model.preview, let raw = ProcessInfo.processInfo.environment["CHRONA_SHEET"], let tab = Int(raw)
                 {
                     section = tab
@@ -131,6 +138,7 @@ struct TimesheetView: View {
         .onChange(of: refreshKey) { detail = nil }
         .onChange(of: model.unlocked) { detail = nil }
         .onChange(of: model.changingHistory) { detail = nil }
+        .sheet(isPresented: $importing) { WorkCSVView(model: model) }
         .sheet(item: $detail) { item in
             TimesheetEntriesView(detail: item)
         }

@@ -19,7 +19,7 @@ let common = [
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
 let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "journeyReturns", "journeyValues", "weekPairs", "weekCategory", "weeklyReview", "weeklyValues", "wrappedValues", "wrappedReview", "timeMachine", "hourValues", "hourApps", "coach", "outcomes", "openOutcomes", "writtenOutcome", "emptyOutcomes", "weekend", "weekendApps", "weekendCategories", "rules"]
-let complete = common + personal + ["categoryList", "categoryMissing", "categoryConfirm", "work.categoryConfirm", "resources", "work.resources", "work.automation", "work.automationCompare", "work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.extended", "work.protectedSetup", "work.protectedSaved", "work.protectedUnlock", "work.publicTrack", "work.publicSaved", "work.gitlabTrack", "work.gitlabSaved", "work.watchTasks", "work.watchActive", "work.notionTask", "work.notionReview", "work.todoistTask", "work.todoistReview", "work.asanaTask", "work.clickupTask", "work.asanaReview", "work.clickupReview", "work.glIssue", "work.glReview", "work.ghIssue", "work.ghReview", "work.issue", "work.issueTeam", "work.issueReview", "detours", "work.detours", "scenario", "work.scenario", "phases", "phaseApps", "goalHistory", "work.limitHistory", "goalSelection", "goalRows", "newGoal", "goalSubjects", "work.editGoal", "scenarioDays", "work.scenarioDays", "scenarioLimit", "work.scenarioLimit", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.estimates", "work.accuracy", "work.monthlyCapacity", "work.weeklyCapacity", "work.dayEntries", "work.projectEntries", "work.zap", "work.zapReview", "work.planZap", "work.planZapReview", "work.calendarFile", "work.sendTime", "work.confirmTime", "work.glTime", "work.glTimeReview", "work.agenda", "work.agendaWeek", "work.agendaEdit", "work.agendaGaps", "work.agendaCovered", "work.planSearch", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "atlasRace", "atlasCompare", "atlasCategories", "atlasCompareValues", "values", "smart", "commits", "experiments", "work.event", "work.eventDay", "work.eventList", "work.notion", "work.todoist", "work.github", "work.gitlab", "work.gitlabReview", "work.jira", "work.jiraReview", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.feed", "work.intake", "work.quitTimer", "work.browserLaunch", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
+let complete = common + personal + ["categoryList", "categoryMissing", "categoryConfirm", "work.categoryConfirm", "resources", "work.resources", "work.automation", "work.automationCompare", "work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.extended", "work.protectedSetup", "work.protectedSaved", "work.protectedUnlock", "work.publicTrack", "work.publicSaved", "work.gitlabTrack", "work.gitlabSaved", "work.watchTasks", "work.watchActive", "work.notionTask", "work.notionReview", "work.todoistTask", "work.todoistReview", "work.asanaTask", "work.clickupTask", "work.asanaReview", "work.clickupReview", "work.glIssue", "work.glReview", "work.ghIssue", "work.ghReview", "work.issue", "work.issueTeam", "work.issueReview", "detours", "work.detours", "scenario", "work.scenario", "phases", "phaseApps", "goalHistory", "work.limitHistory", "goalSelection", "goalRows", "newGoal", "goalSubjects", "work.editGoal", "scenarioDays", "work.scenarioDays", "scenarioLimit", "work.scenarioLimit", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.estimates", "work.accuracy", "work.monthlyCapacity", "work.weeklyCapacity", "work.dayEntries", "work.projectEntries", "work.zap", "work.zapReview", "work.planZap", "work.planZapReview", "work.calendarFile", "work.sendTime", "work.confirmTime", "work.glTime", "work.glTimeReview", "work.agenda", "work.agendaWeek", "work.agendaEdit", "work.agendaGaps", "work.agendaCovered", "work.planSearch", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "atlasRace", "atlasCompare", "atlasCategories", "atlasCompareValues", "values", "smart", "commits", "experiments", "work.event", "work.eventDay", "work.eventList", "work.notion", "work.todoist", "work.github", "work.gitlab", "work.gitlabReview", "work.jira", "work.jiraReview", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.csvIntro", "work.csvSetup", "work.csvReview", "work.csvSkipped", "work.profit", "work.rates", "work.split", "work.fee", "work.feed", "work.intake", "work.quitTimer", "work.browserLaunch", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
     "work.tasks", "work.planning", "work.timesheet", "work.settings",
@@ -44,6 +44,17 @@ func reviewOrder(_ page: String, _ language: String) -> [String] {
     let back = title("Back", "Voltar")
     let customer = title("Customer ID", "ID do cliente")
     switch page {
+    case "work.csvIntro", "work.csvSetup":
+        var fields = [title("Import time", "Importar horas"), title("Choose CSV…", "Escolher CSV…")]
+        if page == "work.csvSetup" {
+            fields += [title("Source time zone", "Fuso de origem"), title("Default project", "Projeto padrão"),
+                       title("Keep billable status", "Manter indicação de horas faturáveis")]
+        }
+        return fields + [cancel, title("Review", "Revisar")]
+    case "work.csvReview", "work.csvSkipped":
+        return [title("Import time", "Importar horas"),
+                page == "work.csvReview" ? title("Available records", "Registros disponíveis") : title("Skipped records", "Registros ignorados"),
+                cancel, back, title("Import selected", "Importar seleção")]
     case "work.profit", "work.split":
         return [title("Profit and margin", "Lucro e margem"), title("Group by", "Agrupar por"),
                 title("Fixed fee", "Preço fechado"), title("Hourly rates", "Tarifas por hora"),
@@ -598,6 +609,11 @@ func check(_ page: String, _ language: String) throws -> Bool {
         env["CHRONA_PAGE"] = "timesheet"
         env["CHRONA_AUTOMATE"] = page == "work.automation" ? "1" : "compare"
     }
+    let csv = ["work.csvIntro": "empty", "work.csvSetup": "setup", "work.csvReview": "review", "work.csvSkipped": "skipped"]
+    if let state = csv[page] {
+        env["CHRONA_PAGE"] = "timesheet"
+        env["CHRONA_WORK_CSV"] = state
+    }
     if ["work.profit", "work.rates", "work.fee", "work.split"].contains(page) {
         env["CHRONA_PAGE"] = "timesheet"
         env["CHRONA_SHEET"] = "1"
@@ -665,6 +681,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
     var dayTypes = 0
     let order = reviewOrder(page, language)
     var reuseEnabled: Bool?
+    var csvEntries = 0
     var profitRows = 0
     var matched = 0
     func walk(_ node: AXUIElement, _ depth: Int) {
@@ -723,6 +740,8 @@ func check(_ page: String, _ language: String) throws -> Bool {
         if role == "AXButton", label.contains(language == "en" ? "Daily activity" : "Atividade diária"),
            value.hasSuffix(language == "en" ? ", Workday" : ", Dia útil")
                || value.hasSuffix(language == "en" ? ", Day off" : ", Folga") { dayTypes += 1 }
+        if page == "work.csvReview", role == "AXCheckBox", label.contains(where: { $0.hasPrefix("#") }) { csvEntries += 1 }
+        if page == "work.csvSkipped", role == "AXStaticText", value.hasPrefix("#") { csvEntries += 1 }
         if outcomes[page] != nil {
             if role == "AXRow" { valueRows += 1 }
             if role == "AXButton", label.contains(language == "en" ? "Reuse" : "Reutilizar") {
@@ -783,6 +802,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
     }
     if ["work.profit", "work.split"].contains(page) && profitRows < 2 {
         print("Missing profit and margin values", profitRows)
+        return false
+    }
+    if (page == "work.csvReview" && csvEntries != 3) || (page == "work.csvSkipped" && csvEntries != 2) {
+        print("Unexpected CSV review records", csvEntries)
         return false
     }
     if let scenario = outcomes[page] {

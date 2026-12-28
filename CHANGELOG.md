@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preview and import single-person time CSVs from Chrona or compatible detailed reports, with explicit project and billing choices, skipped reasons and atomic conflict checks.
 - Review up to ten public Jira Cloud issues by key, or import a local JSON file with due dates and original estimates.
 - Review previous daily outcomes, filter open ones and reuse their text without overwriting a draft.
 - Inspect all 24 hours in Time Machine, filter by category and see which apps changed at the selected hour.
