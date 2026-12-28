@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read Notion and Todoist on demand with one-time credentials, local review and an access record.
 - Review JSON imports of Notion pages, Todoist tasks and projects or custom task batches in Professional planning.
 - Start optional non-billable Professional timers on foreground app use and stop at the recorded idle or switch boundary.
 - Offer a temporary client statement on this Mac with expiry and revocation on lock.

@@ -69,14 +69,25 @@ public struct PlanImport: Sendable {
     }
 
     public init(data: Data, source: Source, calendar: Calendar = .current) throws {
-        guard data.count <= Self.limit else { throw Issue.large }
-        let page = try JSONDecoder().decode(Page.self, from: data)
-        guard page.results.count <= 500 else { throw Issue.large }
+        try self.init(pages: [data], source: source, calendar: calendar)
+    }
+
+    init(pages: [Data], source: Source, calendar: Calendar = .current) throws {
+        guard (1...5).contains(pages.count) else { throw Issue.large }
+        var records = [Record]()
+        var hasMore = false
+        for data in pages {
+            guard data.count <= Self.limit else { throw Issue.large }
+            let page = try JSONDecoder().decode(Page.self, from: data)
+            guard records.count + page.results.count <= 500 else { throw Issue.large }
+            records += page.results
+            hasMore = page.has_more == true || page.next_cursor?.isEmpty == false
+        }
         self.source = source
-        more = page.has_more == true || page.next_cursor?.isEmpty == false
+        more = hasMore
         var rows = [Item]()
         var keys = Set<String>()
-        for record in page.results {
+        for record in records {
             guard record.is_deleted != true, record.is_archived != true, record.archived != true,
                 record.in_trash != true, record.checked != true, !record.id.hasPrefix("tmp-")
             else { continue }
@@ -114,7 +125,7 @@ public struct PlanImport: Sendable {
             rows.append(Item(id: key, title: title, due: date, minutes: minutes))
         }
         items = rows
-        skipped = page.results.count - items.count
+        skipped = records.count - items.count
     }
 
     public func available(book: BusinessBook, projects: [Project]) -> [Item] {

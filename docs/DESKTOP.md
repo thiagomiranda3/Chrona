@@ -307,6 +307,12 @@ In Professional → Planning → Open → Import, select a source and choose a J
 
 Use a stable ID per source. Prefix custom IDs with the system and workspace. Limit each file to 2 MiB and 500 rows. A single Notion date property supplies the day. Todoist tasks use their due day and duration in minutes if available. Time zones do not shift the source day. Set the fallback day, minutes and destination project before choosing rows. Review each extra result page separately. Imported tasks keep a digest of the source and ID to prevent duplicates while the plan exists. Completed local plans count too. New Todoist projects start with no client and a zero rate. Names already present are skipped. No time or billing entries are created.
 
+## Connect once for task review
+
+In Professional → Planning → Open → Import, select Notion, Todoist tasks or Todoist projects. Choose Connect once and check the destination domain. For [Notion](https://developers.notion.com/reference/query-a-data-source), use a read-only connection and a data source ID with access granted. For [Todoist](https://developer.todoist.com/api/v1/), use a token for the selected account. Keep credentials out of files, screenshots, issues and logs.
+
+Fetch for review sends the token to the provider over HTTPS. Requests use the Notion data source ID when applicable, pagination parameters and a page cursor when needed. No Chrona history is sent. The app requests up to five pages of 50 results, 2 MiB each. Additional pages can be imported as JSON. Cancel stops pending work. Completed requests cannot be recalled. Chrona keeps no stored token, follows no redirects and logs the provider, request time and type of read locally. Disable the credential at the provider to revoke it. Saving reviewed items is a separate step.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -417,7 +423,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, selected file copies, search, client and project sorting, drag scheduling, recurring calendar blocks, stacked project weeks, team capacity by day, month and day comparisons, editable work drafts and independent browser actions and optional inline task review | Live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, hourly and fixed-fee profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, temporary on-device client view, offline dashboard with reviewed Stripe and Square links, local Stripe event matching, partial payment ledger and QuickBooks/Xero invoice CSVs | Revocable remote hosting, live payment reconciliation and accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |
-| [Rize](https://rize.io/) | Reviewed task and project JSON imports, app and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts, local 30-day budget warnings, per-client billing reports, role-based signed approvals, scheduled activity CSVs and automation opportunities with editable savings scenarios | End-to-end validation of file exchange between Macs |
+| [Rize](https://rize.io/) | One-time Notion and Todoist reads, reviewed task and project JSON imports, app and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts, local 30-day budget warnings, per-client billing reports, role-based signed approvals, scheduled activity CSVs and automation opportunities with editable savings scenarios | Live provider checks, automatic intake and file exchange between Macs |
 
 ## Delivery rules
 

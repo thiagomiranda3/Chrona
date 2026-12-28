@@ -1,0 +1,127 @@
+import Foundation
+
+/// A single user-requested read. Endpoints and HTTP methods are fixed here.
+public enum PlanConnection {
+    public enum Issue: Error { case invalid, denied, limited, unavailable, response }
+
+    private final class DirectOnly: NSObject, URLSessionTaskDelegate {
+        func urlSession(
+            _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+            newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+        ) {
+            completionHandler(nil)
+        }
+    }
+
+    static func request(_ source: PlanImport.Source, token: String, database: String, cursor: String?) throws
+        -> URLRequest
+    {
+        guard !token.isEmpty, token.utf8.count <= 4096, token.utf8.allSatisfy({ (33...126).contains($0) }),
+            (cursor?.utf8.count ?? 0) <= 2048
+        else { throw Issue.invalid }
+        var request: URLRequest
+        switch source {
+        case .notion:
+            let raw = database.replacingOccurrences(of: "-", with: "")
+            guard raw.utf8.count == 32, raw.allSatisfy(\.isHexDigit),
+                database == raw || UUID(uuidString: database) != nil,
+                let url = URL(string: "https://api.notion.com/v1/data_sources/\(raw)/query")
+            else { throw Issue.invalid }
+            request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.setValue("2026-12-01", forHTTPHeaderField: "Notion-Version")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            var body: [String: Any] = ["page_size": 50, "result_type": "page"]
+            if let cursor { body["start_cursor"] = cursor }
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        case .projects, .todoist:
+            guard !token.hasPrefix("ntn_"), !token.hasPrefix("secret_") else { throw Issue.invalid }
+            var components = URLComponents()
+            components.scheme = "https"
+            components.host = "api.todoist.com"
+            components.path = source == .projects ? "/api/v1/projects" : "/api/v1/tasks"
+            components.queryItems = [URLQueryItem(name: "limit", value: "50")]
+            if let cursor { components.queryItems?.append(URLQueryItem(name: "cursor", value: cursor)) }
+            guard let url = components.url else { throw Issue.invalid }
+            request = URLRequest(url: url)
+        case .tasks: throw Issue.invalid
+        }
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.timeoutInterval = 20
+        return request
+    }
+
+    public static func read(_ source: PlanImport.Source, token: String, database: String) async throws
+        -> PlanImport
+    {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCredentialStorage = nil
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.urlCache = nil
+        configuration.timeoutIntervalForResource = 30
+        let session = URLSession(configuration: configuration, delegate: DirectOnly(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        return try await fetch(source, token: token, database: database) { request in
+            let (bytes, response) = try await session.bytes(for: request)
+            guard let http = response as? HTTPURLResponse, response.url == request.url else {
+                throw Issue.response
+            }
+            try check(status: http.statusCode)
+            guard response.expectedContentLength <= PlanImport.limit else { throw PlanImport.Issue.large }
+            var data = Data()
+            for try await byte in bytes {
+                guard data.count < PlanImport.limit else { throw PlanImport.Issue.large }
+                data.append(byte)
+            }
+            return data
+        }
+    }
+
+    static func check(status: Int) throws {
+        switch status {
+        case 200: break
+        case 401, 403, 404: throw Issue.denied
+        case 429: throw Issue.limited
+        default: throw Issue.unavailable
+        }
+    }
+
+    static func fetch(
+        _ source: PlanImport.Source, token: String, database: String,
+        page: (URLRequest) async throws -> Data
+    ) async throws -> PlanImport {
+        struct Continuation: Decodable {
+            let next_cursor: String?
+            let has_more: Bool?
+        }
+        var pages = [Data]()
+        var cursor: String?
+        var seen = Set<String>()
+        for _ in 0..<5 {
+            try Task.checkCancellation()
+            let data = try await page(request(source, token: token, database: database, cursor: cursor))
+            try Task.checkCancellation()
+            guard data.count <= PlanImport.limit else { throw PlanImport.Issue.large }
+            pages.append(data)
+            let result = try JSONDecoder().decode(Continuation.self, from: data)
+            guard result.has_more != false, let next = result.next_cursor, !next.isEmpty else { break }
+            guard seen.insert(next).inserted else { throw Issue.response }
+            cursor = next
+        }
+        return try PlanImport(pages: pages, source: source)
+    }
+}
+
+extension Store {
+    public func auditPlanRead(_ source: PlanImport.Source, at now: Date = .now) throws {
+        guard mode == .professional, source != .tasks else { throw HistoryError.disabled }
+        let client = source == .notion ? "Notion" : "Todoist"
+        let permission = source == .notion ? "pages.read" : source == .projects ? "projects.read" : "tasks.read"
+        try db.write { db in
+            try Self.recordAccess(
+                db, client: client, operation: "planning.request", permissions: [permission], now: now)
+        }
+    }
+}

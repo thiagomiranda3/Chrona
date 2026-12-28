@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · One-time planning connections
+
+Added read-only queries from the Professional import sheet and a scoped record of each request. Synthetic requests cover provider paths and parameters, cursor handling, repeated cursors, bounds, failures and audit isolation. Real accounts, live network behavior and scheduled refresh are unverified. Local results include 215 tests with two optional benchmarks skipped, encrypted APFS, smoke, mode, universal build and local ARM runtime checks. PT/EN preview checks found three keyboard stops for Notion and two for Todoist, including named secure credential fields.
+
 ## Unreleased · Reviewed Professional planning imports
 
 Import one local JSON result page at a time from Notion, Todoist or a generic producer. Explicit selection, a stable task reference, bounded file reads and a single Professional transaction protect existing plans. Local checks include synthetic partial imports, duplicates, isolation, stale selections, link rejection and calendar dates. 212 tests reported, two opt-in benchmarks skipped, encrypted APFS, mode, smoke, universal build and local ARM runtime checks passed. PT/EN keyboard loops covered the nine-stop import preview and 39-stop planning page with no unnamed controls. GitHub 52273812165 expired waiting for an ARM runner. Intel 52276350331 started.

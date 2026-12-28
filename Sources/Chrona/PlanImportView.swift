@@ -22,6 +22,7 @@ struct PlanImportView: View {
     @State private var selected = Set<String>()
     @State private var message = ""
     @State private var reading = false
+    @State private var connecting = false
     @State private var project = ""
     @State private var date = Date()
     @State private var minutes = 30
@@ -40,14 +41,18 @@ struct PlanImportView: View {
                     ForEach(PlanImport.Source.allCases, id: \.self) { item in Text(item.name).tag(item) }
                 }.disabled(reading).onChange(of: source) { clear() }
                 Button(l("Choose JSON…", "Escolher JSON…"), action: choose).disabled(!allowed || reading)
+                if source != .tasks && batch == nil {
+                    Button(l("Connect once…", "Conectar uma vez…")) { connecting = true }
+                        .disabled(!allowed || reading)
+                }
             }
             if let batch {
                 review(batch)
             } else {
                 hint(
                     l(
-                        "Choose one page of API results saved as JSON, up to 2 MB and 500 rows. Review the selection locally. No account connection or uploads.",
-                        "Escolha uma página de resultados da API em JSON, com até 2 MB e 500 itens. A revisão é local, sem conectar contas ou enviar dados."
+                        "Choose a local JSON file with one page of API results, up to 2 MB and 500 rows. Reading a file is offline.",
+                        "Escolha um arquivo JSON com uma página de resultados da API, até 2 MB e 500 itens. A leitura de arquivos é local."
                     ))
                 if source == .tasks {
                     Text(verbatim: #"{"results":[{"id":"123","title":"Review","day":"2027-01-25","minutes":30}]}"#)
@@ -66,9 +71,19 @@ struct PlanImportView: View {
             }
         }
         .padding(22).frame(width: 584).fixedSize(horizontal: false, vertical: true)
+        .sheet(isPresented: $connecting) {
+            PlanConnectionView(model: model, source: source) { incoming in
+                guard allowed, incoming.source == source else { return }
+                clear()
+                batch = incoming
+            }
+        }
         #if DEBUG
             .onAppear {
-                if model.preview, ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "intake" {
+                if model.preview, let provider = ProcessInfo.processInfo.environment["CHRONA_CONNECT"] {
+                    source = provider == "todoist" ? .todoist : .notion
+                    connecting = true
+                } else if model.preview, ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "intake" {
                     let json = """
                         {"results":[{"object":"page","id":"a","properties":{"Name":{"type":"title","title":[{"plain_text":"Orbit Studio"}]}}},
                           {"object":"page","id":"b","properties":{"Name":{"type":"title","title":[{"plain_text":"Chrona Desktop"}]}}},
@@ -133,8 +148,8 @@ struct PlanImportView: View {
         if batch.more {
             hint(
                 l(
-                    "This file is one page. More results are available from the source.",
-                    "Este arquivo contém uma página. A origem tem mais resultados."))
+                    "More results are available. Import any remaining pages as JSON.",
+                    "Há mais resultados. Importe as páginas restantes em JSON."))
         }
         hint(
             l(
