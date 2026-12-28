@@ -33,6 +33,9 @@ public struct DomainSignal: Codable, Sendable {
 
 /// Separate consent and keys keep active timer commands independent of passive hostname signals.
 public struct BrowserTimerSignal: Codable, Sendable, Equatable {
+    public static let browsers = DomainSignal.browsers + [
+        "com.google.Chrome", "com.brave.Browser", "com.microsoft.edgemac",
+    ]
     public enum Action: String, Codable, Sendable { case start, stop }
     public let action: Action
     public let app: String
@@ -42,7 +45,7 @@ public struct BrowserTimerSignal: Codable, Sendable, Equatable {
 
     public static func read(_ packet: String, key: String, now: Date, after: Double, front: String) throws -> Self
     {
-        guard DomainSignal.browsers.contains(front), packet.utf8.count < 1024, packet.hasPrefix("timer."),
+        guard browsers.contains(front), packet.utf8.count < 1024, packet.hasPrefix("timer."),
             let data = Data(base64Encoded: String(packet.dropFirst(6))),
             let raw = Data(base64Encoded: key), raw.count == 32
         else { throw HistoryError.invalid }

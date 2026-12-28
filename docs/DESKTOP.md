@@ -153,6 +153,10 @@ Preview the title, daily totals and billable time, choose the approver, then sha
 
 Chrona accepts requests and responses up to 30 days after creation. Only the most recent 500 request receipts are retained locally. Clear history removes receipts. Revoke a contact in Export or the Permission center to remove trust and matching receipts. Reauthorizing a contact cannot revive those receipts. The private key is separate from history and portable exports. Deleting it under Identity and contacts makes prior requests unusable on that Mac. Previously shared files remain with their recipients. Unsigned reviews still use the original file format without identity checks.
 
+## Chromium toolbar
+
+[Build the timer-only extension](BROWSERS.md#chrome-edge-and-brave-timer) for one browser at a time. A normal active HTTP or HTTPS tab, a paired timer key and an explicit start or stop are required. The Professional timer grant is independent of domain collection on Chrome, Edge and Brave.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -259,8 +263,8 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 
 | Product | Chrona already has | Remaining desktop workflows |
 | --- | --- | --- |
-| [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and Safari/Firefox timer controls | Chromium controls and automation connectors |
-| [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, drag scheduling, recurring calendar blocks, month and day comparisons, editable work drafts and independent browser actions | Chromium toolbar controls and live extension verification |
+| [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave | Automation connectors |
+| [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, drag scheduling, recurring calendar blocks, month and day comparisons, editable work drafts and independent browser actions | Live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements, offline client dashboard, partial payment ledger and QuickBooks/Xero invoice CSVs | Hosted dashboard with revocable access, payment providers and live accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review and optional local coaching | Live reminder delivery verification and optional meeting prompts |
 | [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts per-client billing reports and role-based signed approvals | Scheduled activity reports |

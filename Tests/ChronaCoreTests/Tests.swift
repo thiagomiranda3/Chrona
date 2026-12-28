@@ -1351,8 +1351,8 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     let key = DomainSignal.newKey()
     let app = "com.apple.Safari"
     let time = start.timeIntervalSince1970 * 1000
-    func seal(_ action:BrowserTimerSignal.Action, _ title:String) throws -> String {
-        let signal = BrowserTimerSignal(action:action,app:app,timestamp:time,title:title,project:"")
+    func seal(_ action:BrowserTimerSignal.Action, _ title:String, source: String = "com.apple.Safari") throws -> String {
+        let signal = BrowserTimerSignal(action:action,app:source,timestamp:time,title:title,project:"")
         let data = try JSONEncoder().encode(signal)
         let box = try AES.GCM.seal(data,using:SymmetricKey(data:Data(base64Encoded:key)!))
         return "timer." + box.combined!.base64EncodedString()
@@ -1361,6 +1361,13 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     func decode(_ value:String, offset:Double=0, after:Double=0, front:String="com.apple.Safari") throws -> BrowserTimerSignal {
         try BrowserTimerSignal.read(value,key:key,now:start.addingTimeInterval(offset),after:after,front:front)
     }
+    for browser in ["com.google.Chrome","com.brave.Browser","com.microsoft.edgemac"] {
+        #expect(!DomainSignal.browsers.contains(browser))
+        let command = try seal(.start,"Prototype",source:browser)
+        #expect(try decode(command,front:browser).action == .start)
+        #expect(throws: HistoryError.invalid) { try decode(command) }
+    }
+    #expect(throws: HistoryError.invalid) { try decode(seal(.start,"Prototype",source:"x"),front:"x") }
     #expect(try decode(packet).action == .start)
     #expect(try decode(seal(.stop,"")).action == .stop)
     #expect(throws: HistoryError.invalid) { try decode(packet,after:time) }

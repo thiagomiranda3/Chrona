@@ -15,8 +15,20 @@ Run `scripts/smoke.sh` with Node 20+ for synthetic tab, message and helper check
 
 ## Professional timer
 
-In Professional → Settings → Integrations → Safari · Firefox, enable browser timer control and reveal its timer key. Use Pair work timer in the popup. This key is independent from the domain key. Leave domain pairing off to use the buttons alone. Use a normal, focused HTTP or HTTPS tab, enter a task and optionally the exact name of an existing project. No project list is returned to the extension.
+In Professional → Settings → Integrations → Browser extensions, enable browser timer control and reveal its timer key. Use Pair work timer in the popup. This key is independent from the domain key. Leave domain pairing off to use the buttons alone. Use a normal, focused HTTP or HTTPS tab, enter a task and optionally the exact name of an existing project. No project list is returned to the extension.
 
 Start requests a non-billable timer in the running Professional mode. Stop and save only affects a timer started with this grant from the same browser app. The popup confirms relay delivery. Check the timer in Chrona for the actual result. A busy timer, unknown project, pause, screen lock, locked protected dashboard, out-of-schedule or private time can prevent a request. Controls never switch modes or change another running timer.
 
 The encrypted packet contains the command, browser app ID, timestamp, typed task and project. The popup skips private, unknown and internal pages. No tab title, URL, page text or domain is included in a timer command. The integration log contains the timer permission and time. Turn the switch off in Chrona or revoke browser timer access under Settings → Privacy, then use Forget key in the popup. Revocation leaves the active timer under manual control.
+
+## Chrome, Edge and Brave timer
+
+The timer-only Chromium popup is available from source for builds with the new relay. It uses [temporary active-tab access](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) on a toolbar click. There is no background script, domain pairing or persistent website grant. Leave private browsing access off.
+
+1. Install a matching Chrona build in Applications. From the source tree, run `python3 scripts/chromium.py build chrome "$HOME/Applications/Chrona-Chrome"`. Keep this new folder in place.
+2. Open the browser's extensions manager, enable developer mode and load that folder as an unpacked extension. Copy the displayed extension ID.
+3. Run `python3 scripts/chromium.py register chrome EXTENSION_ID` with that ID. The per-user [native host](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) accepts this extension origin. Existing registrations are left intact.
+4. Under Professional → Settings → Integrations → Browser extensions, enable timer control and pair the new popup as described above. Use the toolbar from a regular web page.
+5. To disconnect, forget the key, run `python3 scripts/chromium.py remove chrome EXTENSION_ID` with the same ID and remove the extension in the browser. Revoke the timer grant in Chrona to disconnect all paired browsers.
+
+For [Edge](https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/native-messaging) or Brave, substitute `edge` or `brave` in every command and choose a different extension folder per browser. The package declares its intended foreground browser. Browser profiles of one app share the same app ID. Keep the timer key private. A store listing and live browser verification are pending.

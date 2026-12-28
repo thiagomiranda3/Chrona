@@ -1,5 +1,19 @@
 # Implementation ledger
 
+## Unreleased · Chromium timer and resource comparison
+
+178 regular tests, universal build and arm64 runtime passed. Smoke coverage includes mocked HTTP, private and internal tabs, origin validation, timer-only native framing, three separate package builds and setup/removal with a temporary home and helper. Portuguese and English timer popups reviewed using nonpersistent WebKit with a mock grant. No live browser registration. GitHub passed 27b6366. The 2605862 job expired unassigned per the runner capacity annotation. Newer pushes include these changes.
+
+Measured two arm64 release builds before and after isolating menu icon updates, one 125-second sample for each condition with eight synthetic app changes. CPU is process CPU time as a percentage of one core, measured at centisecond resolution. Memory is physical footprint in MiB from vmmap at the end of each sample. The preview used a temporary home and synthetic data with the default icon. Dashboard tests exercise updates with the window behind other work. Concurrent system activity varies.
+
+| Mode | Menu CPU before → after | Menu MiB before → after | Dashboard CPU before → after | Dashboard MiB before → after |
+| --- | --- | --- | --- | --- |
+| Personal | 0.240 → 0.024% | 21.4 → 21.4 | 0.496 → 0.432% | 69.2 → 65.7 |
+| Professional | 0.200 → 0.016% | 21.6 → 20.9 | 0.472 → 0.288% | 64.5 → 64.0 |
+| Both | 0.168 → 0.032% | 21.6 → 21.6 | 0.528 → 0.312% | 65.2 → 64.8 |
+
+All three final background means were under 0.1%. Final footprints met the 25, 30 and 40 MB mode targets and 100 MB dashboard target even after conversion to decimal MB. These runs do not estimate battery life or cover live window sampling, every optional integration, peak memory, long-term drift or active dashboard interaction.
+
 ## Unreleased · Signed Professional reviews
 
 178 regular tests plus a temporary encrypted image passed. Coverage includes changed signatures, the wrong recipient, expiry, request substitution, revocation, re-authorization, restore and Personal isolation. Browser, CLI, MCP and mode checks passed. Universal build and arm64 runtime checks passed. Checked the signed panel in Portuguese and English at two widths with temporary public keys. Keychain creation and deletion on real accounts and a two-Mac exchange still need a controlled test.

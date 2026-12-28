@@ -17,7 +17,8 @@ const browser={
 const env={browser,crypto:webcrypto,URL,atob,btoa,TextEncoder,Uint8Array,setTimeout(){},clearTimeout(){}};
 vm.runInNewContext(fs.readFileSync("Browser/background.js","utf8"),env);
 (async()=>{
-    for (const [update,expected] of [
+    const chromium = process.argv[4];
+    if (!chromium) for (const [update,expected] of [
         [{}, "news.example.org"],[{incognito:true},""],[{incognito:undefined},""],
         [{incognito:false,url:"file:///tmp/data"},""],[{url:"https://example.com",active:false},""]
     ]){
@@ -48,11 +49,14 @@ vm.runInNewContext(fs.readFileSync("Browser/background.js","utf8"),env);
     const timerKey = randomBytes(32);
     const settings = {timerKey:timerKey.toString("base64")};
     const relay = [];
+    let destination;
     const api = {...browser, storage:{local:{
         get:async()=>settings,set:async data=>Object.assign(settings,data),remove:async slot=>delete settings[slot]
-    }},runtime:{...browser.runtime,sendNativeMessage:async(_,msg)=>{relay.push(msg);return {received:true}}}};
-    vm.runInNewContext(fs.readFileSync("Browser/options.js","utf8"),
-        {...env,browser:api,document,navigator:{language:"pt-BR"}});
+    }},runtime:{...browser.runtime,sendNativeMessage:async(id,msg)=>{destination=id;relay.push(msg);return {received:true}}}};
+    if(chromium) api.runtime.getURL = () => "chrome-extension://" + "b".repeat(32) + "/";
+    vm.runInNewContext(fs.readFileSync(process.argv[3] || "Browser/options.js","utf8"),
+        {...env,browser:chromium ? undefined : api,chrome:chromium ? api : undefined,
+            document,navigator:{language:"pt-BR"}});
     element("task").value="Desenho"; element("project").value="Design";
     for (const change of [{incognito:true},{incognito:undefined},{incognito:false,url:"file:///tmp/skip"}]){
         Object.assign(tab,change);
@@ -72,14 +76,27 @@ vm.runInNewContext(fs.readFileSync("Browser/background.js","utf8"),env);
         assert.equal(item.title,action==="start"?"Desenho":"");
         assert.equal(item.project,action==="start"?"Design":"");
         assert.equal(item.action,action);
+        assert.equal(item.app,chromium || "org.mozilla.firefox");
+        assert.equal(destination, chromium ? "local.chrona.timer" : "local.chrona.domains");
         const raw = Buffer.from(JSON.stringify(msg));
         const size = Buffer.alloc(4);size.writeUInt32LE(raw.length);
-        const host=spawnSync(process.argv[2],["manifest","domains@chrona.local"],{input:Buffer.concat([size,raw])});
+        const args=chromium ? [api.runtime.getURL()] : ["manifest","domains@chrona.local"];
+        const host=spawnSync(process.argv[2],args,{input:Buffer.concat([size,raw])});
         assert.equal(host.status,0);
+        assert.equal(JSON.parse(host.stdout.subarray(4)).received,true);
+        if(chromium) {
+            const invalid = ["chrome-extension://a/",api.runtime.getURL()+"extra",api.runtime.getURL()+"\n"];
+            for(const origin of invalid) {
+                assert.equal(spawnSync(process.argv[2],[origin],{input:Buffer.concat([size,raw])}).status,1);
+            }
+            const nonTimer = Buffer.from(JSON.stringify({packet:msg.packet.slice(6)}));
+            size.writeUInt32LE(nonTimer.length);
+            assert.equal(spawnSync(process.argv[2],args,{input:Buffer.concat([size,nonTimer])}).status,1);
+        }
     }
     assert.equal(settings.key,undefined);
     await element("forgetTimer").onclick();
     await element("start").onclick();
     assert.equal(relay.length,0);
-    console.log("Verified extension privacy, independent timer consent, encrypted messages and native Firefox framing");
+    console.log(chromium || "Verified extension privacy, independent timer consent, encrypted messages and native Firefox framing");
 })().catch(e=>{console.error(e);process.exitCode=1});

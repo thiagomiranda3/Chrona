@@ -158,14 +158,23 @@ if CommandLine.arguments.dropFirst().first == "--cli" {
 
 // Firefox launches a native host with its manifest path and the extension ID.
 // This mode handles a single bounded message and never opens the history store.
-if CommandLine.arguments.last == "domains@chrona.local" {
+// Chromium supplies the origin authorized by the user-level host manifest.
+let origin = CommandLine.arguments.dropFirst().first ?? ""
+let chromium = origin.hasPrefix("chrome-extension://")
+if chromium {
+    guard CommandLine.arguments.count == 2,
+        origin.range(of: #"\Achrome-extension://[a-p]{32}/\z"#, options: .regularExpression) != nil
+    else { exit(1) }
+}
+if chromium || CommandLine.arguments.last == "domains@chrona.local" {
     let input = FileHandle.standardInput
     let header = input.readData(ofLength: 4)
     guard header.count == 4 else { exit(1) }
     let size = Int(header.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) })
     guard size > 0, size < 1400,
         let message = try? JSONDecoder().decode([String: String].self, from: input.readData(ofLength: size)),
-        let packet = message["packet"], packet.utf8.count < 1024
+        let packet = message["packet"], packet.utf8.count < 1024, message.count == 1,
+        !chromium || packet.hasPrefix("timer.")
     else { exit(1) }
     DistributedNotificationCenter.default().postNotificationName(
         Notification.Name("io.github.thiagomiranda3.Chrona.domain"), object: packet, userInfo: nil,

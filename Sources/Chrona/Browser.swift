@@ -52,7 +52,7 @@ struct BrowserSetup: View {
     @AppStorage("excludedHosts") var exclusions = ""
     @State private var reveal = false
     var body: some View {
-        Section("Safari · Firefox") {
+        Section(model.professional ? l("Browser extensions","Extensões de navegador") : "Safari · Firefox") {
             if model.professional { BrowserTimerSetup(model: model) }
             Toggle(l("Accept domains from Chrona Domains", "Receber domínios pelo Chrona Domains"), isOn: $enabled)
                 .disabled(model.preview)
@@ -105,8 +105,8 @@ private struct BrowserTimerSetup: View {
         if enabled {
             Text(
                 l(
-                    "Use a separate timer key. Safari or Firefox can start a non-billable task and stop its own timer. No domain access needed. Disabling keeps the current timer in Chrona.",
-                    "Use uma chave separada para o cronômetro. Safari ou Firefox podem iniciar uma tarefa não faturável e parar o próprio cronômetro. Domínios são opcionais. Ao desativar, a tarefa atual continua no Chrona."
+                    "Use a separate timer key. Safari, Firefox, Chrome, Brave or Edge can start a non-billable task and stop its own timer. No domain access needed. Disabling keeps the current timer in Chrona.",
+                    "Use uma chave separada para o cronômetro. Safari, Firefox, Chrome, Brave ou Edge podem iniciar uma tarefa não faturável e parar o próprio cronômetro. Domínios são opcionais. Ao desativar, a tarefa atual continua no Chrona."
                 )
             ).font(.caption)
             Button(
@@ -115,6 +115,8 @@ private struct BrowserTimerSetup: View {
                     : l("Show timer key", "Mostrar chave do cronômetro")
             ) { reveal.toggle() }
             if reveal { Text(pairing).textSelection(.enabled).font(.system(.caption, design: .monospaced)) }
+            Link(l("Set up the timer extension", "Configurar extensão do cronômetro"),
+                destination: URL(string: "https://github.com/thiagomiranda3/Chrona/blob/main/docs/BROWSERS.md#professional-timer")!)
         }
     }
 }

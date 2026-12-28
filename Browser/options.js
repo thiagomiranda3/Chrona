@@ -1,3 +1,5 @@
+const chromium = globalThis.chronaTarget;
+const client = chromium ? globalThis.chrome : globalThis.browser;
 const field = id => document.getElementById(id);
 const pt = navigator.language.toLowerCase().startsWith("pt");
 const say = (english, portuguese) => { field("status").textContent = pt ? portuguese : english; };
@@ -7,9 +9,10 @@ if (pt) {
 }
 
 async function refreshPanel() {
-    const {key, timerKey} = await browser.storage.local.get(["key","timerKey"]);
+    const {key, timerKey} = await client.storage.local.get(chromium ? ["timerKey"] : ["key","timerKey"]);
     field("controls").hidden = !timerKey;
-    field("work").open = false;
+    field("work").open = !!chromium && !timerKey;
+    if (chromium) return say(timerKey ? "Timer key saved" : "Timer off", timerKey ? "Chave salva" : "Cronômetro desconectado");
     field("domains").open = !timerKey && !key;
     const state = enabled => enabled ? (pt ? "chave salva" : "key saved") : (pt ? "desconectado" : "off");
     say("Timer " + state(timerKey) + " · Domains " + state(key),
@@ -20,20 +23,20 @@ function pairing(slot, pair, forget) {
     field(pair).onclick = async () => {
         const key = field(slot).value.trim();
         if (!/^[A-Za-z0-9+/]{43}=$/.test(key)) return say("Invalid key", "Chave inválida");
-        await browser.storage.local.set({[slot]:key});
+        await client.storage.local.set({[slot]:key});
         field(slot).value = "";
         await refreshPanel();
     };
     field(forget).onclick = async () => {
-        await browser.storage.local.remove(slot);
+        await client.storage.local.remove(slot);
         field(slot).value = "";
         await refreshPanel();
     };
 }
 
 async function timer(action) {
-    const {timerKey} = await browser.storage.local.get("timerKey");
-    const win = await browser.windows.getLastFocused({populate:true}).catch(() => null);
+    const {timerKey} = await client.storage.local.get("timerKey");
+    const win = await client.windows.getLastFocused({populate:true}).catch(() => null);
     const tab = win?.tabs?.find(item => item.active === true);
     if (!timerKey || win?.focused !== true || win.incognito !== false || tab?.incognito !== false ||
         tab.windowId !== win.id || !/^https?:\/\//i.test(tab.url || "")) {
@@ -42,8 +45,8 @@ async function timer(action) {
     const title = action === "start" ? field("task").value.trim() : "";
     const project = action === "start" ? field("project").value.trim() : "";
     if (action === "start" && !title) return say("Enter a task.", "Digite uma tarefa.");
-    const firefox = browser.runtime.getURL("").startsWith("moz-extension:");
-    const app = firefox ? "org.mozilla.firefox" : "com.apple.Safari";
+    const firefox = client.runtime.getURL("").startsWith("moz-extension:");
+    const app = chromium || (firefox ? "org.mozilla.firefox" : "com.apple.Safari");
     const raw = Uint8Array.from(atob(timerKey), c => c.charCodeAt(0));
     const secret = await crypto.subtle.importKey("raw",raw,"AES-GCM",false,["encrypt"]);
     const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -51,8 +54,8 @@ async function timer(action) {
     const box = await crypto.subtle.encrypt({name:"AES-GCM",iv},secret,data);
     const packet = "timer." + btoa(String.fromCharCode(...iv,...new Uint8Array(box)));
     if (packet.length >= 1024) return say("Shorten the task or project.", "Encurte a tarefa ou o projeto.");
-    const answer = await browser.runtime.sendNativeMessage(
-        firefox ? "local.chrona.domains" : "io.github.thiagomiranda3.Chrona", {packet});
+    const answer = await client.runtime.sendNativeMessage(
+        chromium ? "local.chrona.timer" : (firefox ? "local.chrona.domains" : "io.github.thiagomiranda3.Chrona"), {packet});
     if (!answer?.received) throw Error("relay");
     say("Request sent. Check the timer in Chrona. Only a timer started from this browser can be stopped here.",
         "Pedido enviado. Confira no Chrona. Só é possível parar o cronômetro iniciado neste navegador.");
@@ -66,6 +69,6 @@ for (const action of ["start","stop"]) {
         finally { field("start").disabled = field("stop").disabled = false; }
     };
 }
-pairing("key","pair","forget");
+if (!chromium) pairing("key","pair","forget");
 pairing("timerKey","pairTimer","forgetTimer");
 refreshPanel();
