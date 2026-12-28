@@ -46,6 +46,7 @@ struct PlanningView: View {
     @State private var issue: WorkPlan?
     @State private var section = 0
     @State private var query = ""
+    @State private var estimates = false
     @State private var order = WorkPlan.Order.priority
     private var completed: Bool { section == 1 }
     @State private var billable = false
@@ -79,6 +80,7 @@ struct PlanningView: View {
             if section == 2 {
                 WorkCalendarView(model: model, book: book, workspace: workspace, editing: $editing)
             }
+            let visiblePlans = section < 2 ? plans : []
             if section < 2 {
                 HStack {
                     TextField(
@@ -94,6 +96,9 @@ struct PlanningView: View {
                         }
                         .buttonStyle(.plain).accessibilityLabel(l("Clear search", "Limpar busca"))
                     }
+                    Button { estimates = true } label: {
+                        Label(l("Estimates", "Estimativas"), systemImage: "chart.bar.xaxis")
+                    }.disabled(loadedRevision != model.revision || visiblePlans.isEmpty)
                     Picker(l("Sort by", "Ordenar por"), selection: $order) {
                         Text(l("Priority", "Prioridade")).tag(WorkPlan.Order.priority)
                         Text(l("Due date", "Prazo")).tag(WorkPlan.Order.due)
@@ -121,7 +126,6 @@ struct PlanningView: View {
                     Button(l("Open timer · ", "Abrir cronômetro · ") + active.title, action: showTimer)
                 }
             }
-            let visiblePlans = section < 2 ? plans : []
             if section < 2 && visiblePlans.isEmpty {
                 ContentUnavailableView(
                     l("No tasks in this list", "Nenhuma tarefa nesta lista"), systemImage: "list.bullet.clipboard",
@@ -139,7 +143,7 @@ struct PlanningView: View {
             #if DEBUG
                 if model.preview {
                     let value = ProcessInfo.processInfo.environment["CHRONA_PLANNER"]
-                    section = value == "capacity" ? 3 : value == "calendar" ? 2 : 0
+                    section = value == "capacity" ? 3 : value == "calendar" ? 2 : value == "accuracy" ? 1 : 0
                 }
             #endif
         }
@@ -147,13 +151,14 @@ struct PlanningView: View {
             let store = model.store
             let running = model.workTimer?.id
             do {
-                let result = try await Task.detached {
-                    (try store.business(), try store.plannedSeconds(excluding: running))
-                }.value
+                let result = try await store.planningSnapshot(excluding: running)
                 guard !Task.isCancelled, revision == model.revision else { return }
                 (book, actual) = result
                 loadedRevision = revision
                 #if DEBUG
+                    if model.preview, ["estimates", "accuracy"].contains(ProcessInfo.processInfo.environment["CHRONA_PLANNER"] ?? "") {
+                        estimates = true
+                    }
                     if model.preview, ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "intake" {
                         importing = true
                     }
@@ -167,7 +172,13 @@ struct PlanningView: View {
                         editing = book.plans.first
                     }
                 #endif
-            } catch { model.errorMessage = workMessage(error) }
+            } catch {
+                guard !Task.isCancelled, revision == model.revision else { return }
+                model.errorMessage = workMessage(error)
+            }
+        }
+        .sheet(isPresented: $estimates) {
+            PlanEstimateView(plans: plans, projects: model.projects, seconds: actual, completed: completed)
         }
         .sheet(isPresented: $importing) { PlanImportView(model: model, book: book) }
         .sheet(item: $issue) { plan in LinearIssueView(model: model, plan: plan) }
@@ -231,8 +242,9 @@ struct PlanningView: View {
                 ).monospacedDigit()
                 Spacer()
                 Text(
+                    plan.done && spent == 0 ? l("No linked time", "Sem registro vinculado") :
                     abs(spent - estimate).elapsed
-                        + (spent > estimate ? l(" over", " acima") : l(" left", " restante"))
+                        + (spent > estimate ? l(" over", " acima") : plan.done ? l(" under", " abaixo") : l(" left", " restante"))
                 )
                 .foregroundStyle(spent > estimate ? Color.rose : Color.quiet)
             }

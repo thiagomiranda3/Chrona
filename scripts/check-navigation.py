@@ -50,6 +50,8 @@ sheets = {
     "work.eventDay": ("tasks", {"CHRONA_EVENTS": "1", "CHRONA_QUEUE": "day"}),
     "work.event": ("tasks", {"CHRONA_EVENTS": "1", "CHRONA_QUEUE": "1"}),
     "work.draft": ("projects", {"CHRONA_PROJECT_DRAFT": "1"}),
+    "work.estimates": ("planning", {"CHRONA_PLANNER": "estimates"}),
+    "work.accuracy": ("planning", {"CHRONA_PLANNER": "accuracy"}),
     "work.planChanges": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_PLAN_CHANGES": "1"}),
     "work.routes": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_DESTINATIONS": "1"}),
     "work.clickup": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "clickup"}),

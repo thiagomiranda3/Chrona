@@ -110,6 +110,19 @@ enum Demo {
                     try book.schedule(plan.id, at: start, minutes: 75, repeatEvery: .weekly, times: 4)
                     try book.schedule(book.plans[1].id, at: start.addingTimeInterval(14400), minutes: 45, repeatEvery: .daily, times: 18)
                 }
+                if let preview = ProcessInfo.processInfo.environment["CHRONA_PLANNER"], ["estimates", "accuracy"].contains(preview) {
+                    book.plans.append(WorkPlan("Handoff", project: "Aurora", due: now, minutes: 45))
+                    book.plans[1].minutes = 20
+                    if preview == "accuracy" {
+                        for i in book.plans.indices {
+                            book.plans[i].done = true
+                            book.plans[i].checked = Set(book.plans[i].steps.indices)
+                            book.plans[i].blocks = nil
+                        }
+                    }
+                    try db.saveWork(WorkEntry(title: "Prototype", project: "Mobile", start: now.addingTimeInterval(-15500),
+                                              end: now.addingTimeInterval(-12800), planID: book.plans[1].id))
+                }
                 book.expenses = [Expense("Materials", project: "Atlas", date: now, amount: 12)]
                 if ProcessInfo.processInfo.environment["CHRONA_PROFIT"] != nil {
                     var member = book.roster[0]

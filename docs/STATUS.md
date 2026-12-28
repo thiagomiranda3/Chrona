@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Compare task estimates by project or client
+
+Planner reads the book and durations in one cancellable transaction. Tests cover grouped overruns, untracked completed work, delegation, running timer exclusion and Personal isolation. Local 300-test suite passed with APFS and TLS enabled, benchmarks and public fixture skipped. Checked modes, smoke, universal build and arm64 runtime. Reviewed both languages at narrow width, keyboard focus and accessible names. Replaced a blank task bar with the shared track and repeated previews, focus, accessibility and tests. The next universal build includes that visual adjustment.
+
 ## Unreleased · Review a day of Calendar timers
 
 Added a selection sheet, project selector, live conflict checks, atomic queue validation and confirmation before canceling a batch. Verified 298 local tests including APFS and TLS with benchmarks and public fixture skipped. Smoke, mode isolation, universal build, arm64 runtime, narrow previews, focus cycles and control names passed in both languages. Used synthetic events. Real calendar delivery and spoken VoiceOver remain open. GitHub arm64 run 52305579583 passed for 24688ff.

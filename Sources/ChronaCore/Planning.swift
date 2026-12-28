@@ -215,14 +215,79 @@ extension Store {
     }
     public func plannedSeconds(excluding running: String?) throws -> [String: Double] {
         guard mode == .professional else { throw ModeError.wrongHistory }
-        return try db.read { db in
-            let rows = try Row.fetchAll(
-                db,
-                sql: """
-                    SELECT planID, SUM(ROUND((julianday(end)-julianday(start))*86400000))/1000.0 AS duration
-                    FROM workEntries WHERE planID IS NOT NULL AND id IS NOT ? GROUP BY planID
-                    """, arguments: [running])
-            return Dictionary(uniqueKeysWithValues: rows.map { ($0["planID"], $0["duration"]) })
+        return try db.read { db in try Self.plannedSeconds(db, excluding: running) }
+    }
+
+    public func planningSnapshot(excluding running: String?) async throws
+        -> (book: BusinessBook, seconds: [String: Double])
+    {
+        guard mode == .professional else { throw ModeError.wrongHistory }
+        try Task.checkCancellation()
+        let snapshot = try await db.read { db in
+            let book = try Self.value(db, "business", BusinessBook())
+            try Task.checkCancellation()
+            return (book, try Self.plannedSeconds(db, excluding: running))
+        }
+        try Task.checkCancellation()
+        return snapshot
+    }
+
+    private static func plannedSeconds(_ db: Database, excluding running: String?) throws -> [String: Double] {
+        let rows = try Row.fetchAll(
+            db,
+            sql: """
+                SELECT planID, SUM(ROUND((julianday(end)-julianday(start))*86400000))/1000.0 AS duration
+                FROM workEntries WHERE planID IS NOT NULL AND id IS NOT ? GROUP BY planID
+                """, arguments: [running])
+        return Dictionary(uniqueKeysWithValues: rows.map { ($0["planID"], $0["duration"]) })
+    }
+}
+
+/// One workspace-filtered group. Untracked completions have no measured estimate error.
+public struct PlanEstimate: Identifiable, Sendable {
+    public let id: String
+    public let tasks: [WorkPlan]
+    public private(set) var estimated = 0.0
+    public private(set) var logged = 0.0
+    public private(set) var overrun = 0.0
+    public private(set) var remaining = 0.0
+    public private(set) var over = 0
+    public private(set) var missing = 0
+    public var absoluteError: Double { overrun + remaining }
+
+    private init(id: String, tasks: [WorkPlan], seconds: [String: Double]) {
+        self.id = id
+        self.tasks = tasks
+        for task in tasks {
+            let actual = seconds[task.id] ?? 0
+            if actual <= 0 {
+                missing += 1
+                if task.done { continue }
+            }
+            let plan = Double(task.minutes) * 60
+            estimated += plan
+            logged += actual
+            if actual > plan {
+                overrun += actual - plan
+                over += 1
+            } else {
+                remaining += plan - actual
+            }
+        }
+    }
+
+    public static func groups(_ plans: [WorkPlan], projects: [Project], seconds: [String: Double], byClient: Bool)
+        -> [Self]
+    {
+        let lookup = Dictionary(projects.map { ($0.id, $0.client) }, uniquingKeysWith: { a, _ in a })
+        let local = plans.filter { $0.member == nil }
+        let grouped = Dictionary(grouping: local) { plan in
+            byClient ? lookup[plan.project] ?? "" : plan.project
+        }
+        return grouped.map { Self(id: $0.key, tasks: $0.value, seconds: seconds) }.sorted {
+            if $0.overrun != $1.overrun { return $0.overrun > $1.overrun }
+            if $0.logged != $1.logged { return $0.logged > $1.logged }
+            return $0.id.localizedStandardCompare($1.id) == .orderedAscending
         }
     }
 }

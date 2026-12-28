@@ -48,6 +48,7 @@
 		B5B1F68FCFFF2A5DDA377171 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19116D452B55A389FFCC204 /* Studio.swift */; };
 		B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */; };
 		F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */; };
+		275D122CC9663DE9AB1799CC /* PlanEstimateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57E9274684D59C1C7F86BC20 /* PlanEstimateView.swift */; };
 		EEFC80C928BC4D98C522D080 /* LinearDirectoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A128EA11CC3DEA5678FF35A3 /* LinearDirectoryView.swift */; };
 		D09B5AC696F02FF416F9EAD4 /* QuickBooksInvoiceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4E026DE2929B405D1D8F591 /* QuickBooksInvoiceView.swift */; };
 		CE3A9DB80C1221ACB5AAB950 /* PlanWatchStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6108080493F2A378E4A038BF /* PlanWatchStatus.swift */; };
@@ -267,6 +268,7 @@
 		8BCC679EC7A23711A66754FE /* Lab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lab.swift; sourceTree = "<group>"; };
 		7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewView.swift; sourceTree = "<group>"; };
+		57E9274684D59C1C7F86BC20 /* PlanEstimateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanEstimateView.swift; sourceTree = "<group>"; };
 		A128EA11CC3DEA5678FF35A3 /* LinearDirectoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinearDirectoryView.swift; sourceTree = "<group>"; };
 		A4E026DE2929B405D1D8F591 /* QuickBooksInvoiceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickBooksInvoiceView.swift; sourceTree = "<group>"; };
 		6108080493F2A378E4A038BF /* PlanWatchStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanWatchStatus.swift; sourceTree = "<group>"; };
@@ -463,6 +465,7 @@
 				2E619E8E009DAC0AC2D1B08E /* Discover.swift */,
 				7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */,
 				8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */,
+				57E9274684D59C1C7F86BC20 /* PlanEstimateView.swift */,
 				A128EA11CC3DEA5678FF35A3 /* LinearDirectoryView.swift */,
 				A4E026DE2929B405D1D8F591 /* QuickBooksInvoiceView.swift */,
 				6108080493F2A378E4A038BF /* PlanWatchStatus.swift */,
@@ -988,6 +991,7 @@
 				56D7F92B1DAC8C66D8EA21AF /* Discover.swift in Sources */,
 				B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */,
 				F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */,
+				275D122CC9663DE9AB1799CC /* PlanEstimateView.swift in Sources */,
 				EEFC80C928BC4D98C522D080 /* LinearDirectoryView.swift in Sources */,
 				D09B5AC696F02FF416F9EAD4 /* QuickBooksInvoiceView.swift in Sources */,
 				CE3A9DB80C1221ACB5AAB950 /* PlanWatchStatus.swift in Sources */,
