@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Check idle recovery using real battery conditions and stop stale local context calculations.
 - Stop obsolete report and chart calculations when switching between periods.
 - Search and rank app journeys, inspect activity over time and open selected dates or ranges in Timeline.
 - Remember a public GitLab.com project on this Mac for optional hourly checks and review incoming changes before applying them.

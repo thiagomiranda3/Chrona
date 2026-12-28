@@ -75,7 +75,11 @@ extension ModeChoice {
             if preview && CommandLine.arguments.contains("--check-runtime")
                 && CommandLine.arguments.contains("--exercise-runtime")
             {
-                exercisePreview()
+                if CommandLine.arguments.contains("--exercise-idle") && CommandLine.arguments.contains("--menu-only") {
+                    Task { self.exerciseIdle(from: Date(), scheduled: false) }
+                } else {
+                    exercisePreview()
+                }
             }
             if preview && !CommandLine.arguments.contains("--menu-only")
                 && !CommandLine.arguments.contains("--check-modes")
@@ -98,11 +102,13 @@ extension ModeChoice {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 let now = Date()
+                self.updatePower()
                 for monitor in self.all {
                     let id = ids[monitor.samples % ids.count]
                     guard let app = monitor.apps[id] else { exit(2) }
-                    monitor.process(now: now, idle: 0, allowed: true, front: nil, saving: false,
-                                    audio: nil, simulated: app)
+                    monitor.process(
+                        now: now, idle: 0, allowed: true, front: nil, saving: self.conservesPower(monitor.defaults),
+                        audio: nil, simulated: app)
                     guard monitor.active?.app == id, monitor.errorMessage.isEmpty else { exit(3) }
                     if dashboard && monitor === self.current { monitor.revision += 1 }
                 }
@@ -111,6 +117,48 @@ extension ModeChoice {
         }
         RunLoop.main.add(pulse, forMode: .common)
         timer = pulse
+    }
+    /// Real timers and power state, with synthetic input at 0...20 s and again at 85 s.
+    /// This uses only the disposable preview stores. It never observes desktop events.
+    private func exerciseIdle(from start: Date, scheduled: Bool) {
+        guard preview, !all.isEmpty else { exit(4) }
+        let now = scheduled ? Date() : start
+        let elapsed = now.timeIntervalSince(start)
+        let resumed = elapsed >= 85
+        let idle = max(0, elapsed - (resumed ? 85 : 20))
+        updatePower()
+        for monitor in all {
+            if !scheduled {
+                monitor.defaults.set(!CommandLine.arguments.contains("--no-adapt"), forKey: "batterySaver")
+            }
+            guard var app = monitor.apps["com.apple.dt.Xcode"] else { exit(5) }
+            app.idleMinutes = 1
+            let saving = conservesPower(monitor.defaults)
+            monitor.process(
+                now: now, idle: idle, allowed: true, front: nil, saving: saving, audio: nil,
+                simulated: app, scheduled: scheduled)
+            guard monitor.errorMessage.isEmpty, let delay = monitor.wakeAfter else { exit(6) }
+            let away = elapsed >= 80 && !resumed
+            guard (monitor.active == nil) == away else { exit(7) }
+            if away && delay != (saving ? 15 : 8) { exit(8) }
+            let line = "poll \(monitor.mode.rawValue) \(elapsed) \(onBattery) \(saving) \(away) \(delay)\n"
+            FileHandle.standardOutput.write(Data(line.utf8))
+            if resumed {
+                guard let active = monitor.active, active.app == app.id,
+                    abs(active.start.timeIntervalSince(start) - 85) < 0.001,
+                    let rows = try? monitor.store.dashboard(DateInterval(start: start, end: now)).sessions,
+                    rows.contains(where: {
+                        $0.app == app.id && $0.reason == "idle" && abs($0.start.timeIntervalSince(start)) < 0.001
+                            && abs($0.seconds - 20) < 0.001
+                    })
+                else { exit(9) }
+            }
+        }
+        if resumed {
+            FileHandle.standardOutput.write(Data("Chrona preview idle verified\n".utf8))
+            exit(0)
+        }
+        scheduleNext { $0.exerciseIdle(from: start, scheduled: true) }
     }
     func cancelChoice() { choiceWindow?.close() }
     func presentChoice() {
@@ -259,9 +307,12 @@ extension ModeChoice {
                 now: now, idle: idle, allowed: allowed, front: front, saving: conservesPower(monitor.defaults),
                 audio: audio, scheduled: scheduled)
         }
+        scheduleNext { $0.sample(scheduled: true) }
+    }
+    private func scheduleNext(_ action: @escaping @MainActor @Sendable (ModeHub) -> Void) {
         guard let seconds = all.compactMap(\.wakeAfter).min() else { return }
         let next = Timer(timeInterval: max(0.25, seconds), repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.sample(scheduled: true) }
+            MainActor.assumeIsolated { if let self { action(self) } }
         }
         next.tolerance = min(1, seconds * 0.03)
         RunLoop.main.add(next, forMode: .common)

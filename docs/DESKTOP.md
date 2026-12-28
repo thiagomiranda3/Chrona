@@ -709,6 +709,12 @@ In Personal → App journey search with any combination of app name, ID, categor
 
 Switch periods or open a different report while a long history loads. Chrona stops the previous calculation in batches, including chart preparation and time spent splitting unusually long sessions across hours. The dashboard only displays the current request.
 
+## Reproduce energy and idle measurements
+
+Build the app and run `python3 scripts/profile-runtime.py dist/.build.noindex/Chrona.app --seconds 65` to compare the menu and dashboard with one mode or both. It reads the synthetic process’s CPU, physical footprint, energy and wakeup counters. The power source is recorded at both endpoints. Missing or unchanged energy counters give no estimate.
+
+For the actual timer on this Mac run the same command with `--idle`, then with `--idle --no-adapt`. Both checks use the live power source and disposable histories. The script exercises a minute-long idle threshold and verifies the recorded start and end even when the poll occurs later. The trace uses synthetic input. It never reads actual foreground events or changes your settings. Thermal pressure or Low Power Mode can still force the slower schedule.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

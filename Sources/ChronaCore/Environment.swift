@@ -23,8 +23,28 @@ public struct ContextTotals: Sendable {
     public var changes = 0
     public var runs = [String: [DateInterval]]()
     public init(_ data: Report) {
+        self.init(data, checking: {})
+    }
+
+    public static func load(_ data: Report) async throws -> Self {
+        try Task.checkCancellation()
+        let worker = Task.detached(priority: .userInitiated) {
+            try Self(data, checking: Task.checkCancellation)
+        }
+        let result = try await withTaskCancellationHandler {
+            try await worker.value
+        } onCancel: {
+            worker.cancel()
+        }
+        try Task.checkCancellation()
+        return result
+    }
+
+    init(_ data: Report, checking check: () throws -> Void) rethrows {
+        try check()
         var previous = ""
-        for row in data.sessions {
+        for (index, row) in data.sessions.enumerated() {
+            if index > 0 && index.isMultiple(of: 256) { try check() }
             guard let c = row.context else { continue }
             if !c.power.isEmpty { power[c.power, default: 0] += row.seconds }
             if !c.displays.isEmpty { displays[c.displays, default: 0] += row.seconds }
@@ -40,6 +60,7 @@ public struct ContextTotals: Sendable {
             if !c.activity.isEmpty { activity[c.activity, default: 0] += row.seconds }
             if !c.workspace.isEmpty || !c.language.isEmpty { editors[row.app, default: 0] += row.seconds }
         }
+        try check()
     }
 }
 public enum Confidential {

@@ -1,5 +1,13 @@
 # Implementation ledger
 
+## Unreleased · Real battery scheduling and local context cancellation
+
+On an unplugged Mac, the timer ran both preview stores through the same 20 seconds of activity, 65 seconds away and subsequent return. With adaptation enabled the real idle poll was 15 seconds and resumed at 95.58 s. Without it the poll was 8 seconds and resumed at 88.37 s. Both debug traces stored exactly 20 s and backdated the next session to 85 s within 1 ms. The optimized trace is running separately.
+
+Six 65-second samples of the previous release configuration with synthetic 15-second foreground changes began and ended on battery. Menu CPU ranged from below the measurement resolution to 0.015%, final footprint 20.8–21 MiB, process power estimate 0.112–0.192 mW. Dashboard CPU was 0.20–0.277%, footprint 63.9–67.4 MiB and estimated process power 5.75–6.63 mW. Compilations overlapped these short samples. They measure the Chrona process with simulated workloads and cannot establish whole-machine battery life or quantify savings.
+
+Mac & code now cancels obsolete context summaries even across records without context. Passed 356 tests with three benchmarks gated, mode checks, smoke, six keyboard and six accessibility checks in English and Portuguese, universal build and arm64 startup.
+
 ## Unreleased · Stop obsolete dashboard work
 
 Cancellation now reaches app metadata, long sessions, per-hour boundaries, activity, focus, short visits and app journeys. The isolated keyboard check now waits for actual chart focus after one failed early dispatch. All keyboard paths passed in both languages, along with mode isolation and smoke checks. Passed 354 tests in the optimized suite, including the temporary disk and proxy, public reads and three performance cases. Preparing a loaded 15,000-row report and journey took 18.1 ms here. One million sessions took a median 0.669 s to compare in SQLite versus 2.758 s from history. The initial universal package passed native startup, then the final inventory change passed a new universal Xcode build. Intel run 52336256479 expired without a runner. Its replacement 52339019821 started on a40f4ab.

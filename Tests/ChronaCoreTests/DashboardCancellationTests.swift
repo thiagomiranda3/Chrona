@@ -79,3 +79,34 @@ private struct CancellationProbe {
     }
     #expect(probe.count == 3)
 }
+
+@Test func contextSummariesStopEvenWhenRowsHaveNoMetadata() async throws {
+    var report = Report(sessionList())
+    var probe = CancellationProbe()
+    #expect(throws: CancellationError.self) {
+        try ContextTotals(report, checking: { try probe.check() })
+    }
+    #expect(probe.count == 3)
+    var context = ActivityContext()
+    context.workspace = "Project"
+    context.branch = "main"
+    context.language = "Swift"
+    context.power = "Battery Power"
+    for index in [0, 255, 256, 4096] { report.sessions[index].context = context }
+    let expected = ContextTotals(report)
+    let actual = try await ContextTotals.load(report)
+    #expect(actual.power == ["Battery Power": 4])
+    #expect(actual.branch == ["Project / main": 4])
+    #expect(actual.runs == expected.runs)
+    #expect(actual.editors == expected.editors)
+    #expect(actual.language == expected.language)
+}
+
+@Test func contextDoesNotStartAfterNavigationIsCancelled() async {
+    let report = Report(sessionList())
+    let task = Task.detached {
+        withUnsafeCurrentTask { $0?.cancel() }
+        return try await ContextTotals.load(report)
+    }
+    await #expect(throws: CancellationError.self) { try await task.value }
+}

@@ -135,8 +135,7 @@ struct ContextView: View {
             .sheet(item: $comparison) { GitActivityView(name: $0.id, result: $0.result) }
             .task(id: revision) {
                 clearComparison()
-                let result = await Task.detached { ContextTotals(data) }.value
-                if !Task.isCancelled {
+                if let result = try? await ContextTotals.load(data), !Task.isCancelled {
                     totals = result
                     #if DEBUG
                     if model.preview, ProcessInfo.processInfo.environment["CHRONA_GIT"] != nil {

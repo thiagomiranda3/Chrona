@@ -712,31 +712,32 @@ final class Monitor: NSObject, ObservableObject {
         {
             refreshToday()
         }
-        if preview { return }
-        if !smartReminders.isEmpty { checkSmartReminders(at: now) }
-        if rules.displays && boardAttached == nil { updateRuleLayout() }
-        if hasScheduledRules { runPeriodicRules(at: now) }
-        storage.tick(now, db: store)
-        if professional && !deliveries.isEmpty { exportDueReports(now) }
-        if professional && planFeed != nil { checkPlanFeed(now) }
-        if planWatch != nil || savedPlanGrant != nil { checkPlanWatch(now) }
-        if now.timeIntervalSince(lastCategoryScan) >= 604800 { refreshCategories(unresolvedOnly: true) }
-        if now.timeIntervalSince(lastPrune) >= 86400 {
-            UpdateService.shared.checkForUpdates()
-            lastPrune = now
-            let policy = retentionPolicy
-            if policy.active {
-                let database = store
-                let job = Task.detached(priority: .utility) {
-                    _ = try database.retention(policy, at: now, apply: true)
-                }
-                pruning = job
-                Task {
-                    defer { pruning = nil }
-                    do {
-                        try await job.value
-                        if enabled && !changingHistory { revision += 1 }
-                    } catch { errorMessage = error.localizedDescription }
+        if !preview {
+            if !smartReminders.isEmpty { checkSmartReminders(at: now) }
+            if rules.displays && boardAttached == nil { updateRuleLayout() }
+            if hasScheduledRules { runPeriodicRules(at: now) }
+            storage.tick(now, db: store)
+            if professional && !deliveries.isEmpty { exportDueReports(now) }
+            if professional && planFeed != nil { checkPlanFeed(now) }
+            if planWatch != nil || savedPlanGrant != nil { checkPlanWatch(now) }
+            if now.timeIntervalSince(lastCategoryScan) >= 604800 { refreshCategories(unresolvedOnly: true) }
+            if now.timeIntervalSince(lastPrune) >= 86400 {
+                UpdateService.shared.checkForUpdates()
+                lastPrune = now
+                let policy = retentionPolicy
+                if policy.active {
+                    let database = store
+                    let job = Task.detached(priority: .utility) {
+                        _ = try database.retention(policy, at: now, apply: true)
+                    }
+                    pruning = job
+                    Task {
+                        defer { pruning = nil }
+                        do {
+                            try await job.value
+                            if enabled && !changingHistory { revision += 1 }
+                        } catch { errorMessage = error.localizedDescription }
+                    }
                 }
             }
         }

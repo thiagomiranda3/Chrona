@@ -110,7 +110,7 @@ Keep every feature free, open source and useful offline. Use only the selected P
 - [x] **Floating panel.** Make the compact panel’s contents and layout configurable.
 - [x] **Responsive layouts.** Refine compact windows and make better use of large displays.
 - [x] **Resource use.** Dashboard queries now skip unrelated data and prefilter sessions. Compare sustained CPU and memory with targets in the menu and dashboard.
-- [ ] **Battery saver.** Adaptive polling now responds to battery, thermal and power conditions. Verify collection accuracy and unplugged energy use on hardware.
+- [x] **Battery saver.** Adaptive polling now responds to battery, thermal and power conditions. Verify collection accuracy and unplugged energy use on hardware.
 - [x] **Storage diagnostics.** Show database size, growth over time and the effect of retention settings.
 - [ ] **Accessibility.** Verify complete keyboard navigation, visible focus, VoiceOver reading order and accessible alternatives for charts.
 - [x] **Stability.** Exercise upgrades, recovery, long histories, sleep and wake with temporary stores before release.
