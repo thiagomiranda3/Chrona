@@ -20,7 +20,7 @@ struct AskView: View {
         let message: String
         let values: [(String, String)]
         var shares: [Double] = []
-        var details: [UsageFilter] = []
+        var details: [HistoryQuestion.Subject] = []
     }
     @State private var text = ""
     @State private var request = ""
@@ -40,6 +40,10 @@ struct AskView: View {
                 "Am I using social media more than three months ago?",
                 "Estou usando redes sociais mais do que há três meses?"),
         ]
+            + (model.professional || !model.projects.isEmpty
+                ? [
+                    l("Top projects last week", "Projetos mais usados na semana passada")
+                ] : [])
     }
     private func ask(_ value: String, selected: HistoryQuestion? = nil) {
         let input = value.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -107,7 +111,7 @@ struct AskView: View {
                         if i > 0, answer.details.indices.contains(i - 1) {
                             Button {
                                 let selected = HistoryQuestion(
-                                    range: answer.context.range, filter: answer.details[i - 1])
+                                    range: answer.context.range, subject: answer.details[i - 1])
                                 ask(answer.values[i].0, selected: selected)
                             } label: {
                                 answerRow(answer, index: i)
@@ -122,9 +126,12 @@ struct AskView: View {
                         }
                     }
                     HistorySources(
-                        store: model.store, range: answer.context.range, filter: answer.context.subject.filter)
+                        store: model.store, range: answer.context.range, filter: answer.context.subject.filter,
+                        project: answer.context.subject.projectID)
                     if let prior = answer.prior {
-                        HistorySources(store: model.store, range: prior, filter: answer.context.subject.filter)
+                        HistorySources(
+                            store: model.store, range: prior, filter: answer.context.subject.filter,
+                            project: answer.context.subject.projectID)
                     }
                 }
             }
@@ -139,6 +146,7 @@ struct AskView: View {
             #endif
         }
         .onChange(of: model.apps) { _, _ in clear() }
+        .onChange(of: model.projects) { _, _ in clear() }
         .onChange(of: model.unlocked) { _, _ in clear() }
         .onChange(of: model.changingHistory) { _, _ in clear() }
         .onDisappear { clear() }
@@ -154,8 +162,8 @@ struct AskView: View {
                 } else {
                     text = input
                     error = l(
-                        "Try an app, a category, “tag” followed by a name or a different period.",
-                        "Tente um app, uma categoria, “etiqueta” seguida do nome ou outro período.")
+                        "Try an app, category, “tag” or “project” followed by a name, or a different period.",
+                        "Tente um app, categoria, “etiqueta” ou “projeto” seguido do nome ou outro período.")
                 }
             } catch {
                 if !Task.isCancelled && id == requestID { self.error = error.localizedDescription }
@@ -189,7 +197,9 @@ struct AskView: View {
         let db = model.store
         let apps = Array(model.apps.values)
         let aliases = Dictionary(uniqueKeysWithValues: Set(apps.map(\.category)).map { ($0, categoryName($0)) })
-        if selection == nil, let comparison = HistoryComparison(input, apps: apps, aliases: aliases) {
+        if selection == nil,
+            let comparison = HistoryComparison(input, apps: apps, projects: model.projects, aliases: aliases)
+        {
             let task = Task.detached { try comparison.totals(db) }
             let (a, b) = try await withTaskCancellationHandler {
                 try await task.value
@@ -200,12 +210,15 @@ struct AskView: View {
         }
         guard
             let question = selection
-                ?? HistoryQuestion(input, apps: apps, previous: answers.first?.context, aliases: aliases)
+                ?? HistoryQuestion(
+                    input, apps: apps, projects: model.projects, previous: answers.first?.context, aliases: aliases
+                )
         else { return nil }
         let task = Task.detached {
             try db.comparison(
                 in: question.range, filter: question.subject.filter, visibleOnly: true,
-                includeTags: question.subject == .tags)
+                includeTags: question.subject == .tags, includeProjects: question.subject == .projects,
+                project: question.subject.projectID)
         }
         let report = try await withTaskCancellationHandler {
             try await task.value
@@ -215,18 +228,40 @@ struct AskView: View {
         let total = report.total > 0 ? report.total.elapsed : l("No records", "Sem registros")
         var rows = [("Total", total)]
         var shares = [Double]()
-        var links = [UsageFilter]()
+        var links = [HistoryQuestion.Subject]()
         var message = askRange(question.range)
+        func label(_ project: String) -> String {
+            project.isEmpty ? l("No project", "Sem projeto") : l("Project", "Projeto") + " · " + project
+        }
+        if question.subject == .projects || question.subject.projectID != nil {
+            message +=
+                " · "
+                + l(
+                    "Foreground app time only. Task timers are excluded.",
+                    "Só o uso de apps em primeiro plano. Cronômetros de tarefas ficam de fora.")
+        }
         switch question.subject {
-        case .tag, .category, .applications:
-            if case .tag(let tag) = question.subject {
+        case .projects:
+            let items = ranking(report.projects).prefix(10)
+            shares = items.map { $0.value / report.total }
+            links = items.map { .project($0.key) }
+            rows += items.map { ($0.key.isEmpty ? l("No project", "Sem projeto") : $0.key, $0.value.elapsed) }
+        case .appInProject(let id, let key):
+            rows = [(label(key) + " · " + (model.apps[id]?.name ?? id), total)]
+        case .project, .tag, .category, .applications:
+            if case .project(let key) = question.subject {
+                rows = [(label(key), total)]
+            } else if case .tag(let tag) = question.subject {
                 rows = [(l("Tag", "Etiqueta") + " · " + tag, total)]
             } else if case .category(let key) = question.subject {
                 rows = [(categoryName(key), total)]
             }
             let items = ranking(report.apps).prefix(10)
             shares = items.map { $0.value / report.total }
-            links = items.map { .app($0.key) }
+            links = items.map { item in
+                if let key = question.subject.projectID { return .appInProject(item.key, key) }
+                return .app(item.key)
+            }
             rows += items.map { (model.apps[$0.key]?.name ?? $0.key, $0.value.elapsed) }
         case .tags:
             let items = ranking(report.tags).prefix(10)
@@ -277,7 +312,11 @@ struct AskView: View {
                 "Matched periods through the same local cutoff. Only recorded use counts.",
                 "Períodos comparados até o mesmo horário local. Só conta o uso registrado.")
         }
-        let context = HistoryQuestion(range: comparison.current, filter: comparison.filter)
+        if comparison.project != nil {
+            message += " " + l("Task timers are excluded.", "Cronômetros de tarefas ficam de fora.")
+        }
+        let context = HistoryQuestion(
+            range: comparison.current, filter: comparison.filter, project: comparison.project)
         return Answer(question: input, context: context, prior: comparison.prior, message: message, values: rows)
     }
 }
@@ -286,6 +325,7 @@ struct HistorySources: View {
     let store: Store
     let range: DateInterval
     let filter: UsageFilter?
+    var project: String? = nil
     @State private var expanded = false
     @State private var before: Date?
     @State private var rows = [HistoryEvidence]()
@@ -321,8 +361,8 @@ struct HistorySources: View {
                     let db = store
                     let end = before
                     do {
-                        let task = Task.detached { [range, filter] in
-                            try db.evidence(in: range, filter: filter, before: end)
+                        let task = Task.detached { [range, filter, project] in
+                            try db.evidence(in: range, filter: filter, before: end, project: project)
                         }
                         let page = try await withTaskCancellationHandler {
                             try await task.value

@@ -413,6 +413,12 @@ In Personal → My routine → Ideal day choose By time. The list places planned
 
 Try “Top tags last week”, “Time with tag Studio last week” or “Compare tag Focus today vs yesterday”. Follow up with “And yesterday?” to retain the selection. Each tag’s share uses all visible time in the period. Apps can have multiple tags, so shares may add up to more than 100%. Select an app, category or tag in a ranking to inspect its time and source sessions for the same dates. Private and ignored apps stay hidden.
 
+## Ask about a project
+
+Try “Top projects last week”, “Time in project Atlas this month”, “Time without a project today” or “Compare project Atlas today vs yesterday”. Use a unique project name from the current mode. Open a project from the ranking to inspect its top apps, including for older project names. Select an app to see its visits for that project. A date follow-up keeps both selections.
+
+Chrona counts visible foreground time using the project recorded in each session. Changing an app’s default project leaves past assignments intact. Task timers, manual work entries and invoices stay separate.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

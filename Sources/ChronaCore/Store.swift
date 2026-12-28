@@ -249,7 +249,8 @@ public final class Store: Sendable {
     /// GRDB stores these dates to milliseconds. Round each difference before addition to avoid
     /// accumulating Julian-day floating point errors over long periods.
     public func comparison(
-        in interval: DateInterval, filter: UsageFilter? = nil, visibleOnly: Bool = false, includeTags: Bool = false
+        in interval: DateInterval, filter: UsageFilter? = nil, visibleOnly: Bool = false, includeTags: Bool = false,
+        includeProjects: Bool = false, project: String? = nil
     ) throws -> Report
     {
         try db.read { db in
@@ -260,15 +261,19 @@ public final class Store: Sendable {
             let categories = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0.category) })
             guard !categories.isEmpty else { return result }
             try Task.checkCancellation()
+            var arguments = StatementArguments([interval.end, interval.start]) + Self.bounds(interval)
+            if let project { arguments += [project] }
+            let grouping = includeProjects ? "app, project" : "app"
             let totals = try Row.fetchCursor(
                 db,
                 sql: """
-                    SELECT app, SUM(CAST(ROUND(
+                    SELECT \(grouping), SUM(CAST(ROUND(
                         (julianday(MIN("end", ?)) - julianday(MAX(start, ?))) * 86400000
                     ) AS INTEGER)) AS milliseconds
                     FROM (\(Self.overlapping))
-                    GROUP BY app
-                    """, arguments: StatementArguments([interval.end, interval.start]) + Self.bounds(interval))
+                    \(project == nil ? "" : "WHERE project = ?")
+                    GROUP BY \(grouping)
+                    """, arguments: arguments)
             while let row = try totals.next() {
                 try Task.checkCancellation()
                 let id: String = row["app"]
@@ -278,6 +283,7 @@ public final class Store: Sendable {
                 result.total += duration
                 result.apps[id, default: 0] += duration
                 result.categories[category, default: 0] += duration
+                if includeProjects { result.projects[row["project"] as String, default: 0] += duration }
             }
             if includeTags {
                 for app in apps {

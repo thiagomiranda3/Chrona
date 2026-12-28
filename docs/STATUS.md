@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Project questions and source records
+
+Project ranking, period comparisons, app details and source pages use recorded session assignments. Unassigned foreground time remains visible. Examined narrow Portuguese and English previews and checked both keyboard loops. Local 250-test suite passed with three performance checks and public GitHub fixture skipped. Encrypted APFS, HTTPS proxy, mode isolation, smoke, universal build and arm64 launch passed. Accessibility tree verification awaits an unlocked session.
+
 ## Unreleased · Ask about app tags
 
 Tag totals, comparisons and drill-downs now use the visible Personal history and show filtered source sessions for the selected period. Local suite of 248 tests passed with the three performance tests and public network fixture skipped. Encrypted storage, HTTPS proxy, mode isolation, smoke, universal build and arm64 runtime passed. Inspected narrow Portuguese and English previews and checked both keyboard loops. macOS accessibility inspection remains pending while the login session is locked.

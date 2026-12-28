@@ -4,14 +4,22 @@ import GRDB
 /// Resolve a bounded set of questions without sending queries or history to a service.
 public struct HistoryQuestion: Sendable {
     public enum Subject: Equatable, Sendable {
-        case total, applications, categories, tags
+        case total, applications, categories, tags, projects
+        case project(String)
+        case appInProject(String, String)
         case app(String)
         case category(String)
         case tag(String)
 
+        public var projectID: String? {
+            switch self {
+            case .project(let key), .appInProject(_, let key): key
+            default: nil
+            }
+        }
         public var filter: UsageFilter? {
             switch self {
-            case .app(let id): .app(id)
+            case .app(let id), .appInProject(let id, _): .app(id)
             case .category(let key): .category(key)
             case .tag(let key): .tag(key)
             default: nil
@@ -25,9 +33,33 @@ public struct HistoryQuestion: Sendable {
         return candidates.count == 1 ? candidates.first : nil
     }
 
+    fileprivate static func project(_ name: String, in projects: [Project], normalize: (String) -> String)
+        -> String?
+    {
+        if ["sem projeto", "no project", "without a project", "without project"].contains(name) { return "" }
+        guard name.hasPrefix("project ") || name.hasPrefix("projeto ") else { return nil }
+        let key = String(name.dropFirst(8))
+        let matches = projects.filter { normalize($0.id) == key }
+        guard !key.isEmpty, matches.count == 1 else { return nil }
+        return matches.first?.id
+    }
+
     public let range: DateInterval
     public let subject: Subject
-    public init(range: DateInterval, filter: UsageFilter?) {
+    public init(range: DateInterval, subject: Subject) {
+        self.range = range
+        self.subject = subject
+    }
+    public init(range: DateInterval, filter: UsageFilter?, project: String? = nil) {
+        if let project {
+            self.range = range
+            if case .app(let id) = filter {
+                subject = .appInProject(id, project)
+            } else {
+                subject = .project(project)
+            }
+            return
+        }
         self.range = range
         switch filter {
         case .app(let id): subject = .app(id)
@@ -38,7 +70,7 @@ public struct HistoryQuestion: Sendable {
     }
 
     public init?(
-        _ text: String, apps: [AppInfo], now: Date = .now, calendar: Calendar = .current,
+        _ text: String, apps: [AppInfo], projects: [Project] = [], now: Date = .now, calendar: Calendar = .current,
         previous: HistoryQuestion? = nil, aliases: [String: String] = [:]
     ) {
         func words(_ value: String) -> String {
@@ -138,6 +170,9 @@ public struct HistoryQuestion: Sendable {
         case "apps", "top apps", "most used apps", "which apps did i use", "apps mais usados",
             "quais apps mais usei", "quais apps usei", "aplicativos mais usados":
             subject = .applications
+        case "projects", "top projects", "most used projects", "projetos", "projetos mais usados",
+            "tempo por projeto":
+            subject = .projects
         case "tags", "top tags", "most used tags", "etiquetas", "tags mais usadas", "etiquetas mais usadas":
             subject = .tags
         case "categorias", "categorias mais usadas", "top categorias", "categories", "top categories":
@@ -154,6 +189,14 @@ public struct HistoryQuestion: Sendable {
             let name =
                 prefixes.first(where: { question.hasPrefix($0) }).map { String(question.dropFirst($0.count)) }
                 ?? question
+            let projectName =
+                ["tempo sem projeto", "quanto tempo sem projeto"].contains(name)
+                ? "sem projeto" : name == "time without a project" ? "without a project" : name
+            if let key = Self.project(projectName, in: projects, normalize: words) {
+                subject = .project(key)
+                return
+            }
+            if name.hasPrefix("project ") || name.hasPrefix("projeto ") { return nil }
             if name.hasPrefix("tag ") || name.hasPrefix("etiqueta ") {
                 guard let tag = Self.tag(name, in: eligible, normalize: words) else { return nil }
                 subject = .tag(tag)
@@ -183,9 +226,11 @@ public struct HistoryComparison: Sendable {
     public let current: DateInterval
     public let prior: DateInterval
     public let filter: UsageFilter?
+    public let project: String?
 
     public init?(
-        _ input: String, apps: [AppInfo], aliases: [String: String] = [:], now: Date = .now,
+        _ input: String, apps: [AppInfo], projects: [Project] = [], aliases: [String: String] = [:],
+        now: Date = .now,
         calendar cal: Calendar = .current
     ) {
         func words(_ text: String) -> String {
@@ -220,7 +265,12 @@ public struct HistoryComparison: Sendable {
         let eligible = apps.filter { !$0.ignored && $0.id != Confidential.id }
         let categoryOnly = query.hasPrefix("categoria ") || query.hasPrefix("category ")
         if categoryOnly { query = String(query.dropFirst(query.hasPrefix("category ") ? 9 : 10)) }
-        if !categoryOnly && (query.hasPrefix("tag ") || query.hasPrefix("etiqueta ")) {
+        project = categoryOnly ? nil : HistoryQuestion.project(query, in: projects, normalize: words)
+        if project != nil {
+            filter = nil
+        } else if !categoryOnly && (query.hasPrefix("project ") || query.hasPrefix("projeto ")) {
+            return nil
+        } else if !categoryOnly && (query.hasPrefix("tag ") || query.hasPrefix("etiqueta ")) {
             guard let tag = HistoryQuestion.tag(query, in: eligible, normalize: words) else { return nil }
             filter = .tag(tag)
         } else if !categoryOnly
@@ -266,8 +316,10 @@ public struct HistoryComparison: Sendable {
         func measured(_ period: DateInterval) throws -> Double? {
             let tags: Bool
             if case .tag = filter { tags = true } else { tags = false }
-            let report = try db.comparison(in: period, visibleOnly: true, includeTags: tags)
+            let report = try db.comparison(
+                in: period, visibleOnly: true, includeTags: tags, includeProjects: project != nil)
             guard report.total > 0 else { return nil }
+            if let project { return report.projects[project, default: 0] }
             switch filter {
             case .app(let id): return report.apps[id, default: 0]
             case .category(let name): return report.categories[name, default: 0]
@@ -288,7 +340,8 @@ public struct HistoryEvidence: Identifiable, Sendable {
 }
 
 extension Store {
-    public func evidence(in range: DateInterval, filter: UsageFilter?, before: Date? = nil) throws
+    public func evidence(in range: DateInterval, filter: UsageFilter?, before: Date? = nil, project: String? = nil)
+        throws
         -> [HistoryEvidence]
     {
         let ceiling = min(before ?? range.end, range.end)
@@ -299,12 +352,14 @@ extension Store {
             }
             guard !apps.isEmpty else { return [] }
             let names = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0.name) })
+            var arguments: StatementArguments = [ceiling, range.start]
+            if let project { arguments += [project] }
             let cursor = try Row.fetchCursor(
                 db,
                 sql: """
                     SELECT id, app, start, end FROM sessions
-                    WHERE start < ? AND end > ? AND end > start ORDER BY end DESC
-                    """, arguments: [ceiling, range.start])
+                    WHERE start < ? AND end > ? AND end > start \(project == nil ? "" : "AND project = ?") ORDER BY end DESC
+                    """, arguments: arguments)
             var rows = [HistoryEvidence]()
             while let row = try cursor.next() {
                 try Task.checkCancellation()

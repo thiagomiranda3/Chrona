@@ -19,7 +19,7 @@ let common = [
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
 let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "weekend", "rules"]
-let complete = common + personal + ["tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "values", "smart", "commits", "experiments", "work.event", "work.notion", "work.todoist", "work.github", "work.asana", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
+let complete = common + personal + ["work.projectRanks", "work.projectDetail", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "values", "smart", "commits", "experiments", "work.event", "work.notion", "work.todoist", "work.github", "work.asana", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
     "work.tasks", "work.planning", "work.timesheet", "work.settings",
@@ -84,6 +84,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
     if page == "experiments" {
         env["CHRONA_PAGE"] = "lab"
         env["CHRONA_LAB"] = "1"
+    }
+    if page == "work.projectRanks" || page == "work.projectDetail" {
+        env["CHRONA_PAGE"] = "ask"
+        env["CHRONA_ASK"] = page == "work.projectRanks" ? "Top projects last week" : "Time in project Atlas last week"
     }
     if page == "tagRanks" {
         env["CHRONA_PAGE"] = "ask"
