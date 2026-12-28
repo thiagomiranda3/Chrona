@@ -243,7 +243,8 @@ extension ModeChoice {
     func togglePause() {
         if all.allSatisfy({ $0.pausedUntil != nil }) { pauseAll(nil) } else { pauseAll(.distantFuture) }
     }
-    func sample() {
+    func sample() { sample(scheduled: false) }
+    private func sample(scheduled: Bool) {
         guard !preview else { return }
         timer?.invalidate()
         let now = Date()
@@ -256,11 +257,11 @@ extension ModeChoice {
         for monitor in all {
             monitor.process(
                 now: now, idle: idle, allowed: allowed, front: front, saving: conservesPower(monitor.defaults),
-                audio: audio)
+                audio: audio, scheduled: scheduled)
         }
         guard let seconds = all.compactMap(\.wakeAfter).min() else { return }
         let next = Timer(timeInterval: max(0.25, seconds), repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.sample() }
+            MainActor.assumeIsolated { self?.sample(scheduled: true) }
         }
         next.tolerance = min(1, seconds * 0.03)
         RunLoop.main.add(next, forMode: .common)
@@ -509,18 +510,20 @@ extension ModeChoice {
             defer { portal.stop() }
             for cycle in 0..<12 {
                 let base = origin.addingTimeInterval(Double(cycle * 86400))
-                func sampleAt(_ seconds: Double, idle: Double = 0) {
+                func sampleAt(_ seconds: Double, idle: Double = 0, scheduled: Bool = false) {
                     let time = base.addingTimeInterval(seconds)
                     let allowed = gate.allowsTracking(at: time, idle: idle)
                     for monitor in all {
                         monitor.process(
                             now: time, idle: idle, allowed: allowed, front: nil, saving: cycle % 2 == 0,
-                            audio: nil, simulated: app)
+                            audio: nil, simulated: app, scheduled: scheduled)
                     }
                 }
+                let counts = all.map(\.scheduledSamples)
                 sampleAt(0)
                 work.beginWork("Synthetic timer", project: "", at: base)
-                sampleAt(20)
+                sampleAt(20, scheduled: true)
+                guard all.map(\.scheduledSamples) == counts.map({ $0 + 1 }) else { throw HistoryError.invalid }
                 let keys = ["lock", "sleep", "screen", "user"]
                 for key in keys { gate.suspend(key) }
                 for monitor in all { monitor.hideHistory() }

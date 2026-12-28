@@ -617,6 +617,12 @@ In Professional → Planner → Import → Connect, enter a read token for the d
 
 Unlock in Planner to resume after restart, lock, pause, dashboard closure or a failed check. Unlocking respects the next eligible time. During active use Chrona checks at most hourly, holds results in memory and waits for you to review any changes. Lock clears the current session. Disconnect or revoke in Permissions removes the grant without a password. Do this if you forget the password. To invalidate the token itself, revoke it with the service. The connection stays out of history exports and is removed on restore, history clearing or transfer to a portable store.
 
+## Compare two local measurements
+
+Settings → General → Local diagnostics keeps the newest two completed measurements on screen. Choose one or five minutes and measure twice with comparable workloads. Compare measurements shows timed checks per minute separately from other checks such as app changes. CPU and memory cover the Chrona process across modes. The daily query uses the selected history and runs after CPU sampling. Power and charge describe the whole Mac at each endpoint. A warning flags differences in power source, sampling policy, Low Power Mode or thermal pressure. Changes between endpoints can go undetected.
+
+Copy metrics puts the visible comparison on the clipboard as tab-separated text. It excludes application names and activity records. Clear results removes the displayed measurements.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

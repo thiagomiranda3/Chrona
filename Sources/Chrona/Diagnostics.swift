@@ -9,10 +9,10 @@ struct Diagnostics: View {
     @State private var duration = 3
     private var running: Bool { measurement != nil }
 
-    private static func battery() -> String {
+    private static func battery() -> (Bool?, Double?) {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
             let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef]
-        else { return "—" }
+        else { return (nil, nil) }
         for source in sources {
             guard
                 let details = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any],
@@ -21,11 +21,23 @@ struct Diagnostics: View {
                 let capacity = details[kIOPSMaxCapacityKey] as? Double, capacity > 0
             else { continue }
             let ac = details[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue
-            return (ac ? l("AC ", "Tomada ") : "") + (charge / capacity).formatted(.percent.locale(uiLocale))
+            return (ac, charge / capacity)
         }
-        return "—"
+        return (nil, nil)
     }
-    @State private var values: [String] = []
+    @State private var latest: ResourceSample?
+    @State private var previous: ResourceSample?
+    @State private var comparing = false
+
+    private func snapshot() -> ResourceSample.Snapshot {
+        let system = ProcessInfo.processInfo
+        let (plugged, charge) = Self.battery()
+        return ResourceSample.Snapshot(
+            uptime: system.systemUptime, cpuSeconds: Double(clock()) / Double(CLOCKS_PER_SEC),
+            memory: Self.footprint(), checks: model.samples, scheduled: model.scheduledSamples,
+            economy: model.hub.conservesPower(model.defaults), lowPower: system.isLowPowerModeEnabled,
+            thermalPressure: system.thermalState.rawValue >= 2, pluggedIn: plugged, charge: charge)
+    }
     private static func footprint() -> Int64 {
         var info = task_vm_info_data_t()
         var count = mach_msg_type_number_t(MemoryLayout.size(ofValue: info) / MemoryLayout<integer_t>.size)
@@ -38,37 +50,38 @@ struct Diagnostics: View {
         return result == KERN_SUCCESS ? Int64(info.phys_footprint) : 0
     }
     func measure() {
-        values = []
+        guard !running else { return }
         let db = model.store
-        let samples = model.samples
         measurement = Task {
             defer { measurement = nil }
             do {
-                let initialBattery = Self.battery()
-                let initialMemory = Self.footprint()
-                let started = ProcessInfo.processInfo.systemUptime
-                let ticks = clock()
+                let start = snapshot()
                 try await Task.sleep(for: .seconds(duration), tolerance: .milliseconds(100))
-                let elapsed = ProcessInfo.processInfo.systemUptime - started
-                let cpu = 100 * Double(clock() - ticks) / Double(CLOCKS_PER_SEC) / elapsed
-                let footprint = Self.footprint()
-                let battery = Self.battery()
-                let count = model.samples - samples
-                let query = try await Task.detached(priority: .utility) {
+                let end = snapshot()
+                let job = Task.detached(priority: .utility) {
+                    try Task.checkCancellation()
                     let now = Date()
                     let interval = DateInterval(start: Calendar.current.startOfDay(for: now), end: now)
                     let begin = ProcessInfo.processInfo.systemUptime
                     _ = try db.comparison(in: interval)
                     return (ProcessInfo.processInfo.systemUptime - begin) * 1000
-                }.value
+                }
+                let query = try await withTaskCancellationHandler {
+                    try await job.value
+                } onCancel: {
+                    job.cancel()
+                }
                 try Task.checkCancellation()
-                values = [
-                    String(format: "%.2f%%", cpu),
-                    ByteCountFormatter.string(fromByteCount: initialMemory, countStyle: .memory) + " → "
-                        + ByteCountFormatter.string(fromByteCount: footprint, countStyle: .memory),
-                    String(format: "%.2f ms", query), String(count), initialBattery + " → " + battery,
-                ]
-            } catch is CancellationError { return } catch { model.errorMessage = error.localizedDescription }
+                if let result = ResourceSample(start: start, end: end, queryMS: query) {
+                    previous = latest
+                    latest = result
+                } else {
+                    model.errorMessage = l(
+                        "Measurement interrupted. Try again.", "Medição interrompida. Tente novamente.")
+                }
+            } catch is CancellationError { return } catch {
+                if !Task.isCancelled { model.errorMessage = error.localizedDescription }
+            }
         }
     }
     var body: some View {
@@ -105,12 +118,38 @@ struct Diagnostics: View {
             } else {
                 Button(l("Measure now", "Medir agora")) { measure() }
             }
-            let labels = [
-                "CPU", l("Memory footprint", "Uso de memória"), l("Daily query", "Consulta diária"),
-                l("Tracker samples", "Amostras do monitor"), l("Battery", "Bateria"),
-            ]
-            ForEach(values.indices, id: \.self) { i in LabeledContent(labels[i], value: values[i]) }
+            if let latest {
+                LabeledContent("CPU", value: ResourceReadings.percent(latest.cpuPercent))
+                LabeledContent(
+                    l("Scheduled checks per minute", "Consultas agendadas por minuto"),
+                    value: ResourceReadings.number(latest.scheduledPerMinute))
+                HStack {
+                    Button(
+                        previous == nil
+                            ? l("View results", "Ver resultados") : l("Compare measurements", "Comparar medições")
+                    ) {
+                        comparing = true
+                    }
+                    Button(l("Clear results", "Limpar resultados")) {
+                        self.latest = nil
+                        previous = nil
+                    }
+                }.disabled(running)
+            }
         }.onDisappear { measurement?.cancel() }
+            .sheet(isPresented: $comparing) {
+                if let latest { ResourceReadings(latest: latest, previous: previous) }
+            }
+            #if DEBUG
+                .onAppear {
+                    guard model.preview, let key = ProcessInfo.processInfo.environment["CHRONA_RESOURCE"] else {
+                        return
+                    }
+                    latest = ResourceReadings.demo(true)
+                    if key == "compare" { previous = ResourceReadings.demo(false) }
+                    comparing = true
+                }
+            #endif
     }
 }
 
@@ -172,7 +211,8 @@ struct StorageDiagnostics: View {
                 if let tasks = effect.tasks {
                     LabeledContent(l("Task entries", "Lançamentos"), value: result(tasks))
                     if let count = effect.other["reported"] {
-                        LabeledContent(l("Reported team days", "Dias informados pela equipe"), value: String(count))
+                        LabeledContent(
+                            l("Reported team days", "Dias informados pela equipe"), value: String(count))
                     }
                 } else {
                     LabeledContent(
@@ -386,4 +426,152 @@ private struct RetentionOptions: View {
             #endif
         }
     }
+}
+
+private struct ResourceReadings: View {
+    let latest: ResourceSample
+    let previous: ResourceSample?
+    @State private var copied: Bool?
+    private struct Reading: Identifiable {
+        let name, current: String
+        let before: String?
+        var id: String { name }
+    }
+    @Environment(\.dismiss) private var dismiss
+
+    static func number(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(2)).locale(uiLocale))
+    }
+    static func percent(_ value: Double) -> String {
+        (value / 100).formatted(.percent.precision(.fractionLength(2)).locale(uiLocale))
+    }
+    private func memory(_ snapshot: ResourceSample.Snapshot) -> String {
+        guard snapshot.memory > 0 else { return "—" }
+        let mib = Double(snapshot.memory) / 1_048_576
+        return mib.formatted(.number.precision(.fractionLength(1)).locale(uiLocale)) + " MiB"
+    }
+    private func supply(_ point: ResourceSample.Snapshot) -> String {
+        guard let plugged = point.pluggedIn else { return "—" }
+        let source = plugged ? l("AC", "Tomada") : l("Battery", "Bateria")
+        if let charge = point.charge { return source + " " + charge.formatted(.percent.locale(uiLocale)) }
+        return source
+    }
+    private func span(_ sample: ResourceSample, _ value: (ResourceSample.Snapshot) -> String) -> String {
+        let a = value(sample.start)
+        let b = value(sample.end)
+        return a == b ? a : a + " → " + b
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(l("Local diagnostics", "Diagnóstico local")).font(.title2.bold())
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button {
+                    let board = NSPasteboard.general
+                    board.clearContents()
+                    copied = board.setString(table, forType: .string)
+                } label: {
+                    Label(copyTitle, systemImage: copied == true ? "checkmark" : "doc.on.doc")
+                }
+                Button(l("Done", "Concluir")) { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            VStack(spacing: 8) {
+                HStack {
+                    Spacer()
+                    if previous != nil { Text(l("Previous", "Anterior")).frame(width: 176, alignment: .trailing) }
+                    Text(l("Latest", "Última")).frame(width: 176, alignment: .trailing)
+                }.font(.headline)
+                ForEach(readings) { row($0) }
+                Divider()
+                ForEach(conditions) { row($0) }
+            }.padding(14).surface()
+            if latest.conditionsChanged || previous?.conditionsChanged == true {
+                Label(
+                    l(
+                        "Power conditions changed during a sample.",
+                        "As condições de energia mudaram durante uma medição."),
+                    systemImage: "exclamationmark.triangle"
+                ).font(.callout)
+            }
+            Text(
+                l(
+                    "CPU is relative to one core. Other checks include app switches. Power readings cover the whole Mac at the start and end. For a fair comparison use similar workloads over at least a minute.",
+                    "CPU relativa a um núcleo. Outras consultas incluem trocas de app. A carga da bateria é a do Mac inteiro no início e no fim. Compare cargas de trabalho semelhantes por pelo menos um minuto."
+                )
+            ).font(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
+        }.padding(18).frame(width: 630).background(Color.page)
+    }
+    private var copyTitle: String {
+        if let copied { return copied ? l("Copied", "Copiado") : l("Try again", "Tentar novamente") }
+        return l("Copy metrics", "Copiar métricas")
+    }
+
+    private var table: String {
+        let prior = previous == nil ? nil : l("Previous", "Anterior")
+        let header = [l("Metric", "Métrica"), prior, l("Latest", "Última")].compactMap { $0 }
+        var lines = [header.joined(separator: "\t")]
+        for entry in readings + conditions {
+            let cells = [entry.name, entry.before, entry.current].compactMap { $0 }
+            lines.append(cells.joined(separator: "\t"))
+        }
+        return lines.joined(separator: "\n")
+    }
+    private func metric(_ name: String, _ value: (ResourceSample) -> String) -> Reading {
+        Reading(name: name, current: value(latest), before: previous.map(value))
+    }
+    private var readings: [Reading] {
+        [
+            metric(l("Duration", "Duração")) { Self.number($0.elapsed) + " s" },
+            metric("CPU") { Self.percent($0.cpuPercent) },
+            metric(l("Memory", "Memória")) { span($0, memory) },
+            metric(l("Daily query", "Consulta diária")) { Self.number($0.queryMS) + " ms" },
+            metric(l("Scheduled checks", "Consultas agendadas")) { String($0.scheduled) },
+            metric(l("Scheduled per minute", "Agendadas por minuto")) { Self.number($0.scheduledPerMinute) },
+            metric(l("Other checks", "Outras consultas")) { String($0.other) },
+        ]
+    }
+    private var conditions: [Reading] {
+        [
+            metric(l("Power", "Alimentação")) { span($0, supply) },
+            metric(l("Sampling", "Amostragem")) { sample in
+                span(sample) { $0.economy ? l("Economy", "Econômica") : l("Standard", "Padrão") }
+            },
+            metric(l("Low power mode", "Pouca energia")) { sample in
+                span(sample) { $0.lowPower ? l("On", "Ativo") : l("Off", "Inativo") }
+            },
+            metric(l("Thermal pressure", "Pressão térmica")) { sample in
+                span(sample) { $0.thermalPressure ? l("High", "Alta") : "Normal" }
+            },
+        ]
+    }
+    private func row(_ reading: Reading) -> some View {
+        let name = reading.name
+        let before = reading.before
+        let current = reading.current
+        return HStack(alignment: .firstTextBaseline) {
+            Text(name).foregroundStyle(Color.quiet)
+            Spacer()
+            if let before { Text(before).frame(width: 176, alignment: .trailing) }
+            Text(current).frame(width: 176, alignment: .trailing)
+        }.monospacedDigit().accessibilityElement(children: .ignore).accessibilityLabel(name)
+            .accessibilityValue(
+                [
+                    before.map { l("Previous ", "Anterior ") + $0 },
+                    l("Latest ", "Última ") + current,
+                ].compactMap { $0 }.joined(separator: " · "))
+    }
+    #if DEBUG
+        static func demo(_ saving: Bool) -> ResourceSample? {
+            func point(_ end: Bool) -> ResourceSample.Snapshot {
+                let power = saving && end
+                return .init(
+                    uptime: end ? 70 : 10, cpuSeconds: end ? 2.12 : 2, memory: end ? 79_000_000 : 78_000_000,
+                    checks: end ? 28 : 5, scheduled: end ? (saving ? 9 : 15) : 3,
+                    economy: power, lowPower: false, thermalPressure: false, pluggedIn: !power, charge: 0.81)
+            }
+            return ResourceSample(start: point(false), end: point(true), queryMS: 1.2)
+        }
+    #endif
 }

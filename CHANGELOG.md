@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Compare two local resource measurements, including CPU, memory, scheduled checks and changes in power conditions.
 - Opt into hourly authenticated Planner reads with an encrypted local connection and manual unlock.
 - Create a title-only Notion page after reviewing the destination and its title column.
 - Review a Todoist project and create a linked task from Professional Planner.

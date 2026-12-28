@@ -119,3 +119,54 @@ public struct ReminderClock: Sendable {
         if due.periodic { slow = now }
     }
 }
+
+/// Two snapshots are sufficient to normalize a measurement. No extra timer or history writes.
+public struct ResourceSample: Sendable {
+    public struct Snapshot: Sendable {
+        let uptime, cpuSeconds: Double
+        public let memory: Int64
+        public let checks, scheduled: Int
+        public let economy, lowPower, thermalPressure: Bool
+        public let pluggedIn: Bool?
+        public let charge: Double?
+
+        public init(
+            uptime: Double, cpuSeconds: Double, memory: Int64, checks: Int, scheduled: Int,
+            economy: Bool, lowPower: Bool, thermalPressure: Bool, pluggedIn: Bool?, charge: Double?
+        ) {
+            self.uptime = uptime
+            self.cpuSeconds = cpuSeconds
+            self.memory = memory
+            self.checks = checks
+            self.scheduled = scheduled
+            self.economy = economy
+            self.lowPower = lowPower
+            self.thermalPressure = thermalPressure
+            self.pluggedIn = pluggedIn
+            self.charge = charge.flatMap { (0...1).contains($0) ? $0 : nil }
+        }
+    }
+    public let start, end: Snapshot
+    public let queryMS: Double
+    public var elapsed: Double { end.uptime - start.uptime }
+    public var cpuPercent: Double { (end.cpuSeconds - start.cpuSeconds) * 100 / elapsed }
+    public var checks: Int { end.checks - start.checks }
+    public var scheduled: Int { end.scheduled - start.scheduled }
+    public var other: Int { checks - scheduled }
+    public var scheduledPerMinute: Double { Double(scheduled) * 60 / elapsed }
+    public var conditionsChanged: Bool {
+        start.pluggedIn != end.pluggedIn || start.economy != end.economy
+            || start.lowPower != end.lowPower || start.thermalPressure != end.thermalPressure
+    }
+
+    public init?(start: Snapshot, end: Snapshot, queryMS: Double) {
+        guard start.uptime.isFinite, end.uptime.isFinite, end.uptime > start.uptime, start.uptime >= 0,
+            start.cpuSeconds >= 0, end.cpuSeconds >= start.cpuSeconds, end.cpuSeconds.isFinite,
+            start.checks >= 0, end.checks >= start.checks, start.scheduled >= 0, end.scheduled >= start.scheduled,
+            end.scheduled - start.scheduled <= end.checks - start.checks, queryMS.isFinite, queryMS >= 0
+        else { return nil }
+        self.start = start
+        self.end = end
+        self.queryMS = queryMS
+    }
+}

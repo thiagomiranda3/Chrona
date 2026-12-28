@@ -14,6 +14,8 @@ work = common + ["tasks", "planning", "timesheet", "projects"]
 all_pages = common + personal + ["work." + page for page in work]
 standard = ["overview", "applications", "settings", "work.planning", "work.timesheet", "work.tasks"]
 sheets = {
+    "resources": ("settings", {"CHRONA_RESOURCE": "single"}),
+    "work.resources": ("settings", {"CHRONA_RESOURCE": "compare"}),
     "work.automation": ("timesheet", {"CHRONA_SHEET": "0", "CHRONA_AUTOMATE": "1"}),
     "work.automationCompare": ("timesheet", {"CHRONA_SHEET": "0", "CHRONA_AUTOMATE": "compare"}),
     "work.booksPost": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_ACCOUNT": "booksPost"}),

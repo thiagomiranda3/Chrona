@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Two-sample local diagnostics
+
+Track scheduled checks separately from other samples in each mode and normalize by measured uptime. Display start/end power conditions, process CPU and memory and timing of the local daily query. Results stay on screen unless copied. Verified 328 tests with three benchmarks skipped, mode isolation, PT/EN previews, four keyboard cycles and accessibility scans after adding Copy metrics, universal app and isolated arm64 runtime. The Mac remained on AC. Synthetic comparisons do not validate battery drain. ARM run 52323396900 never acquired a hosted runner. Intel 52322547576 cleared Swift tests and is building.
+
 ## Unreleased · Encrypted hourly Planner reads
 
 Extended one device-bound slot across supported task and project sources. Authenticated grants require explicit opt-in and local password unlock. Only encrypted destination and token plus nonsecret scheduling metadata enter Professional settings. No new automatic writes. Tested with temporary stores, synthetic Asana results, simulated restart, wrong passwords, device and mode checks, legacy public grants, cancellation and revocation, archive exclusion, restore cleanup, 14 PT/EN keyboard and 14 accessibility checks, secure inputs and narrow previews. 327 tests with three benchmarks skipped, smoke, mode isolation, universal build and arm64 startup passed. No live private account. Intel 52322547576 passed the earlier compiler failure and Swift tests, workflow still running.

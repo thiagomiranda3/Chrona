@@ -228,6 +228,7 @@ final class Monitor: NSObject, ObservableObject {
     @Published var searchGeneration = 0
     var lastCoachEvaluation = Date.distantPast
     var samples = 0
+    private(set) var scheduledSamples = 0
     private var logged = [IntegrationUse: Date]()
     func logUse(_ activity: IntegrationUse, frequent: Bool = false) {
         guard !preview, enabled, !changingHistory else { return }
@@ -576,11 +577,12 @@ final class Monitor: NSObject, ObservableObject {
 
     func process(
         now: Date, idle elapsed: Double, allowed: Bool, front: NSRunningApplication?, saving: Bool,
-        audio: @autoclosure () -> Presence?, simulated: AppInfo? = nil
+        audio: @autoclosure () -> Presence?, simulated: AppInfo? = nil, scheduled: Bool = false
     ) {
         wakeAfter = nil
         guard enabled, !preview || simulated != nil, !changingHistory else { return }
         samples += 1
+        if scheduled { scheduledSamples += 1 }
         if hub.locked {
             storage.suspend()
             stop("locked", at: now, elapsed: elapsed)
