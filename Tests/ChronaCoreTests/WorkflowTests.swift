@@ -1803,3 +1803,61 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(open.loads.last?.reportedDays == 0 && open.loads.last?.logged == 0)
     }
 }
+
+@Test func offlineClientDashboardScopesDataAndEscapesEveryOptionalLabel() throws {
+    let project = Project("Design <Prototype>", client:"Studio & Co <demo>",rate:120,workspace:"Internal")
+    let entry = WorkEntry(title:"Not shared",project:project.id,start:origin,end:stamp(3600),billable:true,tags:"Hidden")
+    let one = try Invoice(entries:[entry],projects:[project],currency:"BRL")
+    var book = BusinessBook()
+    try book.issue(one)
+    try book.recordPayment(one.id,amount:40,date:stamp(86400))
+    let report = try #require(ClientStatement.groups(book.invoices).first)
+    let html = try report.portal(portuguese:false)
+    #expect(html.contains("Studio &amp; Co &lt;demo&gt;"))
+    #expect(html.contains("Partial") && html.contains("Outstanding"))
+    #expect(html.contains("default-src 'none'"))
+    for label in ["Design","Not shared","Hidden","Internal","Payment ·",entry.id,"<script","https://"] {
+        #expect(!html.contains(label))
+    }
+    let pt = try report.portal(portuguese:true,projects:true,payments:true)
+    #expect(pt.contains("Design &lt;Prototype&gt;") && pt.contains("Pagamento ·"))
+    #expect(pt.contains("Em aberto") && !pt.contains("<Prototype>"))
+    let mismatch = ClientStatement(id:.init(client:"Other",workspace:project.workspace!,currency:"BRL"),invoices:book.invoices)
+    #expect(throws: BillingError.invalid) { try mismatch.portal(portuguese:true) }
+}
+
+@Test func accountingPreservesTemplateAndNeverCopiesSamplesOrPayments() throws {
+    let project = Project("Laptop",client:"Studio, \"Blue\"",rate:100,workspace:"Office")
+    let row = WorkEntry(title:"private",project:project.id,start:origin,end:stamp(3600),billable:true)
+    let invoice = try Invoice(entries:[row],projects:[project],currency:"USD")
+    var book = BusinessBook()
+    try book.issue(invoice)
+    try book.recordPayment(invoice.id,amount:17,date:origin)
+    let statement = try #require(ClientStatement.groups(book.invoices).first)
+    let template = "*ContactName,EmailAddress,*InvoiceNumber,*InvoiceDate,*DueDate,Description,Quantity,UnitAmount,AccountCode,TaxType,Currency"
+    let data = Data(("\u{FEFF}" + template + "\r\nsample@example.org\r\n").utf8)
+    let xero = try AccountingBatch(statement:statement,selection:[invoice.id],format:.xero,template:data,dueDays:30,monthFirst:false)
+    #expect(xero.total == 100 && xero.csv.hasPrefix(template + "\r\n"))
+    #expect(xero.csv.contains("\"Studio, \"\"Blue\"\"\""))
+    #expect(xero.csv.contains("\"1\",\"100\",\"\",\"\",\"USD\""))
+    for field in ["Laptop","Office","private","sample@example.org",row.id,"\"17\""] {
+        #expect(!xero.csv.contains(field))
+    }
+    let quickBooks = try AccountingBatch(statement:statement,selection:[invoice.id],format:.quickBooks,dueDays:0,monthFirst:true)
+    #expect(quickBooks.header.count == 5 && quickBooks.csv.hasSuffix("\"100\"\r\n"))
+    #expect(throws: AccountingBatch.Failure.count) {
+        try AccountingBatch(statement:statement,selection:[],format:.quickBooks,dueDays:0,monthFirst:true)
+    }
+    #expect(throws: AccountingBatch.Failure.template) {
+        try AccountingBatch.columns(Data((template + ",*ContactName").utf8))
+    }
+    #expect(throws: AccountingBatch.Failure.template) {
+        try AccountingBatch.columns(Data((template + ",=Cell").utf8))
+    }
+    let unsafe = Project(project.id,client:"=Name",rate:20)
+    let other = try Invoice(entries:[row],projects:[unsafe],currency:"USD")
+    let invalid = try #require(ClientStatement.groups([other]).first)
+    #expect(throws: AccountingBatch.Failure.unsafeName) {
+        try AccountingBatch(statement:invalid,selection:[other.id],format:.quickBooks,dueDays:30,monthFirst:true)
+    }
+}

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Client dashboards and invoice files
+
+174 regular tests and the opt-in encrypted image test passed locally. Checked partial payments, date selection, exact totals, CSV quoting, sample exclusion, client isolation, malformed headers, formula-like customer names, project hiding and HTML escaping. Reviewed synthetic statements in Portuguese and English, rendered the HTML at 440 and 660 points in non-persistent WebKit. The staffing build passed universal compilation and arm64 runtime checks (20.5–21.6 MB menu, 55.6–57.3 MB dashboard). GitHub verified 56317fb. Real accounting accounts, payment processing and hosting remain untested.
+
 ## Unreleased · Weekly staffing and utilization
 
 172 regular tests and the optional encrypted image test passed locally along with smoke and mode checks. Verified parallel schedules for different assignees, leave, a week spanning two years, utilization, overbooking, invalid dates, approved file import, clear and retention preview, rollback and archive restore. Reviewed the narrow Portuguese and English capacity panels. GitHub passed the changes through 9ec963e. Newer jobs are queued. Legacy review files remain unauthenticated.

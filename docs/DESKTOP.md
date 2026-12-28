@@ -120,6 +120,15 @@ Professional → Planner → Capacity covers all workspaces. Edit This Mac for y
 
 Capacity compares weekly availability with saved hours plus future portions of open scheduled blocks. Billable utilization divides reported billable hours by weekly capacity. An overage is visible even with zero capacity. This Mac uses the Professional ledger. To include another person's totals, load an approved review JSON in their editor, check the range and save. This replaces the person's existing reported totals. These files do not verify identity. Only daily totals enter the forecast, with missing days excluded. No external hours enter your ledger or invoices. Task retention includes reported days and clear history removes those totals.
 
+## Client dashboard and accounting
+
+Professional → Timesheet → Invoices → Client statements groups by client, workspace and currency across all dates. Clear the project filter to see statements. Dashboard opens a local WebKit preview. Check project names and breakdown or dated payment history only if needed. Save HTML exports a standalone file with balances, a chart of up to twelve invoice months and expandable invoices. The file needs no server. It is readable by anyone with a copy and cannot be revoked. The app never sends it. The [Harvest client dashboard](https://support.getharvest.com/hc/en-us/articles/360048181172-Using-the-client-dashboard) also offers online payment workflows, still pending here.
+
+Accounting exports up to 100 selected invoices as CSV. Choose the date order and due interval in calendar days, initially 30. Each invoice has one line at full value, including already paid portions. Match customers and currencies, check for duplicates and handle payments separately. No import or payment is initiated by Chrona.
+
+- [QuickBooks Online US](https://quickbooks.intuit.com/learn-support/en-us/help-article/import-export-data-files/import-multiple-invoices/L7E9Xrd8l_US_en_US) uses a five-field mapping for accounts without sales tax. Set the customer currency in QuickBooks.
+- For [Xero](https://central.xero.com/0/article/Import-customer-invoices-US), download your customer invoice template. Chrona takes only the header, preserves column order and fills the invoice fields. Use the date order of your Xero region. Review drafts and complete account and tax details there.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -228,9 +237,9 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | --- | --- | --- |
 | [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions | Browser controls and automation connectors |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, drag scheduling, recurring calendar blocks, month and day comparisons, editable work drafts | Browser actions |
-| [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements and partial payment ledger | Opt-in client portal and accounting integrations |
+| [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements, offline client dashboard, partial payment ledger and QuickBooks/Xero invoice CSVs | Hosted dashboard with revocable access, payment providers and live accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily activity drafts and precise pauses | Task and tag suggestions, coaching and review before sharing |
-| [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization and staffing forecasts | Role-based approvals and client-level reporting |
+| [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts and per-client billing reports | Role-based approvals and scheduled activity reports |
 
 ## Delivery rules
 

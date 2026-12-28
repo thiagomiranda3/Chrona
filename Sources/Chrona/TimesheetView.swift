@@ -317,7 +317,7 @@ struct TimesheetView: View {
         }
         if !items.isEmpty && project == nil {
             panel(l("Client statements · all dates", "Extratos por cliente · todas as datas")) {
-                ForEach(ClientStatement.groups(items)) { row in StatementView(statement: row) }
+                ForEach(ClientStatement.groups(items)) { row in StatementView(model: model, statement: row) }
             }
         }
         panel(l("Saved invoices · all dates", "Faturas salvas · todas as datas")) {
@@ -540,6 +540,9 @@ private struct InvoiceDetails: View {
 }
 
 private struct StatementView: View {
+    @ObservedObject var model: Monitor
+    @State private var portal = false
+    @State private var accounting = false
     let statement: ClientStatement
     @State private var failure = ""
     private var currency: String { statement.id.currency }
@@ -560,6 +563,10 @@ private struct StatementView: View {
             HStack {
                 Text(name).fontWeight(.medium)
                 Spacer()
+                Button(l("Accounting…", "Contabilidade…")) { accounting = true }
+                    .sheet(isPresented: $accounting) { AccountingView(model: model, statement: statement) }
+                Button(l("Dashboard…", "Painel…")) { portal = true }
+                    .sheet(isPresented: $portal) { ClientPortalView(model: model, statement: statement) }
                 Button(l("Statement PDF", "Extrato PDF")) { export() }
             }
             ViewThatFits(in: .horizontal) {

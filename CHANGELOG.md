@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preview a local client dashboard with optional project and payment details, save offline HTML and prepare invoice files for QuickBooks Online or Xero.
 - Plan staffing across workspaces, account for time off and compare recorded hours with future assignments and billable capacity.
 - Review project suggestions and save non-billable timesheet drafts from uncovered Professional activity.
 - Schedule recurring tasks in the Professional calendar, compare plans with logged hours and review a day's work before recording it.
