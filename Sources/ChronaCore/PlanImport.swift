@@ -56,7 +56,7 @@ public struct PlanImport: Sendable {
         skipped = issues.count - results.count
     }
 
-    private static func key(_ source: Source, _ identifier: String) -> String {
+    static func key(_ source: Source, _ identifier: String) -> String {
         Data(SHA256.hash(data: Data((source.rawValue + "/" + identifier).utf8))).base64EncodedString()
     }
 

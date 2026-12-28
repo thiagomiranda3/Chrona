@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Review and post one ClickUp time entry
+
+The Professional task list now offers a single-use check and a separate confirmation. Tests used injected responses for exact payloads, task and workspace checks, conflicts, source binding, cancellation, changed local entries, timeouts and conflicting receipts. No live account was used. Local 270-test suite passed with three benchmarks and the public repository test skipped. Verified encrypted storage, TLS, modes, smoke, universal build, arm64 runtime, narrow PT-BR and English windows and focus cycles. Live provider behavior and concurrent edits from other devices remain unverified.
+
 ## Unreleased · Inspect timesheet totals
 
 Added day and project detail sheets with cancellable, on-demand billing filters. Tested both DST transitions, cross-midnight splits, projectless tasks, preserved IDs, totals and cancellation. Local 266-test suite passed with three benchmarks and public GitHub skipped. Verified narrow PT-BR and English windows, focus loops, encrypted APFS, TLS, modes, smoke, universal build and arm64 launch. Intel Action 52294137220 succeeded at aa3db7d. Action 52294138044 for the same revision expired without an available arm64 host.

@@ -30,6 +30,7 @@ struct TasksView: View {
     @State private var plans = [WorkPlan]()
     @State private var project = ""
     @State private var editing: WorkEntry?
+    @State private var sending: WorkEntry?
     @State private var entries = [WorkEntry]()
     @State private var summary: WorkSummary?
     @State private var limit = 40
@@ -167,6 +168,12 @@ struct TasksView: View {
                         l("Start another timer for ", "Iniciar outro cronômetro para ") + entry.title
                     )
                     .help(l("Resume as a new entry", "Retomar em novo lançamento"))
+                    Button { sending = entry } label: {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                    .buttonStyle(.plain).foregroundStyle(Color.quiet)
+                    .help(l("Review time for ClickUp", "Revisar tempo para o ClickUp"))
+                    .accessibilityLabel(l("Review for ClickUp · ", "Revisar para o ClickUp · ") + entry.title)
                 }
             }
             if entries.count > limit {
@@ -190,8 +197,14 @@ struct TasksView: View {
                 summary = result.1
                 plans = result.2
                 limit = 40
+                #if DEBUG
+                    if model.preview, ProcessInfo.processInfo.environment["CHRONA_SEND_TIME"] != nil {
+                        sending = entries.first
+                    }
+                #endif
             } catch { model.errorMessage = error.localizedDescription }
         }
+        .sheet(item: $sending) { row in ClickUpTimeView(model: model, entry: row) }
         .sheet(item: $runningDraft) { row in RunningTaskEditor(model: model, row: row) }
         .sheet(item: $editing) { row in
             WorkForm(
