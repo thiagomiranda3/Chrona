@@ -43,37 +43,12 @@ struct PlanningView: View {
     @State private var editing: WorkPlan?
     @State private var section = 0
     @State private var query = ""
-    @State private var order = 0
+    @State private var order = WorkPlan.Order.priority
     private var completed: Bool { section == 1 }
     @State private var billable = false
     private var plans: [WorkPlan] {
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let clients = Dictionary(model.projects.map { ($0.id, $0.client) }, uniquingKeysWith: { a, _ in a })
-        return book.plans.filter { plan in
-            guard plan.done == completed,
-                workspace == nil || workspace == (model.projects.first { $0.id == plan.project }?.workspace ?? "")
-            else { return false }
-            guard !text.isEmpty else { return true }
-            let values =
-                [
-                    plan.title, plan.project, clients[plan.project] ?? "", plan.tags ?? "", plan.team ?? "",
-                    plan.notes ?? "",
-                ]
-                + plan.steps + (plan.fields ?? []).flatMap { [$0.name, $0.displayed] }
-            return values.contains { $0.localizedStandardContains(text) }
-        }.sorted { a, b in
-            switch order {
-            case 0 where a.priority != b.priority: return a.priority > b.priority
-            case 2 where a.project != b.project:
-                return a.project.localizedStandardCompare(b.project) == .orderedAscending
-            case 3:
-                let first = clients[a.project] ?? ""
-                let second = clients[b.project] ?? ""
-                if first != second { return first.localizedStandardCompare(second) == .orderedAscending }
-            default: break
-            }
-            return a.due < b.due
-        }
+        WorkPlan.search(book.plans, projects: model.projects, completed: completed,
+                        workspace: workspace, query: query, order: order, display: { $0.displayed })
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -117,10 +92,10 @@ struct PlanningView: View {
                         .buttonStyle(.plain).accessibilityLabel(l("Clear search", "Limpar busca"))
                     }
                     Picker(l("Sort by", "Ordenar por"), selection: $order) {
-                        Text(l("Priority", "Prioridade")).tag(0)
-                        Text(l("Due date", "Prazo")).tag(1)
-                        Text(l("Project", "Projeto")).tag(2)
-                        Text(l("Client", "Cliente")).tag(3)
+                        Text(l("Priority", "Prioridade")).tag(WorkPlan.Order.priority)
+                        Text(l("Due date", "Prazo")).tag(WorkPlan.Order.due)
+                        Text(l("Project", "Projeto")).tag(WorkPlan.Order.project)
+                        Text(l("Client", "Cliente")).tag(WorkPlan.Order.client)
                     }.fixedSize()
                 }
             }

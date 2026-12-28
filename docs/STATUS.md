@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Planning compiler compatibility
+
+GitHub run 52267872225 on 6b13820 reached Xcode 26.3 and timed out type checking the planner filter expression. Split search from sorting in ChronaCore. Keep localized field text supplied by the app and look up projects once per search. Local tests cover steps, fields, status, workspace and all four sort choices. Both local planner accessibility checks found 42 labeled controls. A new GitHub run must verify Xcode 26.3.
+
 ## Unreleased · Document and support timer suggestions
 
 Verified 28 task and document paths including private identifiers, prefix preservation, deceptive domains and inactive tabs in the shared popup and three generated Chromium packages. Checked both popup localizations in isolated WebKit, ran smoke tests, rebuilt the universal app and verified the arm64 menu, dashboards and MCP. Native browser pairing remains untested.

@@ -2496,3 +2496,27 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
     #expect(due(3600, weekly: true).periodic)
     #expect(due(-2, goals: true, weekly: true).periodic)
 }
+
+@Test func planSearchIncludesFieldsAndRespectsWorkspaceCompletionAndSort() {
+    let projects = [Project("A", client: "Zen", rate: 0, workspace: "Studio"), Project("B", client: "Acme", rate: 0)]
+    var a = WorkPlan("Review", project: "A", due: origin, minutes: 30)
+    a.fields = [PlanField("Stage", kind: .text, value: "Final")]
+    var b = WorkPlan("Design", project: "B", due: stamp(10), minutes: 20)
+    b.steps = ["Check references"]
+    b.priority = 2
+    var done = WorkPlan("Review", project: "A", due: origin, minutes: 30)
+    done.done = true
+    func find(_ text: String, _ sort: WorkPlan.Order = .due, space: String? = nil, closed: Bool = false) -> [String] {
+        WorkPlan.search([a, b, done], projects: projects, completed: closed, workspace: space, query: text,
+                        order: sort).map(\.id)
+    }
+    #expect(find(" final ") == [a.id])
+    #expect(find("STAGE") == [a.id])
+    #expect(find("references") == [b.id])
+    #expect(find("zen", space: "") == [])
+    #expect(find("zen", space: "Studio", closed: true) == [done.id])
+    #expect(find("", .project) == [a.id, b.id])
+    #expect(find("", .priority) == [b.id, a.id])
+    #expect(find("", .client) == [b.id, a.id])
+    #expect(find("") == [a.id, b.id])
+}

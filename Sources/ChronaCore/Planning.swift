@@ -35,6 +35,54 @@ public struct WorkPlan: Identifiable, Codable, Sendable, Equatable {
     }
 }
 
+extension WorkPlan {
+    public enum Order: Int, Sendable { case priority, due, project, client }
+
+    private func matches(_ term: String, client: String, display: (PlanField) -> String) -> Bool {
+        if term.isEmpty { return true }
+        let values: [String] = [title, project, client, tags ?? "", team ?? "", notes ?? ""]
+        if values.contains(where: { $0.localizedStandardContains(term) }) { return true }
+        if steps.contains(where: { $0.localizedStandardContains(term) }) { return true }
+        for field in fields ?? [] {
+            if field.name.localizedStandardContains(term) || display(field).localizedStandardContains(term) {
+                return true
+            }
+        }
+        return false
+    }
+
+    public static func search(
+        _ plans: [WorkPlan], projects: [Project], completed: Bool, workspace: String?, query: String, order: Order,
+        display: (PlanField) -> String = { $0.value }
+    ) -> [WorkPlan] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        var lookup = [String: Project]()
+        for item in projects where lookup[item.id] == nil { lookup[item.id] = item }
+        var result = [WorkPlan]()
+        for plan in plans where plan.done == completed {
+            let item = lookup[plan.project]
+            if let workspace, workspace != (item?.workspace ?? "") { continue }
+            if plan.matches(term, client: item?.client ?? "", display: display) { result.append(plan) }
+        }
+        result.sort { a, b in
+            switch order {
+            case .priority where a.priority != b.priority: return a.priority > b.priority
+            case .project:
+                let comparison = a.project.localizedStandardCompare(b.project)
+                if comparison != .orderedSame { return comparison == .orderedAscending }
+            case .client:
+                let left = lookup[a.project]?.client ?? ""
+                let right = lookup[b.project]?.client ?? ""
+                let comparison = left.localizedStandardCompare(right)
+                if comparison != .orderedSame { return comparison == .orderedAscending }
+            default: break
+            }
+            return a.due < b.due
+        }
+        return result
+    }
+}
+
 extension String {
     var isWorkLabel: Bool { count <= 200 && !trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
