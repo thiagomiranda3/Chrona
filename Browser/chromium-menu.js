@@ -1,9 +1,10 @@
 // Optional build. A page click can open a draft. Only the popup can start a timer.
+const menuAPI = globalThis.browser || globalThis.chrome;
 const entry = "chrona-review-task";
 
-chrome.runtime.onInstalled.addListener(() => {
-    const pt = chrome.i18n.getUILanguage().toLowerCase().startsWith("pt");
-    chrome.contextMenus.create({
+menuAPI.runtime.onInstalled.addListener(() => {
+    const pt = menuAPI.i18n.getUILanguage().toLowerCase().startsWith("pt");
+    menuAPI.contextMenus.create({
         id: entry,
         title: pt ? "Revisar tarefa no Chrona…" : "Review task in Chrona…",
         contexts: ["page"],
@@ -17,23 +18,30 @@ async function review(tab) {
         tab.id < 0 || tab.windowId < 0) return false;
     const slot = "draft:" + tab.windowId;
     try {
-        await chrome.storage.session.set({[slot]: {tab:tab.id, time:Date.now()}});
-        await chrome.action.openPopup({windowId:tab.windowId});
+        const save = menuAPI.storage.session.set({[slot]: {tab:tab.id, time:Date.now()}});
+        if (globalThis.browser) {
+            // Keep the Firefox popup request inside the user's menu gesture.
+            const results = await Promise.allSettled([save, menuAPI.action.openPopup({windowId:tab.windowId})]);
+            if (results.some(result => result.status === "rejected")) throw Error("Unavailable");
+        } else {
+            await save;
+            await menuAPI.action.openPopup({windowId:tab.windowId});
+        }
         return true;
     } catch {
-        await chrome.storage.session.remove(slot);
+        await menuAPI.storage.session.remove(slot);
         return false;
     }
 }
 
-chrome.contextMenus.onClicked.addListener((info, tab) => {
+menuAPI.contextMenus.onClicked.addListener((info, tab) => {
     if (info.menuItemId !== entry || (info.frameId ?? 0) !== 0) return;
     return review(tab);
 });
 
 if (globalThis.chronaInline) {
-    chrome.runtime.onMessage.addListener((message, sender, respond) => {
-        if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || message?.kind !== "review" ||
+    menuAPI.runtime.onMessage.addListener((message, sender, respond) => {
+        if (sender.id !== menuAPI.runtime.id || sender.frameId !== 0 || message?.kind !== "review" ||
             sender.url !== sender.tab?.url || !sender.url?.startsWith("https://")) return false;
         review(sender.tab).then(respond, () => respond(false));
         return true;

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add a Firefox timer-only build, an optional task menu and separate Firefox data permissions. Re-pair existing Firefox domain bridges after upgrading.
 - Look up a single Stripe Checkout event with an independently configured CLI before confirming a local payment.
 - Import open GitHub issues from a one-time read, JSON or automatic file intake and improve connection forms.
 - Review Professional project names from Shortcuts and translate Mac action labels into Brazilian Portuguese.

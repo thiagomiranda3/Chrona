@@ -1,4 +1,5 @@
 const chromium = globalThis.chronaTarget;
+const timerOnly = !!chromium || globalThis.chronaFirefoxTimer === true;
 const client = chromium ? globalThis.chrome : globalThis.browser;
 const field = id => document.getElementById(id);
 const pt = navigator.language.toLowerCase().startsWith("pt");
@@ -8,11 +9,32 @@ if (pt) {
     document.querySelectorAll("[data-pt]").forEach(label => { label.textContent = label.dataset.pt; });
 }
 
+const gecko = !chromium && client.runtime.getURL("").startsWith("moz-extension:");
+if (gecko) field("consent").hidden = false;
+async function authorized(scope) {
+    if (!gecko) return true;
+    try { return (await client.permissions.getAll()).data_collection?.includes(scope) === true; }
+    catch { return false; }
+}
+async function permit(scope) {
+    if (!gecko) return true;
+    try {
+        if (await client.permissions.request({data_collection:[scope]})) return true;
+    } catch {}
+    say("Firefox permission required.", "Permissão do Firefox necessária.");
+    return false;
+}
+
 async function refreshPanel() {
-    const {key, timerKey} = await client.storage.local.get(chromium ? ["timerKey"] : ["key","timerKey"]);
+    const domainSlot = gecko ? "firefoxDomainKey" : "key";
+    const saved = await client.storage.local.get(timerOnly ? ["timerKey"] : [domainSlot,"timerKey"]);
+    let timerKey = saved.timerKey;
+    let key = !timerOnly && saved[domainSlot];
+    if (timerKey && !await authorized("websiteActivity")) timerKey = undefined;
+    if (key && !await authorized("browsingActivity")) key = undefined;
     field("controls").hidden = !timerKey;
-    field("work").open = !!chromium && !timerKey;
-    if (chromium) return say(timerKey ? "Timer key saved" : "Timer off", timerKey ? "Chave salva" : "Cronômetro desconectado");
+    field("work").open = timerOnly && !timerKey;
+    if (timerOnly) return say(timerKey ? "Timer key saved" : "Timer off", timerKey ? "Chave salva" : "Cronômetro desconectado");
     field("domains").open = !timerKey && !key;
     const state = enabled => enabled ? (pt ? "chave salva" : "key saved") : (pt ? "desconectado" : "off");
     say("Timer " + state(timerKey) + " · Domains " + state(key),
@@ -23,11 +45,18 @@ function pairing(slot, pair, forget) {
     field(pair).onclick = async () => {
         const key = field(slot).value.trim();
         if (!/^[A-Za-z0-9+/]{43}=$/.test(key)) return say("Invalid key", "Chave inválida");
-        await client.storage.local.set({[slot]:key});
+        if (!await permit(slot === "key" ? "browsingActivity" : "websiteActivity")) return;
+        if (slot === "key" && gecko) {
+            await client.storage.local.remove("key");
+            await client.storage.local.set({firefoxDomainKey:key});
+        } else {
+            await client.storage.local.set({[slot]:key});
+        }
         field(slot).value = "";
         await refreshPanel();
     };
     field(forget).onclick = async () => {
+        if (slot === "key" && gecko) await client.storage.local.remove("firefoxDomainKey");
         await client.storage.local.remove(slot);
         field(slot).value = "";
         await refreshPanel();
@@ -81,6 +110,10 @@ function taskReference(raw) {
 }
 
 async function timerTab() {
+    if (!await authorized("websiteActivity")) {
+        say("Pair the timer again in Firefox.", "Pareie o cronômetro novamente no Firefox.");
+        return;
+    }
     const {timerKey} = await client.storage.local.get("timerKey");
     const win = await client.windows.getLastFocused({populate:true}).catch(() => null);
     const tab = win?.tabs?.find(item => item.active === true);
@@ -105,10 +138,12 @@ async function suggest(expectedTab) {
         say("Review the task before starting.", "Revise a tarefa antes de iniciar.");
     } catch { say("Tab unavailable.", "Aba indisponível."); }
 }
-field("reference").onclick = () => suggest();
+field("reference").onclick = async () => {
+    if (await permit("browsingActivity")) await suggest();
+};
 
 async function menuDraft() {
-    if (!chromium || !globalThis.chronaMenu) return;
+    if (!timerOnly || !globalThis.chronaMenu) return;
     try {
         const win = await client.windows.getLastFocused();
         if (!win.focused || win.incognito !== false) return;
@@ -118,7 +153,8 @@ async function menuDraft() {
         await client.storage.session.remove(slot);
         const age = Date.now() - draft.time;
         if (Number.isInteger(draft.tab) && age >= 0 && age <= 5000 && !field("controls").hidden) {
-            await suggest(draft.tab);
+            if (await authorized("browsingActivity")) await suggest(draft.tab);
+            else say("Choose Suggest task to enable references.", "Escolha Sugerir tarefa para habilitar referências.");
         }
     } catch { say("Tab unavailable.", "Aba indisponível."); }
 }
@@ -139,6 +175,7 @@ async function timer(action) {
     const box = await crypto.subtle.encrypt({name:"AES-GCM",iv},secret,data);
     const packet = "timer." + btoa(String.fromCharCode(...iv,...new Uint8Array(box)));
     if (packet.length >= 1024) return say("Shorten the task or project.", "Encurte a tarefa ou o projeto.");
+    if (!await authorized("websiteActivity")) return;
     const answer = await client.runtime.sendNativeMessage(
         chromium ? "local.chrona.timer" : (firefox ? "local.chrona.domains" : "io.github.thiagomiranda3.Chrona"), {packet});
     if (!answer?.received) throw Error("relay");
@@ -154,6 +191,6 @@ for (const action of ["start","stop"]) {
         finally { field("start").disabled = field("stop").disabled = false; }
     };
 }
-if (!chromium) pairing("key","pair","forget");
+if (!timerOnly) pairing("key","pair","forget");
 pairing("timerKey","pairTimer","forgetTimer");
 refreshPanel().then(menuDraft);

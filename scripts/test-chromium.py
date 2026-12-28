@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 from chromium import BROWSERS, build, register
+from firefox import register as register_firefox
 
 with TemporaryDirectory() as temp:
     root = Path(temp)
@@ -14,6 +15,43 @@ with TemporaryDirectory() as temp:
     helper.parent.mkdir(parents=True)
     helper.touch(mode=0o700)
     os.environ["HOME"] = str(root)
+    host = register_firefox(helper=helper)
+    assert host.parent == root / "Library/Application Support/Mozilla/NativeMessagingHosts"
+    assert register_firefox(helper=helper) == host
+    assert json.loads(host.read_text())["allowed_extensions"] == ["domains@chrona.local"]
+    register_firefox(remove=True, helper=helper)
+    assert not host.exists()
+    for symlink in (False, True):
+        if symlink:
+            host.symlink_to(helper)
+        else:
+            host.write_text("{}")
+        for remove in (False, True):
+            try:
+                register_firefox(remove=remove, helper=helper)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("unexpected Firefox registration change")
+            assert host.exists() and helper.exists()
+        host.unlink()
+    for menu_enabled in (False, True):
+        ff = build("firefox", root / ("ff-menu" if menu_enabled else "ff"), menu=menu_enabled)
+        manifest = json.loads((ff / "manifest.json").read_text())
+        assert manifest["browser_specific_settings"]["gecko"]["id"] == "domains@chrona.local"
+        assert manifest["incognito"] == "not_allowed"
+        assert not set(manifest).intersection({"host_permissions", "content_scripts", "externally_connectable"})
+        assert 'id="domains"' not in (ff / "options.html").read_text()
+        expected = {"activeTab", "storage", "nativeMessaging"}
+        if menu_enabled:
+            expected.add("contextMenus")
+            assert manifest["background"] == {"scripts": ["menu.js"], "persistent": False}
+            subprocess.run(["node", "scripts/test-menu.js", str(ff)], check=True)
+        else:
+            assert "background" not in manifest
+        assert set(manifest["permissions"]) == expected
+        subprocess.run(["node", "scripts/test-browser.js", sys.argv[1], str(ff / "options.js")], check=True)
+    print("Verified isolated Firefox timer packages")
     for browser, (folder, app) in BROWSERS.items():
         popup = build(browser, root / browser)
         manifest = json.loads((popup / "manifest.json").read_text())

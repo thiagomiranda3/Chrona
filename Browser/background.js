@@ -7,13 +7,19 @@ function hostname(win, tab) {
         return ["https:", "http:"].includes(url.protocol) ? url.hostname : "";
     } catch { return ""; }
 }
+const gecko = browser.runtime.getURL("").startsWith("moz-extension:");
+async function canShareHost() {
+    return !gecko || (await browser.permissions.getAll()).data_collection?.includes("browsingActivity") === true;
+}
 let revision = 0;
 let timer;
 async function publish() {
     const request = ++revision;
     clearTimeout(timer);
-    const {key} = await browser.storage.local.get("key");
-    if (!key || request !== revision) return;
+    // A task suggestion can grant browsingActivity. Legacy domain keys must stay dormant.
+    const slot = gecko ? "firefoxDomainKey" : "key";
+    const key = (await browser.storage.local.get(slot))[slot];
+    if (!key || !await canShareHost() || request !== revision) return;
     const win = await browser.windows.getLastFocused({populate:true}).catch(() => null);
     const host = hostname(win, win?.tabs?.find(t => t.active));
     const firefox = browser.runtime.getURL("").startsWith("moz-extension:");
@@ -22,7 +28,7 @@ async function publish() {
     const secret = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt"]);
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const box = await crypto.subtle.encrypt({name:"AES-GCM",iv}, secret, new TextEncoder().encode(JSON.stringify(payload)));
-    if (request !== revision) return;
+    if (!await canShareHost() || request !== revision) return;
     const packet = btoa(String.fromCharCode(...iv,...new Uint8Array(box)));
     if (host) timer = setTimeout(refresh, 10000);
     await browser.runtime.sendNativeMessage(firefox ? "local.chrona.domains" : "io.github.thiagomiranda3.Chrona", {packet});
@@ -34,4 +40,16 @@ browser.tabs.onUpdated.addListener((id, changes, tab) => {
 });
 browser.windows.onFocusChanged.addListener(refresh);
 browser.storage.onChanged.addListener(refresh);
+if (gecko) {
+    browser.permissions.onRemoved.addListener(change => {
+        const revoked = change.data_collection || [];
+        if (revoked.includes("browsingActivity")) {
+            ++revision;
+            clearTimeout(timer);
+            browser.storage.local.remove("firefoxDomainKey");
+            browser.storage.local.remove("key");
+        }
+        if (revoked.includes("websiteActivity")) browser.storage.local.remove("timerKey");
+    });
+}
 refresh();

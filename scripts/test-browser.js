@@ -8,9 +8,14 @@ const key = randomBytes(32);
 const tab = {active:true, incognito:false,windowId:3, url:"https://news.example.org/path?token=secret"};
 const win = {tabs:[tab],focused:true,incognito:false,id:3};
 const packets=[];
+let grants = ["websiteActivity", "browsingActivity"];
+let revoked;
+let domainsPaired = true;
 const browser={
+    permissions:{onRemoved:{addListener:f=>{revoked=f}},
+        getAll:async()=>({data_collection:grants}),request:async({data_collection})=>grants.includes(data_collection[0])},
     tabs:{onActivated:on,onUpdated:on},
-    storage:{onChanged:on,local:{get: async()=>({key:key.toString("base64")})}},
+    storage:{onChanged:on,local:{get: async()=>({key:key.toString("base64"),firefoxDomainKey:domainsPaired ? key.toString("base64") : undefined})}},
     windows:{getLastFocused:async()=>win,onFocusChanged:on},
     runtime:{getURL:()=>"moz-extension://example",sendNativeMessage:async(id,message)=>packets.push(message)}
 };
@@ -151,6 +156,43 @@ vm.runInNewContext(fs.readFileSync("Browser/background.js","utf8"),env);
             const nonTimer = Buffer.from(JSON.stringify({packet:msg.packet.slice(6)}));
             size.writeUInt32LE(nonTimer.length);
             assert.equal(spawnSync(process.argv[2],args,{input:Buffer.concat([size,nonTimer])}).status,1);
+        }
+    }
+    if (!chromium) {
+        domainsPaired = false;
+        await env.publish();
+        assert.equal(packets.length,0);
+        domainsPaired = true;
+        grants = [];
+        await element("start").onclick();
+        assert.equal(relay.length,0);
+        await env.publish();
+        assert.equal(packets.length,0);
+        await element("forgetTimer").onclick();
+        element("timerKey").value=timerKey.toString("base64");
+        await element("pairTimer").onclick();
+        assert.equal(settings.timerKey,undefined);
+        grants = ["websiteActivity"];
+        await element("pairTimer").onclick();
+        assert.equal(settings.timerKey,timerKey.toString("base64"));
+        tab.url="https://github.com/team/demo/issues/42";
+        draft.value="";
+        await suggest();
+        assert.equal(draft.value,"");
+        const removed=[];
+        browser.storage.local.remove=async name=>removed.push(name);
+        revoked({data_collection:["websiteActivity","browsingActivity"]});
+        assert.deepEqual(removed,["firefoxDomainKey","key","timerKey"]);
+        if (!process.argv[3]) {
+            element("key").value=key.toString("base64");
+            await element("pair").onclick();
+            assert.equal(settings.firefoxDomainKey,undefined);
+            grants = ["browsingActivity"];
+            await element("pair").onclick();
+            assert.equal(settings.firefoxDomainKey,key.toString("base64"));
+            assert.equal(settings.key,undefined);
+            await element("forget").onclick();
+            assert.equal(settings.firefoxDomainKey,undefined);
         }
     }
     assert.equal(settings.key,undefined);

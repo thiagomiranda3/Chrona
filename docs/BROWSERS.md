@@ -25,6 +25,20 @@ Start requests a non-billable timer in the running Professional mode. Stop and s
 
 The encrypted packet contains the command, browser app ID, timestamp, reviewed task and project. The popup skips private, unknown and internal pages. No tab title, URL, page text or domain is included in a timer command. The integration log contains the timer permission and time. Turn the switch off in Chrona or revoke browser timer access under Settings → Privacy, then use Forget key in the popup. Revocation leaves the active timer under manual control.
 
+## Firefox consent and timer-only build
+
+The Firefox development add-on requests [data permissions](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/) on demand for native messaging to Chrona. Use Firefox 140 or newer for the combined extension. Pairing a timer requests website activity. Pairing domains or using Suggest task requests browsing activity. Allowing a suggestion alone leaves host sharing off. Only a new explicit domain pairing enables it. After upgrading, pair domains again if desired. A pre-update domain key stays inactive. If you revoke access under Firefox → Add-ons → Permissions and data, the affected actions stop. Forget keys and revoke the grants inside Chrona to clear both ends.
+
+For a timer without a domain bridge, use Firefox 149 or newer on the Mac.
+
+1. Follow the Firefox helper registration instructions above. The installer leaves a different or symbolic-link registration untouched.
+2. Run `python3 scripts/firefox.py "$HOME/Applications/Chrona-Firefox"` to create a new extension directory. Add `--menu` for an optional [HTTPS page menu](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/menus/onClicked).
+3. In a separate test profile, load the generated manifest temporarily in about:debugging. Use one variant per profile. The variants use the same Firefox add-on ID.
+4. Pair the Professional timer, then use Suggest task in the toolbar to allow task references. With the optional menu, choose Review task in Chrona on a supported page. Review the draft in the [popup](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/action/openPopup) and choose Start. The popup ignores drafts older than five seconds and checks the active tab and window.
+5. Forget the key, remove the temporary add-on and revoke timer access in Chrona when finished.
+
+The timer-only package uses activeTab, storage and native messaging. The menu variant adds contextMenus. Neither has a content script or a permanent website grant. The default timer-only package has no background script.
+
 ## Chrome, Edge and Brave timer
 
 The timer-only Chromium popup is available from source for builds with the new relay. It uses [temporary active-tab access](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) on a toolbar click. The default package has no background script, domain pairing or persistent website grant. Leave private browsing access off.

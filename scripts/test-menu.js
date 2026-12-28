@@ -1,4 +1,4 @@
-// Simulate Chrome's page-menu gesture and verify the extension boundary without contacting a service.
+// Simulate the browser's page-menu gesture and verify the extension boundary without contacting a service.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
@@ -16,6 +16,7 @@ const field = name => fields[name] ||= {value:""};
 let attempts = 0;
 let unavailable = false;
 const chrome = {
+    permissions: {getAll:async()=>({data_collection:["websiteActivity","browsingActivity"]})},
     action: {openPopup: async ({windowId}) => {
         assert.equal(windowId, 16);
         attempts++;
@@ -24,7 +25,7 @@ const chrome = {
     i18n:{getUILanguage:()=> "pt-BR"},
     windows:{getLastFocused:async()=>win},
     contextMenus:{create: data=>{hooks.menu = data}, onClicked:listener("click")},
-    runtime:{id:"local-fixture",onMessage:listener("review"),onInstalled:listener("install"), sendNativeMessage:async()=>assert.fail("Unexpected timer command")},
+    runtime:{getURL:()=>"moz-extension://example",id:"local-fixture",onMessage:listener("review"),onInstalled:listener("install"), sendNativeMessage:async()=>assert.fail("Unexpected timer command")},
     storage:{local:{get:async()=>local},session:{
         set: async value=>Object.assign(session,value),get:async()=>session,remove:async name=>delete session[name]
     }}
@@ -32,7 +33,9 @@ const chrome = {
 const menu = {menuItemId:"chrona-review-task",frameId:0};
 const click = (change={})=>hooks.click(menu,{...tab,...change});
 (async()=>{
-    vm.runInNewContext(source("menu.js"),{chrome});
+    const firefox = !!JSON.parse(source("manifest.json")).browser_specific_settings;
+    const api = firefox ? {browser:chrome} : {chrome};
+    vm.runInNewContext(source("menu.js"),api);
     hooks.install();
     assert.equal(hooks.menu.id,menu.menuItemId);
     assert.equal(hooks.menu.documentUrlPatterns.join(),"https://*/*");
@@ -46,7 +49,7 @@ const click = (change={})=>hooks.click(menu,{...tab,...change});
     await click();
     assert.deepEqual(session,{});
     unavailable=false;
-    const popup = {chrome, URL, navigator:{language:"en"},document:{getElementById:field}};
+    const popup = {...(firefox ? {browser:chrome} : {chrome}), URL, navigator:{language:"en"},document:{getElementById:field}};
     const open = async () => {
         vm.runInNewContext(source("options.js"), {...popup});
         await new Promise(resolve=>setImmediate(resolve));

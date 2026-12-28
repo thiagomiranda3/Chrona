@@ -17,6 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def build(browser, target, menu=False, inline=False):
+    firefox = browser == "firefox"
+    if firefox and inline:
+        raise ValueError("The Firefox variant supports only the popup and page menu.")
     source = ROOT / "Browser"
     manifest = json.loads((source / "manifest.json").read_text())
     popup = (source / "options.html").read_text()
@@ -32,13 +35,21 @@ def build(browser, target, menu=False, inline=False):
         "action": {"default_popup": "options.html"},
         "incognito": "not_allowed",
     }
-    js = "globalThis.chronaTarget = " + json.dumps(BROWSERS[browser][1]) + ";\n"
+    if firefox:
+        package["browser_specific_settings"] = manifest["browser_specific_settings"]
+        package["browser_specific_settings"]["gecko"]["strict_min_version"] = "149.0"
+        js = "globalThis.chronaFirefoxTimer = true;\n"
+    else:
+        js = "globalThis.chronaTarget = " + json.dumps(BROWSERS[browser][1]) + ";\n"
     js += (source / "options.js").read_text()
     target.mkdir(parents=True, exist_ok=False)
     if menu or inline:
-        package["minimum_chrome_version"] = "127"
         package["permissions"].append("contextMenus")
-        package["background"] = {"service_worker":"menu.js"}
+        if firefox:
+            package["background"] = {"scripts": ["menu.js"], "persistent": False}
+        else:
+            package["minimum_chrome_version"] = "127"
+            package["background"] = {"service_worker":"menu.js"}
         worker = (source / "chromium-menu.js").read_text()
         if inline:
             package["permissions"].append("scripting")
