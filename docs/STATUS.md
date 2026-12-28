@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Prepare the selected Atlas chart
+
+Skipped unused frame, daily and replay work across ten charts. Forward cancellation from chart and reference tasks, invalidate stale snapshots, reuse day boundaries, and fetch only SQL aggregates for period comparisons. The isolated mode check covers all ten data paths, synthetic cancellation and midnight splits. 334 tests with three benchmarks skipped, smoke, 16 navigation cycles and 16 accessibility scans, bilingual synthetic previews, universal build and arm64 launch passed. GitHub confirmed the hosted ARM capacity timeout on 52325191516 before compilation.
+
 ## Unreleased · Reviewed Zapier time exports
 
 The saved Professional entry menu offers ClickUp and a one-shot Zapier Catch Hook. Verified strict destinations, optional fields, exact reviewed body, redacted audit scopes, single-use review, uncertain replies, changed/deleted rows and Personal rejection with synthetic requests only. No live Zap or external account. 334 Swift tests with three benchmarks skipped, disposable encrypted disk, public issue GET, loopback proxy, modes, smoke, narrow PT/EN review, ten keyboard cycles, ten accessibility scans, universal build and native startup passed. Intel 52322547576 succeeded on 27cb193, including DMG verification and packaged Intel runtime.

@@ -641,6 +641,10 @@ In Professional → Tasks, open Share beside a saved entry and choose Review for
 
 Confirm the destination and connected actions before choosing Send once. The review is single-use. Chrona records access scopes without retaining the URL or payload in the log. Check Zap History before repeating an uncertain delivery. Acceptance does not confirm downstream actions. Cancel to discard the review and disable the Zap in Zapier to stop its actions.
 
+## Atlas on long histories
+
+Atlas prepares extra data for the chart you open. Switching periods or leaving the view cancels outstanding work. The app race builds 181 frames only when selected. Compare periods reads app and category totals for the reference dates directly from the selected history. The Values list and image export wait for that comparison to arrive.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

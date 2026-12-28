@@ -37,7 +37,8 @@ struct AtlasData: Sendable {
     var hours = [Session]()
     var days = [Date]()
     var month = false
-    init(_ r: Report, anchor: Date) {
+    init(_ r: Report, anchor: Date, mode: AtlasMode, check: () throws -> Void = Task.checkCancellation) throws {
+        try check()
         ids = ranking(r.apps).prefix(10).map(\.key)
         categories = ranking(r.categories).prefix(8).map(\.key)
         let cal = Calendar.current
@@ -46,16 +47,55 @@ struct AtlasData: Sendable {
         start = r.sessions.first?.start ?? day.start
         span = max(1, (r.sessions.last?.end ?? day.end).timeIntervalSince(start))
         month = span > 100 * 86400
-        var cursor = year.start
-        while cursor < year.end {
-            days.append(cursor)
-            cursor = cal.date(byAdding: .day, value: 1, to: cursor)!
+        switch mode {
+        case .galaxy, .network, .sankey, .compare:
+            return
+        case .race:
+            try prepareRace(r, check: check)
+            return
+        case .replay, .dial:
+            for (index, row) in r.sessions.enumerated() {
+                if index.isMultiple(of: 256) { try check() }
+                if row.start >= day.end { break }
+                if let clipped = row.clipped(to: day) { hours.append(clipped) }
+            }
+            return
+        case .calendar, .pixels:
+            var cursor = year.start
+            while cursor < year.end {
+                days.append(cursor)
+                cursor = cal.date(byAdding: .day, value: 1, to: cursor)!
+            }
+        case .river:
+            break
         }
+
+        var window: DateInterval?
+        for (index, row) in r.sessions.enumerated() {
+            if index.isMultiple(of: 256) { try check() }
+            let category = r.appCategories[row.app] ?? "Other"
+            var cursor = row.start
+            while cursor < row.end {
+                if window?.contains(cursor) != true || window?.end == cursor {
+                    try check()
+                    window = cal.dateInterval(of: .day, for: cursor)
+                }
+                guard let interval = window, interval.end > cursor else { break }
+                let end = min(interval.end, row.end)
+                daily[interval.start, default: [:]][category, default: 0] += end.timeIntervalSince(cursor)
+                cursor = end
+            }
+        }
+    }
+
+    private mutating func prepareRace(_ r: Report, check: () throws -> Void) throws {
         var cumulative = [String: Double]()
         var index = 0
         for i in 0...180 {
+            try check()
             let t = start.addingTimeInterval(span * Double(i) / 180)
             while index < r.sessions.count, r.sessions[index].end <= t {
+                if index.isMultiple(of: 256) { try check() }
                 let row = r.sessions[index]
                 cumulative[row.app, default: 0] += row.seconds
                 index += 1
@@ -66,17 +106,6 @@ struct AtlasData: Sendable {
                 frame[row.app, default: 0] += max(0, t.timeIntervalSince(row.start))
             }
             ticks.append(Dictionary(uniqueKeysWithValues: ranking(frame).prefix(8).map { ($0.key, $0.value) }))
-        }
-        for row in r.sessions {
-            if let clipped = row.clipped(to: day) { hours.append(clipped) }
-            let category = r.appCategories[row.app] ?? "Other"
-            var cursor = row.start
-            while cursor < row.end {
-                guard let interval = cal.dateInterval(of: .day, for: cursor), interval.end > cursor else { break }
-                let end = min(interval.end, row.end)
-                daily[interval.start, default: [:]][category, default: 0] += end.timeIntervalSince(cursor)
-                cursor = end
-            }
         }
     }
 }
@@ -95,9 +124,28 @@ struct AtlasView: View {
     @State private var selected = ""
     @State private var snapshot: AtlasSnapshot?
     @State private var playing = false
-    @State private var prepared: AtlasData?
+    private struct Request: Equatable, Sendable {
+        let mode: AtlasMode
+        let revision: Int
+        let anchor: Date
+        let range: DateInterval?
+        let filter: UsageFilter?
+    }
+    private struct Reference: Equatable {
+        let request: Request
+        let ending: Date
+    }
+    private var request: Request {
+        Request(mode: kind, revision: revision, anchor: anchor, range: range, filter: filter)
+    }
+    private var reference: Reference? {
+        kind == .compare ? Reference(request: request, ending: other) : nil
+    }
+    @State private var chart: (Request, AtlasData)?
+    private var prepared: AtlasData? { chart?.0 == request ? chart?.1 : nil }
     @State private var other = Date().addingTimeInterval(-30 * 86400)
-    @State private var comparison: Report?
+    @State private var baseline: (Reference, Report)?
+    private var comparison: Report? { baseline?.0 == reference ? baseline?.1 : nil }
     @State private var day: Date?
     @Environment(\.accessibilityReduceMotion) var reduce
     func name(_ id: String) -> String {
@@ -154,7 +202,7 @@ struct AtlasView: View {
                     }
                 } label: {
                     Label(l("Export PNG", "Exportar PNG"), systemImage: "square.and.arrow.up")
-                }.disabled(prepared == nil)
+                }.disabled(prepared == nil || (kind == .compare && comparison == nil))
             }
             Toggle(
                 l("Mask app names on PNG exports", "Ocultar nomes dos apps ao exportar PNG"), isOn: $hiddenExport
@@ -234,25 +282,7 @@ struct AtlasView: View {
                     }
                 #endif
             }
-            .task(id: revision) {
-                playing = false
-                prepared = nil
-                frame = 0
-                selected = ""
-                day = nil
-                let values = await Task.detached { AtlasData(data, anchor: anchor) }.value
-                if !Task.isCancelled {
-                    prepared = values
-                    frame = kind == .race ? 180 : 0
-                    #if DEBUG
-                        if model.preview, !values.ids.isEmpty, snapshot == nil,
-                           ProcessInfo.processInfo.environment["CHRONA_VALUES"] == "1",
-                           ProcessInfo.processInfo.environment["CHRONA_ATLAS"] == kind.rawValue {
-                            readValues(values)
-                        }
-                    #endif
-                }
-            }
+            .task(id: request) { await prepare(request) }
             .task(id: playing) {
                 guard playing else { return }
                 while !Task.isCancelled && frame < lastStep {
@@ -263,29 +293,82 @@ struct AtlasView: View {
                 }
                 playing = false
             }
-            .task(id: "\(kind)-\(revision)-\(other)") {
-                guard kind == .compare else { return }
-                let cal = Calendar.current
-                let end = cal.dateInterval(of: .day, for: other)!.end
-                comparison = nil
-                let count = max(
-                    1,
-                    cal.dateComponents(
-                        [.day], from: cal.startOfDay(for: range?.start ?? data.sessions.first?.start ?? anchor),
-                        to: cal.startOfDay(for: range?.displayEnd ?? data.sessions.last?.end ?? anchor)
-                    ).day! + 1)
-                let interval = DateInterval(start: cal.date(byAdding: .day, value: -count, to: end)!, end: end)
-                let db = model.store
-                do {
-                    let report = try await Task.detached {
-                        let source = try db.history(interval)
-                        let included = source.apps.filter { filter?.matches($0) ?? true }
-                        return Report(Archive(apps: included, sessions: source.sessions), in: interval)
-                    }.value
-                    if !Task.isCancelled { comparison = report }
-                } catch { model.errorMessage = error.localizedDescription }
-            }
+            .task(id: reference) { await comparePeriods(reference) }
     }
+
+    private func prepare(_ key: Request) async {
+        guard !Task.isCancelled else { return }
+        playing = false
+        chart = nil
+        frame = 0
+        selected = ""
+        day = nil
+        let job = Task.detached(priority: .userInitiated) { [data] in
+            try AtlasData(data, anchor: key.anchor, mode: key.mode)
+        }
+        do {
+            let values = try await withTaskCancellationHandler {
+                try await job.value
+            } onCancel: { job.cancel() }
+            guard !Task.isCancelled, key == request else { return }
+            chart = (key, values)
+            frame = kind == .race ? 180 : 0
+            #if DEBUG
+                previewValues()
+            #endif
+        } catch is CancellationError {
+            return
+        } catch {
+            if !Task.isCancelled, key == request { model.errorMessage = error.localizedDescription }
+        }
+    }
+
+    private func comparePeriods(_ key: Reference?) async {
+        guard !Task.isCancelled else { return }
+        baseline = nil
+        guard let key else { return }
+        let cal = Calendar.current
+        let end = cal.dateInterval(of: .day, for: key.ending)!.end
+        let count = max(
+            1,
+            cal.dateComponents(
+                [.day], from: cal.startOfDay(for: range?.start ?? data.sessions.first?.start ?? anchor),
+                to: cal.startOfDay(for: range?.displayEnd ?? data.sessions.last?.end ?? anchor)
+            ).day! + 1)
+        let interval = DateInterval(start: cal.date(byAdding: .day, value: -count, to: end)!, end: end)
+        let db = model.store
+        let job = Task.detached(priority: .utility) { [filter] in
+            try Task.checkCancellation()
+            return try db.comparison(in: interval, filter: filter)
+        }
+        do {
+            let totals = try await withTaskCancellationHandler {
+                try await job.value
+            } onCancel: { job.cancel() }
+            guard !Task.isCancelled, key == reference else { return }
+            baseline = (key, totals)
+            #if DEBUG
+                previewValues()
+            #endif
+        } catch is CancellationError {
+            return
+        } catch {
+            if !Task.isCancelled, key == reference { model.errorMessage = error.localizedDescription }
+        }
+    }
+
+    #if DEBUG
+        private func previewValues() {
+            if model.preview, let values = prepared, !values.ids.isEmpty, snapshot == nil,
+                kind != .compare || comparison != nil,
+                ProcessInfo.processInfo.environment["CHRONA_VALUES"] == "1",
+                ProcessInfo.processInfo.environment["CHRONA_ATLAS"] == kind.rawValue
+            {
+                readValues(values)
+            }
+        }
+    #endif
+
     func setPeriod() {
         playing = false
         frame = kind == .race ? 180 : 0
@@ -621,7 +704,8 @@ struct AtlasView: View {
                 stat(l("Comparison", "Comparação"), comparison.total.elapsed, "calendar.badge.clock")
             }
             let keys = Set(a.ids).union(ranking(comparison.apps).prefix(8).map(\.key))
-            ForEach(keys.sorted { data.apps[$0, default: 0] > data.apps[$1, default: 0] }, id: \.self) { id in
+            let ordered = ranking(Dictionary(uniqueKeysWithValues: keys.map { ($0, data.apps[$0, default: 0]) }))
+            ForEach(ordered.map(\.key), id: \.self) { id in
                 let x = data.apps[id, default: 0]
                 let y = comparison.apps[id, default: 0]
                 HStack {

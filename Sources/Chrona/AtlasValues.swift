@@ -193,8 +193,33 @@ struct AtlasValues: View {
                 Session(app.id, start.addingTimeInterval(offset), start.addingTimeInterval(offset + 60))
             }
             let report = Report(Archive(apps: [a, b], sessions: [row(a, 0), row(b, 60), row(a, 120)]))
-            let chart = AtlasData(report, anchor: start)
+            let midnight = Calendar.current.startOfDay(for: start)
+            let yesterday = Calendar.current.startOfDay(for: midnight.addingTimeInterval(-60))
+            let split = Report(Archive(apps: [a, b], sessions: [
+                Session(a.id, midnight.addingTimeInterval(-60), midnight.addingTimeInterval(30)),
+                Session(b.id, midnight.addingTimeInterval(30), midnight.addingTimeInterval(60))
+            ]))
+            let river = try AtlasData(split, anchor: start, mode: .river)
+            let replay = try AtlasData(split, anchor: start, mode: .replay)
+            guard river.daily[yesterday] == [a.category: 60], river.daily[midnight] == [a.category: 30, b.category: 30],
+                replay.hours.map(\.seconds) == [30, 30] else { throw HistoryError.invalid }
+            for mode in [AtlasMode.race, .river, .dial, .replay, .calendar, .pixels] {
+                var checks = 0
+                do {
+                    _ = try AtlasData(report, anchor: start, mode: mode) {
+                        checks += 1
+                        if checks == 2 { throw CancellationError() }
+                    }
+                    throw HistoryError.invalid
+                } catch is CancellationError {}
+            }
             for kind in AtlasMode.allCases {
+                let chart = try AtlasData(report, anchor: start, mode: kind)
+                guard chart.ticks.count == (kind == .race ? 181 : 0),
+                    chart.hours.count == (kind == .replay || kind == .dial ? 3 : 0),
+                    chart.daily.isEmpty == ![AtlasMode.calendar, .pixels, .river].contains(kind),
+                    chart.days.isEmpty == ![AtlasMode.calendar, .pixels].contains(kind)
+                else { throw HistoryError.invalid }
                 let request = AtlasSnapshot(
                     kind: kind, report: report, chart: chart, apps: [a.id: a, b.id: b],
                     frame: kind == .race ? 180 : 1, center: a.id, reference: report)

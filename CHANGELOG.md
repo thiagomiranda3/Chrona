@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Prepare only the selected Atlas chart, cancel obsolete work and compare periods without loading a second full timeline.
 - Send a saved Professional entry to a Zapier Catch Hook once after reviewing the exact JSON and optional labels.
 - Search new plans and proposed edits by title or project and reveal filtered selections before saving.
 - Recognize more Mac editors through their own document formats and skip ambiguous or viewer-only associations.
