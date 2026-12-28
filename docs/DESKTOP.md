@@ -299,7 +299,7 @@ Rules stay on this Mac. Remove them here or in Settings → Privacy. Ignored and
 
 ## Import into planning
 
-In Professional → Planning → Open → Import, select a source and choose a JSON file. Use one page of [Asana project tasks](https://developers.asana.com/reference/gettasksforproject), [Notion data source query results](https://developers.notion.com/reference/query-a-data-source), one [Todoist API](https://developer.todoist.com/api/v1/) tasks or projects page, or choose Other apps for this schema.
+In Professional → Planning → Open → Import, select a source and choose a JSON file. Use one page of [GitHub issues](https://docs.github.com/en/rest/issues/issues#list-repository-issues), [Asana project tasks](https://developers.asana.com/reference/gettasksforproject), [Notion data source query results](https://developers.notion.com/reference/query-a-data-source), one [Todoist API](https://developer.todoist.com/api/v1/) tasks or projects page, or choose Other apps for this schema.
 
 ```json
 {"results":[{"id":"example-1","title":"Review","day":"2027-01-25","minutes":30}]}
@@ -309,9 +309,9 @@ Use a stable ID per source. Prefix custom IDs with the system and workspace. Lim
 
 ## Connect once for task review
 
-In Professional → Planning → Open → Import, select Asana, Notion, Todoist tasks or Todoist projects. Choose Connect once and check the destination domain. For [Notion](https://developers.notion.com/reference/query-a-data-source), use a read-only connection and a data source ID with access granted. For [Todoist](https://developer.todoist.com/api/v1/), use a token for the selected account. Keep credentials out of files, screenshots, issues and logs.
+In Professional → Planning → Open → Import, select GitHub Issues, Asana, Notion, Todoist tasks or Todoist projects. Choose Connect once and check the destination domain. For [Notion](https://developers.notion.com/reference/query-a-data-source), use a read-only connection and a data source ID with access granted. For [Todoist](https://developer.todoist.com/api/v1/), use a token for the selected account. Keep credentials out of files, screenshots, issues and logs.
 
-Fetch for review sends the token to the provider over HTTPS. Requests use the selected project or data source ID when applicable, pagination parameters and a page cursor when needed. No Chrona history is sent. The app requests up to five pages of 50 results, 2 MiB each. Additional pages can be imported as JSON. Cancel stops pending work. Completed requests cannot be recalled. Chrona keeps no stored token, follows no redirects and logs the provider, request time and type of read locally. Disable the credential at the provider to revoke it. Saving reviewed items is a separate step.
+Fetch for review sends any supplied token to the provider over HTTPS. Requests use the selected repository, project or data source ID when applicable, pagination parameters and a page cursor when needed. No Chrona history is sent. The app requests up to five pages of 50 results, 2 MiB each. Additional pages can be imported as JSON. Cancel stops pending work. Completed requests cannot be recalled. Chrona keeps no stored token, follows no redirects and logs the provider, request time and type of read locally. Disable the credential at the provider to revoke it. Saving reviewed items is a separate step.
 
 ## Schedule a Calendar timer once
 
@@ -386,6 +386,12 @@ Professional releases the database queue before computing upcoming budget crossi
 Enable Review project names from Shortcuts under Professional → Settings → Privacy → Siri & Spotlight. Add the action Review a Professional project in Chrona to a Mac shortcut. Pass one name of up to 120 characters from a previous step, including an assistant. True means Chrona accepted the draft for review. Edit the details, then choose Save or Cancel. The action never selects a project or starts a timer. No client or hourly rate is supplied by the shortcut.
 
 This requires local device authentication and an available Professional dashboard. Pauses, off hours, private hours, an existing sheet and dashboard protection block the action. The permission center can revoke it. The access log identifies the request and its scope without the proposed name. Locking the dashboard discards a pending draft.
+
+## Review GitHub issues
+
+Choose GitHub Issues in Professional → Planning → Open → Import. Connect once takes `owner/repository`. Leave the token empty for public repositories. For private repositories, select a fine-grained token limited to the repository with read access to Issues. The [repository issues endpoint](https://docs.github.com/en/rest/issues/issues#list-repository-issues) also returns pull requests, which Chrona skips. The read stops after a short page or five pages of 50. No repository changes are made.
+
+Local JSON and automatic intake take an array from that same endpoint. Only open issues become candidates. The proposed task title includes the issue number. A digest of the issue ID prevents duplicate imports even if the title changes. Choose a distinct destination project per repository to keep issue numbers clear.
 
 ## Optional day controls
 
@@ -497,7 +503,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, selected file copies, search, client and project sorting, drag scheduling, recurring calendar blocks, stacked project weeks, team capacity by day, month and day comparisons, editable work drafts and independent browser actions and optional inline task review | Live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, hourly and fixed-fee profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, temporary on-device or reverse-proxied HTTPS client view, offline dashboard with reviewed Stripe and Square links, local Stripe event matching, partial payment ledger and QuickBooks/Xero invoice CSVs and one-time balance reads | External hosting verification, live payment reconciliation, connected account verification and accounting writes |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, reviewed project drafts from Shortcuts, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |
-| [Rize](https://rize.io/) | One-time Asana, Notion and Todoist reads, reviewed task and project JSON imports, automatic local intake, app and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts, local 30-day budget warnings, per-client billing reports, role-based signed approvals, scheduled activity CSVs and automation opportunities with editable savings scenarios | Live provider checks and a physical two-Mac walkthrough of signed file exchange |
+| [Rize](https://rize.io/) | One-time GitHub Issues, Asana, Notion and Todoist reads, reviewed task and project JSON imports, automatic local intake, app and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts, local 30-day budget warnings, per-client billing reports, role-based signed approvals, scheduled activity CSVs and automation opportunities with editable savings scenarios | Live provider checks and a physical two-Mac walkthrough of signed file exchange |
 
 ## Delivery rules
 

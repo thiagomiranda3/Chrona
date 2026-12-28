@@ -25,6 +25,7 @@ sheets = {
     "experiments": ("lab", {"CHRONA_LAB": "1"}),
     "work.event": ("tasks", {"CHRONA_EVENTS": "1", "CHRONA_QUEUE": "1"}),
     "work.draft": ("projects", {"CHRONA_PROJECT_DRAFT": "1"}),
+    "work.github": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "github"}),
     "work.asana": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "asana"}),
     "work.notion": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "notion"}),
     "work.todoist": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "todoist"}),

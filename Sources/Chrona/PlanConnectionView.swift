@@ -18,30 +18,39 @@ struct PlanConnectionView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label(
-                source == .asana ? "Asana" : source == .notion ? "Notion" : "Todoist",
-                systemImage: "arrow.down.circle"
-            )
-            .font(.title2.bold()).accessibilityAddTraits(.isHeader)
-            Text(source == .asana ? "app.asana.com" : source == .notion ? "api.notion.com" : "api.todoist.com")
-                .font(.body.monospaced())
+            HStack(spacing: 12) {
+                Image(systemName: "arrow.down.circle.fill").font(.largeTitle).foregroundStyle(Color.lilac)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(source.name).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    Text(verbatim: source.connectionHost ?? "").font(.callout.monospaced()).foregroundStyle(
+                        Color.quiet)
+                }
+            }
             hint(
                 l(
-                    "Read up to five pages now. Chrona sends the token to this service for this request only. Your history stays on this Mac. Review the results before importing.",
-                    "Consulte até cinco páginas agora. O Chrona envia o token a esse serviço só para esta consulta. Seu histórico fica no Mac. Revise os resultados antes de importar."
+                    "Review up to five pages before importing. Any token goes only to the service above for this request. Your history stays on this Mac.",
+                    "Revise até cinco páginas antes de importar. O token informado vai só para o serviço acima nesta consulta. Seu histórico fica no Mac."
                 ))
-            if source == .asana {
-                TextField(l("Project ID", "ID do projeto"), text: $database)
-                    .accessibilityLabel(l("Asana project ID", "ID do projeto no Asana")).disabled(pending != nil)
+            Divider()
+            if source == .github {
+                entry(l("GitHub repository", "Repositório do GitHub"), example: "owner/repository")
+                hint(
+                    l(
+                        "For public issues, leave the token blank. For a private repository, use a fine-grained token with read access to Issues. Pull requests are skipped.",
+                        "Para issues públicas, deixe o token em branco. Para repositório privado, use um token de acesso refinado com leitura de Issues. Pull requests são ignorados."
+                    ))
+            } else if source == .asana {
+                entry(l("Asana project ID", "ID do projeto no Asana"), example: "123456789")
                 hint(
                     l(
                         "Use a numeric project ID and a token with tasks:read. Chrona requests open tasks and their due dates.",
                         "Use o ID numérico do projeto e um token com tasks:read. O Chrona solicita as tarefas abertas e seus prazos."
                     ))
             } else if source == .notion {
-                TextField(l("Data source ID", "ID da fonte de dados"), text: $database)
-                    .accessibilityLabel(l("Notion data source ID", "ID da fonte de dados do Notion"))
-                    .disabled(pending != nil)
+                entry(
+                    l("Notion data source ID", "ID da fonte de dados do Notion"),
+                    example: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx")
                 hint(
                     l(
                         "Use a read-only connection with access to this data source.",
@@ -51,9 +60,15 @@ struct PlanConnectionView: View {
                     source == .projects
                         ? l("Active projects", "Projetos ativos") : l("Active tasks", "Tarefas ativas"))
             }
-            SecureField(l("API token", "Token da API"), text: $token)
-                .accessibilityLabel(l("API token", "Token da API"))
-                .disabled(pending != nil)
+            let field =
+                source == .github
+                ? l("API token (optional)", "Token da API (opcional)") : l("API token", "Token da API")
+            VStack(alignment: .leading, spacing: 5) {
+                Text(field).font(.headline).accessibilityHidden(true)
+                SecureField("", text: $token)
+                    .accessibilityLabel(field)
+                    .disabled(pending != nil)
+            }
             if !message.isEmpty { Text(message).foregroundStyle(Color.rose) }
             HStack {
                 Button(l("Cancel", "Cancelar")) {
@@ -64,12 +79,13 @@ struct PlanConnectionView: View {
                 if pending != nil { ProgressView().controlSize(.small) }
                 Button(l("Fetch for review", "Consultar para revisão"), action: fetch)
                     .disabled(
-                        !allowed || pending != nil || token.isEmpty
-                            || ((source == .notion || source == .asana) && database.isEmpty))
+                        !allowed || pending != nil || (source != .github && token.isEmpty)
+                            || ((source == .notion || source == .asana || source == .github) && database.isEmpty))
             }
         }
         .textFieldStyle(.roundedBorder)
         .padding(22).frame(width: 460).fixedSize(horizontal: false, vertical: true)
+        .background(Color.surface)
         .onChange(of: allowed) {
             if !allowed {
                 clear()
@@ -77,6 +93,15 @@ struct PlanConnectionView: View {
             }
         }
         .onDisappear { clear() }
+    }
+
+    private func entry(_ label: String, example: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(label).font(.headline).accessibilityHidden(true)
+            TextField(example, text: $database)
+                .accessibilityLabel(label)
+                .disabled(pending != nil)
+        }
     }
 
     private func clear() {
@@ -108,8 +133,14 @@ struct PlanConnectionView: View {
                 guard !Task.isCancelled, allowed else { return }
                 switch error {
                 case PlanConnection.Issue.denied, PlanConnection.Issue.invalid:
-                    message = l(
-                        "Check the token and source permissions.", "Confira o token e as permissões da origem.")
+                    message =
+                        source == .github
+                        ? l(
+                            "Check owner/repository and Issues access.",
+                            "Confira o repositório e o acesso a Issues.")
+                        : l(
+                            "Check the token and source permissions.", "Confira o token e as permissões da origem."
+                        )
                 case PlanConnection.Issue.limited:
                     message = l(
                         "Request limit reached. Try again later.",

@@ -7,6 +7,7 @@ extension PlanImport.Source {
         switch self {
         case .notion: "Notion"
         case .asana: "Asana"
+        case .github: "GitHub Issues"
         case .todoist: l("Todoist tasks", "Tarefas do Todoist")
         case .projects: l("Todoist projects", "Projetos do Todoist")
         case .tasks: l("Other apps", "Outros apps")
@@ -152,8 +153,8 @@ struct PlanImportView: View {
         if batch.more {
             hint(
                 l(
-                    "More results are available. Import any remaining pages as JSON.",
-                    "Há mais resultados. Importe as páginas restantes em JSON."))
+                    "There may be more results. Import any remaining pages as JSON.",
+                    "Pode haver mais resultados. Importe as páginas restantes em JSON."))
         }
         hint(
             l(

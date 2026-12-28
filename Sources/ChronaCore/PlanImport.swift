@@ -3,7 +3,9 @@ import Foundation
 import GRDB
 
 public struct PlanImport: Sendable {
-    public enum Source: String, CaseIterable, Sendable, Codable { case notion, todoist, projects, asana, tasks }
+    public enum Source: String, CaseIterable, Sendable, Codable {
+        case notion, todoist, projects, asana, github, tasks
+    }
     public enum Issue: Error { case malformed, large, stale, duplicate }
     public static let limit = 2 * 1024 * 1024
 
@@ -18,6 +20,41 @@ public struct PlanImport: Sendable {
     public let items: [Item]
     public let skipped: Int
     public let more: Bool
+
+    struct GitHubIssue: Decodable {
+        struct PullRequest: Decodable {}
+        let id: Int64
+        let number: Int
+        let title: String
+        let state: String
+        let pull_request: PullRequest?
+    }
+
+    // GitHub returns an array including pull requests. Keep only open issue titles and a stable digest.
+    init(issues: [GitHubIssue], more: Bool) throws {
+        guard issues.count <= 500 else { throw Issue.large }
+        var results = [Item]()
+        var seen = Set<String>()
+        for row in issues where row.state == "open" && row.pull_request == nil {
+            let title = row.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard row.id > 0, row.number > 0, title.isWorkLabel,
+                title.rangeOfCharacter(from: .controlCharacters) == nil
+            else { continue }
+            let label = "#\(row.number) " + title
+            guard label.isWorkLabel else { continue }
+            let digest = Self.key(.github, String(row.id))
+            guard seen.insert(digest).inserted else { throw Issue.duplicate }
+            results.append(Item(id: digest, title: label, due: nil, minutes: nil))
+        }
+        source = .github
+        self.more = more
+        items = results
+        skipped = issues.count - results.count
+    }
+
+    private static func key(_ source: Source, _ identifier: String) -> String {
+        Data(SHA256.hash(data: Data((source.rawValue + "/" + identifier).utf8))).base64EncodedString()
+    }
 
     private struct Page: Decodable {
         let results: [Record]
@@ -85,6 +122,14 @@ public struct PlanImport: Sendable {
 
     init(pages: [Data], source: Source, calendar: Calendar = .current) throws {
         guard (1...5).contains(pages.count) else { throw Issue.large }
+        if source == .github {
+            let issues = try pages.flatMap { data in
+                guard data.count <= Self.limit else { throw Issue.large }
+                return try JSONDecoder().decode([GitHubIssue].self, from: data)
+            }
+            self = try Self(issues: issues, more: false)
+            return
+        }
         var records = [Record]()
         var hasMore = false
         for data in pages {
@@ -115,6 +160,7 @@ public struct PlanImport: Sendable {
             var minutes: Int?
             let name: String?
             switch source {
+            case .github: throw Issue.malformed
             case .notion:
                 if record.object != "page" { continue }
                 guard let properties = record.properties,
@@ -152,8 +198,7 @@ public struct PlanImport: Sendable {
                 title.rangeOfCharacter(from: .controlCharacters) == nil, identifier.isWorkLabel,
                 minutes.map({ (1...600000).contains($0) }) ?? true
             else { continue }
-            let key = Data(SHA256.hash(data: Data((source.rawValue + "/" + identifier).utf8)))
-                .base64EncodedString()
+            let key = Self.key(source, identifier)
             guard keys.insert(key).inserted else { throw Issue.duplicate }
             let date = try day.map { try Self.localDate($0, calendar: calendar) }
             rows.append(Item(id: key, title: title, due: date, minutes: minutes))

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Import open GitHub issues from a one-time read, JSON or automatic file intake and improve connection forms.
 - Review Professional project names from Shortcuts and translate Mac action labels into Brazilian Portuguese.
 - Cancel obsolete budget queries and release the ledger before calculating the 30-day projection.
 - Review open Asana project tasks from local JSON, folder intake or a one-time connection.

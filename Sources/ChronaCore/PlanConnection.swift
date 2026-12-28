@@ -1,5 +1,17 @@
 import Foundation
 
+extension PlanImport.Source {
+    public var connectionHost: String? {
+        switch self {
+        case .github: "api.github.com"
+        case .asana: "app.asana.com"
+        case .notion: "api.notion.com"
+        case .projects, .todoist: "api.todoist.com"
+        case .tasks: nil
+        }
+    }
+}
+
 /// A single user-requested read. Endpoints and HTTP methods are fixed here.
 public enum PlanConnection {
     public enum Issue: Error { case invalid, denied, limited, unavailable, response }
@@ -16,16 +28,41 @@ public enum PlanConnection {
     static func request(_ source: PlanImport.Source, token: String, database: String, cursor: String?) throws
         -> URLRequest
     {
-        guard !token.isEmpty, token.utf8.count <= 4096, token.utf8.allSatisfy({ (33...126).contains($0) }),
+        guard source == .github || (!token.isEmpty && !token.hasPrefix("github_pat_") && !token.hasPrefix("ghp_")),
+            token.utf8.count <= 4096, token.utf8.allSatisfy({ (33...126).contains($0) }),
             (cursor?.utf8.count ?? 0) <= 2048
         else { throw Issue.invalid }
+        guard let host = source.connectionHost else { throw Issue.invalid }
         var request: URLRequest
         switch source {
+        case .github:
+            let path = database.split(separator: "/", omittingEmptySubsequences: false)
+            let allowed = CharacterSet(
+                charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.")
+            guard path.count == 2, path[0].count <= 39, path[1].count <= 100,
+                path.allSatisfy({
+                    !$0.isEmpty && $0 != "." && $0 != ".." && $0.unicodeScalars.allSatisfy(allowed.contains)
+                }),
+                token.isEmpty || token.hasPrefix("github_pat_"),
+                let page = Int(cursor ?? "1"), (1...5).contains(page)
+            else { throw Issue.invalid }
+            var components = URLComponents()
+            components.scheme = "https"
+            components.host = host
+            components.path = "/repos/\(database)/issues"
+            components.queryItems = [
+                URLQueryItem(name: "state", value: "open"), URLQueryItem(name: "per_page", value: "50"),
+                URLQueryItem(name: "page", value: String(page)),
+            ]
+            guard let url = components.url else { throw Issue.invalid }
+            request = URLRequest(url: url)
+            request.setValue("2026-03-10", forHTTPHeaderField: "X-GitHub-Api-Version")
+            request.setValue("Chrona-macOS", forHTTPHeaderField: "User-Agent")
         case .notion:
             let raw = database.replacingOccurrences(of: "-", with: "")
             guard raw.utf8.count == 32, raw.allSatisfy(\.isHexDigit),
                 database == raw || UUID(uuidString: database) != nil,
-                let url = URL(string: "https://api.notion.com/v1/data_sources/\(raw)/query")
+                let url = URL(string: "https://\(host)/v1/data_sources/\(raw)/query")
             else { throw Issue.invalid }
             request = URLRequest(url: url)
             request.httpMethod = "POST"
@@ -40,7 +77,7 @@ public enum PlanConnection {
             else { throw Issue.invalid }
             var components = URLComponents()
             components.scheme = "https"
-            components.host = "app.asana.com"
+            components.host = host
             components.path = "/api/1.0/projects/\(database)/tasks"
             components.queryItems = [
                 URLQueryItem(name: "limit", value: "50"), URLQueryItem(name: "completed_since", value: "now"),
@@ -53,7 +90,7 @@ public enum PlanConnection {
             guard !token.hasPrefix("ntn_"), !token.hasPrefix("secret_") else { throw Issue.invalid }
             var components = URLComponents()
             components.scheme = "https"
-            components.host = "api.todoist.com"
+            components.host = host
             components.path = source == .projects ? "/api/v1/projects" : "/api/v1/tasks"
             components.queryItems = [URLQueryItem(name: "limit", value: "50")]
             if let cursor { components.queryItems?.append(URLQueryItem(name: "cursor", value: cursor)) }
@@ -61,8 +98,9 @@ public enum PlanConnection {
             request = URLRequest(url: url)
         case .tasks: throw Issue.invalid
         }
-        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if !token.isEmpty { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+        request.setValue(
+            source == .github ? "application/vnd.github+json" : "application/json", forHTTPHeaderField: "Accept")
         request.timeoutInterval = 20
         return request
     }
@@ -127,6 +165,21 @@ public enum PlanConnection {
             let next_cursor: String?
             let has_more: Bool?
         }
+        if source == .github {
+            var issues = [PlanImport.GitHubIssue]()
+            for index in 1...5 {
+                try Task.checkCancellation()
+                let query = try request(source, token: token, database: database, cursor: String(index))
+                let data = try await page(query)
+                try Task.checkCancellation()
+                guard data.count <= PlanImport.limit else { throw PlanImport.Issue.large }
+                let batch = try JSONDecoder().decode([PlanImport.GitHubIssue].self, from: data)
+                guard batch.count <= 50 else { throw Issue.response }
+                issues += batch
+                if batch.count < 50 { return try PlanImport(issues: issues, more: false) }
+            }
+            return try PlanImport(issues: issues, more: true)
+        }
         var pages = [Data]()
         var cursor: String?
         var seen = Set<String>()
@@ -149,8 +202,16 @@ public enum PlanConnection {
 extension Store {
     public func auditPlanRead(_ source: PlanImport.Source, at now: Date = .now) throws {
         guard mode == .professional, source != .tasks else { throw HistoryError.disabled }
-        let client = source == .notion ? "Notion" : source == .asana ? "Asana" : "Todoist"
-        let permission = source == .notion ? "pages.read" : source == .projects ? "projects.read" : "tasks.read"
+        let client: String
+        let permission: String
+        switch source {
+        case .notion: (client, permission) = ("Notion", "pages.read")
+        case .asana: (client, permission) = ("Asana", "tasks.read")
+        case .todoist: (client, permission) = ("Todoist", "tasks.read")
+        case .projects: (client, permission) = ("Todoist", "projects.read")
+        case .github: (client, permission) = ("GitHub", "issues.read")
+        case .tasks: throw HistoryError.disabled
+        }
         try db.write { db in
             try Self.recordAccess(
                 db, client: client, operation: "planning.request", permissions: [permission], now: now)

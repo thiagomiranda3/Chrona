@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · GitHub Issues in planning
+
+Tested a credential-free read of this public repository against api.github.com with CHRONA_PUBLIC_ISSUES=1. Synthetic tests checked isolation of credentials, paths, pagination, pull requests, duplicate imports after renumbering and removal of descriptions and authors. The 242-test run included the public read, TLS and encrypted image checks with three benchmarks skipped. Verified the narrow form in both languages and keyboard navigation for four providers, mode isolation, smoke, universal build and arm64 runtime. The Mac was locked for AX inspection. Recheck work.github and work.draft while unlocked. Private repositories remain untested with a real token.
+
 ## Unreleased · Professional project drafts through Shortcuts
 
 Added an opt-in App Intent that accepts one name for review. Added a scoped local audit and revocation, cleared pending drafts on close, lock and history replacement, and kept MCP read-only. Verified the packaged action with local authentication, nine actions and 19 compiled Portuguese labels using `python3 scripts/check-shortcuts.py`. The isolated mode test covers default denial, mode boundaries, pause, protection, input constraints, duplicate requests and discarding drafts. Both languages passed the seven-stop keyboard loop. Inspected narrow previews. The locked Mac returned its AX application as its own window. The accessibility script now identifies this unavailable session and rejects invalid roots. Rerun `swift scripts/check-accessibility.swift work.draft` while unlocked. Testing delivery via the system Shortcuts app remains open. 238 tests reported with three benchmarks skipped, smoke, mode checks, universal packaging and arm64 runtime passed.
