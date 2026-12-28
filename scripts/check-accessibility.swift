@@ -19,7 +19,7 @@ let common = [
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
 let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "weekend", "rules"]
-let complete = common + personal + ["work.routes", "work.projectRanks", "work.projectDetail", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "values", "smart", "commits", "experiments", "work.event", "work.notion", "work.todoist", "work.github", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
+let complete = common + personal + ["recentHours", "work.planChanges", "work.dayEntries", "work.projectEntries", "work.sendTime", "work.confirmTime", "work.routes", "work.projectRanks", "work.projectDetail", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "values", "smart", "commits", "experiments", "work.event", "work.notion", "work.todoist", "work.github", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
     "work.tasks", "work.planning", "work.timesheet", "work.settings",
@@ -88,6 +88,24 @@ func check(_ page: String, _ language: String) throws -> Bool {
     if page == "work.projectRanks" || page == "work.projectDetail" {
         env["CHRONA_PAGE"] = "ask"
         env["CHRONA_ASK"] = page == "work.projectRanks" ? "Top projects last week" : "Time in project Atlas last week"
+    }
+    if page == "recentHours" {
+        env["CHRONA_PAGE"] = "ask"
+        env["CHRONA_ASK"] = language == "en" ? "Total last 48 hours" : "Tempo total nas últimas 48 horas"
+        env["CHRONA_ASK_CHART"] = "1"
+    }
+    if page == "work.planChanges" {
+        env["CHRONA_PAGE"] = "planning"
+        env["CHRONA_PLANNER"] = "intake"
+        env["CHRONA_PLAN_CHANGES"] = "1"
+    }
+    if ["work.dayEntries", "work.projectEntries"].contains(page) {
+        env["CHRONA_PAGE"] = "timesheet"
+        env["CHRONA_ENTRIES"] = page == "work.dayEntries" ? "day" : "project"
+    }
+    if ["work.sendTime", "work.confirmTime"].contains(page) {
+        env["CHRONA_PAGE"] = "tasks"
+        env["CHRONA_SEND_TIME"] = page == "work.sendTime" ? "edit" : "review"
     }
     if page == "answerChart" {
         env["CHRONA_PAGE"] = "ask"
@@ -242,7 +260,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
     }
     walk(window, 0)
     print("\(page) \(language) · \(total) nodes · \(count) controls · \(unnamed) unnamed")
-    if ["work.xero","work.xeroDraft","work.quickBooks","work.notion","work.todoist","work.github", "work.clickup", "work.linear", "work.linearProjects", "work.asana"].contains(page) && !secure {
+    if ["work.sendTime","work.xero","work.xeroDraft","work.quickBooks","work.notion","work.todoist","work.github", "work.clickup", "work.linear", "work.linearProjects", "work.asana"].contains(page) && !secure {
         print("Missing secure field")
         return false
     }

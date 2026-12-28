@@ -471,6 +471,10 @@ Confirm the destination before choosing Create time entry. Chrona repeats the ch
 
 Reopen Professional → Planner → Import with a fresh JSON page or a one-time connection. New and Changes appear when an open task matches a unique imported identifier and a supported field changed. Choose individual titles, due dates and estimates. No field is preselected. Both tabs are saved together. Missing values never erase local ones. The import leaves the destination, scheduled blocks, steps, notes, files, logged time and completed tasks alone. Review changes again if the book changed. Automatic file intake still adds new tasks only.
 
+## Ask about hours
+
+Try “Top apps yesterday evening”, “Time in Safari over the past hour”, “Tempo total nas últimas 24 horas” or “Compare this morning vs yesterday morning”. Early hours run from midnight to 06:00, morning to noon, afternoon to 18:00 and evening to midnight in local time. A comparison in progress stops at the corresponding time yesterday. Rolling periods use elapsed minutes or hours across daylight saving changes. Choose 15, 30 or 60 minutes or 1, 2, 3, 4, 6, 12, 24 or 48 hours. Use “last hour” for one hour. Hourly charts retain partial bars and show the day on midnight ticks.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

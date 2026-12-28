@@ -184,6 +184,29 @@ public struct BoardStyle: Codable, Equatable, Sendable {
 }
 
 extension TimeBin {
+    /// Partial first/last hours must not set the spacing of an entire axis.
+    public static func axisLabels(_ bins: [TimeBin], limit: Int, calendar: Calendar = .current) -> [Int] {
+        guard limit > 0, let first = bins.first, let last = bins.last else { return [] }
+        if bins.count <= limit { return Array(bins.indices) }
+        let step = max(1, Int(ceil(Double(bins.count) / Double(limit))))
+        let span = last.end.timeIntervalSince(first.start)
+        if bins.count >= 15, span < 3600 * Double(bins.count) {
+            let minGap = span / Double(limit)
+            let every = [60, 120, 180, 300, 600, 900, 1200, 1800, 3600, 7200, 10800, 14400, 21600]
+                .first { Double($0) >= minGap } ?? 21600
+            var indices = [Int]()
+            for index in bins.indices {
+                if let previous = indices.last, index - previous < step { continue }
+                let parts = calendar.dateComponents([.hour, .minute, .second], from: bins[index].start)
+                let seconds = (parts.hour ?? 0) * 3600 + (parts.minute ?? 0) * 60 + (parts.second ?? 0)
+                if seconds % every == 0 { indices.append(index) }
+            }
+            if indices.count >= 3 { return indices }
+        }
+        return bins.indices.filter { $0 % step == 0 }
+    }
+
+
     /// Preserve the time axis even if the alternate measure has no records.
     public static func measured(
         _ report: Report, interval: DateInterval?, isDay: Bool, measure: BoardStyle.Measure,

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Ask about recent hours and local parts of the day
+
+The local grammar supports elapsed windows, day parts and paired comparisons. Added hourly chart bins for recent windows spanning midnight. Narrow previews exposed overlapping labels from a short first bin. Fixed label density and marked date changes. All 276 optimized tests passed including public GitHub, APFS, HTTPS and benchmarks. On one million synthetic sessions the answer chart query took 612 ms and the filtered dashboard median was 184 ms. Verified keyboard checks, PT-BR and English layouts, smoke, modes, universal ZIP and DMG contents and arm64 launches. Added accessibility inspections for recent answers, time entry sheets, ClickUp and planning edits. Live accessibility checks await an unlocked session. GitHub 52296944040 could not acquire an arm64 host.
+
 ## Unreleased · Reconcile existing plans by field
 
 Added an explicit Professional update review for imported tasks. One local transaction validates the original book, incoming page and destinations. Verified field selection, preserved notes and blocks, missing provider fields, daylight saving, duplicate matches, completion, cross-source and mode isolation, stale reads and rollback after an invalid addition. Fixed a loading race and clipped import sheet found in narrow previews. Verified PT-BR and English review, intake, routes and focus cycles, keyboard tests, local 273-test suite with benchmarks and public fixture skipped, encrypted APFS, HTTPS, modes, smoke, universal build and arm64 launch.

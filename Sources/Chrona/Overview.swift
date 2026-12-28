@@ -95,7 +95,14 @@ struct UsagePlot: View {
         case .year: return d.formatted(fmt.year())
         case .month: return d.formatted(detail ? fmt.month(.abbreviated).year() : fmt.month(.abbreviated))
         case .day: return d.formatted(fmt.day().month(.abbreviated))
-        case .hour where detail: return d.formatted(fmt.hour().minute().timeZone(.specificName(.short)))
+        case .hour where detail:
+            if let first = bins.first, let last = bins.last,
+                !Calendar.current.isDate(first.start, inSameDayAs: last.end.addingTimeInterval(-0.001)) {
+                fmt = fmt.day().month(.abbreviated)
+            }
+            return d.formatted(fmt.hour().minute().timeZone(.specificName(.short)))
+        case .hour where d == Calendar.current.startOfDay(for: d) && bins.first?.start != d:
+            return d.formatted(fmt.day().month(.abbreviated))
         default: break
         }
         if span < 3600 * 20 {
@@ -108,26 +115,6 @@ struct UsagePlot: View {
             fmt = bins.count > 12 || detail ? fmt.month(.abbreviated).year(.twoDigits) : fmt.month(.abbreviated)
         }
         return d.formatted(fmt)
-    }
-    func labelIndices(_ count: Int) -> [Int] {
-        guard bins.count > 1 else { return bins.indices.map { $0 } }
-        if let first = bins.first {
-            let width = first.end.timeIntervalSince(first.start)
-            if width < 3600 && bins.count >= 15 {
-                let minGap = width * Double(bins.count) / Double(count)
-                let every =
-                    [60, 120, 180, 300, 600, 900, 1200, 1800, 3600, 7200, 10800].first { Double($0) >= minGap }
-                    ?? 10800
-                let indices = bins.indices.filter {
-                    let parts = Calendar.current.dateComponents([.hour, .minute, .second], from: bins[$0].start)
-                    let seconds = (parts.hour ?? 0) * 3600 + (parts.minute ?? 0) * 60 + (parts.second ?? 0)
-                    return seconds % every == 0
-                }
-                if indices.count >= 3 { return indices }
-            }
-        }
-        let stride = max(1, Int(ceil(Double(bins.count) / Double(count))))
-        return bins.indices.filter { $0 % stride == 0 }
     }
     var body: some View {
         let range = drag ?? marked
@@ -204,7 +191,7 @@ struct UsagePlot: View {
                             .position(x: -30, y: h * CGFloat(n) / CGFloat(ticks))
                     }
                 }
-                ForEach(labelIndices(compact ? 5 : max(4, Int(w / 75))), id: \.self) { n in
+                ForEach(TimeBin.axisLabels(bins, limit: max(1, Int(w / (compact ? 57 : 75)))), id: \.self) { n in
                     Text(date(bins[n].start, bin: bins[n])).fixedSize()
                         .position(x: min(w - 14, max(14, (CGFloat(n) + 0.5) * pitch)), y: h + 17)
                 }

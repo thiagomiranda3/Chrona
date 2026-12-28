@@ -7,11 +7,14 @@ private func askRange(_ period: DateInterval) -> String {
     }
     let last = max(period.start, period.end.addingTimeInterval(-0.001))
     let first = studioDate(period.start)
-    if Calendar.current.isDate(period.start, inSameDayAs: last), period.duration < 23 * 3600 {
+    let calendar = Calendar.current
+    if calendar.dateInterval(of: .day, for: period.start) == period { return first }
+    if period.duration <= 48 * 3600 {
         func time(_ date: Date) -> String {
             date.formatted(.dateTime.locale(uiLocale).hour().minute().timeZone(.specificName(.short)))
         }
-        return first + " · " + time(period.start) + " – " + time(period.end)
+        let endDate = calendar.isDate(period.start, inSameDayAs: period.end) ? "" : studioDate(period.end) + " · "
+        return first + " · " + time(period.start) + " – " + endDate + time(period.end)
     }
     return Calendar.current.isDate(period.start, inSameDayAs: last) ? first : first + " – " + studioDate(last)
 }
@@ -38,6 +41,8 @@ struct AskView: View {
     private var examples: [String] {
         [
             l("How long did I use my Mac today?", "Quanto tempo usei o Mac hoje?"),
+            l("Top apps yesterday evening", "Apps mais usados ontem à noite"),
+            l("Total last 24 hours", "Tempo total nas últimas 24 horas"),
             l("Top apps last week", "Quais apps mais usei na semana passada?"),
             l("Top categories this month", "Categorias mais usadas neste mês"),
             l("Top tags last week", "Etiquetas mais usadas na semana passada"),

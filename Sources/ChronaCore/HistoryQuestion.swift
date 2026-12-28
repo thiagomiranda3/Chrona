@@ -1,6 +1,51 @@
 import Foundation
 import GRDB
 
+private enum LocalDayPart: Int, CaseIterable {
+    case overnight = 0
+    case morning = 6
+    case afternoon = 12
+    case evening = 18
+
+    var phrases: (today: [String], yesterday: [String]) {
+        switch self {
+        case .overnight:
+            (
+                ["early today", "hoje de madrugada", "esta madrugada"],
+                ["early yesterday", "ontem de madrugada", "madrugada de ontem"]
+            )
+        case .morning:
+            (
+                ["this morning", "today morning", "hoje de manha", "esta manha", "hoje pela manha"],
+                ["yesterday morning", "ontem de manha", "manha de ontem", "ontem pela manha"]
+            )
+        case .afternoon:
+            (
+                ["this afternoon", "hoje a tarde", "esta tarde"],
+                ["yesterday afternoon", "ontem a tarde", "tarde de ontem"]
+            )
+        case .evening:
+            (
+                ["this evening", "tonight", "hoje a noite", "esta noite"],
+                ["yesterday evening", "last night", "ontem a noite", "noite de ontem"]
+            )
+        }
+    }
+
+    func range(on date: Date, calendar: Calendar) -> DateInterval? {
+        guard let day = calendar.dateInterval(of: .day, for: date) else { return nil }
+        func boundary(_ hour: Int) -> Date? {
+            if hour == 0 { return day.start }
+            if hour == 24 { return day.end }
+            return calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day.start)
+        }
+        guard let start = boundary(rawValue), let end = boundary(rawValue + 6),
+            day.start <= start, start < end, end <= day.end
+        else { return nil }
+        return DateInterval(start: start, end: end)
+    }
+}
+
 /// Resolve a bounded set of questions without sending queries or history to a service.
 public struct HistoryQuestion: Sendable {
     public enum Subject: Equatable, Sendable {
@@ -109,7 +154,10 @@ public struct HistoryQuestion: Sendable {
             } else {
                 return
             }
-            for suffix in [" na", " no", " da", " do", " of", " em", " in", " on", " nos", " for"]
+            for suffix in [
+                " na", " no", " da", " do", " of", " em", " in", " on", " nos", " for", " nas", " in the",
+                " over the",
+            ]
             where rest.hasSuffix(suffix) {
                 rest.removeLast(suffix.count)
                 break
@@ -117,7 +165,18 @@ public struct HistoryQuestion: Sendable {
             if ["em", "in", "on", "na", "no", "nos"].contains(rest) { rest = "" }
             candidates.append((interval, rest))
         }
-        for (unit, offset, phrases) in dates {
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: now)
+        for part in LocalDayPart.allCases {
+            if let today = part.range(on: now, calendar: calendar) {
+                for phrase in part.phrases.today { match(phrase, today) }
+            }
+            if let yesterday, let past = part.range(on: yesterday, calendar: calendar) {
+                for phrase in part.phrases.yesterday { match(phrase, past) }
+            }
+        }
+        // Prefer the complete phrase when "yesterday" is part of "yesterday morning".
+        let hasDayPart = !candidates.isEmpty
+        for (unit, offset, phrases) in dates where !hasDayPart || unit != .day {
             guard let current = calendar.dateInterval(of: unit, for: now),
                 let anchor = calendar.date(byAdding: unit, value: offset, to: current.start),
                 let interval = calendar.dateInterval(of: unit, for: anchor)
@@ -125,6 +184,17 @@ public struct HistoryQuestion: Sendable {
             for phrase in phrases { match(phrase, interval) }
         }
         let start = calendar.startOfDay(for: now)
+        func recent(_ minutes: Int, _ phrases: [String]) {
+            let range = DateInterval(start: now.addingTimeInterval(-Double(minutes * 60)), end: now)
+            for phrase in phrases { match(phrase, range) }
+        }
+        recent(60, ["last hour", "past hour", "ultima hora"])
+        for count in [15, 30, 60] {
+            recent(count, ["last \(count) minutes", "past \(count) minutes", "ultimos \(count) minutos"])
+        }
+        for count in [2, 3, 4, 6, 12, 24, 48] {
+            recent(count * 60, ["last \(count) hours", "past \(count) hours", "ultimas \(count) horas"])
+        }
         for count in [7, 30, 90] {
             guard let first = calendar.date(byAdding: .day, value: 1 - count, to: start),
                 let end = calendar.date(byAdding: .day, value: 1, to: start)
@@ -240,7 +310,21 @@ public struct HistoryComparison: Sendable {
             .split { !$0.isNumber && !$0.isLetter }.joined(separator: " ")
         }
         var query = words(input)
-        let forms: [(String, Calendar.Component, Int)] = [
+        var part: LocalDayPart?
+        var forms: [(String, Calendar.Component, Int)] = []
+        for window in LocalDayPart.allCases {
+            let names = window.phrases
+            for phrase in names.today {
+                for other in names.yesterday {
+                    let pair = phrase + " vs " + other
+                    if query == pair || query.hasSuffix(" " + pair) {
+                        forms.append((pair, .day, 1))
+                        part = window
+                    }
+                }
+            }
+        }
+        forms += [
             ("today vs yesterday", .day, 1), ("hoje vs ontem", .day, 1), ("hoje e ontem", .day, 1),
             ("this week vs last week", .weekOfYear, 1), ("esta semana vs semana passada", .weekOfYear, 1),
             ("this month vs last month", .month, 1), ("este mes vs mes passado", .month, 1),
@@ -291,6 +375,21 @@ public struct HistoryComparison: Sendable {
             } else {
                 return nil
             }
+        }
+        if let part {
+            guard let today = part.range(on: now, calendar: cal),
+                let yesterday = part.range(on: start, calendar: cal), now > today.start
+            else { return nil }
+            current = DateInterval(start: today.start, end: min(now, today.end))
+            if now >= today.end {
+                prior = yesterday
+            } else {
+                guard let cutoff = cal.date(byAdding: .day, value: -1, to: now),
+                    cutoff >= yesterday.start, cutoff <= yesterday.end
+                else { return nil }
+                prior = DateInterval(start: yesterday.start, end: cutoff)
+            }
+            return
         }
         // Comparing a short month with the 31st should stop both periods at the same
         // number of calendar days. Preserve wall time across clock changes.
@@ -391,7 +490,9 @@ public struct HistorySeries: Sendable {
             component = .year
         } else if days > 93 {
             component = .month
-        } else if calendar.isDate(start, inSameDayAs: span.end.addingTimeInterval(-0.001)) {
+        } else if span.duration <= 48 * 3600
+            || calendar.isDate(start, inSameDayAs: span.end.addingTimeInterval(-0.001))
+        {
             component = .hour
         } else {
             component = .day
