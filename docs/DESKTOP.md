@@ -453,6 +453,10 @@ Only Create draft in Xero makes requests. Chrona checks that the contact is acti
 
 Stop waiting cannot recall a request. Check the number in Xero before retrying any uncertain result. The local access log records attempts without IDs or amounts. The token is discarded. Revoke the connection at the provider. This workflow has been exercised with simulated responses only.
 
+## Timesheet refresh
+
+Changing dates, team, tags or project cancels the previous request. Hours, expenses and invoice status come from the same local read. Only saved, stopped entries contribute to totals.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

@@ -70,13 +70,42 @@ public struct WorkEntry: Identifiable, Codable, FetchableRecord, PersistableReco
 public enum WorkError: Error { case invalid, overlap, stale }
 
 extension Store {
+    private static func workRows(in range: DateInterval?, excluding running: String?) -> QueryInterfaceRequest<
+        WorkEntry
+    > {
+        var rows = WorkEntry.order(Column("start"))
+        if let range { rows = rows.filter(Column("start") < range.end && Column("end") > range.start) }
+        if let running { rows = rows.filter(Column("id") != running) }
+        return rows
+    }
+
     public func workEntries(in range: DateInterval? = nil) throws -> [WorkEntry] {
         guard mode == .professional else { throw ModeError.wrongHistory }
         return try db.read { db in
-            var rows = WorkEntry.order(Column("start"))
-            if let range { rows = rows.filter(Column("start") < range.end && Column("end") > range.start) }
-            return try rows.fetchAll(db)
+            try Self.workRows(in: range, excluding: nil).fetchAll(db)
         }
+    }
+
+    /// Read invoices, expenses and entries in one snapshot, then release the database before grouping.
+    public func timesheetSnapshot(
+        projects: [Project], range: DateInterval?, running: String?, workspace: String? = nil,
+        client: String? = nil, project: String? = nil, team: String? = nil, tag: String? = nil
+    ) async throws -> (BusinessBook, Timesheet) {
+        guard mode == .professional else { throw ModeError.wrongHistory }
+        try Task.checkCancellation()
+        let (book, entries) = try await db.read { db in
+            let book = try Self.value(db, "business", BusinessBook())
+            try Task.checkCancellation()
+            let entries = try Self.workRows(in: range, excluding: running).fetchAll(db)
+            return (book, entries)
+        }
+        try Task.checkCancellation()
+        let sheet = try Timesheet(
+            entries: entries, projects: projects, book: book, range: range,
+            workspace: workspace, client: client, project: project, team: team, tag: tag,
+            check: { try Task.checkCancellation() })
+        try Task.checkCancellation()
+        return (book, sheet)
     }
 
     /// A timer saves elapsed time, never a promise to keep counting across a crash.

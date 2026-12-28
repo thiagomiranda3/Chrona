@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Interrupt outdated timesheet requests
+
+Professional hours and accounting data now share a database snapshot. The reader excludes the running timer and releases the database before grouping. Added cancellation checks during filtering, calendar splitting and financial calculations, with guards against obsolete responses and errors. Local 264-test suite passed with three benchmarks and the public repository test skipped. Verified encrypted storage, HTTPS proxy, mode isolation, smoke, narrow English and PT-BR layouts, focus cycles, universal build and arm64 launch. System accessibility inspection is pending while the Mac is locked.
+
 ## Unreleased · Reviewed Xero draft creation
 
 Added an explicit Professional confirmation for a single unpaid invoice, active contact and duplicate checks, a last-moment book check, create-only submission and conservative handling of unknown outcomes. Only simulated requests were executed. No live Xero or accounting provider fields were used. Tests cover wrong mode, changed payment, duplicate, wrong contact, payload minimization and unexpected response. Reviewed narrow English and PT-BR sheets, verified focus loops, smoke, isolated modes, universal app and arm64 launch. Local 262-test suite passed excluding the three benchmarks and public network fixture. Verify in a demo organization before relying on this flow.

@@ -19,6 +19,7 @@ sheets = {
     "answerChart": ("ask", {"CHRONA_ASK": "Total last 30 days", "CHRONA_ASK_CHART": "1"}),
     "tagRanks": ("ask", {"CHRONA_ASK": "Top tags last week"}),
     "planValues": ("routine", {"CHRONA_PLAN_VALUES": "1"}),
+    "work.results": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_ACCOUNT": "results"}),
     "work.account": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_ACCOUNT": "export"}),
     "work.xeroDraft": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_ACCOUNT": "xeroDraft"}),
     "work.draftReview": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_ACCOUNT": "draftReview"}),

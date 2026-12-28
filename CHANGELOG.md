@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Cancel outdated timesheet requests and keep hours and invoice status consistent across filters.
 - Prepare a single Xero invoice draft with explicit confirmation, contact and duplicate checks, and no automatic approval or email.
 - Select a range of bars with Shift and arrow keys, open it with Return or clear it with Escape.
 - Expand local answers into interactive charts with calendar-aware peaks, category legends and filtered drill-downs.

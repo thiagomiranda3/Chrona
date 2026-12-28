@@ -132,6 +132,19 @@ public struct Timesheet: Sendable {
         workspace: String? = nil, client: String? = nil, project: String? = nil, team: String? = nil,
         tag: String? = nil, calendar: Calendar = .current
     ) {
+        self.init(
+            entries: entries, projects: projects, book: book, range: range,
+            workspace: workspace, client: client, project: project, team: team, tag: tag,
+            calendar: calendar, check: {})
+    }
+
+    init(
+        entries: [WorkEntry], projects: [Project], book: BusinessBook, range: DateInterval?,
+        workspace: String? = nil, client: String? = nil, project: String? = nil, team: String? = nil,
+        tag: String? = nil, calendar: Calendar = .current,
+        check: () throws -> Void
+    ) rethrows {
+        try check()
         self.range = range
         fullScope = workspace == nil && client == nil && project == nil && team == nil && tag == nil
         var totals = [String: Balance]()
@@ -150,8 +163,9 @@ public struct Timesheet: Sendable {
         let billed = book.billed
         var allTeams = [String: String]()
         var allTags = [String: String]()
-        for entry in entries where includes(entry.project) {
-            guard let row = entry.clipped(to: range) else { continue }
+        for (index, entry) in entries.enumerated() {
+            if index.isMultiple(of: 128) { try check() }
+            guard includes(entry.project), let row = entry.clipped(to: range) else { continue }
             if let name = row.team, !name.isEmpty { allTeams[name.lowercased()] = name }
             for label in row.labels { allTags[label.lowercased()] = label }
             guard row.matches(team: team, tag: tag) else { continue }
@@ -165,6 +179,7 @@ public struct Timesheet: Sendable {
             }
             var cursor = row.start
             while cursor < row.end, let day = calendar.dateInterval(of: .day, for: cursor), day.end > cursor {
+                if cursor != row.start { try check() }
                 let stop = min(day.end, row.end)
                 let length = stop.timeIntervalSince(cursor)
                 grouped[day.start, default: Day(id: day.start)].seconds += length
@@ -172,6 +187,7 @@ public struct Timesheet: Sendable {
                 cursor = stop
             }
         }
+        try check()
         teams = allTeams.values.sorted()
         tags = allTags.values.sorted()
         expenses =
@@ -189,6 +205,7 @@ public struct Timesheet: Sendable {
             var invoiced = [String: Decimal]()
             let contracts = Dictionary(fees.map { ($0.project, $0) }, uniquingKeysWith: { a, _ in a })
             for invoice in book.invoices {
+                try check()
                 for line in invoice.lines {
                     guard let item = known[line.project], invoice.client == item.client,
                         invoice.workspace == (item.workspace ?? ""),
@@ -208,6 +225,7 @@ public struct Timesheet: Sendable {
                 }
             }
         }
+        try check()
         fees = shares
         rows = clipped
         pending = ready

@@ -36,6 +36,10 @@ struct TimesheetView: View {
         let selection: Selection
         let revision: Int
         let drafting: Bool
+        let projects: [Project]
+    }
+    private var refreshKey: RefreshKey {
+        RefreshKey(selection: selection, revision: model.revision, drafting: section == 4, projects: model.projects)
     }
     private var selection: Selection {
         Selection(
@@ -111,8 +115,8 @@ struct TimesheetView: View {
                 ProgressView()
             }
         }
-        .task(id: RefreshKey(selection: selection, revision: model.revision, drafting: section == 4)) {
-            if section != 4 { await refresh(selection) }
+        .task(id: refreshKey) { [key = refreshKey] in
+            if !key.drafting { await refresh(key) }
         }
         #if DEBUG
             .onAppear {
@@ -178,27 +182,27 @@ struct TimesheetView: View {
             }
         }
     }
-    private func refresh(_ key: Selection) async {
+    private func refresh(_ request: RefreshKey) async {
         let db = model.store
-        let all = model.projects
+        let key = request.selection
+        let job = Task.detached(priority: .userInitiated) {
+            try await db.timesheetSnapshot(
+                projects: request.projects, range: key.range, running: key.running,
+                workspace: key.workspace, client: key.client, project: key.project, team: key.team, tag: key.tag)
+        }
         do {
-            let result = try await Task.detached {
-                let source = try db.business()
-                let entries = try db.workEntries(in: key.range).filter { $0.id != key.running }
-                return (
-                    source,
-                    Timesheet(
-                        entries: entries, projects: all, book: source, range: key.range,
-                        workspace: key.workspace, client: key.client, project: key.project,
-                        team: key.team, tag: key.tag)
-                )
-            }.value
-            guard !Task.isCancelled else { return }
+            let result = try await withTaskCancellationHandler {
+                try await job.value
+            } onCancel: { job.cancel() }
+            guard !Task.isCancelled, request == refreshKey, model.unlocked, !model.changingHistory else { return }
             (book, snapshot) = result
             reportRevision = UUID()
             loaded = key
             limit = 31
-        } catch { model.errorMessage = workMessage(error) }
+        } catch {
+            guard !Task.isCancelled, request == refreshKey, model.unlocked, !model.changingHistory else { return }
+            model.errorMessage = workMessage(error)
+        }
     }
     @ViewBuilder private func hours(_ sheet: Timesheet) -> some View {
         HStack {
