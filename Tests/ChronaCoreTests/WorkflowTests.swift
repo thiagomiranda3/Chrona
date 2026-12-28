@@ -1861,3 +1861,41 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         try AccountingBatch(statement:invalid,selection:[other.id],format:.quickBooks,dueDays:30,monthFirst:true)
     }
 }
+
+@Test func dailyActivitiesSuggestPurposeAndRequireExplicitSharingChoices() throws {
+    var code = AppInfo("code", "Editor",category:"Development")
+    code.tags = "Studio, Studio, Mac"
+    var mail = AppInfo("chat","Inbox",category:"Communication")
+    mail.tags = "Messages"
+    var hidden = AppInfo("hidden","Hidden")
+    hidden.ignored = true
+    hidden.tags = "Excluded"
+    var study = Session("code",stamp(0),stamp(200),project:"Private project",domain:"example.org")
+    study.purpose = .study
+    let sessions = [study,Session("chat",stamp(240),stamp(260)),Session("hidden",stamp(270),stamp(320)),
+                    Session(Confidential.id,stamp(321),stamp(540)),Session("chat",stamp(600),stamp(750)),
+                    Session("code",stamp(750),stamp(900))]
+    let source = Archive(apps:[code,mail,hidden,AppInfo(Confidential.id,"Anonymous")],sessions:sessions)
+    let daily = JournalDraft(source,during:DateInterval(start:origin,end:stamp(1000)))
+    #expect(daily.activities.count == 2 && daily.recorded == 520)
+    let first = daily.activities[0]
+    #expect(first.recorded == 220 && first.category == "Education" && first.tags == ["Mac","Studio"])
+    #expect(daily.activities.last?.category == nil)
+    var selected = ActivityDraft(first,title:"Read chapter")
+    let omit = ActivityDraft(daily.activities[1],title:"Other")
+    #expect(throws: HistoryError.invalid) { try ActivityDraft.note([selected,omit],locale:.current) }
+    selected.included = true
+    let note = try ActivityDraft.note([selected,omit],locale:.current)
+    #expect(note.text == "Read chapter · 00:03:40")
+    #expect(note.start == origin && note.end == stamp(260))
+    let extra = try ActivityDraft.note([selected,omit],locale:.current,times:true,apps:true,tags:true)
+    #expect(extra.text.contains("Editor") && extra.text.contains("Studio"))
+    for name in ["Hidden","Excluded","Private project","Anonymous","example.org","Other","Messages"] {
+        #expect(!extra.text.contains(name))
+    }
+    try stores { home,work in
+        try home.saveJournal(note)
+        #expect(try home.journal(.note) == [note])
+        #expect(throws: ModeError.self) { try work.saveJournal(note) }
+    }
+}

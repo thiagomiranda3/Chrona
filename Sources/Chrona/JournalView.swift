@@ -172,6 +172,7 @@ struct JournalView: View {
     @State private var loading = false
     @State private var expanded = false
     @State private var exporting = false
+    @State private var activities: JournalDraft?
 
     private struct Request: Equatable {
         let revision: Int
@@ -288,6 +289,15 @@ struct JournalView: View {
                 panel(l("On this day", "Neste dia")) { ForEach(entries) { row($0) } }
             }
             panel(l("Activity outline", "Resumo de atividade")) {
+                if !draft.activities.isEmpty {
+                    Button {
+                        activities = draft
+                    } label: {
+                        Label(
+                            l("Review activities and tags", "Revisar atividades e etiquetas"),
+                            systemImage: "checklist")
+                    }
+                }
                 hint(
                     l(
                         "Gaps of five minutes or more separate blocks. Every gap counts as unrecorded. Drafts are saved only after review.",
@@ -408,6 +418,9 @@ struct JournalView: View {
             guard !Task.isCancelled && request == key else { return }
             (draft, entries, hits) = result
             #if DEBUG
+                if model.preview && ProcessInfo.processInfo.environment["CHRONA_ACTIVITIES"] == "1" {
+                    activities = draft
+                }
                 if model.preview && ProcessInfo.processInfo.environment["CHRONA_MARKDOWN"] == "1" && draft != nil {
                     exporting = true
                 }
@@ -420,13 +433,18 @@ struct JournalView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            tools
-            if loading { ProgressView().controlSize(.small) }
-            switch tab {
-            case 0: day
-            case 1: library
-            case 2: search
-            default: PhaseView(model: model, phases: entries, edit: { editing = JournalEdit($0, existing: true) })
+            if let activities {
+                ActivityReviewView(model: model, draft: activities) { self.activities = nil }
+            } else {
+                tools
+                if loading { ProgressView().controlSize(.small) }
+                switch tab {
+                case 0: day
+                case 1: library
+                case 2: search
+                default:
+                    PhaseView(model: model, phases: entries, edit: { editing = JournalEdit($0, existing: true) })
+                }
             }
         }
         .sheet(isPresented: $exporting) {

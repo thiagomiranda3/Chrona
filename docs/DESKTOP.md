@@ -133,6 +133,12 @@ Accounting exports up to 100 selected invoices as CSV. Choose the date order and
 
 See [browser setup](BROWSERS.md#professional-timer) to pair the Professional timer independently of domain collection. The popup sends a manually entered task and optional project to the running Mac app. A switch in Privacy revokes the timer grant.
 
+## Personal activity summaries
+
+Personal → Journal → Day → Review activities and tags creates one editable suggestion per activity block. A recorded purpose overrides the category for that interval. More than half of recorded time must match a category. Otherwise the suggestion stays mixed. Up to three existing app tags with at least 20% of the block's recorded time are suggested. These are estimates from visible app activity. App names remain visible as evidence in the review.
+
+Check individual items and edit the labels. A preview contains only checked titles and recorded durations by default. Times, apps and tags each require a separate choice. Edit the final text before saving a plain text file or a Personal interval note. Notes keep the interval boundaries. Nothing is delivered automatically. See [DoneThat](https://donethat.ai/) for the workflow comparison.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -242,7 +248,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and Safari/Firefox timer controls | Chromium controls and automation connectors |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, drag scheduling, recurring calendar blocks, month and day comparisons, editable work drafts and independent browser actions | Chromium toolbar controls and live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements, offline client dashboard, partial payment ledger and QuickBooks/Xero invoice CSVs | Hosted dashboard with revocable access, payment providers and live accounting sync |
-| [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily activity drafts and precise pauses | Task and tag suggestions, coaching and review before sharing |
+| [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions and sharing review | Adaptive local coaching |
 | [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts and per-client billing reports | Role-based approvals and scheduled activity reports |
 
 ## Delivery rules

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Personal activity suggestions and review
+
+176 regular tests plus the encrypted image test passed locally. Checked explicit selection, excluded and private activity, purpose overrides, mixed categories, minimum tag weight, redaction, text contents, note duration and mode isolation. Reviewed Portuguese and English activity cards in narrow windows. The first 125-second synthetic Personal menu run measured 0.24% CPU with eight transitions and 20.8–21.4 MiB footprint. This exceeds the CPU goal and is under investigation.
+
 ## Unreleased · Sustained preview diagnostics
 
 Added scripts/profile-runtime.py for the menu and dashboard in Personal, Professional and both modes. The isolated preview simulates a foreground change every 15 seconds through the monitor and refreshes the selected dashboard. 175 regular tests, mode checks and a local universal build passed. Measurement is in progress. GitHub passed the activity drafts through 22d53b0.
