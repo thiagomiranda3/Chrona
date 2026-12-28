@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Review and create a single US QuickBooks service invoice with a sandbox default and separate live confirmation.
 - Optionally check a planning source for two hours and review incoming changes before saving.
 - Create a Linear issue after reviewing the team and title, then link it to the existing plan.
 - Ask about recent minutes, hours or parts of a day and compare matching local time windows.

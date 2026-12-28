@@ -138,6 +138,12 @@ struct AccountingView: View {
                         .disabled(selected.count != 1 || selected.first?.received != 0)
                     hint(l("Select one unpaid invoice.", "Selecione uma fatura sem pagamentos."))
                 }
+            } else {
+                HStack {
+                    Button(l("Review in QuickBooks…", "Revisar no QuickBooks…")) { draft = selected.first }
+                        .disabled(selected.count != 1 || selected.first?.received != 0 || statement.id.currency != "USD")
+                    hint(l("One unpaid USD invoice.", "Uma fatura em USD sem pagamentos."))
+                }
             }
             if !error.isEmpty { Text(error).foregroundStyle(Color.rose) }
             HStack {
@@ -152,7 +158,11 @@ struct AccountingView: View {
         }.padding(20).frame(width: 540, height: 525)
             .onChange(of: format) { error = "" }
             .sheet(item:$draft) { invoice in
-                XeroDraftView(model:model,invoice:invoice,terms:terms)
+                if format == .xero {
+                    XeroDraftView(model:model,invoice:invoice,terms:terms)
+                } else {
+                    QuickBooksInvoiceView(model: model, invoice: invoice, terms: terms)
+                }
             }
             .sheet(isPresented: $comparing) {
                 if let request = try? InvoiceComparison(format: format, invoices: selected) {
@@ -168,7 +178,7 @@ struct AccountingView: View {
                         selection = Set(statement.invoices.prefix(20).map(\.id))
                         let prepare = name == "draftReview" || name == "xeroDraft"
                         format = name == "xero" || prepare ? .xero : .quickBooks
-                        if prepare { draft = statement.invoices.first }
+                        if prepare || ["booksPost", "booksReview"].contains(name) { draft = statement.invoices.first }
                         else { comparing = name != "export" }
                     }
                 }

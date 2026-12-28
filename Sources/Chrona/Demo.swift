@@ -159,11 +159,11 @@ enum Demo {
                 }
                 if ProcessInfo.processInfo.environment["CHRONA_SHEET"] == "2" {
                     let billed = try db.workEntries(in: nil).filter { $0.project == "Atlas" }
-                    let item = try Invoice(entries: billed, projects: projects, currency: "BRL")
+                    let mode = ProcessInfo.processInfo.environment["CHRONA_ACCOUNT"] ?? ""
+                    let item = try Invoice(entries: billed, projects: projects, currency: mode.hasPrefix("books") ? "USD" : "BRL")
                     var next = book
                     try next.issue(item)
-                    let mode = ProcessInfo.processInfo.environment["CHRONA_ACCOUNT"] ?? ""
-                    if !["draftReview","xeroDraft"].contains(mode) { try next.recordPayment(item.id, amount: 30) }
+                    if !["draftReview","xeroDraft","booksPost","booksReview"].contains(mode) { try next.recordPayment(item.id, amount: 30) }
                     try db.saveBusiness(next, replacing: book)
                 }
             }

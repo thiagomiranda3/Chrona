@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Review one QuickBooks invoice
+
+Professional can check and submit a US service invoice with separate environment, read and write decisions. Sandbox is the default. The local suite of 286 tests passed with the public fixture and benchmarks skipped. Covered changed account settings, duplicate numbers, stale ledgers, provider faults, timeouts and mismatched receipts using injected responses. No Intuit accounts were accessed. Verified mode separation, APFS, HTTPS, smoke, both languages in narrow windows, keyboard focus, universal build and arm64 launch. Live accessibility and provider verification remain open. GitHub completed Intel 52297681057 at 5822540 and arm64 52298501173 at b72d010.
+
 ## Unreleased · Temporary read sessions for planning
 
 Added optional foreground checks with a two-hour expiry and revocation. Results require explicit review and stale selections fail closed. Tested cooldown, mode separation, late data after cancellation, wrong source, expiry and read errors with isolated stores. Mode checks exercised closing the dashboard, pausing and locking. Local 282-test suite passed with benchmarks and public fixture skipped. Verified encrypted storage, HTTPS, smoke, narrow PT-BR and English windows, focus cycles, universal build and arm64 runtime. Repeated external account requests and live accessibility inspection remain unverified.
