@@ -59,6 +59,7 @@ targets:
     platform: macOS
     sources:
       - Widget/ChronaWidget.swift
+      - Sources/ChronaCore/DesktopSnapshot.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.thiagomiranda3.Chrona.Widget

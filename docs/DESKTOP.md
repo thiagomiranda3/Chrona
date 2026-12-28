@@ -36,6 +36,12 @@ Categories → Breakdown counts each visible interval once. A purpose selected i
 
 Applications → New apps checks the main and user Applications directories on request. The date added is a Finder signal that can change with an update or move. It is separate from the earliest retained observation. Unknown dates stay blank. Only saving a rule adds an untracked app. Automatic scans retry unresolved apps weekly. Two anonymous checkpoints show coverage by used apps and by time across rolling 30-day windows. Clear history removes them. Labels on sessions remain in the full local backup and are removed from normal JSON exports, MCP and shared sync copies.
 
+## Personal summary widget
+
+The existing launcher and focus widget remains available. The additional summary widget needs a matching signing team for the app and extension. See [Apple’s App Groups documentation](https://developer.apple.com/documentation/BundleResources/Entitlements/com.apple.security.application-groups). For a signed build set both the existing SIGN_IDENTITY and CHRONA_WIDGET_TEAM_ID with its ten-character team identifier. Build checks reject ad hoc signing or a mismatched team. Normal public ad hoc builds omit the extra widget.
+
+Opt in under Personal privacy settings. The only shared fields are the timestamp and recorded and focused whole minutes including private time. The app requests refreshes about every 15 minutes. Snapshots expire after 30 minutes or at midnight. The widget cannot read the database. Revocation deletes the shared file and requests a refresh. Protection, replacement and disabling the mode revoke consent. WidgetKit controls display timing and may delay the refresh. Signed registration, refresh and removal on a real Mac remain to be tested.
+
 ## Professional timers
 
 Use the play button in the Professional menu or start without a title in Tasks. A new task is non-billable by default. The play button on a saved entry starts a new timer with its title, project, billing flag and linked plan. Use Add time directly from Timesheet to record past work. Completed timers include idle time by default. Tasks offers a review of detected idle intervals for the last 20 affected timers in the current app session. Removing these intervals requires confirmation and may split the task. Invoiced entries are locked. Closing the app keeps the original time and drops pending review prompts.

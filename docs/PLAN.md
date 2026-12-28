@@ -102,7 +102,7 @@ Keep every feature free, open source and useful offline. Use only the selected P
 - [x] **Confidence.** Explain each suggestion’s source and confidence. Leave ambiguous matches open for review.
 - [x] **Coverage.** Periodically revisit unresolved apps and show changes in coverage by app count and recorded time.
 - [x] **Different uses of one app.** Allow study and entertainment within the same app, such as YouTube, using manual labels or explicitly authorized context.
-- [ ] **Live summary widget.** Offer a daily Personal summary with explicit consent. Stop sharing and clear the summary on revocation.
+- [ ] **Live summary widget.** Offer a daily Personal summary with explicit consent. Stop sharing and clear the summary on revocation. Implemented for signed App Group builds. Keep open for end-to-end validation with a signing team.
 
 #### 3.0.0 · Experience, performance and stability
 

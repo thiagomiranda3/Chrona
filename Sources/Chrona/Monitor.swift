@@ -64,6 +64,7 @@ final class Monitor: NSObject, ObservableObject {
     private var opening = false
     private var lastCheckpoint = Date.distantPast
     private var lastPrune = Date.distantPast
+    var lastWidget = Date.distantPast
     private var lastNotice = Date.distantPast
     private var reminderCheck = Date.distantPast
     @Published var apps: [String: AppInfo] = [:]
@@ -180,6 +181,7 @@ final class Monitor: NSObject, ObservableObject {
     func start() {
         enabled = true
         refreshCategories()
+        if needsAuth && widgetEnabled { setWidget(false) }
         if preview {
             status = "Preview"
         } else if canRegister && !hub.locked {
@@ -201,6 +203,7 @@ final class Monitor: NSObject, ObservableObject {
     }
     func disable() {
         enabled = false
+        if widgetEnabled { setWidget(false) }
         categoryScan?.cancel()
         clock.stop()
         stop("disabled")
@@ -302,6 +305,7 @@ final class Monitor: NSObject, ObservableObject {
             .combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!)
     }
     func stop(_ reason: String, at now: Date = .now, elapsed: Double? = nil) {
+        if widgetEnabled && lastWidget != .distantPast { clearWidget() }
         saveTimer(at: now)
         if clock.until != nil { clock.toggle() }
         wakeAfter = nil
@@ -327,6 +331,7 @@ final class Monitor: NSObject, ObservableObject {
     func replaceHistory(with archive: Archive?) async {
         guard !changingHistory else { return }
         changingHistory = true
+        if widgetEnabled { setWidget(false) }
         categoryScan?.cancel()
         storage.suspend()
         stop("restore")
@@ -454,7 +459,7 @@ final class Monitor: NSObject, ObservableObject {
         let display = !needsAuth && (menuOpen || label == 1 || label == 3 || label == 4)
         let due = now.timeIntervalSince(lastNotice) >= 60
         if (display && (closed != nil || oldStatus != status || due))
-            || (due && defaults.bool(forKey: "notifications"))
+            || (due && (defaults.bool(forKey: "notifications") || widgetDue(now)))
         {
             refreshToday()
         }
@@ -509,6 +514,7 @@ final class Monitor: NSObject, ObservableObject {
                 }.value
                 guard enabled, !changingHistory, !wantsRefresh else { return }
                 today = refreshed
+                if widgetDue(now) { publishWidget(now) }
                 if preview && CommandLine.arguments.contains("--menu-only") { signalPreview("menu") }
                 if !preview && defaults.bool(forKey: "notifications") && now.timeIntervalSince(reminderCheck) >= 60
                 {

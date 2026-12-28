@@ -1,5 +1,6 @@
 import ChronaCore
 import SwiftUI
+import WidgetKit
 
 struct PrivacyControls: View {
     @ObservedObject var model: Monitor
@@ -13,6 +14,28 @@ struct PrivacyControls: View {
                 l(
                     "Allow today’s total in Shortcuts and Spotlight",
                     "Permitir total de hoje nos Atalhos e Spotlight"), isOn: $shortcutTotals)
+            if !model.professional {
+                Toggle(
+                    l(
+                        "Share today’s totals with the Mac widget",
+                        "Compartilhar os totais de hoje com o widget do Mac"),
+                    isOn: Binding(get: { model.widgetEnabled }, set: { model.setWidget($0) })
+                )
+                .disabled(
+                    model.preview || (model.needsAuth && !model.widgetEnabled) || DesktopSnapshot.group == nil)
+                if DesktopSnapshot.group == nil {
+                    hint(
+                        l(
+                            "Summary sharing requires a signed build with an App Group.",
+                            "O resumo exige uma versão assinada com um grupo de apps."))
+                } else {
+                    hint(
+                        l(
+                            "Only recorded and focused minutes, including private time, and update time. Refreshes about every 15 minutes. macOS can delay widget changes.",
+                            "Apenas os minutos registrados e de foco, incluindo tempo privado, e a hora da atualização. A cada 15 minutos, sujeito ao agendamento do macOS."
+                        ))
+                }
+            }
             Toggle(
                 l("Stop automatic tracking every day", "Interromper a coleta automática todos os dias"),
                 isOn: $zone)
@@ -85,6 +108,7 @@ extension ModeHub {
     func lockDashboards() {
         for item in all {
             item.defaults.set(true, forKey: "protect")
+            if item.widgetEnabled { item.setWidget(false) }
             item.hideHistory()
         }
     }
@@ -163,6 +187,53 @@ struct DataExplorer: View {
                 results = matches
                 index = 0
             }
+        }
+    }
+}
+
+extension Monitor {
+    var widgetEnabled: Bool { !professional && !preview && defaults.bool(forKey: "shareWidget") }
+
+    func setWidget(_ value: Bool) {
+        guard !professional, !preview else { return }
+        if value {
+            guard enabled, unlocked, !needsAuth, DesktopSnapshot.sharedFile() != nil else {
+                errorMessage = l(
+                    "The shared widget container is unavailable.",
+                    "O contêiner compartilhado do widget não está disponível.")
+                return
+            }
+        }
+        defaults.set(value, forKey: "shareWidget")
+        lastWidget = .distantPast
+        if value { refreshToday() } else { clearWidget() }
+        revision += 1
+    }
+    func clearWidget() {
+        guard !professional, !preview else { return }
+        lastWidget = .distantPast
+        if let file = DesktopSnapshot.sharedFile() {
+            attempt { try DesktopSnapshot.publish(nil, to: file) }
+            WidgetCenter.shared.reloadTimelines(ofKind: DesktopSnapshot.kind)
+        }
+    }
+    func widgetDue(_ now: Date) -> Bool {
+        guard !professional, !preview, !needsAuth, enabled, !changingHistory, !hub.locked,
+            pausedUntil == nil, zone?.includes(now) != true, !outsideSchedule,
+            now.timeIntervalSince(lastWidget) >= 900 || !Calendar.current.isDate(now, inSameDayAs: lastWidget)
+        else { return false }
+        return widgetEnabled
+    }
+    func publishWidget(_ now: Date) {
+        guard widgetDue(now), let file = DesktopSnapshot.sharedFile() else { return }
+        let summary = DesktopSnapshot(timestamp: now, recorded: today.total, focus: today.focusSeconds)
+        do {
+            try DesktopSnapshot.publish(summary, to: file)
+            lastWidget = now
+            WidgetCenter.shared.reloadTimelines(ofKind: DesktopSnapshot.kind)
+        } catch {
+            errorMessage = error.localizedDescription
+            setWidget(false)
         }
     }
 }

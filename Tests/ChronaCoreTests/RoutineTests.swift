@@ -430,3 +430,28 @@ private func calendarForPlan() -> Calendar {
     #expect(years.map(\.id) == [2025, 2024])
     #expect(years.first?.habits["Reading"] == 30 && years.first?.seconds == 1800)
 }
+
+@Test func desktopWidgetSummaryExpiresAndCanBeRevokedWithoutHistory() throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appending(path: "sample.json")
+    let cal = calendarForPlan()
+    let day = cal.date(from: DateComponents(year: 2025, month: 4, day: 10))!
+    let data = DesktopSnapshot(timestamp: day, recorded: 3700, focus: 1200)
+    try DesktopSnapshot.publish(data, to: url)
+    let json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    #expect(Set(json.keys) == ["recordedMinutes", "focusMinutes", "timestamp"])
+    #expect(data.recordedMinutes == 61 && data.focusMinutes == 20)
+    #expect(DesktopSnapshot.read(url, now: day.addingTimeInterval(-1), calendar: cal) == nil)
+    #expect(DesktopSnapshot.read(url, now: day.addingTimeInterval(1799), calendar: cal) == data)
+    #expect(DesktopSnapshot.read(url, now: day.addingTimeInterval(1800), calendar: cal) == nil)
+    let last = DesktopSnapshot(timestamp: day.addingTimeInterval(86300), recorded: 7200, focus: 90)
+    try DesktopSnapshot.publish(last, to: url)
+    #expect(DesktopSnapshot.read(url, now: day.addingTimeInterval(86400), calendar: cal) == nil)
+    try Data("{}".utf8).write(to: url)
+    #expect(DesktopSnapshot.read(url, now: day, calendar: cal) == nil)
+    try DesktopSnapshot.publish(nil, to: url)
+    try DesktopSnapshot.publish(nil, to: url)
+    #expect(!FileManager.default.fileExists(atPath: url.path))
+}

@@ -409,7 +409,10 @@ struct SettingsView: View {
                 }
             Toggle(
                 l("Require Touch ID or password for dashboard", "Exigir Touch ID ou senha para o painel"),
-                isOn: $protect)
+                isOn: $protect
+            ).onChange(of: protect) {
+                if protect && model.widgetEnabled { model.setWidget(false) }
+            }
             Text(
                 l(
                     "Hides menu details. This does not encrypt the database or restrict authorized MCP clients.",

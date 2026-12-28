@@ -94,7 +94,7 @@ struct LaunchView: View {
         }
     }
 }
-@main struct ChronaWidget: Widget {
+struct ChronaWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "ChronaLaunch", provider: LaunchProvider()) { entry in LaunchView(entry: entry) }
             .configurationDisplayName("Chrona")
@@ -104,5 +104,65 @@ struct LaunchView: View {
                     "Cronometre blocos independentes de 25 minutos ou abra relatórios.")
             )
             .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
+private struct SummaryEntry: TimelineEntry {
+    let date: Date
+    let value: DesktopSnapshot?
+}
+
+private struct SummaryProvider: TimelineProvider {
+    func placeholder(in context: Context) -> SummaryEntry {
+        SummaryEntry(date: .now, value: nil)
+    }
+    func getSnapshot(in context: Context, completion: @escaping (SummaryEntry) -> Void) {
+        completion(placeholder(in: context))
+    }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<SummaryEntry>) -> Void) {
+        let now = Date()
+        let value = DesktopSnapshot.sharedFile().flatMap { DesktopSnapshot.read($0, now: now) }
+        var entries = [SummaryEntry(date: now, value: value)]
+        if let value { entries.append(SummaryEntry(date: value.expiration(), value: nil)) }
+        completion(Timeline(entries: entries, policy: .never))
+    }
+}
+private struct PersonalSummaryWidget: Widget {
+    private func duration(_ minutes: Int) -> String {
+        minutes < 60 ? "\(minutes) min" : "\(minutes/60)h \(minutes%60)m"
+    }
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: DesktopSnapshot.kind, provider: SummaryProvider()) { entry in
+            VStack(alignment: .leading, spacing: 7) {
+                Label(localized("Today", "Hoje"), systemImage: "clock").font(.headline)
+                if let value = entry.value {
+                    Text(duration(value.recordedMinutes)).font(.title.bold()).monospacedDigit()
+                    Text(localized("Focus", "Foco") + " · " + duration(value.focusMinutes)).font(.caption)
+                    Text(value.timestamp, style: .time).font(.caption2).foregroundStyle(.secondary)
+                } else {
+                    Text(
+                        localized(
+                            "Open Chrona to check sharing in Personal privacy settings.",
+                            "Abra o Chrona e confira a privacidade no modo Pessoal.")
+                    ).font(.caption)
+                }
+            }.privacySensitive()
+                .containerBackground(for: .widget) { Color.teal.opacity(0.12) }
+                .widgetURL(URL(string: "chrona://overview"))
+        }
+        .configurationDisplayName(localized("Chrona today", "Chrona hoje"))
+        .description(
+            localized("Personal totals shared from Chrona.", "Totais do modo Pessoal compartilhados pelo Chrona.")
+        )
+        .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
+@main struct ChronaWidgets: WidgetBundle {
+    var body: some Widget {
+        ChronaWidget()
+        #if CHRONA_WIDGET_SHARING
+        PersonalSummaryWidget()
+        #endif
     }
 }

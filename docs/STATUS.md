@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Mac widget
+
+Summary sharing is opt-in and gated by a team-signed App Group. The existing focus widget remains independent. Tested expiration, corruption, three-field payload, repeated deletion and ad hoc rejection. The 131 regular Swift tests, mode isolation, MCP and browser smoke tests passed. Verified universal build and runtime previews and type-checked both widget configurations. End-to-end App Group access and WidgetKit refresh on signed hardware remain open. GitHub verification succeeded through 73395c5.
+
 ## Unreleased · Categories and purpose
 
 Category hierarchy, product families, explicit interval purposes, domain breakdown, recent apps and weekly coverage are in place. 130 regular tests passed with two benchmarks skipped. Verified migration without losing old intervals, family boundaries, three-way precedence, domain exclusions, active time totals, first retained activity, rolling checkpoints, sync and MCP redaction, full restore and clear history. Reviewed the category view and both editor and recent-app previews using test data. The new-app list uses Finder addition dates, which cannot reliably establish installation dates. Real installation scanning and live browser permissions have not been exercised.
