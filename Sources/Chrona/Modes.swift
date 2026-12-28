@@ -72,6 +72,11 @@ extension ModeChoice {
         if !preview { observe() }
         if let initial {
             configure(initial)
+            if preview && CommandLine.arguments.contains("--check-runtime")
+                && CommandLine.arguments.contains("--exercise-runtime")
+            {
+                exercisePreview()
+            }
             if preview && !CommandLine.arguments.contains("--menu-only")
                 && !CommandLine.arguments.contains("--check-modes")
             {
@@ -83,6 +88,29 @@ extension ModeChoice {
                 failure = error.localizedDescription
             }
         }
+    }
+    /// Exercise the same foreground transition and checkpoint paths without reading real desktop activity.
+    private func exercisePreview() {
+        guard preview, !all.isEmpty else { return }
+        let dashboard = !CommandLine.arguments.contains("--menu-only")
+        let ids = ["com.apple.dt.Xcode", "com.apple.Terminal", "com.apple.Preview"]
+        let pulse = Timer(timeInterval: 15, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let now = Date()
+                for monitor in self.all {
+                    let id = ids[monitor.samples % ids.count]
+                    guard let app = monitor.apps[id] else { exit(2) }
+                    monitor.process(now: now, idle: 0, allowed: true, front: nil, saving: false,
+                                    audio: nil, simulated: app)
+                    guard monitor.active?.app == id, monitor.errorMessage.isEmpty else { exit(3) }
+                    if dashboard && monitor === self.current { monitor.revision += 1 }
+                }
+                FileHandle.standardOutput.write(Data("Chrona preview switch\n".utf8))
+            }
+        }
+        RunLoop.main.add(pulse, forMode: .common)
+        timer = pulse
     }
     func cancelChoice() { choiceWindow?.close() }
     func presentChoice() {

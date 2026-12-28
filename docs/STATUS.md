@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Sustained preview diagnostics
+
+Added scripts/profile-runtime.py for the menu and dashboard in Personal, Professional and both modes. The isolated preview simulates a foreground change every 15 seconds through the monitor and refreshes the selected dashboard. 175 regular tests, mode checks and a local universal build passed. Measurement is in progress. GitHub passed the activity drafts through 22d53b0.
+
 ## Unreleased · Independent Safari and Firefox task controls
 
 175 regular tests plus the optional encrypted image test, smoke suite and isolated mode check passed locally. Exercised native start, other-browser stop refusal, manual timer protection, fresh command validation and revocation. Simulated private, unknown and local tabs in JavaScript, checked the fields on both commands and exercised Firefox helper framing with random test keys. Reviewed Portuguese and English settings and popup layouts. The earlier statement build passed universal compilation and arm64 startup checks (20.8–22.0 MB menu and 55.3–56.8 MB dashboard). GitHub passed the calendar commit. Signed browser installation and live delivery remain unverified.
