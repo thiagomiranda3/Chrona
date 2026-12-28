@@ -370,6 +370,19 @@ struct Dashboard: View {
             #endif
             .onChange(of: page) { pageChanged() }
     }
+    private func openHistory(_ span: DateInterval, matching selection: UsageFilter?) {
+        filter = selection
+        if span == Calendar.current.dateInterval(of: .day, for: span.start) {
+            anchor = span.start
+            period = .day
+        } else {
+            first = span.start
+            last = span.displayEnd
+            period = .custom
+        }
+        page = .timeline
+    }
+
     private func pageChanged() {
         if page != .timeline { timelineTarget = nil }
         if page != .applications { profileID = nil }
@@ -731,11 +744,8 @@ struct Dashboard: View {
         case .context: ContextView(model: model, data: data, revision: loadedRevision)
         case .records: DataExplorer(model: model, data: data, editing: $editingSession, revision: loadedRevision)
         case .discover:
-            Discover(model: model) { day in
-                filter = nil
-                anchor = day
-                period = .day
-                page = .timeline
+            Discover(model: model) { span, category in
+                openHistory(span, matching: category.map(UsageFilter.category))
             }
         case .overview: overview
         case .applications:
@@ -766,18 +776,7 @@ struct Dashboard: View {
                     filter = .app(id)
                     page = .overview
                 },
-                select: { id, span in
-                    filter = .app(id)
-                    if span == Calendar.current.dateInterval(of: .day, for: span.start) {
-                        anchor = span.start
-                        period = .day
-                    } else {
-                        first = span.start
-                        last = span.displayEnd
-                        period = .custom
-                    }
-                    page = .timeline
-                })
+                select: { id, span in openHistory(span, matching: .app(id)) })
 
         case .weekend: weekend
         case .timeline:

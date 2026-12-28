@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Explore weekly and Wrapped intervals
+
+Passed 365 tests with three gated benchmarks, smoke and mode isolation. Covered January 1, category sums, absent categories, 23-hour and 25-hour days, reverse selection and cancellation. Fixed the invisible light-mode picker after narrow PT-BR and English previews. Passed 14 keyboard focus cycles, 14 accessibility checks including the selected category and 22 targeted keyboard scenarios. Universal build and native startup passed. Hosted arm64 job 52340825647 expired without a runner.
+
 ## Unreleased · Filter and bulk-edit unresolved categories
 
 Review tracks selections across filters, limits bulk changes to the matching candidates and lists every pending change before write. Temporary bundles exercise exact MIME tags and legacy MIME declarations for six categories. Followed [Apple’s document type precedence](https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html) when LSItemContentTypes is present. Verified ambiguous, inherited, unsupported, oversized, private, hidden and fixed entries, returning to automatic labels and time coverage. Passed 363 tests with three benchmarks gated, mode isolation, smoke, narrow PT/EN previews and eight focus cycles. Fixed a repeated spoken picker label and combined coverage labels and values. All eight accessibility checks then passed. Universal build and arm64 startup covered the new review UI before those final accessibility labels.

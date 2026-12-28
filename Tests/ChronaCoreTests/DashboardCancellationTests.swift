@@ -45,7 +45,8 @@ private struct CancellationProbe {
     for measure in [BoardStyle.Measure.activity, .focus, .short] {
         var probe = CancellationProbe()
         #expect(throws: CancellationError.self) {
-            try TimeBin.measured(report, interval: nil, isDay: false, measure: measure, checking: { try probe.check() })
+            try TimeBin.measured(
+                report, interval: nil, isDay: false, measure: measure, checking: { try probe.check() })
         }
         #expect(probe.count == 3)
         let expected = TimeBin.measured(report, interval: nil, isDay: false, measure: measure)
@@ -109,4 +110,43 @@ private struct CancellationProbe {
         return try await ContextTotals.load(report)
     }
     await #expect(throws: CancellationError.self) { try await task.value }
+}
+
+@Test func recapCategoriesStopAtTodayAndHonorLocalClockChanges() throws {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+    let apps = [AppInfo("a", "Editor", category: "Work"), AppInfo("b", "Browser", category: "Web")]
+    for (month, day, hours) in [(1, 1, 24), (3, 10, 23), (11, 3, 25)] {
+        let start = try #require(cal.date(from: DateComponents(year: 2024, month: month, day: day)))
+        let split = start.addingTimeInterval(120)
+        let end = try #require(cal.date(byAdding: .day, value: 1, to: start))
+        let range = RecapPeriod.month.window(containing: start, calendar: cal)
+        let rows = [Session("a", start, split), Session("b", split, end)]
+        let data = Report(Archive(apps: apps, sessions: rows), in: range, calendar: cal)
+        let bars = try Recap.activity(
+            data, in: range, now: end.addingTimeInterval(-1), calendar: cal, checking: Task.checkCancellation)
+        #expect(bars.count == day)
+        let last = try #require(bars.last)
+        #expect(last.end == end)
+        #expect(last.duration(in: nil) == Double(hours * 3600))
+        #expect(last.duration(in: "Web") == Double(hours * 3600 - 120))
+        #expect(last.duration(in: "Work") == 120)
+        #expect(last.duration(in: "Missing") == 0)
+        #expect(bars.dropLast().allSatisfy { $0.duration(in: "Work") == 0 })
+        let span = TimeBin.selection(in: bars, from: day - 1, through: 0)
+        #expect(span == DateInterval(start: range.start, end: end))
+    }
+}
+
+@Test func cancelledExploreChartAndPatternsStopAtCheckpoints() {
+    let report = Report(sessionList(), focusMinutes: 0)
+    let range = DateInterval(start: origin, duration: 86400)
+    var chart = CancellationProbe()
+    #expect(throws: CancellationError.self) {
+        try Recap.activity(report, in: range, now: origin, checking: { try chart.check() })
+    }
+    var pattern = CancellationProbe()
+    #expect(throws: CancellationError.self) {
+        try Patterns(report, check: { try pattern.check() })
+    }
 }

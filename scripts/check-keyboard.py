@@ -40,12 +40,14 @@ for mode in ["calendar", "pixels"]:
                 raise SystemExit(f"{mode} {language} unexpected grid movement {moves}")
             print(mode, language, "year navigation and selection passed")
 
-for page in ["routine", "journey"]:
+for page in ["routine", "journey", "discover"]:
     for language in ["en", "pt-BR"]:
         with TemporaryDirectory() as folder:
             env = {key: value for key, value in os.environ.items() if not key.startswith("CHRONA_")}
             env.update(HOME=folder, TMPDIR=folder + "/", CFFIXED_USER_HOME=folder,
                        CHRONA_PAGE=page, CHRONA_SMALL="narrow", CHRONA_KEYS="1", CHRONA_PLAN_VALUES="1")
+            if page == "discover":
+                env.update(CHRONA_DISCOVER="1", CHRONA_DISCOVER_VALUES="1")
             if page == "journey":
                 env.update(CHRONA_JOURNEY="streak", CHRONA_JOURNEY_SEARCH="Safari", CHRONA_JOURNEY_VALUES="1")
             result = subprocess.run([binary, "--preview", "--check-runtime", "-language", language],
@@ -55,7 +57,7 @@ for page in ["routine", "journey"]:
                 raise SystemExit(f"{page} {language} missing arrow navigation\n{result.stdout}")
             print(page, language, "interval keyboard selection passed")
 
-for page in ["ask", "weekend", "journey"]:
+for page in ["ask", "weekend", "journey", "discover"]:
     for language in ["en", "pt-BR"]:
         with TemporaryDirectory() as folder:
             env = {key: value for key, value in os.environ.items() if not key.startswith("CHRONA_")}
@@ -63,6 +65,8 @@ for page in ["ask", "weekend", "journey"]:
                        CHRONA_PAGE=page, CHRONA_SMALL="narrow", CHRONA_KEYS="1", CHRONA_RANGE_KEYS="1")
             if page == "ask":
                 env.update(CHRONA_ASK="Total last week", CHRONA_ASK_CHART="1")
+            elif page == "discover":
+                env.update(CHRONA_DISCOVER="1")
             elif page == "journey":
                 env.update(CHRONA_JOURNEY="returns", CHRONA_JOURNEY_SEARCH="Safari")
             result = subprocess.run([binary, "--preview", "--check-runtime", "-language", language],
@@ -71,6 +75,6 @@ for page in ["ask", "weekend", "journey"]:
             if moves != ["chart move 1 1", "chart move -1 2", "chart move 1 2", "chart move 1 3",
                          "chart move -1 2", "chart selected 2"]:
                 raise SystemExit(f"chart {language} unexpected range selection {moves}")
-            if page in ("weekend", "journey") and "period custom" not in result.stdout.splitlines():
+            if page in ("weekend", "journey", "discover") and "period custom" not in result.stdout.splitlines():
                 raise SystemExit(f"{page} {language} did not apply the selected interval")
             print("chart", page, language, "keyboard range, cancellation and activation passed")

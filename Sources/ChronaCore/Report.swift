@@ -276,6 +276,11 @@ public struct TimeBin: Sendable, Identifiable {
     public var id: Date { start }
     public var values: [String: Double] = [:]
     public var total: Double { values.values.reduce(0, +) }
+    public func duration(in category: String?) -> Double {
+        guard let category else { return total }
+        return values[category, default: 0]
+    }
+
     /// The selection includes the last bar, even when the pointer travels backward.
     public static func selection(in bins: [TimeBin], from first: Int, through last: Int) -> DateInterval? {
         guard bins.indices.contains(first), bins.indices.contains(last) else { return nil }

@@ -3,7 +3,8 @@ import SwiftUI
 
 struct Discover: View {
     @ObservedObject var model: Monitor
-    let openDay: (Date) -> Void
+    let openInterval: (DateInterval, String?) -> Void
+    @State private var showingValues = false
     @State private var tab = 0
     @State private var anchor = Date.now
     @State private var from = Calendar.current.date(byAdding: .day, value: -14, to: Date())!
@@ -29,7 +30,7 @@ struct Discover: View {
         let current: Report
         let previous: Report
         let recap: Recap
-        let patterns: Patterns
+        let patterns: Patterns?
         let routine: RoutineBaseline?
         let bars: [TimeBin]
         let summary: Retrospective?
@@ -74,11 +75,20 @@ struct Discover: View {
             let now = Date()
             func report(_ range: DateInterval) throws -> Report {
                 let raw = try db.dashboard(range)
-                if key.tab != 3 { return Report(raw, in: range, focusMinutes: key.focus) }
-                let allowed = raw.apps.filter { !$0.ignored && $0.id != Confidential.id }
-                return Report(Archive(apps: allowed, sessions: raw.sessions), in: range, focusMinutes: key.focus)
+                let input: Archive
+                if key.tab == 3 {
+                    let allowed = raw.apps.filter { !$0.ignored && $0.id != Confidential.id }
+                    input = Archive(apps: allowed, sessions: raw.sessions)
+                } else {
+                    input = raw
+                }
+                return try Report(input, in: range, focusMinutes: key.focus, checking: Task.checkCancellation)
             }
-            let data = try report(key.range)
+            var data = try report(key.range)
+            let bars = key.tab == 1 || key.tab == 3
+                ? try Recap.activity(data, in: key.range, now: now, checking: Task.checkCancellation) : []
+            // The remaining views need aggregates. Release rows before reading the preceding period.
+            data.sessions = []
             try Task.checkCancellation()
             var previous = Report(Archive(apps: [], sessions: []))
             var routine: RoutineBaseline?
@@ -94,13 +104,15 @@ struct Discover: View {
                 summary = Retrospective(
                     current: data, prior: previous, range: key.range, comparison: comparison, plan: plan, now: now)
             } else if let prior = key.previous {
-                previous = Report(try db.history(prior), in: prior, focusMinutes: key.focus)
-                routine = RoutineBaseline(current: data, history: previous, dates: prior)
+                previous = try report(prior)
+                previous.sessions = []
+                if key.tab == 0 { routine = RoutineBaseline(current: data, history: previous, dates: prior) }
             }
             try Task.checkCancellation()
             return Snapshot(
-                request: key, current: data, previous: previous, recap: Recap(data), patterns: Patterns(data),
-                routine: routine, bars: TimeBin.series(data, interval: key.range, isDay: false), summary: summary,
+                request: key, current: data, previous: previous, recap: Recap(data),
+                patterns: key.tab == 0 ? try Patterns(data, check: Task.checkCancellation) : nil,
+                routine: routine, bars: bars, summary: summary,
                 comparison: comparison)
         }
         do {
@@ -200,8 +212,8 @@ struct Discover: View {
                     wrapped(s)
                 } else if tab == 1 {
                     weekly(s)
-                } else {
-                    patterns(s)
+                } else if let pattern = s.patterns {
+                    patterns(s, pattern)
                 }
             } else if failure.isEmpty {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 180)
@@ -271,8 +283,7 @@ struct Discover: View {
         }
     }
 
-    @ViewBuilder private func patterns(_ s: Snapshot) -> some View {
-        let p = s.patterns
+    @ViewBuilder private func patterns(_ s: Snapshot, _ p: Patterns) -> some View {
         HStack {
             stat(l("Active days", "Dias ativos"), String(p.activeDays), "calendar")
             stat(l("Daily average", "Média diária"), p.dailyMean.elapsed, "clock")
@@ -283,7 +294,7 @@ struct Discover: View {
             routineComparison(s.routine)
             Divider()
             focusNotes(p)
-            returnNotes(s)
+            returnNotes(s, p)
         }
     }
     @ViewBuilder private func routineComparison(_ routine: RoutineBaseline?) -> some View {
@@ -320,8 +331,7 @@ struct Discover: View {
                 systemImage: "arrow.uturn.backward")
         }
     }
-    @ViewBuilder private func returnNotes(_ s: Snapshot) -> some View {
-        let p = s.patterns
+    @ViewBuilder private func returnNotes(_ s: Snapshot, _ p: Patterns) -> some View {
         if let app = s.current.quickReturnApps.first {
             HStack {
                 AppBadge(id: app.id, model: model)
@@ -340,6 +350,28 @@ struct Discover: View {
             )
         ).font(.caption).foregroundStyle(Color.quiet)
     }
+    @ViewBuilder private func activity(_ s: Snapshot, title: String, height: CGFloat) -> some View {
+        let unit: Calendar.Component = s.bars.contains { $0.end.timeIntervalSince($0.start) > 25 * 3600 }
+            ? .month : .day
+        UsagePlot(bins: s.bars, stacked: true, aggregation: unit) { span in openInterval(span, nil) }
+            .frame(height: height).accessibilityLabel(title)
+        HStack {
+            hint(l("Select a bar or drag a range for Timeline.", "Selecione uma barra ou arraste um intervalo para a linha do tempo."))
+            Spacer()
+            Button(l("Values", "Valores")) { showingValues = true }.accessibilityHint(title)
+        }
+        .sheet(isPresented: $showingValues) {
+            IntervalValues(title: title, bins: s.bars, categories: true, choose: openInterval)
+        }
+        #if DEBUG
+        .onAppear {
+            if model.preview && ProcessInfo.processInfo.environment["CHRONA_DISCOVER_VALUES"] == "1" {
+                showingValues = true
+            }
+        }
+        #endif
+    }
+
     @ViewBuilder private func weekly(_ s: Snapshot) -> some View {
         HStack {
             stat(l("Active", "Ativo"), s.current.total.elapsed, "clock")
@@ -347,7 +379,7 @@ struct Discover: View {
             stat(l("Active days", "Dias ativos"), String(s.recap.activeDays), "calendar")
         }
         panel(l("Your week", "Sua semana")) {
-            UsagePlot(bins: s.bars, stacked: true) { span in openDay(span.start) }.frame(height: 172)
+            activity(s, title: l("Your week", "Sua semana"), height: 172)
             if s.previous.total > 0 {
                 let diff = s.current.total - s.previous.total
                 Text(
@@ -357,7 +389,7 @@ struct Discover: View {
             }
             if let day = s.recap.busiest {
                 Button {
-                    openDay(day)
+                    if let span = cal.dateInterval(of: .day, for: day) { openInterval(span, nil) }
                 } label: {
                     Label(
                         day.formatted(.dateTime.locale(uiLocale).weekday(.wide).day().month()) + " · "
@@ -493,7 +525,7 @@ struct Discover: View {
         )
         .animation(reduced ? nil : .easeInOut(duration: 0.25), value: story)
         panel(l("Recorded activity", "Atividade registrada")) {
-            UsagePlot(bins: s.bars, stacked: true).frame(height: 145)
+            activity(s, title: l("Recorded activity", "Atividade registrada"), height: 145)
         }
         if let summary = s.summary {
             RecapDetail(

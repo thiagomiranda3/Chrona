@@ -226,7 +226,7 @@ private struct JourneyCard: View {
             }
         }.padding(18).surface()
             .sheet(isPresented: $showingValues) {
-                JourneyValues(app: name, bins: values, choose: select)
+                IntervalValues(title: name, bins: values) { span, _ in select(span) }
             }
             #if DEBUG
                 .onAppear {
@@ -243,10 +243,40 @@ private struct JourneyCard: View {
     }
 }
 
-private struct JourneyValues: View {
-    let app: String
+struct IntervalValues: View {
+    let title: String
     let bins: [TimeBin]
-    let choose: (DateInterval) -> Void
+    var categories = false
+    let choose: (DateInterval, String?) -> Void
+    @State private var category: String?
+    private var names: [String] {
+        Set(bins.flatMap { $0.values.keys }).sorted {
+            categoryName($0).localizedStandardCompare(categoryName($1)) == .orderedAscending
+        }
+    }
+    private var categoryMenu: some View {
+        let prompt = l("Category", "Categoria")
+        let all = l("All categories", "Todas as categorias")
+        let choice = category.map(categoryName) ?? all
+        return Menu {
+            Picker(prompt, selection: $category) {
+                Text(all).tag(String?.none)
+                ForEach(names, id: \.self) { item in
+                    Text(categoryName(item)).tag(Optional(item))
+                }
+            }.pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 8) {
+                Text(choice).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 3)
+                Image(systemName: "chevron.down").font(.caption)
+            }.foregroundStyle(Color.ink)
+        }.menuStyle(.borderlessButton).menuIndicator(.hidden)
+            .padding(.horizontal, 10).padding(.vertical, 5).frame(width: 205)
+            .background(Color.control, in: RoundedRectangle(cornerRadius: 7))
+            .accessibilityLabel(prompt).accessibilityValue(choice).help(choice)
+            .onChange(of: category) { selection = bins.last(where: { $0.duration(in: category) > 0 })?.start }
+    }
     @State private var selection: Date?
     @State private var activeOnly = false
     @Environment(\.dismiss) private var dismiss
@@ -262,11 +292,17 @@ private struct JourneyValues: View {
     }
 
     var body: some View {
-        let rows = activeOnly ? bins.filter { $0.total > 0 } : bins
+        let rows = activeOnly ? bins.filter { $0.duration(in: category) > 0 } : bins
         let selected = rows.first { $0.start == selection }
         VStack(alignment: .leading, spacing: 14) {
-            Label(app, systemImage: "list.bullet.rectangle")
-                .font(.title2.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
+            HStack {
+                Label(title, systemImage: "list.bullet.rectangle")
+                    .font(.title2.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
+                if categories {
+                    Spacer()
+                    categoryMenu
+                }
+            }
             Toggle(l("Only intervals with activity", "Só intervalos com atividade"), isOn: $activeOnly)
                 .onChange(of: activeOnly) {
                     if selected == nil { selection = rows.last?.start }
@@ -275,8 +311,8 @@ private struct JourneyValues: View {
                 HStack {
                     Text(period(row)).fontWeight(.medium)
                     Spacer()
-                    if row.total > 0 {
-                        Text(row.total.preciseElapsed).monospacedDigit()
+                    if row.duration(in: category) > 0 {
+                        Text(row.duration(in: category).preciseElapsed).monospacedDigit()
                     } else {
                         Text(l("No record", "Sem registro")).foregroundStyle(.secondary)
                     }
@@ -292,10 +328,18 @@ private struct JourneyValues: View {
                 Button(l("Open in Timeline", "Abrir na linha do tempo")) {
                     guard let selected else { return }
                     dismiss()
-                    choose(DateInterval(start: selected.start, end: selected.end))
+                    choose(DateInterval(start: selected.start, end: selected.end), category)
                 }.disabled(selected == nil).keyboardShortcut(.defaultAction)
             }
         }.padding(20).frame(width: 540, height: 460).background(Color.surface)
-            .onAppear { selection = bins.last(where: { $0.total > 0 })?.start }
+            .onAppear {
+                #if DEBUG
+                if categories, ProcessInfo.processInfo.arguments.contains("--preview"),
+                    let pick = ProcessInfo.processInfo.environment["CHRONA_VALUE_CATEGORY"], names.contains(pick) {
+                    category = pick
+                }
+                #endif
+                selection = bins.last(where: { $0.duration(in: category) > 0 })?.start
+            }
     }
 }

@@ -735,6 +735,10 @@ In Applications choose Review categories. Search by name, ID, tag or suggested c
 
 Chrona recognizes additional document formats that an app declares it can edit. It checks modern type identifiers first, including inherited declarations and MIME tags. Legacy MIME and extension lists are used only when the modern key is absent. Conflicting categories stay unresolved. No documents are opened.
 
+## Explore recorded intervals
+
+In Personal → Explore, select a bar or drag across bars in the weekly review or Chrona Wrapped. Timeline opens the entire selection. Use Values for exact durations, choose a category, optionally hide intervals with no activity, then select a row and press Return to carry that category into Timeline. The current period ends at today. Long ranges group by calendar month. Explore keeps aggregates for comparisons and releases individual rows before loading the earlier period.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

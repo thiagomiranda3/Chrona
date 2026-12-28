@@ -22,7 +22,7 @@ public struct Patterns: Sendable {
         self.init(report, calendar: cal, check: {})
     }
 
-    init(_ report: Report, calendar cal: Calendar = .current, check: () throws -> Void) rethrows {
+    public init(_ report: Report, calendar cal: Calendar = .current, check: () throws -> Void) rethrows {
         try check()
         var weekdays = [Int: Int]()
         var times = [Int: Double]()
@@ -101,6 +101,20 @@ public struct RoutineBaseline: Sendable {
 }
 
 public struct Recap: Sendable {
+    /// End at the last available local day. A bar always opens a complete day or range of days.
+    public static func activity(
+        _ data: Report, in range: DateInterval, now: Date, calendar cal: Calendar = .current,
+        checking check: () throws -> Void = {}
+    ) rethrows -> [TimeBin] {
+        try check()
+        guard let today = cal.dateInterval(of: .day, for: now) else { return [] }
+        let end = min(range.end, today.end)
+        guard range.start < end else { return [] }
+        return try TimeBin.series(
+            data, interval: DateInterval(start: range.start, end: end),
+            isDay: false, calendar: cal, checking: check)
+    }
+
     public let seconds: Double
     public let focus: Double
     public let activeDays: Int
