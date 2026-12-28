@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Explore each app’s history
+
+Replaced the static line in App journey with a shared date axis and per-app chart values built when this page is requested. Verified searches by localized category and tags, all six orders, missing days, midnight, clipped sessions and reverse selection. Passed 350 tests with three benchmarks gated, mode and smoke checks, narrow Portuguese and English previews with normal and Quartz rendering, keyboard range selection, navigation and accessibility order, universal build and arm64 runtime. Fixed low-contrast ordering in the light preview. Hosted arm64 run 52335562841 expired without acquiring a runner. Intel run 52336256479 was queued.
+
 ## Unreleased · Optional hourly GitLab.com checks
 
 The public project ID stays on the authorizing Mac. Existing public GitHub and encrypted grants retain their previous behavior. Tests simulated reopening the store, a wrong device, a premature check, a valid refresh, an in-flight revocation and audit redaction. All 348 tests passed with three benchmarks gated, including credential-free reads of GitHub and GitLab.com. Passed narrow previews, 14 keyboard focus cycles, 14 AX checks, mode isolation, smoke, universal build and arm64 runtime. The hourly schedule used simulated time and a fixture. No personal grant was configured.

@@ -150,50 +150,6 @@ extension Dashboard {
             }.frame(width: 68).buttonStyle(HoverButton()).foregroundStyle(Color.quiet)
         }.padding(.horizontal, 10).help(app.id)
     }
-    var journey: some View {
-        Group {
-            Text(
-                l(
-                    "Return dates follow at least one whole day away from the app.",
-                    "Um retorno indica pelo menos um dia inteiro sem usar o app.")
-            ).foregroundStyle(Color.quiet)
-            ForEach(ranking(data.apps), id: \.key) { item in
-                if let j = data.journeys[item.key] {
-                    VStack(alignment: .leading, spacing: 15) {
-                        HStack {
-                            AppGlyph(id: item.key, model: model, size: 30)
-                            Text(model.apps[item.key]?.name ?? item.key).sectionTitle()
-                            Text(j.seconds.elapsed).foregroundStyle(Color.quiet).monospacedDigit()
-                            Spacer()
-                            Button(l("Explore", "Explorar")) {
-                                filter = .app(item.key)
-                                page = .overview
-                            }.buttonStyle(.plain).foregroundStyle(Color.sea)
-                        }
-                        HStack(spacing: 10) {
-                            Text(displayDate(j.first))
-                            Circle().fill(Color.sea).frame(width: 7, height: 7)
-                            Rectangle().fill(Color.sea.opacity(0.38)).frame(height: 2)
-                            Circle().fill(Color.sea).frame(width: 7, height: 7)
-                            Text(displayDate(j.last))
-                        }.font(.system(size: 12, weight: .medium)).foregroundStyle(Color.quiet)
-                        HStack {
-                            fact(l("Active days", "Dias ativos"), String(j.days))
-                            fact(l("Sessions", "Sessões"), String(j.visits))
-                            fact(l("Returns", "Retornos"), String(j.gaps.count))
-                            fact(l("Longest gap", "Maior pausa"), "\(j.longestAbsence)d")
-                            fact(l("Days since use", "Dias sem uso"), String(j.daysSinceUse))
-                        }
-                        if !j.gaps.isEmpty {
-                            DisclosureGroup(l("Return dates", "Datas de retorno")) {
-                                ForEach(j.gaps, id: \.self) { Text($0.formatted()) }
-                            }
-                        }
-                    }.padding(20).surface()
-                }
-            }
-        }
-    }
     func fact(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label).foregroundStyle(Color.faint).font(.system(size: 11))

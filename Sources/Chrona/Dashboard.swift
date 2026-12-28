@@ -193,6 +193,7 @@ struct Dashboard: View {
     @State private var guide = false
     @State var dateOpen = false
     @State var bins: [TimeBin] = []
+    @State private var journeyBins: [TimeBin] = []
     @AppStorage("appearance", store: .standard) private var appearance = "auto"
     @AppStorage("language", store: .standard) private var language = "auto"
     @AppStorage("startHour") var startHour = 9
@@ -608,6 +609,7 @@ struct Dashboard: View {
         let period: Period
         let language: String
         let chart: Bool
+        let journey: Bool
         let measure:BoardStyle.Measure
         let workdays: Set<Int>
         let focus: Int
@@ -616,7 +618,8 @@ struct Dashboard: View {
         ReportRequest(
             enabled: model.unlocked && isDated && page != .timesheet, mode: model.mode,
             revision: model.revision, range: range, filter: filter, period: period, language: language,
-            chart: (page ?? .overview) == .overview,measure:boardStyle.measure, workdays: model.workdays, focus: model.focus)
+            chart: (page ?? .overview) == .overview, journey: page == .journey, measure: boardStyle.measure,
+            workdays: model.workdays, focus: model.focus)
     }
     private func load(_ key: ReportRequest) async {
         guard key.enabled else {
@@ -626,6 +629,7 @@ struct Dashboard: View {
             prior = Report(Archive(apps: [], sessions: []))
             baselineRange = nil
             bins = []
+            journeyBins = []
             if model.preview && model.unlocked { model.signalPreview("dashboard") }
             return
         }
@@ -643,7 +647,11 @@ struct Dashboard: View {
                 try Task.checkCancellation()
                 let report = Report(input, in: current, workdays: days, focusMinutes: minutes)
                 try Task.checkCancellation()
-                return (report, key.chart ? TimeBin.measured(report, interval: current, isDay: singleDay,measure:key.measure) : [])
+                try Task.checkCancellation()
+                if key.journey { return (report, TimeBin.journey(report, interval: current)) }
+                let values = key.chart
+                    ? TimeBin.measured(report, interval: current, isDay: singleDay, measure: key.measure) : []
+                return (report, values)
             }
             let result = try await withTaskCancellationHandler {
                 try await work.value
@@ -651,7 +659,8 @@ struct Dashboard: View {
                 work.cancel()
             }
             guard !Task.isCancelled, key == reportRequest else { return }
-            bins = result.1
+            bins = key.chart ? result.1 : []
+            journeyBins = key.journey ? result.1 : []
             data = result.0
             reportDate = snapshot
             loadedRange = current
@@ -743,7 +752,30 @@ struct Dashboard: View {
             } else {
                 applications
             }
-        case .journey: journey
+        case .journey:
+            JourneyView(
+                model: model, report: data, series: journeyBins,
+                profile: { id in
+                    profileID = id
+                    page = .applications
+                },
+                explore: { id in
+                    filter = .app(id)
+                    page = .overview
+                },
+                select: { id, span in
+                    filter = .app(id)
+                    if span == Calendar.current.dateInterval(of: .day, for: span.start) {
+                        anchor = span.start
+                        period = .day
+                    } else {
+                        first = span.start
+                        last = span.displayEnd
+                        period = .custom
+                    }
+                    page = .timeline
+                })
+
         case .weekend: weekend
         case .timeline:
             if period == .day { CalendarEvents(model: model, day: anchor).id(anchor) }

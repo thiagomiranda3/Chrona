@@ -18,7 +18,7 @@ let common = [
     "overview", "daily", "timeline", "applications", "categories", "calendar", "focus", "insights",
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
-let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "weekend", "weekendApps", "weekendCategories", "rules"]
+let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "journeyReturns", "weekend", "weekendApps", "weekendCategories", "rules"]
 let complete = common + personal + ["resources", "work.resources", "work.automation", "work.automationCompare", "work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.extended", "work.protectedSetup", "work.protectedSaved", "work.protectedUnlock", "work.publicTrack", "work.publicSaved", "work.gitlabTrack", "work.gitlabSaved", "work.watchTasks", "work.watchActive", "work.notionTask", "work.notionReview", "work.todoistTask", "work.todoistReview", "work.asanaTask", "work.clickupTask", "work.asanaReview", "work.clickupReview", "work.ghIssue", "work.ghReview", "work.issue", "work.issueTeam", "work.issueReview", "detours", "work.detours", "scenario", "work.scenario", "phases", "phaseApps", "goalHistory", "work.limitHistory", "goalSelection", "goalRows", "newGoal", "goalSubjects", "work.editGoal", "scenarioDays", "work.scenarioDays", "scenarioLimit", "work.scenarioLimit", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.estimates", "work.accuracy", "work.monthlyCapacity", "work.weeklyCapacity", "work.dayEntries", "work.projectEntries", "work.zap", "work.zapReview", "work.planZap", "work.planZapReview", "work.calendarFile", "work.sendTime", "work.confirmTime", "work.planSearch", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "atlasRace", "atlasCompare", "atlasCategories", "atlasCompareValues", "values", "smart", "commits", "experiments", "work.event", "work.eventDay", "work.eventList", "work.notion", "work.todoist", "work.github", "work.gitlab", "work.gitlabReview", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.feed", "work.intake", "work.quitTimer", "work.browserLaunch", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
@@ -44,6 +44,10 @@ func reviewOrder(_ page: String, _ language: String) -> [String] {
     let back = title("Back", "Voltar")
     let customer = title("Customer ID", "ID do cliente")
     switch page {
+    case "journeyReturns":
+        return [title("App, category or tag", "App, categoria ou tag"), title("Clear search", "Limpar busca"),
+                title("Sort by", "Ordenar por"), "Safari", title("Profile", "Perfil"), title("Explore", "Explorar"),
+                title("Activity · Safari", "Atividade · Safari"), title("Return dates", "Datas de retorno")]
     case "weekendApps", "weekendCategories":
         return [title("Weekend analysis", "Análise de folgas"), title("Daily averages", "Médias diárias"),
                 page == "weekendApps" ? title("Search apps", "Buscar apps") : title("Search categories", "Buscar categorias"),
@@ -181,6 +185,12 @@ func check(_ page: String, _ language: String) throws -> Bool {
     env["CFFIXED_USER_HOME"] = folder.path
     env["TMPDIR"] = folder.path + "/"
     env["CHRONA_PAGE"] = String(page.split(separator: ".").last ?? "overview")
+    if page == "journeyReturns" {
+        env["CHRONA_PAGE"] = "journey"
+        env["CHRONA_JOURNEY"] = "returns"
+        env["CHRONA_JOURNEY_SEARCH"] = "Safari"
+        env["CHRONA_JOURNEY_RETURNS"] = "1"
+    }
     if page == "weekendApps" || page == "weekendCategories" {
         env["CHRONA_PAGE"] = "weekend"
         env["CHRONA_WEEKEND"] = page == "weekendApps" ? "1" : "2"

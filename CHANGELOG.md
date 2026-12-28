@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Search and rank app journeys, inspect activity over time and open selected dates or ranges in Timeline.
 - Remember a public GitLab.com project on this Mac for optional hourly checks and review incoming changes before applying them.
 - Review public GitLab.com issues in Professional Planning with optional temporary checks, estimates and due dates.
 - Export a planned deadline and selected work blocks to a local iCalendar file, with a generic event name by default.

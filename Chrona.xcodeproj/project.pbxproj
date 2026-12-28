@@ -48,6 +48,7 @@
 		B5B1F68FCFFF2A5DDA377171 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19116D452B55A389FFCC204 /* Studio.swift */; };
 		B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */; };
 		F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */; };
+		E2472E17538AE230CB551ABA /* JourneyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 186545B691983377014E375A /* JourneyView.swift */; };
 		2EB9A46A06F2658EF8D29A1E /* ZapierEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA1ACE2F16C8DD081DA3D4A3 /* ZapierEntryView.swift */; };
 		50A390662CCB646B42A9C317 /* GoalHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54D84FABB1EB1AB2B50508B9 /* GoalHistoryView.swift */; };
 		1080B30384774FFAB1657E88 /* TaskDestinationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3352A8941F3892219AD1D881 /* TaskDestinationView.swift */; };
@@ -132,6 +133,7 @@
 		00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */; };
 		0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5ED777FD5F8B686879FEA /* WorkLedger.swift */; };
 		E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8802553068A9648D8279DE3 /* DailyReview.swift */; };
+		4AD0BB748CBAB268DE731072 /* JourneyHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52490AD0A8E2D5F1FF3E6CAD /* JourneyHistory.swift */; };
 		766CF90E1C24A66A15D21E1B /* ZapierEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 581EB7F2060F46D54457D97A /* ZapierEntry.swift */; };
 		7893556945F1E521523A7A2A /* GoalHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44310A78716B317CC18C3745 /* GoalHistory.swift */; };
 		1C15FF984754EE44016B6BF3 /* TaskDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFEE912DE4216A1AA1238670 /* TaskDestination.swift */; };
@@ -282,6 +284,7 @@
 		8BCC679EC7A23711A66754FE /* Lab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lab.swift; sourceTree = "<group>"; };
 		7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewView.swift; sourceTree = "<group>"; };
+		186545B691983377014E375A /* JourneyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JourneyView.swift; sourceTree = "<group>"; };
 		DA1ACE2F16C8DD081DA3D4A3 /* ZapierEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZapierEntryView.swift; sourceTree = "<group>"; };
 		54D84FABB1EB1AB2B50508B9 /* GoalHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalHistoryView.swift; sourceTree = "<group>"; };
 		3352A8941F3892219AD1D881 /* TaskDestinationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskDestinationView.swift; sourceTree = "<group>"; };
@@ -363,6 +366,7 @@
 		6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSnapshot.swift; sourceTree = "<group>"; };
 		30E5ED777FD5F8B686879FEA /* WorkLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkLedger.swift; sourceTree = "<group>"; };
 		D8802553068A9648D8279DE3 /* DailyReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReview.swift; sourceTree = "<group>"; };
+		52490AD0A8E2D5F1FF3E6CAD /* JourneyHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JourneyHistory.swift; sourceTree = "<group>"; };
 		581EB7F2060F46D54457D97A /* ZapierEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZapierEntry.swift; sourceTree = "<group>"; };
 		44310A78716B317CC18C3745 /* GoalHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalHistory.swift; sourceTree = "<group>"; };
 		FFEE912DE4216A1AA1238670 /* TaskDestination.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskDestination.swift; sourceTree = "<group>"; };
@@ -493,6 +497,7 @@
 				2E619E8E009DAC0AC2D1B08E /* Discover.swift */,
 				7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */,
 				8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */,
+				186545B691983377014E375A /* JourneyView.swift */,
 				DA1ACE2F16C8DD081DA3D4A3 /* ZapierEntryView.swift */,
 				54D84FABB1EB1AB2B50508B9 /* GoalHistoryView.swift */,
 				3352A8941F3892219AD1D881 /* TaskDestinationView.swift */,
@@ -600,6 +605,7 @@
 				6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */,
 				30E5ED777FD5F8B686879FEA /* WorkLedger.swift */,
 				D8802553068A9648D8279DE3 /* DailyReview.swift */,
+				52490AD0A8E2D5F1FF3E6CAD /* JourneyHistory.swift */,
 				581EB7F2060F46D54457D97A /* ZapierEntry.swift */,
 				44310A78716B317CC18C3745 /* GoalHistory.swift */,
 				FFEE912DE4216A1AA1238670 /* TaskDestination.swift */,
@@ -924,6 +930,7 @@
 				00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */,
 				0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */,
 				E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */,
+				4AD0BB748CBAB268DE731072 /* JourneyHistory.swift in Sources */,
 				766CF90E1C24A66A15D21E1B /* ZapierEntry.swift in Sources */,
 				7893556945F1E521523A7A2A /* GoalHistory.swift in Sources */,
 				1C15FF984754EE44016B6BF3 /* TaskDestination.swift in Sources */,
@@ -1040,6 +1047,7 @@
 				56D7F92B1DAC8C66D8EA21AF /* Discover.swift in Sources */,
 				B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */,
 				F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */,
+				E2472E17538AE230CB551ABA /* JourneyView.swift in Sources */,
 				2EB9A46A06F2658EF8D29A1E /* ZapierEntryView.swift in Sources */,
 				50A390662CCB646B42A9C317 /* GoalHistoryView.swift in Sources */,
 				1080B30384774FFAB1657E88 /* TaskDestinationView.swift in Sources */,

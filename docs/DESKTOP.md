@@ -701,6 +701,10 @@ Review numbers, titles, due dates and estimated minutes. Positive estimates roun
 
 In the GitLab Issues connection, select Remember public project on this Mac. Review the project ID and choose Save and check hourly. While tracking is active and the dashboard is open, the next eligible check runs at least one hour after the last attempt. A restart preserves the schedule and project ID. Review incoming changes before saving them. Disconnect in Planning or Settings → Privacy. The hourly option shares one connection slot with other planning checks.
 
+## Explore an app’s journey
+
+In Personal → App journey search with any combination of app name, ID, category or tag. Sort by duration, first or most recent use, active days, returns or longest gap. Each chart uses the same time axis with an independent vertical scale. Choose a bar or drag a range to open the filtered Timeline. Use the arrow keys, Shift and Return for a keyboard range. Use First, Last and Return dates to visit individual days. A return requires at least one whole calendar day without recorded use. Profile opens the app’s statistics. Explore filters Overview.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
