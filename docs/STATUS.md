@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Revocable client links behind a user-operated HTTPS proxy
+
+Temporary view defaults to the local Mac. The new sharing mode requires a separate proxy confirmation. It keeps the same loopback-only listener, checks the configured host and HTTPS forwarding header, rotates links and records the approved fields without addresses. Synthetic tests cover scope, host and header handling, one active snapshot, statement redaction, revocation and expiration. An isolated Apache process on this Mac forwarded a verified TLS request to Chrona using a temporary certificate and a synthetic statement. No public service, DNS or client data was involved. Run CHRONA_PROXY_TEST=1 swift test --filter TemporaryPortalTests on macOS with Apache, Python 3 and OpenSSL to repeat it. Local results include 233 tests, three optional benchmarks skipped, encrypted APFS, smoke, mode, universal packaging, ARM launch and PT/EN keyboard and AX label checks. Off-device deployment remains unverified.
+
 ## Unreleased · Accounting balance comparison
 
 Professional checks up to twenty selected invoices from a single client statement against a QuickBooks Online or Xero JSON response or one direct GET. The code and customer checks use the same accounting export as the CSV. Unknown currencies and duplicate, stale or unselected records cannot silently match. The two platforms share the ephemeral, bounded provider reader. Synthetic responses and request construction, local file reads, link rejection, a partial payment, credits, audit scope and a changed ledger were tested. No external accounts or credentials were used. Local results include 230 tests with three optional benchmarks skipped, encrypted APFS, smoke, mode, universal packaging and native ARM launch checks. Keyboard navigation passed in both languages for accounting and each connection dialog. AX checks include results and enforce secure fields on all four connectors.

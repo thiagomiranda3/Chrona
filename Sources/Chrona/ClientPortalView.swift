@@ -42,7 +42,8 @@ private struct CheckoutRow: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack {
                 Text("#" + invoice.id.uuidString.prefix(8)).bold().monospacedDigit()
-                Text(invoice.date.formatted(.dateTime.day().month().year().locale(uiLocale))).foregroundStyle(.secondary)
+                Text(invoice.date.formatted(.dateTime.day().month().year().locale(uiLocale))).foregroundStyle(
+                    .secondary)
                 Spacer()
                 Text(amount).bold().monospacedDigit()
             }
@@ -59,7 +60,10 @@ private struct CheckoutRow: View {
                     prompt: Text("https://buy.stripe.com/…  ·  https://square.link/u/…")
                 )
                 .textFieldStyle(.roundedBorder)
-                .accessibilityLabel(l("Payment link for invoice ", "Link de pagamento da fatura ") + invoice.id.uuidString.prefix(8))
+                .accessibilityLabel(
+                    l("Payment link for invoice ", "Link de pagamento da fatura ")
+                        + invoice.id.uuidString.prefix(8)
+                )
                 .onChange(of: draft) {
                     confirmed = false
                     reference = false
@@ -240,6 +244,18 @@ private struct TemporaryStatementView: View {
     @State private var minutes = 5
     @State private var failure = ""
     @State private var opened = false
+    @State private var remote = false
+    @State private var host = ""
+    @State private var port = "53080"
+    @State private var confirmed = false
+    @State private var copied = false
+    private var route: PortalProxy? {
+        guard let number = UInt16(port) else { return nil }
+        return try? PortalProxy(host: host, port: number)
+    }
+    private var canStart: Bool {
+        allowed && (!remote || (confirmed && route != nil))
+    }
     @Environment(\.dismiss) private var dismiss
 
     private var allowed: Bool {
@@ -248,18 +264,21 @@ private struct TemporaryStatementView: View {
     }
 
     private func start() {
-        guard allowed, !portal.active else { return }
+        guard canStart, !portal.active else { return }
         do {
             let current = ClientStatement.groups(try model.store.business().invoices)
             guard current.first(where: { $0.id == statement.id })?.invoices == statement.invoices else {
                 throw BillingError.stale
             }
             failure = ""
+            copied = false
+            if remote { try model.store.auditPortal(projects: projects, payments: payments) }
             try portal.start(
                 statement: statement, portuguese: l("en", "pt") == "pt", projects: projects,
-                payments: payments, seconds: minutes * 60)
+                payments: payments, seconds: minutes * 60, proxy: remote ? route : nil)
             model.temporaryPortal = portal
             opened = true
+            confirmed = false
         } catch { failure = workMessage(error) }
     }
 
@@ -274,11 +293,27 @@ private struct TemporaryStatementView: View {
                     projects ? l("Projects", "Projetos") : "",
                     payments ? l("Payment history", "Histórico de pagamentos") : "",
                 ].filter { !$0.isEmpty }.joined(separator: " · "))
-            hint(
-                l(
-                    "This Mac only. Opens a read-only snapshot in a browser without payment links. Anyone with its address on this Mac can open it while active.",
-                    "Somente neste Mac. Abre uma cópia para leitura no navegador, sem links de pagamento. Quem tiver o endereço neste Mac pode abri-la enquanto estiver ativa."
-                ))
+            if !portal.active {
+                Picker(l("Access", "Acesso"), selection: $remote) {
+                    Text(l("This Mac", "Neste Mac")).tag(false)
+                    Text(l("My HTTPS proxy", "Meu proxy HTTPS")).tag(true)
+                }.pickerStyle(.segmented)
+                    .onChange(of: remote) { confirmed = false }
+            }
+            if remote {
+                if !portal.active { proxySetup }
+                hint(
+                    l(
+                        "Anyone with the link can read this snapshot without payment links. Your server must enforce HTTPS and prevent caching and URL logging.",
+                        "Quem tiver o link poderá ler o extrato sem links de pagamento. Seu servidor precisa exigir HTTPS e impedir cache e registro de URLs."
+                    ))
+            } else {
+                hint(
+                    l(
+                        "This Mac only. Opens a read-only snapshot in a browser without payment links. Anyone with its address on this Mac can open it while active.",
+                        "Somente neste Mac. Abre uma cópia para leitura no navegador, sem links de pagamento. Quem tiver o endereço neste Mac pode abri-la enquanto estiver ativa."
+                    ))
+            }
             hint(
                 l(
                     "Closing this window, locking Chrona or revoking the link prevents new loads. Open tabs, browser history and saved copies can remain.",
@@ -289,9 +324,24 @@ private struct TemporaryStatementView: View {
                     l("Expires at ", "Expira às ")
                         + expires.formatted(.dateTime.locale(uiLocale).hour().minute().second()),
                     systemImage: "hourglass")
+                if remote, let url = portal.url {
+                    Text(verbatim: url.absoluteString).font(.caption.monospaced()).textSelection(.enabled)
+                    hint(
+                        l(
+                            "Chrona cannot verify the proxy. Check the address before sharing.",
+                            "O Chrona não verifica o proxy. Confira o endereço antes de compartilhar."))
+                }
                 HStack {
                     Button(l("Revoke now", "Revogar agora"), role: .destructive) { portal.stop() }
                     Spacer()
+                    if remote {
+                        Button(copied ? l("Copied", "Copiado") : l("Copy link", "Copiar link")) {
+                            guard allowed, let url = portal.url, expires > .now else { return }
+                            let board = NSPasteboard.general
+                            board.prepareForNewContents(with: .currentHostOnly)
+                            copied = board.setString(url.absoluteString, forType: .string)
+                        }.disabled(!allowed || portal.url == nil)
+                    }
                     Button(l("Open in browser", "Abrir no navegador")) {
                         if allowed, let url = portal.url, expires > .now { NSWorkspace.shared.open(url) }
                     }.disabled(!allowed || portal.url == nil).buttonStyle(.borderedProminent)
@@ -311,14 +361,52 @@ private struct TemporaryStatementView: View {
                 HStack {
                     Button(l("Close", "Fechar")) { dismiss() }.keyboardShortcut(.cancelAction)
                     Spacer()
-                    Button(l("Start local view", "Iniciar visualização local"), action: start)
-                        .disabled(!allowed).buttonStyle(.borderedProminent)
+                    Button(
+                        remote
+                            ? l("Start sharing", "Iniciar compartilhamento")
+                            : l("Start local view", "Iniciar visualização local"), action: start
+                    )
+                    .disabled(!canStart).buttonStyle(.borderedProminent)
                 }
             }
         }
-        .padding(22).frame(width: 460).background(Color.page)
+        .padding(22).frame(width: 496).background(Color.page)
+        #if DEBUG
+            .onAppear {
+                if model.preview, ProcessInfo.processInfo.environment["CHRONA_TEMP"] == "proxy" {
+                    remote = true
+                    host = "clients.example.org"
+                }
+            }
+        #endif
         .onChange(of: allowed) { if !allowed { portal.stop() } }
         .onChange(of: statement.invoices) { portal.stop() }
         .onDisappear { portal.stop() }
+    }
+
+    @ViewBuilder private var proxySetup: some View {
+        HStack {
+            TextField(l("Domain", "Domínio"), text: $host, prompt: Text("clients.example.org"))
+                .accessibilityLabel(l("Proxy domain", "Domínio do proxy"))
+                .onChange(of: host) { confirmed = false }
+            TextField(l("Local port", "Porta local"), text: $port).frame(width: 147)
+                .accessibilityLabel(l("Local port", "Porta local"))
+                .onChange(of: port) { confirmed = false }
+        }.textFieldStyle(.roundedBorder)
+        if let route {
+            Text(verbatim: "https://" + route.host + " → 127.0.0.1:\(route.port)")
+                .font(.caption.monospaced()).lineLimit(2)
+        } else {
+            hint(
+                l(
+                    "Enter a domain without a path and a local port from 49152 to 65535.",
+                    "Informe o domínio sem caminho e uma porta local de 49152 a 65535."))
+        }
+        Toggle(
+            l(
+                "I configured this proxy on this Mac and authorize sharing this statement.",
+                "Configurei este proxy neste Mac e autorizo compartilhar o extrato."), isOn: $confirmed
+        )
+        .disabled(route == nil)
     }
 }

@@ -13,7 +13,7 @@ let common = [
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
 let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "weekend", "rules"]
-let complete = common + personal + ["work.xero", "work.quickBooks", "work.results", "values", "smart", "commits", "experiments", "work.event", "work.notion", "work.todoist", "work.feed", "work.intake", "work.appTimer", "work.temporary", "work.checkout", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
+let complete = common + personal + ["work.xero", "work.quickBooks", "work.results", "values", "smart", "commits", "experiments", "work.event", "work.notion", "work.todoist", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
     "work.tasks", "work.planning", "work.timesheet", "work.settings",
@@ -89,10 +89,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
         env["CHRONA_SETTINGS"] = "3"
         env["CHRONA_AUTO_TIMER"] = "1"
     }
-    if page == "work.temporary" {
+    if page == "work.temporary" || page == "work.proxy" {
         env["CHRONA_PAGE"] = "timesheet"
         env["CHRONA_SHEET"] = "2"
-        env["CHRONA_TEMP"] = "1"
+        env["CHRONA_TEMP"] = page == "work.proxy" ? "proxy" : "1"
     }
     if ["work.match", "work.checkout"].contains(page) {
         env["CHRONA_PAGE"] = "timesheet"

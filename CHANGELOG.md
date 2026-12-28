@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Offer an optional revocable HTTPS statement link through a user-managed reverse proxy on the same Mac.
 - Compare selected invoice balances against Xero and QuickBooks Online using a local response or a one-time read.
 - Read and search values from all ten Atlas charts in a keyboard-accessible list.
 - Add opt-in, revocable import of new Professional tasks or projects from one local JSON file.

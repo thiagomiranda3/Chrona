@@ -2,6 +2,26 @@ import Combine
 import Foundation
 import Network
 
+/// Host and local port of a user-managed HTTPS reverse proxy on the same Mac.
+/// The listener itself never binds to a LAN or internet interface.
+public struct PortalProxy: Equatable, Sendable {
+    public let host: String
+    public let port: UInt16
+
+    public init(host: String, port: UInt16) throws {
+        let labels = host.split(separator: ".", omittingEmptySubsequences: false)
+        guard port >= 49152, host.utf8.count <= 253, labels.count >= 2,
+            let suffix = labels.last, suffix.count >= 2, suffix.allSatisfy(\.isLetter),
+            labels.allSatisfy({ label in
+                (1...63).contains(label.utf8.count) && label.first != "-" && label.last != "-"
+                    && label.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }
+            })
+        else { throw HistoryError.invalid }
+        self.host = host.lowercased()
+        self.port = port
+    }
+}
+
 /// One explicitly reviewed, immutable statement on loopback. No filesystem or database access.
 @MainActor public final class TemporaryPortal: ObservableObject {
     @Published public private(set) var url: URL?
@@ -18,13 +38,14 @@ import Network
 
     public func start(
         statement: ClientStatement, portuguese: Bool, projects: Bool, payments: Bool,
-        seconds: Int
+        seconds: Int, proxy: PortalProxy? = nil
     ) throws {
         guard !active, (1...3600).contains(seconds) else { throw BillingError.invalid }
         let page = try statement.portal(portuguese: portuguese, projects: projects, payments: payments)
         guard page.utf8.count <= 8_388_608 else { throw BillingError.invalid }
         let params = NWParameters.tcp
-        params.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
+        params.requiredLocalEndpoint = .hostPort(
+            host: .ipv4(.loopback), port: proxy.flatMap { NWEndpoint.Port(rawValue: $0.port) } ?? .any)
         params.requiredInterfaceType = .loopback
         let service = try NWListener(using: params)
         listener = service
@@ -48,7 +69,16 @@ import Network
                         return
                     }
                     let key = UUID().uuidString + UUID().uuidString
-                    self.url = URL(string: "http://127.0.0.1:\(port.rawValue)/\(key)")
+                    if let proxy {
+                        guard port.rawValue == proxy.port else {
+                            self.stop()
+                            self.failed = true
+                            return
+                        }
+                        self.url = URL(string: "https://\(proxy.host)/\(key)")
+                    } else {
+                        self.url = URL(string: "http://127.0.0.1:\(port.rawValue)/\(key)")
+                    }
                 case .failed, .cancelled, .waiting:
                     self.stop()
                     self.failed = true
@@ -124,11 +154,7 @@ import Network
                 }
                 let head = String(decoding: data[..<end.lowerBound], as: UTF8.self)
                 let lines = head.components(separatedBy: "\r\n")
-                let hosts = lines.dropFirst().filter { $0.lowercased().hasPrefix("host:") }
-                let valid =
-                    lines.first == "GET \(url.path) HTTP/1.1" && end.upperBound == data.endIndex
-                    && hosts.count == 1
-                    && hosts[0].dropFirst(5).trimmingCharacters(in: .whitespaces) == "127.0.0.1:\(url.port ?? 0)"
+                let valid = end.upperBound == data.endIndex && Self.accepts(lines, for: url)
                 let packet = valid ? self.response : Self.packet(body: nil)
                 connection.send(
                     content: packet,
@@ -141,6 +167,29 @@ import Network
         }
     }
 
+    static func accepts(_ lines: [String], for url: URL) -> Bool {
+        guard lines.first == "GET \(url.path) HTTP/1.1" else { return false }
+        var hosts = [String]()
+        var protocols = [String]()
+        for header in lines.dropFirst() {
+            let parts = header.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+            guard parts.count == 2, !parts[0].isEmpty, !parts[0].contains(where: \.isWhitespace) else {
+                return false
+            }
+            switch parts[0].lowercased() {
+            case "host": hosts.append(parts[1].trimmingCharacters(in: .whitespaces).lowercased())
+            case "x-forwarded-proto": protocols.append(parts[1].trimmingCharacters(in: .whitespaces))
+            case "transfer-encoding": return false
+            case "content-length": if parts[1].trimmingCharacters(in: .whitespaces) != "0" { return false }
+            default: break
+            }
+        }
+        if url.scheme == "https", let host = url.host {
+            return hosts == [host] && protocols == ["https"]
+        }
+        return hosts == ["127.0.0.1:\(url.port ?? 0)"] && protocols.isEmpty
+    }
+
     private static func packet(body: String?) -> Data {
         let status = body == nil ? "404 Not Found" : "200 OK"
         let html = body ?? ""
@@ -148,8 +197,20 @@ import Network
             "HTTP/1.1 " + status, "Content-Type: text/html; charset=utf-8",
             "Content-Length: \(html.utf8.count)", "Cache-Control: no-store", "Referrer-Policy: no-referrer",
             "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-            "X-Content-Type-Options: nosniff", "Connection: close", "", "",
+            "X-Robots-Tag: noindex, nofollow, noarchive", "X-Content-Type-Options: nosniff", "Connection: close",
+            "", "",
         ]
         return Data((headers.joined(separator: "\r\n") + html).utf8)
+    }
+}
+
+extension Store {
+    public func auditPortal(projects: Bool, payments: Bool) throws {
+        guard mode == .professional else { throw ModeError.wrongHistory }
+        let scopes = ["statement.read"] + (projects ? ["projects.read"] : []) + (payments ? ["payments.read"] : [])
+        try db.write { db in
+            try Self.recordAccess(
+                db, client: "HTTPS", operation: "portal.request", permissions: scopes, now: Date())
+        }
     }
 }
