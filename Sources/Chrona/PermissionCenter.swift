@@ -179,7 +179,10 @@ struct PermissionCenter: View {
         }
         ForEach(model.foregroundRules) { rule in
             HStack {
-                Text((model.apps[rule.id]?.name ?? rule.id) + " → " + rule.title)
+                VStack(alignment: .leading) {
+                    Text((model.apps[rule.id]?.name ?? rule.id) + " → " + rule.title)
+                    if rule.spansApps { hint(l("Browser work session", "Sessão de trabalho pelo navegador")) }
+                }
                 Spacer()
                 Button(l("Revoke", "Revogar"), role: .destructive) {
                     change { try model.changeForegroundRule(rule, remove: true) }

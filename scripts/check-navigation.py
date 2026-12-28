@@ -108,6 +108,7 @@ sheets = {
     "work.feed": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_FEED": "1"}),
     "work.intake": ("planning", {"CHRONA_PLANNER": "intake"}),
     "work.quitTimer": ("settings", {"CHRONA_SETTINGS": "3", "CHRONA_QUIT_TIMER": "1"}),
+    "work.browserLaunch": ("settings", {"CHRONA_SETTINGS": "3", "CHRONA_AUTO_TIMER": "browser"}),
     "work.appTimer": ("settings", {"CHRONA_SETTINGS": "3", "CHRONA_AUTO_TIMER": "1"}),
     "work.copies": ("planning", {"CHRONA_PLANNER": "files", "CHRONA_COPIES": "1"}),
     "work.proxy": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_TEMP": "proxy"}),

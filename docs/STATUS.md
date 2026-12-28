@@ -1,5 +1,11 @@
 # Implementation ledger
 
+## Unreleased · Optional work session on browser launch
+
+The new Professional rule is local to this Mac and off by default. Mode simulations covered a missing launch, delayed foreground activation, process mismatch, crossing to an editor, manual stop, private apps, locking, ignored apps and quitting before activation. Passed 335 Swift tests with three benchmarks gated, smoke, isolated modes, keyboard shortcuts, six focus cycles and six accessibility checks in PT-BR and English, universal build and arm64 startup. No live browser launches or extension setup were required.
+
+The earlier full passes completed with 302 focus cycles on 906de76 and 296 accessibility inspections on ddc70ea with zero unnamed controls. Manual VoiceOver and focus appearance checks remain open. GitHub ARM run 52328381099 passed for 39d4e4c. Intel run 52329389410 is still building eb0c871.
+
 ## Unreleased · Browser-initiated timer on quit
 
 The Professional browser integration can bind each new timer to the browser process that sent Start. Added isolated mode checks for opt-in timing, different processes, other browsers, manual ownership, saving and revocation. Passed 334 tests with three benchmarks gated, smoke, mode checks, PT/EN previews, keyboard and ordered accessibility checks, universal build and native startup. Browser termination was simulated. No personal browser session was closed.

@@ -273,6 +273,9 @@ extension ModeChoice {
             if let info = monitor.info(app) {
                 monitor.observeLaunch(info, at: app.bundleURL)
                 monitor.focusOnLaunch(info)
+                if monitor.armBrowser(info, pid: app.processIdentifier, now: .now), app.isActive {
+                    monitor.sample()
+                }
             }
         }
     }
@@ -311,7 +314,10 @@ extension ModeChoice {
                     guard let self else { return }
                     let id = app.bundleIdentifier ?? app.bundleURL?.lastPathComponent ?? app.localizedName
                     if let id {
-                        if let work = self.monitors[.professional], work.browserTimer?.quitPID != nil {
+                        if let work = self.monitors[.professional] {
+                            if work.sessionPID == app.processIdentifier && work.timedApp == id {
+                                self.sample()
+                            }
                             work.browserQuit(id, pid: app.processIdentifier, now: Date())
                         }
                         for monitor in self.all where monitor.icons[id] != nil {
@@ -471,6 +477,66 @@ extension ModeChoice {
             work.stop("disabled", at: base.addingTimeInterval(720), elapsed: 0)
             let rows = try work.store.workEntries().filter { $0.title == rule.title }
             guard rows.map(\.seconds) == [65, 15, 10, 20, 15, 10] else { throw HistoryError.invalid }
+        }
+
+        private func checkBrowserSessions(_ work: Monitor, base: Date) throws {
+            let browser = AppInfo("com.apple.Safari", "Browser")
+            let editor = AppInfo("test.edit", "Editor")
+            let rule = ForegroundTimerRule(app: browser.id, title: "Research", project: "", spansApps: true)
+            try work.store.save(browser)
+            try work.store.save(editor)
+            work.apps[browser.id] = browser
+            work.apps[editor.id] = editor
+            work.foregroundRules = [rule]
+            func tick(_ offset: Double, _ app: AppInfo, _ pid: pid_t) {
+                work.process(now: base.addingTimeInterval(offset), idle: 0, allowed: true, front: nil, saving: false,
+                    audio: nil, simulated: app, simulatedPID: pid)
+            }
+            func open(_ offset: Double) -> Bool {
+                work.armBrowser(browser, pid: 15, now: base.addingTimeInterval(offset))
+            }
+            tick(0, browser, 15)
+            guard work.workTimer == nil, open(1) else { throw HistoryError.invalid }
+            tick(2, editor, 23)
+            tick(3, browser, 16)
+            guard work.workTimer == nil else { throw HistoryError.invalid }
+            tick(12, browser, 15)
+            guard work.workTimer == nil, work.pendingBrowser == nil, open(13) else { throw HistoryError.invalid }
+            tick(14, browser, 15)
+            tick(17, editor, 23)
+            work.browserQuit(browser.id, pid: 16, now: base.addingTimeInterval(18))
+            guard work.sessionPID == 15, work.workTimer?.title == "Research", work.active?.app == editor.id,
+                work.workTimer?.billable == false, !open(19) else { throw HistoryError.invalid }
+            work.browserQuit(browser.id, pid: 15, now: base.addingTimeInterval(20))
+            guard work.workTimer == nil, work.sessionPID == nil, work.active?.app == editor.id,
+                try work.store.workEntries().last?.seconds == 6 else { throw HistoryError.invalid }
+            tick(21, browser, 15)
+            guard work.workTimer == nil, open(22) else { throw HistoryError.invalid }
+            tick(23, browser, 15)
+            work.saveTimer(at: base.addingTimeInterval(25), manual: true)
+            tick(26, editor, 23)
+            tick(27, browser, 15)
+            guard work.workTimer == nil, open(28) else { throw HistoryError.invalid }
+            tick(29, browser, 15)
+            work.defaults.set([editor.id], forKey: "privateApps")
+            tick(31, editor, 23)
+            guard work.workTimer == nil, work.sessionPID == nil else { throw HistoryError.invalid }
+            work.defaults.set([], forKey: "privateApps")
+            guard open(32) else { throw HistoryError.invalid }
+            work.stop("locked", at: base.addingTimeInterval(33), elapsed: 0)
+            tick(34, browser, 15)
+            guard work.workTimer == nil, work.pendingBrowser == nil else { throw HistoryError.invalid }
+            guard open(35) else { throw HistoryError.invalid }
+            work.browserQuit(browser.id, pid: 15, now: base.addingTimeInterval(36))
+            tick(37, browser, 15)
+            guard work.workTimer == nil, work.pendingBrowser == nil else { throw HistoryError.invalid }
+            guard open(38) else { throw HistoryError.invalid }
+            var ignored = editor
+            ignored.ignored = true
+            tick(39, ignored, 23)
+            tick(40, browser, 15)
+            guard work.workTimer == nil, work.pendingBrowser == nil else { throw HistoryError.invalid }
+            work.stop("disabled", at: base.addingTimeInterval(41), elapsed: 0)
         }
 
         private func checkProjectDrafts(_ home: Monitor, _ work: Monitor) throws {
@@ -861,6 +927,7 @@ extension ModeChoice {
                   restored.defaults.string(forKey: "domainPairing") == nil else { throw HistoryError.invalid }
             try checkForegroundTimers(restored, app: app, base: base)
             try checkEventTimers(restored, base: base)
+            try checkBrowserSessions(restored, base: base.addingTimeInterval(1141))
             restored.defaults.set(true, forKey: "spokenTotals")
             restored.retentionPolicy = RetentionPolicy(base: 30)
             try restored.store.set("transferArrival", true)

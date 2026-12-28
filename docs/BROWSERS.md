@@ -29,6 +29,14 @@ Start requests a non-billable timer in the running Professional mode. Stop and s
 
 The encrypted packet contains the command, browser app ID, timestamp, reviewed task and project. The popup skips private, unknown and internal pages. No tab title, URL, page text or domain is included in a timer command. The integration log contains the timer permission and time. Turn the switch off in Chrona or revoke browser timer access under Settings → Privacy, then use Forget key in the popup. Revocation leaves the active timer under manual control.
 
+### Stop on quit
+
+Enable Stop new browser timers when the browser quits in Professional → Settings → Integrations. Only new extension starts bind to the originating browser process. Closing a tab or quitting another browser leaves the timer alone. Turning this option off removes the current binding. You can still stop the task manually.
+
+### Start a session on launch
+
+Under Timers by app, create a rule for Safari, Chrome, Firefox, Edge or Brave and select Start a work session on launch. This uses macOS app events and needs no extension, pairing or site access. A fresh launch must reach the foreground within ten seconds. The non-billable task can continue across other tracked apps until the original browser quits or an interruption ends the session. A manual stop holds until a new launch. Private browsing windows cannot be distinguished by an app rule. Exclude the browser or pause collection for private time.
+
 ## Favorite tasks
 
 In the paired Professional popup, type a task and optional project and save up to eight favorites. Selecting a favorite and filling the fields only updates the draft. Review it before starting a timer. Saving or filling a favorite needs no page read. No favorites are collected automatically.

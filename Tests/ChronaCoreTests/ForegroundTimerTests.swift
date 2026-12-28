@@ -27,3 +27,14 @@ import Testing
     #expect(ForegroundTimerRule.load(Data("oops".utf8)).isEmpty)
     #expect(ForegroundTimerRule.load(nil).isEmpty)
 }
+
+@Test func appTimerMigrationRequiresExplicitBrowserSessionChoice() throws {
+    let old = Data(#"[{"id":"org.mozilla.firefox","title":"Review","project":""}]"#.utf8)
+    let migrated = try #require(ForegroundTimerRule.load(old).first)
+    #expect(!migrated.spansApps)
+    let session = ForegroundTimerRule(app: migrated.id, title: migrated.title, project: "", spansApps: true)
+    let data = try JSONEncoder().encode([session])
+    #expect(ForegroundTimerRule.load(data).first?.spansApps == true)
+    #expect(!ForegroundTimerRule(app: "test.other", title: "Test", project: "", spansApps: true).valid)
+    #expect(ForegroundTimerRule.load(try JSONEncoder().encode([session, migrated])).isEmpty)
+}

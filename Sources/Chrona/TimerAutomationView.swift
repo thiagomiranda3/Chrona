@@ -21,6 +21,7 @@ extension Monitor {
     func clearTimerAutomations() {
         clearEvents()
         defaults.removeObject(forKey: "foregroundTimers")
+        pendingBrowser = nil
         foregroundRules = []
         suppressedApp = nil
         defaults.removeObject(forKey: "timerAutomations")

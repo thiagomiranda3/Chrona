@@ -11,7 +11,13 @@ extension Monitor {
     }
 
     func browserQuit(_ app: String, pid: pid_t, now: Date) {
-        guard professional, pid > 0, let owner = browserTimer, owner.app == app,
+        guard professional, pid > 0 else { return }
+        if pendingBrowser?.id == app && pendingBrowser?.pid == pid { pendingBrowser = nil }
+        if sessionPID == pid && timedApp == app {
+            saveTimer(at: now)
+            return
+        }
+        guard let owner = browserTimer, owner.app == app,
             owner.quitPID == pid, workTimer?.id == owner.id, defaults.bool(forKey: "timerBridge"),
             defaults.bool(forKey: "timerStopOnQuit")
         else { return }

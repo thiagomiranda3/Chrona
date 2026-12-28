@@ -168,6 +168,7 @@ final class Monitor: NSObject, ObservableObject {
             errorMessage = workMessage(WorkError.invalid)
             return
         }
+        pendingBrowser = nil
         manualTimerID = manual ? new.id : nil
         workTimer = new
         runTimerShortcut(.started, row: new, manual: manual)
@@ -201,6 +202,7 @@ final class Monitor: NSObject, ObservableObject {
             browserTimer = nil
             if manual, !foregroundRules.isEmpty { suppressedApp = timedApp ?? active?.app }
             timedApp = nil
+            sessionPID = nil
             eventStop = nil
         }
         guard now > row.end, now.timeIntervalSince(row.start) >= 0.001 else { return }
@@ -292,6 +294,8 @@ final class Monitor: NSObject, ObservableObject {
     var suspendedEvents = false
     var checkingEvent: String?
     var verifiedEvent: String?
+    var pendingBrowser: (id: String, pid: pid_t, opened: Date)?
+    var sessionPID: pid_t?
     var timedApp: String?
     var suppressedApp: String?
     var browserTimer: (id: String, app: String, quitPID: pid_t?)?
@@ -499,6 +503,7 @@ final class Monitor: NSObject, ObservableObject {
             .combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!)
     }
     func stop(_ reason: String, at now: Date = .now, elapsed: Double? = nil) {
+        pendingBrowser = nil
         endPlanWatch()
         feedJob?.cancel()
         deliveryJob?.cancel()
@@ -577,7 +582,7 @@ final class Monitor: NSObject, ObservableObject {
 
     func process(
         now: Date, idle elapsed: Double, allowed: Bool, front: NSRunningApplication?, saving: Bool,
-        audio: @autoclosure () -> Presence?, simulated: AppInfo? = nil, scheduled: Bool = false
+        audio: @autoclosure () -> Presence?, simulated: AppInfo? = nil, scheduled: Bool = false, simulatedPID: pid_t? = nil
     ) {
         wakeAfter = nil
         guard enabled, !preview || simulated != nil, !changingHistory else { return }
@@ -636,6 +641,7 @@ final class Monitor: NSObject, ObservableObject {
             saveTimer(at: now, finish: now < running.end)
         }
         guard allowed else {
+            pendingBrowser = nil
             suspendedEvents = !eventQueue.isEmpty
             if automaticTimer { saveTimer(at: active?.end ?? now) }
             schedule(3)
@@ -668,7 +674,8 @@ final class Monitor: NSObject, ObservableObject {
             followEvents(current: tracker.current, closed: closed, checkpoint: tracker.checkpoint, at: now)
         }
         if professional, checkingEvent == nil, !foregroundRules.isEmpty || timedApp != nil {
-            followForeground(eligible, current: tracker.current, closed: closed, checkpoint: tracker.checkpoint, at: now)
+            followForeground(eligible, current: tracker.current, closed: closed, checkpoint: tracker.checkpoint,
+                at: now, pid: front?.processIdentifier ?? simulatedPID)
         }
         if !automaticTimer, let running = workTimer {
             if let closed, closed.reason == "idle", awaySince == nil {

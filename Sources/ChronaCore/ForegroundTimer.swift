@@ -5,15 +5,20 @@ public struct ForegroundTimerRule: Codable, Identifiable, Equatable, Sendable {
     public let id: String
     public let title: String
     public let project: String
+    // Missing on older grants. They always retain foreground-only behavior.
+    private let browserSession: Bool?
+    public var spansApps: Bool { browserSession == true }
 
-    public init(app: String, title: String, project: String) {
+    public init(app: String, title: String, project: String, spansApps: Bool = false) {
         id = app
         self.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         self.project = project
+        browserSession = spansApps ? true : nil
     }
 
     public var valid: Bool {
-        !id.isEmpty && id != Confidential.id && id.count <= 512 && !title.isEmpty && title.count <= 200
+        (!spansApps || BrowserTimerSignal.browsers.contains(id))
+            && !id.isEmpty && id != Confidential.id && id.count <= 512 && !title.isEmpty && title.count <= 200
             && title == title.trimmingCharacters(in: .whitespacesAndNewlines)
             && [id, title, project].allSatisfy { $0.rangeOfCharacter(from: .controlCharacters) == nil }
     }
