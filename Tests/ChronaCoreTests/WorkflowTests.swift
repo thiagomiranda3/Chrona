@@ -1266,3 +1266,74 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(throws: ModeError.self) { try InventoryReport(store: work, installed: items, excluding: []) }
     }
 }
+
+@Test func ruleTriggersRespectSelectionsExclusionsAndClockBoundaries() throws {
+    var rules = PersonalRules()
+    let app = AppInfo("test", "Sample", category: "Meetings")
+    #expect(!rules.beginsFocus(on: app, excluded: [], busy: false))
+    rules.launch = true
+    rules.app = app.id
+    #expect(rules.beginsFocus(on: app, excluded: [], busy: false))
+    #expect(!rules.beginsFocus(on: app, excluded: [app.id], busy: false))
+    #expect(!rules.beginsFocus(on: app, excluded: [], busy: true))
+    rules.quiet = true
+    #expect(rules.silence(category: "Meetings", presence: nil))
+    #expect(rules.silence(category: nil, presence: .meeting))
+    #expect(!rules.silence(category: "Music", presence: .playback))
+    rules.suggestBreak = true
+    rules.category = "Design"
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+    #expect(rules.dueForBreak(seconds: 1800, current: "Design", now: origin, last: stamp(-1), calendar: cal))
+    #expect(!rules.dueForBreak(seconds: 1800, current: "Design", now: stamp(600), last: origin, calendar: cal))
+    #expect(!rules.dueForBreak(seconds: 1799, current: "Design", now: origin, last: nil))
+    rules.displays = true
+    rules.external = "Studio"
+    #expect(rules.layout(connected: true, prior: nil) == "Studio")
+    #expect(rules.layout(connected: true, prior: true) == nil)
+    rules.scheduled = true
+    rules.weekday = 4
+    rules.hour = 10
+    #expect(rules.scheduleDate(now: stamp(36000), calendar: cal) == stamp(36000))
+    #expect(rules.scheduleDate(now: stamp(35999), calendar: cal) == stamp(36000 - 7 * 86400))
+    #expect(try JSONDecoder().decode(PersonalRules.self, from: JSONEncoder().encode(rules)) == rules)
+    #expect(!PersonalRules.safeName("--help") && !PersonalRules.safeName("one\ntwo"))
+    #expect(PersonalRules.safeName("Hora da pausa"))
+}
+
+@Test func ruleCrossingsDoNotReplayAndReportsStayInPersonal() throws {
+    try stores { home, work in
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+        let app = AppInfo("a", "App", category: "Design")
+        try home.save(app)
+        try home.save(AppInfo("b", "Private"))
+        try home.save(Session("a", stamp(-100), stamp(600)))
+        try home.save(Session("b", stamp(610), stamp(4000)))
+        let goal = Goal("Total", minutes: 10, period: "day", isLimit: false)
+        let first = try #require(
+            try RuleThreshold.measure(
+                goal, store: home, now: stamp(599), excluding: ["b"], focus: 25, workdays: [], calendar: cal))
+        let hit = try #require(
+            try RuleThreshold.measure(
+                goal, store: home, now: stamp(600), excluding: ["b"], focus: 25, workdays: [], calendar: cal))
+        let fired = first.advance(period: hit.period, reached: hit.reached)
+        #expect(!first.reached && fired.trigger)
+        let saved = try JSONDecoder().decode(RuleThreshold.self, from: JSONEncoder().encode(fired.state))
+        let correction = saved.advance(period: origin, reached: false)
+        #expect(!correction.state.advance(period: origin, reached: true).trigger)
+        #expect(!saved.advance(period: stamp(-86400), reached: true).trigger)
+        #expect(saved.advance(period: stamp(86400), reached: true).trigger)
+        let later = Goal("Total", minutes: 11, period: "day", isLimit: false)
+        let hidden = try RuleThreshold.measure(
+            later, store: home, now: stamp(5000), excluding: ["b"], focus: 25, workdays: [], calendar: cal)
+        #expect(hidden?.reached == false)
+        let report = try LocalRecap(store: home, scheduled: stamp(86400), excluding: ["b"], calendar: cal)
+        #expect(report.categories == ["Design": 700] && report.applications == 1)
+        #expect(throws: ModeError.self) { try work.saveRecap(report) }
+        try home.saveRecap(report)
+        #expect(try home.localRecap()?.seconds == 700)
+        try home.retainHistory(from: origin)
+        #expect(try home.localRecap() == nil)
+    }
+}

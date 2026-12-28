@@ -223,7 +223,10 @@ extension ModeChoice {
     private func register(_ app: NSRunningApplication) {
         guard !gate.isBlocked else { return }
         for monitor in all where monitor.canRegister {
-            if let info = monitor.info(app) { monitor.observeLaunch(info, at:app.bundleURL) }
+            if let info = monitor.info(app) {
+                monitor.observeLaunch(info, at: app.bundleURL)
+                monitor.focusOnLaunch(info)
+            }
         }
     }
     func observe() {
@@ -235,6 +238,12 @@ extension ModeChoice {
                 center.addObserver(forName: name, object: nil, queue: .main) { _ in
                     MainActor.assumeIsolated { action() }
                 })
+        }
+        listen(NotificationCenter.default, NSApplication.didChangeScreenParametersNotification) { [weak self] in
+            guard let self else { return }
+            for monitor in self.all where monitor.rules.displays {
+                if monitor.rulesAllowed { monitor.updateRuleLayout() } else { monitor.boardAttached = nil }
+            }
         }
         listen(ws, NSWorkspace.didActivateApplicationNotification) { [weak self] in self?.sample() }
         observers.append(

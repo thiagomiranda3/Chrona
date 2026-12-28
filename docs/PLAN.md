@@ -167,12 +167,12 @@ Offer optional processing on compatible Macs. Keep existing local queries availa
 
 Let people enable, test and disable individual rules. Respect pauses, exclusions and private hours. Require permission for external actions.
 
-- [ ] Start a focus session when a chosen app such as Xcode opens.
-- [ ] Suggest a break after a configurable amount of time in a category, such as 30 minutes on social media.
-- [ ] Switch dashboard layouts when an external display connects.
-- [ ] Run a selected Apple Shortcut when a goal is reached.
-- [ ] Silence reminders during meetings and restore them afterwards.
-- [ ] Generate a local report on a recurring schedule, such as every Friday.
+- [x] Start a focus session when a chosen app such as Xcode opens.
+- [x] Suggest a break after a configurable amount of time in a category, such as 30 minutes on social media.
+- [x] Switch dashboard layouts when an external display connects.
+- [x] Run a selected Apple Shortcut when a goal is reached.
+- [x] Silence reminders during meetings and restore them afterwards.
+- [x] Generate a local report on a recurring schedule, such as every Friday.
 
 #### 3.6 · Advanced personalization
 

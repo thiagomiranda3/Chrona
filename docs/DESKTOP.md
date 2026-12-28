@@ -26,6 +26,14 @@ Compare by function, visits, allocated size or estimated cumulative cost from Pe
 
 Track versions is off by default. It stores a local baseline of bundle IDs and versions and the last 250 first sightings and version changes. Launch notifications and subsequent inventory scans supply observations. No background folder polling. Detection dates are not proof of installation. Clear the log by disabling tracking or clearing history. The machine-specific log is omitted from portable backups and sync.
 
+## Personal rules
+
+Rules are off by default. Test each rule without triggering external effects, then save. The launch rule starts focus only on an eligible app launch with no running or held timer. Category breaks use daily accumulated visible time and require notifications. Meeting silence applies to Chrona notifications while a Meetings app is in front or the optional media signal detects two-way audio in the foreground. No system Focus settings change.
+
+Use named layouts for external display connection and optional disconnection. Choose a day and hour for a local summary of the preceding seven complete days. Chrona prepares it on eligible use, retains the most recent one locally and offers text export. Changing the schedule clears the snapshot.
+
+A Shortcut needs confirmation for its name and selected goal. Chrona uses the [Apple Shortcuts command line](https://support.apple.com/guide/shortcuts-mac/run-shortcuts-from-the-command-line-apd455c82f02/mac) with no input or activity history. Listing names is optional. A shortcut may have its own side effects. The first measurement establishes a baseline. Later threshold crossings fire at most once per period. Changing a pair requires confirmation. History replacement disables the grant.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

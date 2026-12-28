@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Personal rules
+
+156 regular tests and mode isolation passed. Tested exclusion and timer guards, category thresholds, matching displays, meeting signals, schedule cutoffs, no replay after corrections, mode-specific summaries and expiry. Reviewed PT-BR and English controls. Shortcut execution, real calls, notification delivery and hardware displays were not exercised. The preceding inventory build passed local universal and arm64 runtime checks. GitHub's inventory job passed tests and entered packaging. The original Ask job failed to acquire a runner.
+
 ## Unreleased · Mac inventory
 
 154 regular tests plus mode and extension smoke checks passed locally. Tested synthetic temporary bundles including copies, symlinks, nested apps and macOS category declarations. Checked billing, observation and retention cutoffs, switches between tools, Professional isolation and erasure. Reviewed narrow PT-BR and English previews. Real-device inventory and startup events were not sampled. GitHub completed the Practice build.

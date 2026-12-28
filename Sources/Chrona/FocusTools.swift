@@ -73,7 +73,7 @@ import UserNotifications
                     seconds: Double(max(1, monitor.defaults.object(forKey: "restLength") as? Int ?? 5)) * 60,
                     rest: true)
             }
-            if monitor.defaults.bool(forKey: "notifications"), !monitor.preview {
+            if monitor.canNotify, !monitor.preview {
                 let note = UNMutableNotificationContent()
                 note.title = "Chrona · " + monitor.mode.title
                 note.body =

@@ -40,12 +40,13 @@ extension Monitor {
                 let resting = try await Task.detached(priority: .utility) {
                     try source.timeOff().contains { $0.contains(.now) }
                 }.value
-                guard enabled && !resting else { return }
+                guard canNotify && !resting else { return }
+                try await suggestCategoryBreak()
                 try await checkReminders()
                 try await renewals()
                 guard !goals.isEmpty else { return }
                 let values = try await goalValues()
-                guard enabled else { return }
+                guard canNotify else { return }
                 for goal in goals
                 where values[goal.id, default: 0] >= Double(goal.targetMinutes(on: .now, workdays: workdays)) * 60
                 {
@@ -62,6 +63,7 @@ extension Monitor {
                         ? l("Open Chrona for details.", "Abra o Chrona para ver os detalhes.")
                         : (apps[goal.target]?.name ?? goal.target)
                             + " · \(goal.targetMinutes(on: .now, workdays: workdays)) min"
+                    guard canNotify else { return }
                     try await UNUserNotificationCenter.current().add(
                         UNNotificationRequest(identifier: key + mode.namespace, content: content, trigger: nil))
                     defaults.set(start, forKey: key)
@@ -200,6 +202,7 @@ extension Monitor {
                         " · " + l("On plan ", "No plano ") + weekPlan.matched.elapsed + " / "
                         + weekPlan.due.elapsed
                 }
+                guard canNotify else { return }
                 try await center.add(
                     UNNotificationRequest(identifier: "weekly" + mode.namespace, content: content, trigger: nil))
             }
@@ -217,6 +220,7 @@ extension Monitor {
                     "Your bedtime is approaching. Wrap up when ready.",
                     "Seu horário de dormir está chegando. Encerre quando puder.")
             }
+            guard canNotify else { return }
             try await center.add(
                 UNNotificationRequest(identifier: "windDown" + mode.namespace, content: content, trigger: nil))
             defaults.set(target, forKey: "lastRest")
@@ -237,6 +241,7 @@ extension Monitor {
                 content.title = l("Time for a break", "Hora de uma pausa")
                 content.body =
                     needsAuth ? "" : l("You’ve been active for ", "Você está em atividade há ") + "\(minutes) min."
+                guard canNotify else { return }
                 try await center.add(
                     UNNotificationRequest(identifier: "break" + mode.namespace, content: content, trigger: nil))
                 defaults.set(now, forKey: "lastBreak")

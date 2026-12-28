@@ -22,7 +22,7 @@ extension Page {
             Group(title: l("Studio", "Estúdio"), pages: [.ask, .atlas, .intelligence, .context, .records]),
             Group(
                 title: l("Planning", "Organização"),
-                pages: [.goals, .reports]),
+                pages: professional ? [.goals, .reports] : [.goals, .rules, .reports]),
         ]
     }
 }

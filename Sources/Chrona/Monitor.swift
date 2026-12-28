@@ -234,6 +234,12 @@ final class Monitor: NSObject, ObservableObject {
         storage.suspend()
         hideHistory()
     }
+    @Published var rules = PersonalRules()
+    @Published var ruleStatus = ""
+    var meetingQuiet = false
+    var boardAttached: Bool?
+    var lastRuleCheck = Date.distantPast
+    var periodicBusy = false
     @Published var inventoryEnabled = false
     var inventoryExclusions: Set<String> {
         Set(defaults.stringArray(forKey: "privateApps") ?? []).union([ownID, Confidential.id])
@@ -259,7 +265,14 @@ final class Monitor: NSObject, ObservableObject {
             workdays = try store.get("workdays", [2, 3, 4, 5, 6])
             focus = try store.get("focus", 25)
             mcp = try store.get("mcp", false)
-            if !professional { inventoryEnabled = try store.inventoryLog() != nil }
+            if !professional {
+                inventoryEnabled = try store.inventoryLog() != nil
+                if let data = defaults.data(forKey: "personalRules"),
+                    let value = try? JSONDecoder().decode(PersonalRules.self, from: data), value.valid
+                {
+                    rules = value
+                }
+            }
         }
     }
     func attempt(_ body: () throws -> Void) {
@@ -395,6 +408,13 @@ final class Monitor: NSObject, ObservableObject {
                 if let archive { try db.restore(archive) } else { try db.clearHistory() }
             }.value
             if archive != nil { selectedProject = "" }
+            if !professional {
+                rules.shortcutEnabled = false
+                defaults.set(try JSONEncoder().encode(rules), forKey: "personalRules")
+                defaults.removeObject(forKey: "ruleThreshold")
+                defaults.set(Date(), forKey: "ruleReportSince")
+                defaults.removeObject(forKey: "ruleLastReport")
+            }
             reload()
         } catch { errorMessage = error.localizedDescription }
     }
@@ -467,8 +487,12 @@ final class Monitor: NSObject, ObservableObject {
         let threshold = TrackingPolicy.threshold(
             minutes: (eligible?.idleMinutes ?? 0) > 0 ? eligible!.idleMinutes : idleMinutes,
             reader: defaults.bool(forKey: "reading") && (eligible?.idleMinutes ?? 0) == 0, app: eligible?.id)
-        let probe = eligible != nil && defaults.bool(forKey: "detectMedia") && active?.app == eligible?.id
+        let probe =
+            eligible != nil && defaults.bool(forKey: "detectMedia") && (rules.quiet || active?.app == eligible?.id)
         let presence = probe ? audio() : nil
+        if rules.quiet {
+            meetingQuiet = rules.silence(category: eligible?.category, presence: presence)
+        }
         let contextual = updateContext(elapsed >= threshold && presence == nil ? nil : eligible, at: now)
         let autoProject = detectedProject.isEmpty ? (eligible?.project ?? "") : detectedProject
         let standardProject = selectedProject.isEmpty ? autoProject : selectedProject
@@ -511,6 +535,8 @@ final class Monitor: NSObject, ObservableObject {
             refreshToday()
         }
         if preview { return }
+        if rules.displays && boardAttached == nil { updateRuleLayout() }
+        if hasScheduledRules { runPeriodicRules(at: now) }
         storage.tick(now, db: store)
         if now.timeIntervalSince(lastCategoryScan) >= 604800 { refreshCategories(unresolvedOnly: true) }
         if now.timeIntervalSince(lastPrune) >= 86400 {
@@ -556,8 +582,7 @@ final class Monitor: NSObject, ObservableObject {
                 today = refreshed
                 if widgetDue(now) { publishWidget(now) }
                 if preview && CommandLine.arguments.contains("--menu-only") { signalPreview("menu") }
-                if !preview && defaults.bool(forKey: "notifications") && now.timeIntervalSince(reminderCheck) >= 60
-                {
+                if !preview && canNotify && now.timeIntervalSince(reminderCheck) >= 60 {
                     reminderCheck = now
                     checkGoals()
                 }

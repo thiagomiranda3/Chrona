@@ -349,7 +349,7 @@ public final class Store: Sendable {
         try db.write { db in
             try db.execute(
                 sql:
-                    "DELETE FROM sessions; DELETE FROM settings WHERE key IN ('categoryCheckpoints','storageTrend','inventory')"
+                    "DELETE FROM sessions; DELETE FROM settings WHERE key IN ('categoryCheckpoints','storageTrend','inventory','ruleRecap')"
             )
             if self.mode == .personal {
                 var routine = try Self.value(db, "routine", Routine())
@@ -372,6 +372,11 @@ public final class Store: Sendable {
     }
     public func remove(_ interval: DateInterval) throws {
         try db.write { db in
+            if self.mode == .personal, let recap = try Self.value(db, "ruleRecap", nil as LocalRecap?),
+                recap.range.intersects(interval)
+            {
+                try db.execute(sql: "DELETE FROM settings WHERE key='ruleRecap'")
+            }
             for row in try Self.rows(db, interval) {
                 _ = try row.delete(db)
                 if row.start < interval.start {
@@ -584,6 +589,9 @@ extension Store {
                     sql: "UPDATE workEntries SET start = ? WHERE start < ?", arguments: [cutoff, cutoff])
             } else {
                 try db.execute(sql: "DELETE FROM journal WHERE start < ?", arguments: [cutoff])
+                if let recap = try Self.value(db, "ruleRecap", nil as LocalRecap?), recap.range.start < cutoff {
+                    try db.execute(sql: "DELETE FROM settings WHERE key='ruleRecap'")
+                }
                 if var log = try Self.value(db, "inventory", nil as InventoryLog?) {
                     log.prune(cutoff)
                     try Self.put(db, "inventory", JSONEncoder().encode(log))

@@ -7,7 +7,7 @@ enum Page: String, CaseIterable, Identifiable {
     case intelligence
     case memories
     case atlas
-    case lab, routine, journal, inventory
+    case lab, routine, journal, inventory, rules
     case context
     case records
     case overview, timeline, applications, journey, weekend, categories, calendar, focus, insights, projects,
@@ -25,6 +25,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .atlas: l("Atlas", "Atlas")
         case .journal: l("Journal", "Diário")
         case .routine: l("My routine", "Minha rotina")
+        case .rules: l("Rules","Regras")
         case .inventory: l("App inventory","Inventário")
         case .lab: l("Personal lab", "Laboratório")
         case .context: l("Mac & code", "Mac e código")
@@ -57,6 +58,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .atlas: "globe.americas"
         case .journal: "book.closed"
         case .routine: "calendar.day.timeline.left"
+        case .rules: "bolt.horizontal.circle"
         case .inventory: "shippingbox"
         case .lab: "flask"
         case .context: "macbook"
@@ -343,7 +345,7 @@ struct Dashboard: View {
     }
     var isDated: Bool {
         page != .journal && page != .routine && page != .planning && page != .ask && page != .lab
-            && page != .memories && page != .inventory
+            && page != .memories && page != .inventory && page != .rules
             && page != .settings
             && page != .goals && page != .discover
     }
@@ -612,6 +614,8 @@ struct Dashboard: View {
                 period: $period)
         case .routine:
             if !model.professional { RoutineView(model: model) }
+        case .rules:
+            if !model.professional { RulesView(model: model) }
         case .inventory:
             if !model.professional { InventoryView(model: model) }
         case .lab: LabView(model: model)

@@ -317,7 +317,7 @@ extension Monitor {
             let low = plans.filter {
                 $0.cycle != .lifetime && $0.start <= start && recent.apps[$0.id, default: 0] < limit
             }
-            if !low.isEmpty && enabled && defaults.bool(forKey: "lowNotice")
+            if !low.isEmpty && canNotify && defaults.bool(forKey: "lowNotice")
                 && defaults.bool(forKey: "notifications")
             {
                 let note = UNMutableNotificationContent()
@@ -331,9 +331,10 @@ extension Monitor {
             }
             defaults.set(month, forKey: "lastLowNotice")
         }
-        guard enabled, defaults.bool(forKey: "renewalNotice") else { return }
+        guard canNotify, defaults.bool(forKey: "renewalNotice") else { return }
         for item in plans where item.cycle != .lifetime {
             guard let edge = item.period(now: now)?.end, edge.timeIntervalSince(now) <= 3 * 86400 else { continue }
+            guard canNotify else { return }
             let key = "renew." + item.id
             if defaults.object(forKey: key) as? Date == edge { continue }
             let note = UNMutableNotificationContent()

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Set Personal rules for focus, category breaks, displays, meeting silence, approved shortcuts and local weekly reports.
 - Scan local apps on demand, compare space, cost and usage, and opt into version history.
 - Draft editable recurring blocks from priorities, availability and recent activity.
 - Review weekly narratives, recurring app sequences and proposed goals. Accept optional context labels when editing a visit.
