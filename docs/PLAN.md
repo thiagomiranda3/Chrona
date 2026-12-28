@@ -220,8 +220,8 @@ Let people enable, test and disable individual rules. Respect pauses, exclusions
 #### 4.0 · Privacy, data ownership and consolidation
 
 - [ ] Offer full database encryption with a tested migration and recovery process.
-- [ ] Configure automatic deletion by app or category and preview affected records.
-- [ ] Set retention periods independently for each type of information.
+- [x] Configure automatic deletion by app or category and preview affected records.
+- [x] Set retention periods independently for each type of information.
 - [ ] Let users review when integrations accessed data and which permissions they used.
 - [ ] Extend the privacy audit into a central panel for reviewing and revoking permissions.
 - [ ] Export all personal records in documented open formats and verify completeness.

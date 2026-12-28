@@ -78,6 +78,12 @@ To enable [Raycast Script Commands](https://github.com/raycast/script-commands),
 
 See the [community library](../Templates/README.md) for three dashboard and report pairs and contribution instructions. Choose a dashboard in Presets and undo it before leaving the panel. Reports → Templates supports individual card imports and exports. Imported templates preview the fields before applying them and keep local titles and masking preferences outside the file.
 
+## Retention exceptions
+
+Settings → Data supports previewing changes before explicit confirmation. The existing default carries forward. A specific app overrides its current category, which overrides the app interval policy, which inherits the default. Forever exempts a record type or group from age-based cleanup. Removing the exception restores inheritance. Changes affect future daily cleanup, including historical visits that now belong to a different category.
+
+Set separate limits for web domains, activity context, purposes and access logs. Completed intervals can lose selected fields sooner and always lose them when deleted. Personal adds separate journal, habit, ratings and feedback, inventory event and weekly recap settings. Journal cleanup uses creation dates even for sealed capsules. Professional separates work entries. Plans, prices, financial documents and stored rules are retained. The preview counts deleted and clipped intervals and estimates hours removed at the displayed time. Backups and external exports retain their own copies.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preview and schedule retention by app, category, history type and optional activity fields, separately for each mode.
 - Use six offline community templates, undo dashboard imports and exchange report designs without personal titles or history.
 - Preview selected journal notes as Markdown for Obsidian and open date-specific views with Raycast Script Commands.
 - Grant extensions scoped access through the bundled CLI, review usage and export grouped activity as JSON or CSV.

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Fine-grained retention
+
+164 regular tests passed on the Mac. Verified preview against committed cleanup across both modes, partial intervals, category and app precedence, field-only removal, rejected malformed rules and transactional rollback. Reviewed Portuguese and English Data panels and corrected light-mode menu contrast. No cleanup ran against installed data.
+
 ## Unreleased · Community template library
 
 163 regular tests passed. File checks compare six published templates with the app’s export, reject extra card fields and oversized row counts, and verify narrow placement. Reviewed Presets and Reports in Portuguese and English. Corrected the Community menu contrast in light mode and clarified masking on share cards.

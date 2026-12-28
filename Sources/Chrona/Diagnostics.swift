@@ -116,13 +116,19 @@ struct Diagnostics: View {
 
 struct StorageDiagnostics: View {
     @ObservedObject var model: Monitor
-    @AppStorage("retention") private var retention = 0
-    @State private var days = 0
+    @State private var applied = RetentionPolicy()
+    @State private var draft = RetentionPolicy()
+    @State private var confirm = false
+    private struct Request: Equatable {
+        let policy: RetentionPolicy
+        let date: Date
+        let changing: Bool
+    }
     @State private var now: Date = .now
     @State private var current: StorageReading?
     @State private var history: [StorageReading] = []
     @State private var effect: RetentionPreview?
-    @State private var loadedDays: Int?
+    @State private var loaded: RetentionPolicy?
     @State private var errorText = ""
     private func size(_ bytes: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
@@ -160,7 +166,7 @@ struct StorageDiagnostics: View {
     }
 
     @ViewBuilder private var preview: some View {
-        if loadedDays == days {
+        if loaded == draft {
             if let effect {
                 LabeledContent(l("App intervals", "Intervalos de apps"), value: result(effect.sessions))
                 if let tasks = effect.tasks {
@@ -174,6 +180,11 @@ struct StorageDiagnostics: View {
                         l("Journal entries, including capsules", "Registros do diário, incluindo cápsulas"),
                         value: String(effect.journalEntries))
                 }
+                ForEach(RetentionPolicy.Kind.available(model.mode), id: \.self) { kind in
+                    if let count = effect.other[kind.rawValue], count > 0 {
+                        LabeledContent(kind.title, value: "\(count)")
+                    }
+                }
                 hint(l("Estimate as of ", "Estimativa em ") + displayDate(now))
             } else {
                 hint(l("All history stays on this Mac.", "O histórico permanece neste Mac."))
@@ -186,30 +197,56 @@ struct StorageDiagnostics: View {
     var body: some View {
         Section(l("Storage and retention", "Armazenamento e retenção")) {
             trend
-            LabeledContent(l("Current retention", "Retenção atual"), value: description(retention))
-            Picker(l("Preview retention", "Simular retenção"), selection: $days) {
-                ForEach([0, 30, 90, 180, 365], id: \.self) { count in Text(description(count)).tag(count) }
+            LabeledContent(l("Current default", "Padrão atual"), value: description(applied.base))
+            RetentionOptions(model: model, draft: $draft)
+            if draft != applied {
+                Button(l("Discard changes", "Descartar alterações")) { draft = applied }
             }
             preview
             HStack {
                 Button(l("Refresh", "Atualizar")) { now = .now }
                 Spacer()
-                Button(l("Apply retention", "Aplicar retenção")) { retention = days }
-                    .disabled(loadedDays != days || days == retention || model.changingHistory || !model.unlocked)
+                Button(l("Apply retention…", "Aplicar retenção…")) { confirm = true }
+                    .disabled(
+                        loaded != draft || draft == applied || model.changingHistory || !model.unlocked
+                            || model.preview
+                    )
+                    .confirmationDialog(
+                        l(
+                            "Use these limits during daily cleanup? Deleted records cannot be recovered without a backup.",
+                            "Usar estes prazos na limpeza diária? Registros apagados só podem ser recuperados com backup."
+                        ), isPresented: $confirm, titleVisibility: .visible
+                    ) {
+                        Button(l("Apply", "Aplicar"), role: .destructive) {
+                            guard loaded == draft, !model.changingHistory, model.unlocked else { return }
+                            model.retentionPolicy = draft
+                            applied = model.retentionPolicy
+                        }
+                    }
             }
             hint(
                 l(
                     "Preview does not delete records. Applying the policy changes the next automatic cleanup.",
                     "A simulação não apaga registros. Aplicar muda a próxima limpeza automática."))
         }
-        .onAppear { days = retention }
-        .task(id: "\(days)-\(now)-\(model.changingHistory)") { await load() }
+        .onAppear {
+            applied = model.retentionPolicy
+            draft = applied
+            #if DEBUG
+                if model.preview, ProcessInfo.processInfo.environment["CHRONA_RETAIN"] == "1" {
+                    draft.base = 30
+                    draft.categories["Development"] = 90
+                    draft.periods["journal"] = 0
+                }
+            #endif
+        }
+        .task(id: Request(policy: draft, date: now, changing: model.changingHistory)) { await load() }
     }
     private func load() async {
-        loadedDays = nil
+        loaded = nil
         guard model.unlocked, !model.changingHistory else { return }
         let db = model.store
-        let selected = days
+        let selected = draft
         let date = now
         errorText = ""
         let job = Task.detached(priority: .utility) {
@@ -217,9 +254,7 @@ struct StorageDiagnostics: View {
             let today = try db.storageReading(at: date)
             let readings = try db.storageTrend()
             var estimate: RetentionPreview?
-            if selected > 0, let cutoff = Calendar.current.date(byAdding: .day, value: -selected, to: date) {
-                estimate = try db.previewRetention(before: cutoff)
-            }
+            if selected.active { estimate = try db.retention(selected, at: date) }
             return (today, readings, estimate)
         }
         do {
@@ -230,7 +265,122 @@ struct StorageDiagnostics: View {
             }
             guard !Task.isCancelled, model.unlocked else { return }
             (current, history, effect) = values
-            loadedDays = selected
+            loaded = selected
         } catch { if !Task.isCancelled { errorText = error.localizedDescription } }
+    }
+}
+
+extension RetentionPolicy.Kind {
+    var title: String {
+        switch self {
+        case .sessions: l("App intervals", "Intervalos de apps")
+        case .domains: l("Web domains", "Domínios web")
+        case .context: l("Activity context", "Contexto de atividade")
+        case .purpose: l("Purpose labels", "Rótulos de finalidade")
+        case .tasks: l("Task entries", "Lançamentos de tarefas")
+        case .journal: l("Journal & capsules", "Diário e cápsulas")
+        case .habits: l("Habit entries", "Registros de hábitos")
+        case .ratings: l("Ratings & feedback", "Avaliações e feedback")
+        case .versions: l("App version changes", "Mudanças de versão")
+        case .recap: l("Weekly recap", "Resumo semanal")
+        case .access: l("Access log", "Registro de acessos")
+        }
+    }
+}
+private struct RetentionOptions: View {
+    @ObservedObject var model: Monitor
+    @Binding var draft: RetentionPolicy
+    @State private var query = ""
+    @State private var expanded = false
+    @State private var details = false
+    private func labels(_ value: Int) -> String {
+        value == 0 ? l("Forever", "Sempre") : "\(value)" + l(" days", " dias")
+    }
+    private var options: [Int] { [0, 7, 14, 30, 60, 90, 180, 365, 730, 1825] }
+    private func rule(
+        _ name: String, _ key: String, _ group: WritableKeyPath<RetentionPolicy, [String: Int]>,
+        fallback: String? = nil
+    ) -> some View {
+        let selection = Binding<Int>(
+            get: { draft[keyPath: group][key] ?? -1 },
+            set: { value in
+                draft[keyPath: group][key] = value < 0 ? nil : value
+            })
+        return Picker(selection: selection) {
+            Text(fallback ?? l("Inherit", "Herdar")).tag(-1)
+            ForEach(options, id: \.self) { value in Text(labels(value)).tag(value) }
+        } label: {
+            Text(name).lineLimit(1).help(name)
+        }
+    }
+    private var results: [AppInfo] {
+        guard !query.isEmpty else { return [] }
+        return model.apps.values.filter {
+            draft.apps[$0.id] == nil
+                && ($0.name.localizedCaseInsensitiveContains(query)
+                    || $0.id.localizedCaseInsensitiveContains(query))
+        }
+        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+    @ViewBuilder private var exceptions: some View {
+        hint(
+            l(
+                "App rules override category rules. Current categories apply to past visits. Select Inherit to remove an exception.",
+                "A regra do app prevalece sobre a categoria. A categoria atual vale para visitas antigas. Selecione Herdar para remover uma exceção."
+            ))
+        let categories = Set(model.apps.values.map(\.category)).subtracting(draft.categories.keys)
+        Menu {
+            ForEach(categories.sorted(), id: \.self) { key in
+                Button(categoryName(key)) { draft.categories[key] = draft.days(.sessions) }
+            }
+        } label: {
+            Label(l("Add category", "Adicionar categoria"), systemImage: "plus").foregroundStyle(Color.sea)
+        }.menuStyle(.borderlessButton).fixedSize().disabled(categories.isEmpty)
+        ForEach(draft.categories.keys.sorted(), id: \.self) { key in
+            rule(categoryName(key), key, \.categories)
+        }
+        TextField(l("Find an app", "Buscar app"), text: $query)
+        ForEach(results.prefix(5)) { app in
+            Button {
+                draft.apps[app.id] = draft.duration(for: app)
+                query = ""
+            } label: {
+                Label(app.name + " · " + app.id, systemImage: "plus")
+            }
+        }
+        ForEach(draft.apps.keys.sorted(), id: \.self) { id in
+            rule((model.apps[id]?.name ?? id) + " · " + id, id, \.apps)
+        }
+    }
+    var body: some View {
+        Picker(l("Preview default", "Simular padrão"), selection: $draft.base) {
+            ForEach(options, id: \.self) { count in Text(labels(count)).tag(count) }
+        }
+        DisclosureGroup(
+            l("By record type", "Por tipo de registro") + " · \(draft.periods.count)", isExpanded: $details
+        ) {
+            ForEach(RetentionPolicy.Kind.available(model.mode), id: \.self) { kind in
+                let field = [RetentionPolicy.Kind.context, .domains, .purpose].contains(kind)
+                rule(
+                    kind.title, kind.rawValue, \.periods,
+                    fallback: field ? l("With interval", "Com intervalo") : nil)
+            }
+            hint(
+                l(
+                    "Fields disappear with the interval. Shorter limits remove fields from completed intervals. Journal cleanup uses the start date even for unopened capsules.",
+                    "Campos somem com o intervalo. Prazos menores limpam campos de intervalos concluídos. O diário usa a data inicial, inclusive para cápsulas fechadas."
+                ))
+        }
+        DisclosureGroup(
+            l("By app or category", "Por app ou categoria") + " · \(draft.apps.count + draft.categories.count)",
+            isExpanded: $expanded
+        ) {
+            exceptions
+        }
+        .onAppear {
+            #if DEBUG
+                expanded = model.preview && ProcessInfo.processInfo.environment["CHRONA_RETAIN"] == "1"
+            #endif
+        }
     }
 }

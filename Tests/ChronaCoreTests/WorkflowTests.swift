@@ -1563,3 +1563,58 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
     let large = CardTemplate(focus: false, hours: false, apps: true, categories: true, rows: 999)
     #expect(throws: HistoryError.self) { try large.export() }
 }
+
+@Test func retentionOverridesRedactFieldsAndPreserveSelectedKinds() throws {
+    try stores { home, work in
+        let now = stamp(86400 * 50)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        for db in [home, work] {
+            try db.save(AppInfo("a", "Notes", category: "Office"))
+            try db.save(AppInfo("b", "Reader", category: "Office"))
+            try db.save(AppInfo("c", "Chat", category: "Messages"))
+            var first = Session("a", stamp(0), stamp(100), domain: "example.test")
+            first.context = ActivityContext()
+            first.context?.branch = "test"
+            first.purpose = .study
+            try db.save(first)
+            try db.save(Session("b", stamp(86400 * 40 - 30), stamp(86400 * 40 + 30), domain: "example.test"))
+            try db.save(Session("c", stamp(86400), stamp(86400 + 100), domain: "example.test"))
+        }
+        let task = try work.saveWork(WorkEntry(title: "Demo", project: "", start: origin, end: stamp(10)))
+        let entry = JournalEntry(.note, start: origin, end: stamp(10), text: "Keep")
+        try home.saveJournal(entry, replacing: nil)
+        var plan = Routine()
+        var habit = Habit("Water", start: origin)
+        habit.minutes[Habit.key(origin)] = 5
+        plan.habits = [habit]
+        var reflection = Reflection()
+        reflection.energy = 3
+        plan.reflect(reflection, on: origin, period: 0)
+        try home.saveRoutine(plan, replacing: Routine())
+        var policy = RetentionPolicy(base: 30)
+        policy.apps["a"] = 0
+        policy.categories["Office"] = 10
+        policy.periods = ["domains": 7, "context": 7, "tasks": 0, "journal": 0, "ratings": 0]
+        let estimate = try home.retention(policy, at: now, calendar: calendar)
+        #expect(estimate.sessions.removed == 1 && estimate.sessions.clipped == 1 && estimate.sessions.seconds == 130)
+        #expect(estimate.other["domains"] == 2 && estimate.other["context"] == 1)
+        #expect(estimate.journalEntries == 0 && estimate.habitDays == 1 && estimate.reflections == 0)
+        #expect(try home.history().sessions.count == 3)
+        let actual = try home.retention(policy, at: now, calendar: calendar, apply: true)
+        #expect(actual == estimate)
+        let sessions = try home.history().sessions
+        #expect(sessions.map(\.seconds) == [100,30])
+        #expect(sessions.allSatisfy { $0.domain.isEmpty && $0.context == nil })
+        #expect(sessions.first?.purpose == .study)
+        #expect(try home.journal() == [entry])
+        #expect(try home.routine().reflections?.count == 1)
+        #expect(try work.history().sessions.count == 3)
+        let outcome = try work.retention(policy, at: now, calendar: calendar, apply: true)
+        #expect(outcome.tasks?.removed == 0)
+        #expect(try work.workEntries(in: nil) == [task])
+        policy.periods["typo"] = 5
+        #expect(throws: HistoryError.invalid) { try home.retention(policy, at: now, apply: true) }
+        #expect(try home.history().sessions == sessions)
+    }
+}

@@ -269,13 +269,20 @@ public struct Routine: Codable, Equatable, Sendable {
     }
 
     mutating func prune(before cutoff: Date, calendar: Calendar = .current) {
-        let key = Habit.key(cutoff, calendar)
-        reflections = reflections?.filter { $0.key / 10 >= key }
-        dismissedReturns = dismissedReturns?.filter { $0.value >= cutoff }
-        if dismissedReturns?.isEmpty == true { resetReturns() }
-        feedback = feedback?.filter { $0.value.last >= cutoff }
-        if reflections?.isEmpty == true { reflections = nil }
-        if feedback?.isEmpty == true { feedback = nil }
+        prune(habitsBefore: cutoff, ratingsBefore: cutoff, calendar: calendar)
+    }
+    mutating func prune(habitsBefore: Date?, ratingsBefore: Date?, calendar: Calendar) {
+        if let cutoff = ratingsBefore {
+            let key = Habit.key(cutoff, calendar)
+            reflections = reflections?.filter { $0.key / 10 >= key }
+            dismissedReturns = dismissedReturns?.filter { $0.value >= cutoff }
+            if dismissedReturns?.isEmpty == true { resetReturns() }
+            feedback = feedback?.filter { $0.value.last >= cutoff }
+            if reflections?.isEmpty == true { reflections = nil }
+            if feedback?.isEmpty == true { feedback = nil }
+        }
+        guard let habitsBefore else { return }
+        let key = Habit.key(habitsBefore, calendar)
         for index in habits.indices {
             habits[index].minutes = habits[index].minutes.filter { $0.key >= key }
             habits[index].rest = habits[index].rest.filter { $0 >= key }

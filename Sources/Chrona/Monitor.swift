@@ -63,7 +63,23 @@ final class Monitor: NSObject, ObservableObject {
     private var wantsRefresh = false
     private var opening = false
     private var lastCheckpoint = Date.distantPast
+    private var pruning: Task<Void, Error>?
     private var lastPrune = Date.distantPast
+    var retentionPolicy: RetentionPolicy {
+        get {
+            guard let data = defaults.data(forKey: "retentionPolicy") else {
+                return RetentionPolicy(base: defaults.integer(forKey: "retention"))
+            }
+            guard let policy = try? JSONDecoder().decode(RetentionPolicy.self, from: data), policy.valid
+            else { return RetentionPolicy() }
+            return policy
+        }
+        set {
+            guard newValue.valid, let data = try? JSONEncoder().encode(newValue) else { return }
+            defaults.set(data, forKey: "retentionPolicy")
+            defaults.set(newValue.base, forKey: "retention")
+        }
+    }
     var lastWidget = Date.distantPast
     private var lastNotice = Date.distantPast
     private var reminderCheck = Date.distantPast
@@ -407,6 +423,7 @@ final class Monitor: NSObject, ObservableObject {
             refreshToday()
         }
         do {
+            _ = await pruning?.result
             let db = store
             try await Task.detached(priority: .userInitiated) {
                 if let archive { try db.restore(archive) } else { try db.clearHistory() }
@@ -546,9 +563,20 @@ final class Monitor: NSObject, ObservableObject {
         if now.timeIntervalSince(lastPrune) >= 86400 {
             UpdateService.shared.checkForUpdates()
             lastPrune = now
-            let keep = defaults.integer(forKey: "retention")
-            if keep > 0, let cutoff = Calendar.current.date(byAdding: .day, value: -keep, to: now) {
-                attempt { try store.retainHistory(from: cutoff) }
+            let policy = retentionPolicy
+            if policy.active {
+                let database = store
+                let job = Task.detached(priority: .utility) {
+                    _ = try database.retention(policy, at: now, apply: true)
+                }
+                pruning = job
+                Task {
+                    defer { pruning = nil }
+                    do {
+                        try await job.value
+                        if enabled && !changingHistory { revision += 1 }
+                    } catch { errorMessage = error.localizedDescription }
+                }
             }
         }
         let delay = TrackingPolicy.interval(

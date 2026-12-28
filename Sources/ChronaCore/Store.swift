@@ -520,6 +520,7 @@ public struct RetentionPreview: Equatable, Sendable {
     public let sessions: Impact
     public let tasks: Impact?
     public let habitDays, restDays, reflections, journalEntries: Int
+    public let other: [String: Int]
 }
 
 extension Store {
@@ -553,64 +554,16 @@ extension Store {
     public func previewRetention(before cutoff: Date, calendar cal: Calendar = .current) throws -> RetentionPreview
     {
         try db.read { db in
-            func impact(_ work: Bool) throws -> RetentionPreview.Impact {
-                try Task.checkCancellation()
-                let table = work ? "workEntries" : "sessions"
-                let sql = """
-                    SELECT COUNT(*) AS affected,
-                        COUNT(CASE WHEN "end" <= ? THEN 1 END) AS removed,
-                        COALESCE(SUM(ROUND((julianday(MIN("end",?))-julianday(start))*86400000)),0) AS ms
-                    FROM \(table) WHERE start < ?
-                    """
-                guard let row = try Row.fetchOne(db, sql: sql, arguments: [cutoff, cutoff, cutoff]) else {
-                    throw HistoryError.invalid
-                }
-                let removed: Int = row["removed"]
-                let affected: Int = row["affected"]
-                let ms: Double = row["ms"]
-                return .init(removed: removed, clipped: affected - removed, seconds: ms / 1000)
+            try self.retentionChanges(db, policy: RetentionPolicy(base: 1), apply: false, calendar: cal) {
+                $0 == 0 ? nil : cutoff
             }
-            let day = Habit.key(cutoff, cal)
-            let plan = self.mode == .personal ? try Self.value(db, "routine", Routine()) : Routine()
-            var logs = 0
-            var rest = 0
-            for habit in plan.habits {
-                logs += habit.minutes.keys.filter { $0 < day }.count
-                rest += habit.rest.filter { $0 < day }.count
-            }
-            return RetentionPreview(
-                sessions: try impact(false), tasks: self.mode == .professional ? try impact(true) : nil,
-                habitDays: logs, restDays: rest,
-                reflections: plan.reflections?.keys.filter { $0 / 10 < day }.count ?? 0,
-                journalEntries: self.mode == .personal
-                    ? try JournalEntry.filter(Column("start") < cutoff).fetchCount(db) : 0)
         }
     }
-
-    /// Scheduled cleanup follows the user's existing retention setting. Keep
-    /// foreground and optional task ledgers consistent in one transaction.
     public func retainHistory(from cutoff: Date, calendar cal: Calendar = .current) throws {
         guard cutoff <= Date(), cutoff.timeIntervalSince1970 >= 0 else { throw HistoryError.invalid }
         try db.write { db in
-            try db.execute(sql: "DELETE FROM sessions WHERE end <= ?", arguments: [cutoff])
-            try db.execute(sql: "UPDATE sessions SET start = ? WHERE start < ?", arguments: [cutoff, cutoff])
-            if self.mode == .professional {
-                try db.execute(sql: "DELETE FROM workEntries WHERE end <= ?", arguments: [cutoff])
-                try db.execute(
-                    sql: "UPDATE workEntries SET start = ? WHERE start < ?", arguments: [cutoff, cutoff])
-            } else {
-                try db.execute(sql: "DELETE FROM journal WHERE start < ?", arguments: [cutoff])
-                if let recap = try Self.value(db, "ruleRecap", nil as LocalRecap?), recap.range.start < cutoff {
-                    try db.execute(sql: "DELETE FROM settings WHERE key='ruleRecap'")
-                }
-                if var log = try Self.value(db, "inventory", nil as InventoryLog?) {
-                    log.prune(cutoff)
-                    try Self.put(db, "inventory", JSONEncoder().encode(log))
-                }
-                let old = try Self.value(db, "routine", Routine())
-                var next = old
-                next.prune(before: cutoff, calendar: cal)
-                if old != next { try Self.put(db, "routine", JSONEncoder().encode(next)) }
+            _ = try self.retentionChanges(db, policy: RetentionPolicy(base: 1), apply: true, calendar: cal) {
+                $0 == 0 ? nil : cutoff
             }
         }
     }
