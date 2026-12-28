@@ -19,7 +19,7 @@ let common = [
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
 let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "weekend", "rules"]
-let complete = common + personal + ["work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.watchTasks", "work.watchActive", "work.issue", "work.issueTeam", "work.issueReview", "scenario", "work.scenario", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.estimates", "work.accuracy", "work.monthlyCapacity", "work.weeklyCapacity", "work.dayEntries", "work.projectEntries", "work.sendTime", "work.confirmTime", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "values", "smart", "commits", "experiments", "work.event", "work.eventDay", "work.eventList", "work.notion", "work.todoist", "work.github", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
+let complete = common + personal + ["work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.watchTasks", "work.watchActive", "work.issue", "work.issueTeam", "work.issueReview", "detours", "work.detours", "scenario", "work.scenario", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.estimates", "work.accuracy", "work.monthlyCapacity", "work.weeklyCapacity", "work.dayEntries", "work.projectEntries", "work.sendTime", "work.confirmTime", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "values", "smart", "commits", "experiments", "work.event", "work.eventDay", "work.eventList", "work.notion", "work.todoist", "work.github", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
     "work.tasks", "work.planning", "work.timesheet", "work.settings",
@@ -127,6 +127,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
     if page == "work.projectRanks" || page == "work.projectDetail" {
         env["CHRONA_PAGE"] = "ask"
         env["CHRONA_ASK"] = page == "work.projectRanks" ? "Top projects last week" : "Time in project Atlas last week"
+    }
+    if page == "detours" || page == "work.detours" {
+        env["CHRONA_PAGE"] = "intelligence"
+        env["CHRONA_DETOURS"] = "1"
     }
     if page == "scenario" || page == "work.scenario" {
         env["CHRONA_PAGE"] = "intelligence"

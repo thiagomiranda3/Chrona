@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Review long distraction sequences
+
+Added a bounded list with adjacent app context, duration by app and arrow-key navigation. Active time excludes subsecond gaps. Ignored and private visits separate sequences. Cancellation reaches the session and focus scans. Local 306-test suite passed with benchmarks and public fixture skipped. Verified APFS, TLS, smoke, modes, keyboard traversal, AX names, narrow PT-BR and English previews, universal build and arm64 runtime. On the preceding universal build an isolated 40-second check measured transient dashboard physical footprints near 280 MB, dropping to 68.7 MB by 3 seconds in Personal and 66.1 MB by 6 seconds with both modes. The menu measured about 21–22 MB. These observations do not measure unplugged energy.
+
 ## Unreleased · Compare reductions with daily caps
 
 Replaced full history reloads on each change with a screen-local breakdown and SQL totals. Simulations now consistently respect the dashboard filter, exclude ignored and private activity, and support category and tag targets. Tested day boundaries, clipping, repeated tags, sample scope, cancellation and mode isolation. All 304 optimized tests passed with APFS, TLS, public repository and benchmarks enabled. With a million synthetic sessions and 30 days selected, initial study preparation took 1.50 s and 20 app changes took 45 ms together. Smoke, modes, bilingual narrow previews, keyboard, AX names, universal build and arm64 runtime passed. GitHub Intel 52303613684 passed for ef23c8e. GitHub reported no available runner for 52308118667 and 52309083490.

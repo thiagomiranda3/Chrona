@@ -9,6 +9,16 @@ public struct Behavior: Sendable {
     }
     public var returns: [Route] = []
     public var preceding: [String: Int] = [:]
+    public struct Detour: Identifiable, Sendable {
+        public var id: Date { start }
+        public let start: Date
+        public let end: Date
+        public let before: String?
+        public let after: String?
+        public let apps: [String: Double]
+        public let seconds: Double
+    }
+    public private(set) var longestDetours = [Detour]()
     public var detours = 0
     public var detourSeconds = 0.0
     public var shortVisits = 0
@@ -21,9 +31,20 @@ public struct Behavior: Sendable {
     public var flow = 0.0
     public var continuous = 0.0
     public init(_ report: Report, apps: [String: AppInfo]) {
-        let patterns = Patterns(report)
+        self.init(report, apps: apps, check: {})
+    }
+
+    public static func analyze(_ report: Report, apps: [String: AppInfo]) async throws -> Behavior {
+        try Behavior(report, apps: apps) { try Task.checkCancellation() }
+    }
+
+    init(_ report: Report, apps: [String: AppInfo], check: () throws -> Void) rethrows {
+        let patterns = try Patterns(report, check: check)
         peak = patterns.focusPeak
-        flow = report.focusSeconds
+        for block in report.focus {
+            try check()
+            flow += block.duration
+        }
         if report.total >= 600 { fragmented = Double(report.interruptions) * 3600 / report.total }
         night = (0..<6).reduce(0) { $0 + report.hourly[$1, default: 0] }
         if report.daily.count >= 7 {
@@ -40,19 +61,44 @@ public struct Behavior: Sendable {
         var visitStart: Date?
         var crossed = false
         var detour: Date?
+        var priorApp: String?
+        var amounts = [String: Double]()
+        var activeSeconds = 0.0
         func closeVisit(_ end: Date) {
             if let visitStart, end.timeIntervalSince(visitStart) < 60 { shortVisits += 1 }
         }
-        func closeDetour(_ end: Date) {
-            if let detour, end.timeIntervalSince(detour) >= 600 {
+        func closeDetour(_ end: Date, after: String? = nil) {
+            guard let start = detour else { return }
+            if activeSeconds >= 600 {
                 detours += 1
-                detourSeconds += end.timeIntervalSince(detour)
+                detourSeconds += activeSeconds
+                if longestDetours.count < 20 || activeSeconds >= (longestDetours.last?.seconds ?? 0) {
+                    let row = Detour(
+                        start: start, end: end, before: priorApp, after: after, apps: amounts,
+                        seconds: activeSeconds)
+                    let index = longestDetours.firstIndex { $0.seconds <= activeSeconds } ?? longestDetours.count
+                    longestDetours.insert(row, at: index)
+                    if longestDetours.count > 20 { longestDetours.removeLast() }
+                }
             }
             detour = nil
+            activeSeconds = 0
+            priorApp = nil
+            amounts.removeAll(keepingCapacity: true)
         }
-        for s in report.sessions {
-            let distracting = apps[s.app]?.rating == "Distracting"
-            if let p = previous, s.start.timeIntervalSince(p.end) < 1 {
+        for (index, s) in report.sessions.enumerated() {
+            if index.isMultiple(of: 256) { try check() }
+            guard let app = apps[s.app], !app.ignored, s.app != Confidential.id else {
+                if let p = previous {
+                    closeVisit(p.end)
+                    closeDetour(p.end)
+                }
+                previous = nil
+                continue
+            }
+            let distracting = app.rating == "Distracting"
+            let adjacent = previous.map { s.start.timeIntervalSince($0.end) < 1 } ?? false
+            if let p = previous, adjacent {
                 if p.app != s.app {
                     closeVisit(p.end)
                     visitStart = s.start
@@ -79,7 +125,16 @@ public struct Behavior: Sendable {
                 visits += 1
                 crossed = false
             }
-            if distracting { if detour == nil { detour = s.start } } else { closeDetour(s.start) }
+            if distracting {
+                if detour == nil {
+                    detour = s.start
+                    priorApp = adjacent ? previous?.app : nil
+                }
+                amounts[s.app, default: 0] += s.seconds
+                activeSeconds += s.seconds
+            } else if let previous {
+                closeDetour(previous.end, after: s.app)
+            }
             let length = s.end.timeIntervalSince(runStart ?? s.start)
             continuous = max(continuous, length)
             if length >= 5400 && !crossed {
@@ -92,6 +147,7 @@ public struct Behavior: Sendable {
             closeVisit(previous.end)
             closeDetour(previous.end)
         }
+        try check()
         returns = routes.values.sorted { $0.count == $1.count ? $0.id < $1.id : $0.count > $1.count }
     }
 }

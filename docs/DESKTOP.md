@@ -543,6 +543,10 @@ In Intelligence → Simulations, choose the entire dashboard selection, an app, 
 
 The sample includes days with eligible activity in the current selection even if the chosen target had no use on one of those days. It excludes days without observations, ignored apps and private activity. The lifetime, year and historical comparison use the same filters in the current history. The historical reference uses as many complete calendar days as the active-day sample and ends at midnight six months ago. Partial days and missing records can skew these comparisons.
 
+## Review distraction sequences
+
+In Intelligence → Attention, open Review longest sequences under Before a distraction. Use the arrows to move among up to 20 stretches with at least 10 minutes of recorded time in apps you rated distracting. Each stretch shows the time attributed to each app and the immediately preceding and following apps when present in the current selection. A gap of at least a second, ignored activity or private activity separates sequences. The duration sums recorded time only. These sequences describe app switches and do not establish their cause.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

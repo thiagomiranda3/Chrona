@@ -19,9 +19,15 @@ public struct Patterns: Sendable {
     public let focusPeak: Int?
     public let returnsPerHour: Double?
     public init(_ report: Report, calendar cal: Calendar = .current) {
+        self.init(report, calendar: cal, check: {})
+    }
+
+    init(_ report: Report, calendar cal: Calendar = .current, check: () throws -> Void) rethrows {
+        try check()
         var weekdays = [Int: Int]()
         var times = [Int: Double]()
         for (date, hours) in report.heat {
+            try check()
             let weekday = cal.component(.weekday, from: date)
             weekdays[weekday, default: 0] += 1
             for (hour, seconds) in hours { times[weekday * 24 + hour, default: 0] += seconds }
@@ -44,8 +50,10 @@ public struct Patterns: Sendable {
         returnsPerHour = report.total >= 3600 ? Double(report.quickReturns) * 3600 / report.total : nil
         var histogram = [Int: Double]()
         for block in report.focus {
+            try check()
             var cursor = block.start
             while cursor < block.end {
+                try check()
                 guard let edge = cal.dateInterval(of: .hour, for: cursor)?.end, edge > cursor else { break }
                 let end = min(edge, block.end)
                 histogram[cal.component(.hour, from: cursor), default: 0] += end.timeIntervalSince(cursor)

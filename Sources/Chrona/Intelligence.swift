@@ -43,6 +43,7 @@ struct IntelligenceView: View {
     let scope: UsageFilter?
     @State var profile: Behavior?
     @State var forecasting = false
+    @State private var reviewing = false
     var body: some View {
         Picker(l("Analysis", "Análise"), selection: $forecasting) {
             Text(l("Attention", "Atenção")).tag(false)
@@ -50,7 +51,9 @@ struct IntelligenceView: View {
         }.pickerStyle(.segmented).labelsHidden().frame(width: 310)
             #if DEBUG
                 .onAppear {
-                    if model.preview && ProcessInfo.processInfo.environment["CHRONA_SCENARIO"] != nil { forecasting = true }
+                    if model.preview && ProcessInfo.processInfo.environment["CHRONA_SCENARIO"] != nil {
+                        forecasting = true
+                    }
                 }
             #endif
         if data.sessions.isEmpty {
@@ -58,13 +61,28 @@ struct IntelligenceView: View {
         } else if forecasting {
             ForecastView(model: model, data: data, scope: scope).id(revision)
         } else {
-            Group { if let profile { content(profile) } else { ProgressView() } }
-                .task(id: revision) {
-                    profile = nil
-                    let apps = model.apps
-                    let result = await Task.detached { Behavior(data, apps: apps) }.value
-                    if !Task.isCancelled { profile = result }
-                }
+            VStack(alignment: .leading, spacing: 16) {
+                if let profile { content(profile) } else { ProgressView() }
+            }
+            .sheet(isPresented: $reviewing) {
+                if let profile { DetourReview(model: model, analysis: profile) }
+            }
+            .task(id: revision) {
+                reviewing = false
+                profile = nil
+                do {
+                    let result = try await Behavior.analyze(data, apps: model.apps)
+                    guard !Task.isCancelled else { return }
+                    profile = result
+                    #if DEBUG
+                        if model.preview, ProcessInfo.processInfo.environment["CHRONA_DETOURS"] != nil,
+                            result.detours > 0
+                        {
+                            reviewing = true
+                        }
+                    #endif
+                } catch { if !Task.isCancelled { model.errorMessage = error.localizedDescription } }
+            }
         }
     }
     @ViewBuilder func content(_ p: Behavior) -> some View {
@@ -128,6 +146,9 @@ struct IntelligenceView: View {
             studioValue(
                 l("Continuous distractions ≥ 10 min", "Distrações contínuas ≥ 10 min"),
                 "\(p.detours) · " + p.detourSeconds.elapsed, "hourglass", .apricot)
+            if !p.longestDetours.isEmpty {
+                Button(l("Review longest sequences…", "Ver sequências mais longas…")) { reviewing = true }
+            }
         }
         panel(l("Rhythm and breaks", "Ritmo e pausas")) {
             studioValue(l("Midnight to 6 am", "Da meia-noite às 6h"), p.night.elapsed, "moon.stars", .lilac)
@@ -145,6 +166,86 @@ struct IntelligenceView: View {
                     studioDate(date), data.daily[date, default: 0].elapsed, "chart.line.uptrend.xyaxis", .sky)
             }
         }
+    }
+}
+
+private struct DetourReview: View {
+    @ObservedObject var model: Monitor
+    let analysis: Behavior
+    @Environment(\.dismiss) private var dismiss
+    @State private var index = 0
+    var body: some View {
+        let rows = analysis.longestDetours
+        VStack(alignment: .leading, spacing: 14) {
+            Label(l("Distraction sequences", "Sequências de distração"), systemImage: "hourglass")
+                .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            hint(
+                l(
+                    "Review up to 20 of the longest stretches of 10 minutes or more in apps you rated distracting. Breaks and private activity end a stretch.",
+                    "Veja até 20 períodos de 10 minutos ou mais em apps que você marcou como distração. Uma pausa ou atividade privada encerra o período."
+                ))
+            if rows.indices.contains(index) {
+                let item = rows[index]
+                HStack {
+                    Button {
+                        index -= 1
+                    } label: {
+                        Image(systemName: "chevron.left")
+                    }
+                    .accessibilityLabel(l("Previous sequence", "Sequência anterior"))
+                    .keyboardShortcut(.leftArrow, modifiers: [])
+                    .disabled(index == 0)
+                    Text("\(index + 1) / \(rows.count)").monospacedDigit()
+                    Button {
+                        index += 1
+                    } label: {
+                        Image(systemName: "chevron.right")
+                    }
+                    .accessibilityLabel(l("Next sequence", "Próxima sequência"))
+                    .keyboardShortcut(.rightArrow, modifiers: [])
+                    .disabled(index + 1 >= rows.count)
+                    Spacer()
+                    Text(item.seconds.elapsed).font(.title2.bold()).monospacedDigit()
+                }
+                let format = Date.FormatStyle().day().month().year().hour().minute().locale(uiLocale)
+                let end = Calendar.current.isDate(item.start, inSameDayAs: item.end)
+                    ? item.end.formatted(.dateTime.hour().minute().locale(uiLocale)) : item.end.formatted(format)
+                Text(item.start.formatted(format) + " – " + end).font(.headline)
+                neighbor(l("Before", "Antes"), item.before)
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 11) {
+                        ForEach(ranking(item.apps), id: \.key) { pair in
+                            HStack {
+                                AppBadge(id: pair.key, model: model)
+                                Spacer()
+                                Track(ratio: pair.value / item.seconds, color: .apricot)
+                                    .frame(width: 125).accessibilityHidden(true)
+                                Text(pair.value.elapsed).monospacedDigit().frame(width: 82, alignment: .trailing)
+                            }.accessibilityElement(children: .combine)
+                        }
+                    }.padding(12)
+                }.frame(height: CGFloat(min(3, item.apps.count)) * 34 + 18).surface().id(item.id)
+                neighbor(l("After", "Depois"), item.after)
+            }
+            HStack {
+                hint(
+                    l(
+                        "Only adjacent activity inside your selection is shown.",
+                        "Apenas atividades consecutivas dentro da seleção."))
+                Spacer()
+                Button(l("Close", "Fechar")) { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+        }.padding(22).frame(width: 535).background(Color.page)
+    }
+    private func neighbor(_ title: String, _ id: String?) -> some View {
+        HStack {
+            Text(title).foregroundStyle(.secondary).frame(width: 72, alignment: .leading)
+            if let id {
+                AppBadge(id: id, model: model)
+            } else {
+                Text(l("No activity recorded", "Sem atividade registrada")).foregroundStyle(.secondary)
+            }
+        }.frame(height: 26).accessibilityElement(children: .combine)
     }
 }
 
