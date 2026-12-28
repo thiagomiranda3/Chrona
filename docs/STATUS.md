@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Optional longer Planner reads
+
+GitHub, Notion, Asana, Linear and Todoist can retrieve ten pages on demand. Tested page counts, early stop and continuation failure, with 329 Swift tests passing including disposable encrypted disk, public issue read and loopback proxy. Three performance cases gated separately. Checked narrow PT/EN layouts, six focus loops and six accessibility scans, mode isolation, smoke, universal build and native runtime. No live account writes. Intel run 52322547576 for 27cb193 still building and ARM 52325191516 queued.
+
 ## Unreleased · Two-sample local diagnostics
 
 Track scheduled checks separately from other samples in each mode and normalize by measured uptime. Display start/end power conditions, process CPU and memory and timing of the local daily query. Results stay on screen unless copied. Verified 328 tests with three benchmarks skipped, mode isolation, PT/EN previews, four keyboard cycles and accessibility scans after adding Copy metrics, universal app and isolated arm64 runtime. The Mac remained on AC. Synthetic comparisons do not validate battery drain. ARM run 52323396900 never acquired a hosted runner. Intel 52322547576 cleared Swift tests and is building.

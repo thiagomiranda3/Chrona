@@ -23,6 +23,7 @@ sheets = {
     "work.protectedSetup": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "todoist", "CHRONA_PROTECTED_SOURCE": "setup"}),
     "work.protectedSaved": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_PROTECTED_SOURCE": "saved"}),
     "work.protectedUnlock": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_PROTECTED_SOURCE": "unlock"}),
+    "work.extended": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "github", "CHRONA_EXTENDED": "1"}),
     "work.publicTrack": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "github", "CHRONA_PUBLIC_TRACK": "enable"}),
     "work.publicSaved": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_PUBLIC_TRACK": "saved"}),
     "work.watchTasks": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_WATCH_TASKS": "1", "CHRONA_CONNECT": "github"}),

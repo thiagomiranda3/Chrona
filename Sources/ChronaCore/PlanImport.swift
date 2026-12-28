@@ -270,7 +270,7 @@ public struct PlanImport: Sendable, Equatable {
     }
 
     init(pages: [Data], source: Source, calendar: Calendar = .current) throws {
-        guard (1...5).contains(pages.count) else { throw Issue.large }
+        guard !pages.isEmpty, pages.count <= (source == .clickup ? 5 : 10) else { throw Issue.large }
         if source == .clickup {
             self = try Self(clickUp: pages, calendar: calendar)
             return

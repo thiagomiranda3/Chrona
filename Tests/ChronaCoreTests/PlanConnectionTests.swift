@@ -83,3 +83,34 @@ import Testing
     #expect(item.permissions == ["projects.read"])
     #expect(try home.accesses().isEmpty)
 }
+
+@Test func explicitExtendedPlannerReadStaysWithinFiveHundredRows() async throws {
+    var number = 0
+    let result = try await PlanConnection.fetch(.github, token: "", database: "sample/demo", extended: true) {
+        request in
+        number += 1
+        #expect(request.url?.absoluteString.hasSuffix("page=\(number)") == true)
+        let rows = (1...50).map { i in
+            ["id": number * 100 + i, "number": i, "title": "Work", "state": "open"] as [String: Any]
+        }
+        return try JSONSerialization.data(withJSONObject: rows)
+    }
+    #expect(result.more && result.items.count == 500 && number == 10)
+    var cursor = 0
+    let projects = try await PlanConnection.fetch(.projects, token: "fixture", database: "", extended: true) { _ in
+        cursor += 1
+        let next = cursor == 7 ? "" : ",\"next_cursor\":\"\(cursor)\""
+        return Data("{\"results\":[{\"id\":\"\(cursor)\",\"name\":\"Studio\"}]\(next)}".utf8)
+    }
+    #expect(projects.items.count == 7 && !projects.more && cursor == 7)
+    var count = 0
+    let clickup = try await PlanConnection.fetch(.clickup, token: "pk_fixture", database: "42", extended: true) {
+        _ in
+        count += 1
+        return Data(#"{"tasks":[],"last_page":false}"#.utf8)
+    }
+    #expect(count == 5 && clickup.more)
+    #expect(throws: PlanConnection.Issue.invalid) {
+        try PlanConnection.request(.github, token: "", database: "sample/demo", cursor: "11")
+    }
+}

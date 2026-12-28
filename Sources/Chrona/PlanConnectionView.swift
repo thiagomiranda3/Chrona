@@ -10,6 +10,7 @@ struct PlanConnectionView: View {
     @State private var database = ""
     @State private var pending: Task<Void, Never>?
     @State private var message = ""
+    @State private var extended = false
     @State private var watching = false
     @State private var remember = false
     @State private var encrypting = false
@@ -33,8 +34,8 @@ struct PlanConnectionView: View {
             }
             hint(
                 l(
-                    "Review up to five pages before importing. The token goes only to the service above. Your history stays on this Mac.",
-                    "Revise até cinco páginas antes de importar. O token vai só para o serviço acima. Seu histórico fica no Mac."
+                    "Review up to 500 items before importing. The token goes only to this service. Your history stays on this Mac.",
+                    "Revise até 500 itens antes de importar. O token vai só para este serviço. Seu histórico fica no Mac."
                 ))
             Divider()
             if source == .github {
@@ -97,7 +98,13 @@ struct PlanConnectionView: View {
                     .accessibilityLabel(field)
                     .disabled(pending != nil || remember)
             }
-            if model.planWatch == nil && model.savedPlanGrant == nil {
+            if source != .clickup && !watching && !remember && !encrypting {
+                Picker(l("Page limit", "Limite de páginas"), selection: $extended) {
+                    Text(l("5 pages", "5 páginas")).tag(false)
+                    Text(l("10 pages", "10 páginas")).tag(true)
+                }.pickerStyle(.segmented).disabled(pending != nil)
+            }
+            if model.planWatch == nil && model.savedPlanGrant == nil && !extended {
                 Toggle(
                     l("Check every 15 minutes for two hours", "Consultar a cada 15 minutos por duas horas"),
                     isOn: $watching
@@ -164,6 +171,9 @@ struct PlanConnectionView: View {
         }
         #if DEBUG
             .onAppear {
+                if model.preview && ProcessInfo.processInfo.environment["CHRONA_EXTENDED"] != nil {
+                    extended = true
+                }
                 if model.preview && ProcessInfo.processInfo.environment["CHRONA_PROTECTED_SOURCE"] == "setup" {
                     encrypting = true
                     configuring = true
@@ -205,12 +215,14 @@ struct PlanConnectionView: View {
     private var actionTitle: String {
         if encrypting { return l("Set password…", "Definir senha…") }
         if remember { return l("Save and check hourly", "Salvar e consultar a cada hora") }
+        if extended { return l("Fetch up to 10 pages", "Consultar até 10 páginas") }
         return l("Fetch for review", "Consultar para revisão")
     }
 
     private func fetch(password: String? = nil) {
         guard pending == nil, allowed,
             !remember || (!watching && source == .github && token.isEmpty),
+            !extended || (source != .clickup && !watching && !remember && !encrypting),
             encrypting == (password != nil), !encrypting || (!token.isEmpty && !watching && !remember),
             !(watching || remember || encrypting)
                 || (model.planWatch == nil && model.savedPlanGrant == nil && model.canRegister)
@@ -228,7 +240,8 @@ struct PlanConnectionView: View {
             do {
                 guard !Task.isCancelled, allowed else { return }
                 try model.store.auditPlanRead(source)
-                let result = try await PlanConnection.read(source, token: credential, database: database)
+                let result = try await PlanConnection.read(
+                    source, token: credential, database: database, extended: extended)
                 guard !Task.isCancelled, allowed else { return }
                 guard model.store === current else { throw HistoryError.disabled }
                 if let password {

@@ -97,7 +97,7 @@ public enum PlanConnection {
                     !$0.isEmpty && $0 != "." && $0 != ".." && $0.unicodeScalars.allSatisfy(allowed.contains)
                 }),
                 token.isEmpty || token.hasPrefix("github_pat_"),
-                let page = Int(cursor ?? "1"), (1...5).contains(page)
+                let page = Int(cursor ?? "1"), (1...10).contains(page)
             else { throw Issue.invalid }
             var components = URLComponents()
             components.scheme = "https"
@@ -162,12 +162,13 @@ public enum PlanConnection {
         return request
     }
 
-    public static func read(_ source: PlanImport.Source, token: String, database: String) async throws
+    public static func read(_ source: PlanImport.Source, token: String, database: String, extended: Bool = false)
+        async throws
         -> PlanImport
     {
         let session = ephemeralSession()
         defer { session.invalidateAndCancel() }
-        return try await fetch(source, token: token, database: database) { request in
+        return try await fetch(source, token: token, database: database, extended: extended) { request in
             try await readOnce(request, session: session)
         }
     }
@@ -238,7 +239,7 @@ public enum PlanConnection {
     }
 
     static func fetch(
-        _ source: PlanImport.Source, token: String, database: String,
+        _ source: PlanImport.Source, token: String, database: String, extended: Bool = false,
         page: (URLRequest) async throws -> Data
     ) async throws -> PlanImport {
         struct Continuation: Decodable {
@@ -246,9 +247,11 @@ public enum PlanConnection {
             let next_cursor: String?
             let has_more: Bool?
         }
+        // ClickUp pages contain up to 100 records. All reviews are bounded to 500 records.
+        let maximum = extended && source != .clickup ? 10 : 5
         if source == .github {
             var issues = [PlanImport.GitHubIssue]()
-            for index in 1...5 {
+            for index in 1...maximum {
                 try Task.checkCancellation()
                 let query = try request(source, token: token, database: database, cursor: String(index))
                 let data = try await page(query)
@@ -264,7 +267,7 @@ public enum PlanConnection {
         var pages = [Data]()
         var cursor: String?
         var seen = Set<String>()
-        for _ in 0..<5 {
+        for _ in 0..<maximum {
             try Task.checkCancellation()
             let data = try await page(request(source, token: token, database: database, cursor: cursor))
             try Task.checkCancellation()
