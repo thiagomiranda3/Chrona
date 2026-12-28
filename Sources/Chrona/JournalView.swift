@@ -129,7 +129,7 @@ struct JournalEditor: View {
                     Button(l("Save", "Salvar")) { save() }.disabled(!allowed).keyboardShortcut(.defaultAction)
                 }
             }
-        }.padding(24).frame(width: 565).onAppear { typing = true }.interactiveDismissDisabled()
+        }.padding(24).frame(width: 565).background(Color.page).foregroundStyle(.primary).onAppear { typing = true }.interactiveDismissDisabled()
     }
 }
 

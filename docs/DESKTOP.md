@@ -16,6 +16,12 @@ The [Toggl desktop workflow](https://support.toggl.com/en-us/article/toggl-track
 
 The Hours and Export tabs accept team and tag filters. These are local labels, not shared accounts. Financials and invoices use workspace, client and project filters only. CSV omits team and tags unless selected separately. Idle review and repeated timers preserve them.
 
+## Learning, hobbies and goals
+
+My routine → Practice can start a new habit or attach quarterly or annual hours and milestones to an existing habit. Schedule opens the weekly block editor. A goal uses the higher of manual and related app time for each day. Only enable additional offline time for separate activities. Neither setting adds sessions. Removing the goal preserves check-ins. Deleting the underlying habit removes its practice settings too.
+
+The estimate uses the last 28 complete days in the selected period, starting no earlier than the habit. It requires three active days. Zero days count toward the pace. Rest days and planned breaks are excluded, including future rest dates. The forecast starts on the next day, stops at the end of the period and uses only visible apps and retained history.
+
 ## Weekly planning
 
 In My routine → Week, add or edit the blocks that repeat on chosen weekdays. Last week opens an automatic review against the current plan. Coverage divides matched time by elapsed scheduled time. Missing time and other app activity remain distinct. Future slots never lower the score. Optional weekly notifications include matched and scheduled time when unlocked. Historical comparisons use the current schedule.

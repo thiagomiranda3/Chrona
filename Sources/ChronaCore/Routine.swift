@@ -8,6 +8,7 @@ public struct Habit: Codable, Sendable, Identifiable, Equatable {
     public var started: Int
     public var targetMinutes: Int
     public var lifetimeHours: Int
+    public var practice: Practice?
     public var minutes: [Int: Int] = [:]
     public var rest: Set<Int> = []
 
@@ -35,7 +36,7 @@ public struct Habit: Codable, Sendable, Identifiable, Equatable {
     }
     var valid: Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && name.count <= 120
-            && Self.validDate(started) && (1...1440).contains(targetMinutes)
+            && practice?.valid != false && Self.validDate(started) && (1...1440).contains(targetMinutes)
             && (0...100000).contains(lifetimeHours)
             && rest.isDisjoint(with: minutes.keys) && rest.allSatisfy { $0 >= started && Self.validDate($0) }
             && minutes.allSatisfy { $0.key >= started && Self.validDate($0.key) && (1...1440).contains($0.value) }

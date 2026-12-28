@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Practice
+
+Implemented quarterly and yearly targets, cumulative steps, learning and hobby lists, scheduling, manual and app credits and pace estimates. Verified 146 regular tests including calendar resets, overlapping and additive practice, ignored apps, forecasts that skip scheduled rest, privacy and backup coverage. Reviewed narrow PT-BR and English cards. The previous local build passed universal compilation and arm64 runtime checks. GitHub's journal and weekly builds passed the test steps and entered packaging.
+
 ## Unreleased · Day controls and list access
 
 Precise per-mode pause until a local date and time. Personal Week can explicitly read selected Apple Reminders lists and propose a recurring time block for review. Professional Tasks can start timers for current events, draft plans and refresh unlogged intervals from a one-day snapshot. Reviewed local synthetic screens, 145 regular tests, two optional benchmarks skipped. No real EventKit data used. Live authorization, revocation, and menu sizing in the system bar remain manual checks. The preceding Professional build passed local universal compilation and arm64 runtime scenarios.

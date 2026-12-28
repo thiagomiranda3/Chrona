@@ -49,9 +49,10 @@ struct RoutineView: View {
                     Text(l("Ideal day", "Dia ideal")).tag(0)
                     Text(l("Week", "Semana")).tag(4)
                     Text(l("Habits", "Hábitos")).tag(1)
+                    Text(l("Practice", "Prática")).tag(5)
                     Text(l("Budgets", "Orçamentos")).tag(2)
                     Text(l("Patterns", "Padrões")).tag(3)
-                }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 480)
+                }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 505)
                 Spacer()
                 if section != 3 {
                     DatePicker(l("Day", "Dia"), selection: $day, displayedComponents: .date).labelsHidden()
@@ -63,6 +64,11 @@ struct RoutineView: View {
                 switch section {
                 case 1: habits
                 case 2: budgets(report)
+                case 5:
+                    PracticeView(
+                        model: model, plan: plan, day: day,
+                        log: { editor = RoutineEdit(habit: $0, log: true) },
+                        schedule: schedulePractice, save: persist)
                 case 4:
                     ReminderAgenda(model: model, day: day) { editor = RoutineEdit(block: $0) }
                     WeekView(
@@ -105,6 +111,16 @@ struct RoutineView: View {
                 }
             #endif
         }
+    }
+
+    private func schedulePractice(_ habit: Habit) {
+        let ids = habit.practice?.apps ?? []
+        let names = Set(ids.compactMap { model.apps[$0]?.category })
+        let length = min(900, habit.targetMinutes)
+        let value = IdealBlock(
+            habit.name, category: names.count == 1 ? names.first : nil, start: 540, end: 540 + length,
+            weekdays: [cal.component(.weekday, from: day)])
+        editor = RoutineEdit(block: value)
     }
 
     private func load() async {

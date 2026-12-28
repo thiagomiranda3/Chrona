@@ -126,6 +126,15 @@ enum Demo {
                             habit.minutes[k] = n % 5 == 0 ? 10 : 40
                         }
                     }
+                    if ProcessInfo.processInfo.environment["CHRONA_ROUTINE"] == "5" {
+                        var target = Practice(i == 0 ? .learning : .hobby, hours: i == 0 ? 60 : 30)
+                        target.steps = [
+                            .init(l("First chapter", "Primeiro capítulo"), hours: 10),
+                            .init(l("Finish a book", "Terminar um livro"), hours: 40),
+                        ]
+                        if i == 0 { target.apps = [apps[5].id] } else { target.steps = [] }
+                        habit.practice = target
+                    }
                     routine.habits.append(habit)
                 }
                 try db.saveRoutine(routine, replacing: Routine())

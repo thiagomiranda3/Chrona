@@ -987,3 +987,46 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
     #expect(refreshed.drafts.map(\.seconds) == [30])
     #expect(refreshed.upcoming == r.upcoming)
 }
+
+@Test func practiceGoalsCompareSourcesAndResetAtCivilQuarterBoundaries() throws {
+    try stores { db, work in
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        var habit = Habit("Piano", start: origin, calendar: cal)
+        var target = Practice(.hobby, hours: 5)
+        target.apps = ["a", "b"]
+        target.steps = [.init("First", hours: 1), .init("Next", hours: 3)]
+        var hidden = AppInfo("b", "Ignored")
+        hidden.ignored = true
+        try db.save(hidden)
+        try db.save(AppInfo("a", "Piano"))
+        try db.save(Session("a", stamp(-100), stamp(3600)))
+        try db.save(Session("b", stamp(4000), stamp(8000)))
+        func day(_ n: Int) -> Date { stamp(Double(n * 86400)) }
+        for n in 0...2 { habit.minutes[Habit.key(day(n), cal)] = 60 }
+        habit.practice = target
+        var plan = Routine()
+        plan.habits = [habit]
+        plan.breaks = [TimeOff(from: day(4), through: day(5), calendar: cal)]
+        let date = day(3).addingTimeInterval(100)
+        let a = try #require(db.practiceProgress(plan, on: date, now: date, calendar: cal).first)
+        #expect(a.tracked == 3600 && a.manual == 10800 && a.credited == 10800)
+        #expect(a.dailyPace == 3600 && a.sampleDays == 3 && a.forecast == day(7))
+        #expect(a.range.start == origin && a.range.end == day(90))
+        plan.habits[0].practice?.addOffline = true
+        let b = try #require(db.practiceProgress(plan, on: date, now: date, calendar: cal).first)
+        #expect(b.credited == 14400)
+        let newQuarter = try #require(db.practiceProgress(plan, on: day(92), now: day(92), calendar: cal).first)
+        #expect(newQuarter.credited == 0 && newQuarter.forecast == nil)
+        plan.habits[0].practice?.period = .year
+        let year = try #require(db.practiceProgress(plan, on: day(92), now: day(92), calendar: cal).first)
+        #expect(year.credited == 14400 && year.dailyPace == nil)
+        try db.saveRoutine(plan, replacing: Routine())
+        #expect(try db.history().routine == plan)
+        #expect(throws: ModeError.self) { try work.practiceProgress(plan, on: date, calendar: cal) }
+        plan.habits[0].practice?.steps.append(.init("Duplicate", hours: 3))
+        #expect(!plan.valid)
+        target.apps = [Confidential.id]
+        #expect(!target.valid)
+    }
+}
