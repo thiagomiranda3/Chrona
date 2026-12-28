@@ -9,9 +9,9 @@ args=(-project Chrona.xcodeproj -scheme Chrona -configuration Release
 if [[ "${UNIVERSAL:-0}" == 1 ]]; then args+=('ARCHS=arm64 x86_64'); else args+=("ARCHS=$(uname -m)"); fi
 xcodebuild "${args[@]}" -quiet build
 bin=.build/xcode/Build/Products/Release
-app=dist/Chrona.app
+app=dist/.build.noindex/Chrona.app
 rm -rf "$app"
-mkdir -p dist
+mkdir -p "$(dirname "$app")"
 ditto "$bin/Chrona.app" "$app"
 mkdir -p "$app/Contents/Helpers"
 cp "$bin/chrona-mcp" "$app/Contents/Helpers/"

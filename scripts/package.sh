@@ -8,18 +8,19 @@ if [[ -n "${NOTARY_PROFILE:-}" && "${SIGN_IDENTITY:--}" == "-" ]]; then
 fi
 scripts/build.sh "$version"
 cd dist
+app=.build.noindex/Chrona.app
 base="Chrona-$version"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 if [[ -n "${NOTARY_PROFILE:-}" ]]; then
-  ditto -c -k --keepParent Chrona.app "$stage/submission.zip"
+  ditto -c -k --keepParent "$app" "$stage/submission.zip"
   xcrun notarytool submit "$stage/submission.zip" --keychain-profile "$NOTARY_PROFILE" --wait
   rm "$stage/submission.zip"
-  xcrun stapler staple Chrona.app
-  xcrun stapler validate Chrona.app
-  spctl --assess --type execute Chrona.app
+  xcrun stapler staple "$app"
+  xcrun stapler validate "$app"
+  spctl --assess --type execute "$app"
 fi
-ditto Chrona.app "$stage/Chrona.app"
+ditto "$app" "$stage/Chrona.app"
 ln -s /Applications "$stage/Applications"
 hdiutil create -quiet -ov -volname Chrona -srcfolder "$stage" -format UDZO "$base.dmg"
 if [[ -n "${NOTARY_PROFILE:-}" ]]; then
@@ -28,5 +29,5 @@ if [[ -n "${NOTARY_PROFILE:-}" ]]; then
   xcrun stapler staple "$base.dmg"
   xcrun stapler validate "$base.dmg"
 fi
-ditto -c -k --keepParent Chrona.app "$base.zip"
+ditto -c -k --keepParent "$app" "$base.zip"
 shasum -a 256 "$base.dmg" "$base.zip" > SHA256SUMS

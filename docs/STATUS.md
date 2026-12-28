@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Local builds
+
+The packaged app now lives in `dist/.build.noindex/Chrona.app` to keep Spotlight focused on the installed copy. Archives and checksums remain in `dist/`. Verified the universal build, ZIP and DMG on macOS. The regular Swift tests passed with both optional benchmarks skipped.
+
 ## 2.4.0 · App categories, daily review and Professional planning
 
 This release combines the category improvements, local questions, daily review, diagnostics and the Professional tools below. Personal and Professional keep their own histories and category choices. See the [changelog](../CHANGELOG.md#240) for the release scope.

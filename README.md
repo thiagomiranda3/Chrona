@@ -97,10 +97,10 @@ scripts/check-modes.sh
 scripts/check-companions.sh
 UNIVERSAL=1 scripts/package.sh 2.4.0
 scripts/verify-release.sh 2.4.0
-open dist/Chrona.app --args --preview
+open dist/.build.noindex/Chrona.app --args --preview
 ```
 
-For a runtime smoke test on an Apple Silicon Mac with Rosetta, use `python3 scripts/test-runtime.py dist/Chrona.app`. Append `arm64` or `x86_64` to select one architecture. The script opens synthetic previews for Personal, Professional and both using a temporary home, checks the packaged MCP handshake and reports memory snapshots. It requires a graphical session.
+For a runtime smoke test on an Apple Silicon Mac with Rosetta, use `python3 scripts/test-runtime.py dist/.build.noindex/Chrona.app`. Append `arm64` or `x86_64` to select one architecture. The script opens synthetic previews for Personal, Professional and both using a temporary home, checks the packaged MCP handshake and reports memory snapshots. It requires a graphical session.
 
 To compare the menu snapshot and full report on 5,000 synthetic intervals, run `CHRONA_BENCHMARK=1 swift test -c release --filter menuBenchmark`.
 
