@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Completed goal and limit history
+
+A cancellable, read-only stream reevaluates completed periods when the history sheet opens. Tests cover a 23-hour day, exact thresholds, tagged and private activity, grouped focus, overlapping time off, multi-day visits, mode isolation, cancellation and agreement with Report across all three period types. 322 Swift tests with three benchmarks skipped, mode isolation, smoke checks, six PT/EN focus cycles and accessibility scans, universal build and arm64 runtime passed locally. The six scans found no unnamed controls. No manual VoiceOver test. Intel 52319456982 and ARM 52318213323 are running on earlier revisions.
+
 ## Unreleased · Browser task favorites
 
 Added eight explicit Professional favorites, local draft reuse, per-entry deletion and pairing cleanup. Saving favorites no longer prompts a domain refresh. Verified storage and revocation in browser scripts, narrow PT/EN previews, six isolated Chromium cases, simulated Firefox controls in both languages and lint across four Firefox variants (one existing Android warning). Smoke, mode isolation, 320 Swift tests with three benchmarks skipped, universal app with matching Safari resources and arm64 runtime passed. No real profile or pairing used. Intel run 52311954350 passed on 14cd3a7. Runs 52319456982 and 52319457910 for 5315e59 still pending completion.

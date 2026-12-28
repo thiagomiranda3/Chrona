@@ -587,6 +587,12 @@ In Personal → Journal → Phases, choose phases A and B and use Swap to revers
 
 In the paired Professional popup, save up to eight [browser favorites](BROWSERS.md#favorite-tasks). Each one holds a task and optional project. Filling a draft leaves the timer stopped until you choose to start it. Favorites are plain text in the local browser profile or session-only in Firefox inline. Forget the pairing in that profile to clear them.
 
+## Check your goal history
+
+In Goals, choose History on any goal or limit. Review the last 7, 30 or 90 complete days, 4, 12 or 26 weeks, or 3, 6 or 12 months. Each row shows recorded time and the applicable target. The vertical tick marks the target on a shared scale. Filter the list to missed goals or limits reached. The percentage always covers the whole selected range.
+
+This is a retrospective using the current goal, workdays, focus duration, app metadata and time off, including periods before the goal was saved. A goal succeeds at or above its target. A limit succeeds only below it. Full breaks and periods without recorded activity are excluded. A partial break removes its time while leaving the weekly or monthly target intact. Scoped limits require some eligible activity, even if the selected apps have zero use. Personal and Professional use separate histories.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

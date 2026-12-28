@@ -18,6 +18,16 @@ public struct TimeOff: Identifiable, Codable, Sendable, Equatable {
         gregorian.timeZone = calendar.timeZone
         return gregorian.date(from: DateComponents(year: key / 10000, month: key / 100 % 100, day: key % 100))
     }
+    static func spans(_ breaks: [TimeOff], in range: DateInterval, calendar cal: Calendar) -> [DateInterval] {
+        breaks.compactMap { value -> DateInterval? in
+            guard let start = value.date(value.start, calendar: cal),
+                let end = value.date(value.end, calendar: cal),
+                let stop = cal.date(byAdding: .day, value: 1, to: end),
+                start < range.end, stop > range.start, start < stop
+            else { return nil }
+            return DateInterval(start: start, end: stop)
+        }.sorted { $0.start < $1.start }
+    }
 }
 
 extension Routine {
@@ -29,14 +39,7 @@ extension Routine {
     /// contribute to a goal on both sides of the break.
     public func eligible(_ input: Archive, in range: DateInterval, calendar cal: Calendar = .current) -> Archive {
         guard let breaks, !breaks.isEmpty else { return input }
-        let spans: [DateInterval] = breaks.compactMap { value in
-            guard let start = value.date(value.start, calendar: cal),
-                let end = value.date(value.end, calendar: cal),
-                let stop = cal.date(byAdding: .day, value: 1, to: end),
-                start < range.end, stop > range.start, start < stop
-            else { return nil }
-            return DateInterval(start: start, end: stop)
-        }.sorted { $0.start < $1.start }
+        let spans = TimeOff.spans(breaks, in: range, calendar: cal)
         guard !spans.isEmpty else { return input }
         var result = [Session]()
         for row in input.sessions {

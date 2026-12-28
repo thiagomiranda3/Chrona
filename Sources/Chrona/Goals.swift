@@ -87,6 +87,7 @@ struct GoalsView: View {
     @State private var values = [UUID: Double]()
     @State private var resting = false
     @State private var editor: GoalDraft?
+    @State private var history: Goal?
     @State private var removing: Goal?
     @State private var filter = 0
 
@@ -137,6 +138,7 @@ struct GoalsView: View {
                 ForEach(list) { goal in row(goal) }
             }
         }
+        .sheet(item: $history) { GoalHistoryView(model: model, goal: $0) }
         .sheet(item: $editor) { draft in
             GoalEditor(model: model, draft: draft) { filter = 0 }
         }
@@ -174,6 +176,9 @@ struct GoalsView: View {
                 guard model.preview else { return }
                 switch ProcessInfo.processInfo.environment["CHRONA_GOALS"] {
                 case "new", "subjects": editor = GoalDraft(original: nil, limit: false)
+                case "history": history = model.goals.first
+                case "weekly": history = model.goals.first { $0.period == "week" }
+                case "filtered": history = model.goals.last
                 case "edit": editor = GoalDraft(original: model.goals.last, limit: true)
                 default: break
                 }
@@ -202,6 +207,8 @@ struct GoalsView: View {
                     Text(type + " · " + period).font(.callout).foregroundStyle(Color.quiet)
                 }.accessibilityElement(children: .combine)
                 Spacer()
+                Button(l("History", "Histórico")) { history = goal }
+                    .accessibilityLabel(l("History", "Histórico") + " · " + name)
                 Button(l("Edit", "Editar")) { editor = GoalDraft(original: goal, limit: goal.isLimit) }
                     .accessibilityLabel(l("Edit", "Editar") + " · " + name).disabled(linked(goal))
                 Button {
