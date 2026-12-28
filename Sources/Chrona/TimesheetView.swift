@@ -100,7 +100,7 @@ struct TimesheetView: View {
                 switch section {
                 case 1: financials(sheet)
                 case 2: billing(sheet)
-                case 3: WorkExport(model: model, sheet: sheet, period: dateTitle)
+                case 3: WorkExport(model: model, sheet: sheet, period: dateTitle, workspace: workspace)
                 default: hours(sheet)
                 }
             } else {
@@ -115,7 +115,7 @@ struct TimesheetView: View {
                 if model.preview, let raw = ProcessInfo.processInfo.environment["CHRONA_SHEET"], let tab = Int(raw)
                 {
                     section = tab
-                    if tab == 2 { workspace = "Studio" }
+                    if tab == 2 || tab == 3 { workspace = "Studio" }
                 }
             }
         #endif

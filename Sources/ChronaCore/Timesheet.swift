@@ -255,7 +255,7 @@ public struct SheetReview: Codable, Equatable, Sendable {
         try review.validate()
         return review
     }
-    private func validate() throws {
+    func validate() throws {
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.locale = Locale(identifier: "en_US_POSIX")

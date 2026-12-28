@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Signed Professional reviews
+
+178 regular tests plus a temporary encrypted image passed. Coverage includes changed signatures, the wrong recipient, expiry, request substitution, revocation, re-authorization, restore and Personal isolation. Browser, CLI, MCP and mode checks passed. Universal build and arm64 runtime checks passed. Checked the signed panel in Portuguese and English at two widths with temporary public keys. Keychain creation and deletion on real accounts and a two-Mac exchange still need a controlled test.
+
 ## Unreleased · Personal coach and menu redraws
 
 177 regular tests plus the encrypted image test and mode checks passed. Verified per-day outcomes, retention, recovery, a one-hour cooldown, opt-in limits, topic suppression and days off with synthetic data. Reviewed a narrow coaching screen in Portuguese and English. No real notifications were requested or sent. The menu icon now observes pause and schedule changes separately from the live readout. Mode tests cover both transitions. The first pair of 125-second Personal menu runs with eight synthetic switches measured 0.240% CPU before and 0.024% after, with final footprints of 21.4 MiB in both runs. More runs are underway. GitHub confirmed the standalone b1df6b0 runner timed out before allocation.

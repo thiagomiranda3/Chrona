@@ -145,6 +145,14 @@ Open Personal → Daily review → Coach. Set a short outcome for that day, mark
 
 Reminders start off. Turn notifications on separately and choose one to four prompts a day. Each topic is eligible once per day, with an hour between prompts, during scheduled working hours between 07:00 and 21:00. Days off and active focus timers suppress coaching. The check uses the existing reminders path. Break prompts give way to other break reminders. A low self-reported energy score shortens the continuous activity threshold from 90 to 45 minutes. A refocus prompt requires an unfinished intention and five minutes in an app marked distracting. No personal text or app names appear in a notification. See [DoneThat’s coaching controls](https://donethat.ai/features/coach) for the comparison.
 
+## Signed timesheets
+
+Under Professional → Timesheet → Export, choose one workspace and Signed. Both parties need a local identity. Create or load one using the Mac Keychain. Compare the complete public keys through another channel. Use the same workspace name on both Macs. The requester authorizes the other person's key as Approver. The approver can authorize the requester as Contributor. People and roles are local to each Mac and workspace.
+
+Preview the title, daily totals and billable time, choose the approver, then share the saved file privately. The file also carries the workspace, both public keys, a creation time and request ID. It is readable by anyone with a copy. Open it on the other Mac and save a signed decision. Open the reply on the originating Mac to compare the signed figures with the current selection. Chrona verifies signatures using [CryptoKit](https://developer.apple.com/documentation/cryptokit/curve25519/signing). Decisions cover only the displayed summary. Files can be reopened. There is no central ledger, enforcement of a single decision or automatic change to hours, staffing or invoices.
+
+Chrona accepts requests and responses up to 30 days after creation. Only the most recent 500 request receipts are retained locally. Clear history removes receipts. Revoke a contact in Export or the Permission center to remove trust and matching receipts. Reauthorizing a contact cannot revive those receipts. The private key is separate from history and portable exports. Deleting it under Identity and contacts makes prior requests unusable on that Mac. Previously shared files remain with their recipients. Unsigned reviews still use the original file format without identity checks.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -255,7 +263,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, drag scheduling, recurring calendar blocks, month and day comparisons, editable work drafts and independent browser actions | Chromium toolbar controls and live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements, offline client dashboard, partial payment ledger and QuickBooks/Xero invoice CSVs | Hosted dashboard with revocable access, payment providers and live accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review and optional local coaching | Live reminder delivery verification and optional meeting prompts |
-| [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts and per-client billing reports | Role-based approvals and scheduled activity reports |
+| [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts per-client billing reports and role-based signed approvals | Scheduled activity reports |
 
 ## Delivery rules
 

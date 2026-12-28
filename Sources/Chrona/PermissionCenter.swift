@@ -75,6 +75,7 @@ extension Monitor {
 
 struct PermissionCenter: View {
     @ObservedObject var model: Monitor
+    @State private var reviewers = [ReviewContact]()
     @State private var log = [AccessEvent]()
     @State private var grants = [LocalGrant]()
     @State private var active = [Permission]()
@@ -93,6 +94,7 @@ struct PermissionCenter: View {
     private func refresh() {
         do {
             active = Permission.allCases.filter { model.granted($0) }
+            reviewers = model.professional ? try model.store.reviewContacts() : []
             grants = try model.store.clients().filter { $0.expires > .now }
             log = try model.store.accesses()
         } catch { self.error = error.localizedDescription }
@@ -117,7 +119,7 @@ struct PermissionCenter: View {
                 Button(l("Refresh", "Atualizar")) { refresh() }
             } label: {
                 Label(
-                    model.mode.title + " · \(active.count + grants.count) "
+                    model.mode.title + " · \(active.count + grants.count + reviewers.count) "
                         + l("active grants", "permissões ativas"),
                     systemImage: "checkmark.shield")
             }
@@ -143,7 +145,7 @@ struct PermissionCenter: View {
         .onChange(of: model.searchGeneration) { refresh() }
     }
     @ViewBuilder private var permissions: some View {
-        if active.isEmpty && grants.isEmpty {
+        if reviewers.isEmpty && active.isEmpty && grants.isEmpty {
             hint(l("No continuing grants for this mode.", "Nenhuma permissão contínua para este modo."))
         }
         ForEach(active) { item in
@@ -163,6 +165,15 @@ struct PermissionCenter: View {
         ) { item in
             Button(l("Revoke", "Revogar") + " · " + item.title, role: .destructive) {
                 change { try model.revokePermission(item) }
+            }
+        }
+        ForEach(reviewers) { person in
+            HStack {
+                Text(l("Reviews","Revisões") + " · " + person.name + " · " + (person.workspace.isEmpty ? l("Default","Padrão") : person.workspace))
+                Spacer()
+                Button(l("Revoke","Revogar"),role:.destructive) {
+                    change { try model.store.authorizeReview(person,removing:true) }
+                }.disabled(model.preview || model.changingHistory || !model.unlocked || !model.enabled)
             }
         }
         ForEach(grants) { grant in

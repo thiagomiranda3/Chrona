@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Professional can exchange signed work summaries and decisions with contacts authorized for a specific workspace.
 - Choose a daily intention, review local coaching suggestions and opt into occasional check-ins. Reduce menu redraws on foreground changes.
 - Draft Personal activities from session purposes, categories and tags, then review exactly what enters a text file or journal note.
 - Start and stop Professional tasks from Safari or Firefox with a separate optional timer grant.

@@ -221,7 +221,7 @@ extension Store {
 
 public enum IntegrationUse: String, Sendable {
     case calendar, reminderLists, reminders, domainBridge, timerBridge, browser, editor, developer, widget
-    case backup, sync, shortcuts, siri, focus, macro, spotlight, inventory
+    case backup, sync, shortcuts, siri, focus, macro, spotlight, inventory, signedReview
     public var scopes: [String] {
         switch self {
         case .calendar: ["calendar.events"]
@@ -238,6 +238,7 @@ public enum IntegrationUse: String, Sendable {
         case .focus: ["timer.start"]
         case .macro: ["goal.trigger"]
         case .spotlight: ["search.links"]
+        case .signedReview: ["work.daily", "work.billable", "review.decision"]
         case .inventory: ["applications.installed"]
         }
     }

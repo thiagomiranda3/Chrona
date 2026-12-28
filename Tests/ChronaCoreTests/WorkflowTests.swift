@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import GRDB
 import Testing
@@ -1943,5 +1944,66 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         policy.periods["ratings"] = 1
         _ = try home.retention(policy,at:stamp(3*86400),calendar:calendar,apply:true)
         #expect(try home.routine().reflections == nil)
+    }
+}
+
+@Test func signedWorkReviewsRequireTheRightPeopleAndActiveRoles() throws {
+    try stores { home, author in
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let team = try Store(url: directory.appending(path: "team.sqlite"), mode: .professional)
+        let mine = Curve25519.Signing.PrivateKey()
+        let other = Curve25519.Signing.PrivateKey()
+        let sender = try ReviewContact(
+            workspace: "Studio", name: "Sender", role: .contributor,
+            code: mine.publicKey.rawRepresentation.base64EncodedString())
+        let manager = try ReviewContact(
+            workspace: "Studio", name: "Lead", role: .approver,
+            code: other.publicKey.rawRepresentation.base64EncodedString())
+        let work = WorkEntry(title: "Hidden", project: "Atlas", start: origin, end: stamp(3600), billable: true)
+        let source = Timesheet(entries: [work], projects: [], book: BusinessBook(), range: nil)
+        let totals = try SheetReview(source, title: "Weekly review")
+        #expect(throws: ModeError.self) { try home.authorizeReview(sender) }
+        #expect(throws: HistoryError.disabled) { try author.requestReview(totals, from: manager, key: mine) }
+        try author.authorizeReview(manager)
+        let request = try author.requestReview(totals, from: manager, key: mine)
+        let packet = try SignedReview.read(request.data)
+        #expect(throws: HistoryError.disabled) { try team.signReview(packet, as: .approved, key: other) }
+        try team.authorizeReview(sender)
+        #expect(throws: HistoryError.disabled) { try team.requestReview(totals, from: sender, key: other) }
+        #expect(throws: HistoryError.disabled) { try team.signReview(packet, as: .approved, key: mine) }
+        let changes = try team.signReview(packet, as: .changes, key: other)
+        #expect(try SignedReview.read(changes.data).decision == .changes)
+        let second = try author.requestReview(totals, from: manager, key: mine)
+        var mismatched = try #require(JSONSerialization.jsonObject(with: second.data) as? [String: String])
+        let earlier = try #require(JSONSerialization.jsonObject(with: changes.data) as? [String: String])
+        mismatched["responseSignature"] = earlier["responseSignature"]
+        mismatched["reply"] = earlier["reply"]
+        #expect(throws: BillingError.invalid) {
+            try SignedReview.read(JSONSerialization.data(withJSONObject: mismatched))
+        }
+        let response = try team.signReview(packet, as: .approved, key: other)
+        let file = try SignedReview.read(response.data)
+        #expect(file.decision == .approved && file.sheet.matches(totals))
+        #expect(try author.reviewSource(file, own: mine.publicKey.rawRepresentation) == manager)
+        #expect(throws: BillingError.invalid) {
+            try SignedReview.read(request.data, now: request.created.addingTimeInterval(31 * 86400))
+        }
+        var broken = try #require(JSONSerialization.jsonObject(with: response.data) as? [String: String])
+        broken["responseSignature"] = Data(repeating: 0, count: 64).base64EncodedString()
+        #expect(throws: BillingError.invalid) {
+            try SignedReview.read(JSONSerialization.data(withJSONObject: broken))
+        }
+        try author.authorizeReview(manager, removing: true)
+        #expect(throws: HistoryError.disabled) {
+            try author.reviewSource(file, own: mine.publicKey.rawRepresentation)
+        }
+        try author.authorizeReview(manager)
+        #expect(throws: HistoryError.disabled) {
+            try author.reviewSource(file, own: mine.publicKey.rawRepresentation)
+        }
+        try author.restore(author.history())
+        #expect(try author.reviewContacts().isEmpty)
+        #expect(try author.workEntries().isEmpty)
     }
 }

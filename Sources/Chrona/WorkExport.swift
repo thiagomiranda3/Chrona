@@ -55,6 +55,8 @@ struct WorkExport: View {
     @ObservedObject var model: Monitor
     let sheet: Timesheet
     let period: String
+    let workspace: String?
+    @State private var signed = false
     @State private var title = ""
     @State private var includeTitles = false
     @State private var includeLabels = false
@@ -89,19 +91,33 @@ struct WorkExport: View {
                 }
             }.disabled(sheet.rows.isEmpty)
             Divider()
-            hint(
-                l(
-                    "Review files contain the report title, dates and daily totals, including billable time. Exchange files yourself. Identities are unverified.",
-                    "O arquivo de revisão inclui título, datas e totais diários com tempo faturável. Troque os arquivos por conta própria. Identidades não são verificadas."
-                ))
-            HStack {
-                Button(l("Request review…", "Solicitar revisão…")) {
-                    save("Chrona.json", .json) { try JSONEncoder().encode(SheetReview(sheet, title: heading)) }
-                }.disabled(sheet.rows.isEmpty)
-                Button(l("Open review…", "Abrir revisão…")) { open() }
+            Picker(l("Review format", "Formato de revisão"), selection: $signed) {
+                Text(l("Unsigned", "Sem assinatura")).tag(false)
+                Text(l("Signed", "Com assinatura")).tag(true)
+            }.pickerStyle(.segmented)
+            if signed {
+                SignedReviewView(model: model, sheet: sheet, heading: heading, workspace: workspace).id(workspace)
+            } else {
+                hint(
+                    l(
+                        "Review files contain the report title, dates and daily totals, including billable time. Exchange files yourself. Identities are unverified.",
+                        "O arquivo de revisão inclui título, datas e totais diários com tempo faturável. Troque os arquivos por conta própria. Identidades não são verificadas."
+                    ))
+                HStack {
+                    Button(l("Request review…", "Solicitar revisão…")) {
+                        save("Chrona.json", .json) { try JSONEncoder().encode(SheetReview(sheet, title: heading)) }
+                    }.disabled(sheet.rows.isEmpty)
+                    Button(l("Open review…", "Abrir revisão…")) { open() }
+                }
             }
             if !message.isEmpty { Text(message).foregroundStyle(Color.rose) }
-        }.sheet(isPresented: Binding(get: { review != nil }, set: { if !$0 { review = nil } })) {
+        }
+        #if DEBUG
+            .onAppear {
+                if model.preview { signed = ProcessInfo.processInfo.environment["CHRONA_APPROVALS"] != nil }
+            }
+        #endif
+        .sheet(isPresented: Binding(get: { review != nil }, set: { if !$0 { review = nil } })) {
             if let review { ReviewDialog(review: review, current: try? SheetReview(sheet, title: heading)) }
         }
     }
