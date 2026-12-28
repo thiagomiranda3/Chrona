@@ -146,7 +146,7 @@ extension Store {
         }
     }
     private func counts() throws -> [Int] {
-        let tables =
+        let tables: [String] =
             ["apps", "sessions", "reviewedSessions"] + (mode == .personal ? ["journal"] : ["workEntries"])
         return try db.read { db in
             try tables.map { try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM \($0)") ?? -1 }

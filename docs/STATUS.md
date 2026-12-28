@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Runner compatibility
+
+The GitHub Swift compiler inferred GRDB statement arguments for the migration table list in 7f1b291. The list is now explicitly typed. The local universal app had passed arm64 checks at 20.7–21.2 MB in the menu and 55.4–56.7 MB in the dashboard. Remote confirmation is pending. The earlier standalone CLI run expired waiting for a hosted runner. Its descendants f50715e and 9b8b9ad passed on GitHub.
+
 ## Unreleased · Portable databases and encrypted images
 
 166 regular tests and one opt-in encrypted image test passed locally with two optional benchmarks skipped. Created an actual temporary APFS sparse bundle on this Mac, migrated synthetic data, ejected it, refused the missing volume and a wrong password, unlocked and verified the file, ejected again and recovered the previous store. Covered both modes, mismatched databases and occupied paths. Mode checks and CLI, browser and MCP smoke tests passed. Reviewed Storage in Portuguese and English. No installed data moved. The previous retention build passed universal compilation and arm64 preview checks (20.5–21.8 MB menu and 55.7–56.2 MB dashboard).
