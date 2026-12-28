@@ -1,6 +1,10 @@
 # Implementation ledger
 
-## Unreleased · Professional planning and reporting
+## 2.4.0 · App categories, daily review and Professional planning
+
+This release combines the category improvements, local questions, daily review, diagnostics and the Professional tools below. Personal and Professional keep their own histories and category choices. See the [changelog](../CHANGELOG.md#240) for the release scope.
+
+### Professional planning and reporting
 
 [Planner](planner.png) and [Timesheet](timesheet.png) build on the Professional work ledger. See [Planning and billing](MODES.md#planning-and-billing) for task estimates, priorities, subtasks, recurrence, Calendar reconciliation, workspace and client filters, expenses, budgets, margins, invoices and file-based review. Timesheets use saved work only. The migration leaves previous entries non-billable. Creating an invoice rechecks entries and rates inside the write transaction. Full backups include the new records. Retention and clearing history keep plans and financial documents.
 
@@ -16,7 +20,7 @@ Reviewed narrow English light and Portuguese dark previews and inspected native 
 
 The Xcode 26.3 runner could not type-check the original review dialog in 109431b. Split duration formatting and decision controls into separate expressions for compatibility with that compiler. Local checks use Xcode 27.3.
 
-## Unreleased · Professional tasks and daily review
+### Professional tasks and daily review
 
 [Tasks](tasks.png) adds a Professional-only SQLite ledger for timers and manual entries. It validates conflicts, corrects and deletes entries, clips durations by period and counts the intersection with saved app intervals once. Running tasks use the existing monitor cycle for checkpoints. See [Professional tasks](MODES.md#professional-tasks) for idle behavior, crash recovery, retention and backup boundaries.
 
@@ -32,7 +36,7 @@ In an isolated Release benchmark with 5,000 synthetic sessions, nine runs gave m
 
 Verification on December 27, 2026 used temporary stores. All 96 regular Swift tests and both opt-in benchmarks passed. The million-session aggregate matched its reference, with medians of 0.696 s and 2.434 s respectively. Mode lifecycle checks covered timer exclusivity, pause and checkpoint replacement. MCP, browser and universal build checks passed. Checked narrow English light and pt-BR dark previews. The arm64 and Rosetta app passed menu, dashboard and MCP startup checks. The three-second arm64 menu footprints were 21.0M Personal, 20.6M Professional and 21.5M dual. These synthetic previews omit live collection. Sustained energy, CPU, physical Intel and spoken VoiceOver remain unverified. The existing installation was untouched.
 
-## After 2.3.0 · App categories
+### App categories
 
 Expanded the catalog to 248 exact bundle identifiers and 10 product namespaces. New apps use the catalog, validated `LSApplicationCategoryType`, local Spotlight category identifiers and conservative name matches. Conflicting indexed categories stay unresolved. The [review sheet](category-review.png) offers changes for existing Uncategorized entries because older stores cannot distinguish explicit and automatic choices. Only the selected mode’s category column changes. A concurrent category change cancels the entire batch. No schema change or network service is required.
 
