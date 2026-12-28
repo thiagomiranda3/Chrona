@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import GRDB
 
@@ -27,6 +28,7 @@ public struct StorageRoute: Sendable {
     public struct Plan: Codable, Sendable {
         public fileprivate(set) var current: Copy?
         public fileprivate(set) var pending: Copy?
+        public fileprivate(set) var transferDigest: Data?
         public fileprivate(set) var previous: Copy?
         public fileprivate(set) var hasPrevious = false
         public init() {}
@@ -65,6 +67,26 @@ public struct StorageRoute: Sendable {
     public func active() throws -> URL { try location(read().current) }
     @discardableResult
     public func schedule(in folder: URL, image: URL? = nil) throws -> Copy {
+        try prepare(in: folder, image: image, document: nil)
+    }
+    @discardableResult
+    public func scheduleTransfer(_ document: TransferDocument) throws -> Copy {
+        let plan = try read()
+        try mode.validate(document.archive)
+        let folder = try location(plan.current).deletingLastPathComponent()
+        return try prepare(in: folder, image: plan.current?.image, document: document)
+    }
+    private static func digest(_ file: URL) throws -> Data {
+        let input = try FileHandle(forReadingFrom: file)
+        defer { try? input.close() }
+        var hash = SHA256()
+        while let data = try input.read(upToCount: 1 << 20), !data.isEmpty {
+            try Task.checkCancellation()
+            hash.update(data: data)
+        }
+        return Data(hash.finalize())
+    }
+    private func prepare(in folder: URL, image: URL?, document: TransferDocument?) throws -> Copy {
         var plan = try read()
         guard folder.isFileURL, plan.pending == nil,
             FileManager.default.fileExists(atPath: try location(plan.current).path)
@@ -80,6 +102,17 @@ public struct StorageRoute: Sendable {
         try FileManager.default.createDirectory(
             at: copy.folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         try JSONEncoder().encode(id).write(to: copy.marker, options: .withoutOverwriting)
+        if let document {
+            var ready = false
+            defer { if !ready { try? FileManager.default.removeItem(at: copy.folder) } }
+            let destination = try Store(url: copy.database, mode: mode)
+            try document.populate(destination, id: id)
+            try destination.verifyDatabase()
+            try destination.db.close()
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: copy.database.path)
+            plan.transferDigest = try Self.digest(copy.database)
+            ready = true
+        }
         plan.pending = copy
         try save(plan)
         return copy
@@ -87,6 +120,7 @@ public struct StorageRoute: Sendable {
     public func cancel() throws {
         var plan = try read()
         plan.pending = nil
+        plan.transferDigest = nil
         try save(plan)
     }
     /// Called before enabling collection. The previous file remains available for manual rollback.
@@ -96,14 +130,19 @@ public struct StorageRoute: Sendable {
         guard let next = plan.pending else { return try Store(url: file, mode: mode) }
         try next.verify(mode)
         let manager = FileManager.default
-        guard manager.fileExists(atPath: file.path), !manager.fileExists(atPath: next.database.path) else {
-            throw StorageIssue.invalidLocation
-        }
+        guard manager.fileExists(atPath: file.path) else { throw StorageIssue.invalidLocation }
         let source = try Store(url: file, mode: mode)
-        let temporary = next.folder.appending(path: UUID().uuidString + ".sqlite")
-        defer { try? manager.removeItem(at: temporary) }
-        try source.snapshot(to: temporary, id: next.id)
-        try manager.moveItem(at: temporary, to: next.database)
+        if let expected = plan.transferDigest {
+            guard try Self.digest(next.database) == expected,
+                !["-wal", "-journal"].contains(where: { manager.fileExists(atPath: next.database.path + $0) })
+            else { throw StorageIssue.failedVerification }
+        } else {
+            guard !manager.fileExists(atPath: next.database.path) else { throw StorageIssue.invalidLocation }
+            let temporary = next.folder.appending(path: UUID().uuidString + ".sqlite")
+            defer { try? manager.removeItem(at: temporary) }
+            try source.snapshot(to: temporary, id: next.id)
+            try manager.moveItem(at: temporary, to: next.database)
+        }
         let newFile = try location(next)
         let ready = try Store(url: newFile, mode: mode)
         try ready.verifyDatabase()
@@ -113,6 +152,7 @@ public struct StorageRoute: Sendable {
         plan.hasPrevious = true
         plan.current = next
         plan.pending = nil
+        plan.transferDigest = nil
         try save(plan)
         return ready
     }

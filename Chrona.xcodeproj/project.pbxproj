@@ -86,6 +86,7 @@
 		00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */; };
 		0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5ED777FD5F8B686879FEA /* WorkLedger.swift */; };
 		E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8802553068A9648D8279DE3 /* DailyReview.swift */; };
+		BE4FDBB7782130A86033E4C3 /* TransferDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C81251854CFCE00A4DA52BB /* TransferDocument.swift */; };
 		A41B11E811C048BE33F5A214 /* PortableStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5597B03D624B5731FD3D327C /* PortableStore.swift */; };
 		0972D3073DBBD419A246C826 /* Retention.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A825D0400B6156E748AB370 /* Retention.swift */; };
 		0CF3811DCBAE4C35E2081A89 /* LocalAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F89FB1849CD6A398AA8FEA0 /* LocalAPI.swift */; };
@@ -229,6 +230,7 @@
 		6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSnapshot.swift; sourceTree = "<group>"; };
 		30E5ED777FD5F8B686879FEA /* WorkLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkLedger.swift; sourceTree = "<group>"; };
 		D8802553068A9648D8279DE3 /* DailyReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReview.swift; sourceTree = "<group>"; };
+		8C81251854CFCE00A4DA52BB /* TransferDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferDocument.swift; sourceTree = "<group>"; };
 		5597B03D624B5731FD3D327C /* PortableStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortableStore.swift; sourceTree = "<group>"; };
 		9A825D0400B6156E748AB370 /* Retention.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Retention.swift; sourceTree = "<group>"; };
 		8F89FB1849CD6A398AA8FEA0 /* LocalAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalAPI.swift; sourceTree = "<group>"; };
@@ -379,6 +381,7 @@
 				6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */,
 				30E5ED777FD5F8B686879FEA /* WorkLedger.swift */,
 				D8802553068A9648D8279DE3 /* DailyReview.swift */,
+				8C81251854CFCE00A4DA52BB /* TransferDocument.swift */,
 				5597B03D624B5731FD3D327C /* PortableStore.swift */,
 				9A825D0400B6156E748AB370 /* Retention.swift */,
 				8F89FB1849CD6A398AA8FEA0 /* LocalAPI.swift */,
@@ -659,6 +662,7 @@
 				00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */,
 				0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */,
 				E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */,
+				BE4FDBB7782130A86033E4C3 /* TransferDocument.swift in Sources */,
 				A41B11E811C048BE33F5A214 /* PortableStore.swift in Sources */,
 				0972D3073DBBD419A246C826 /* Retention.swift in Sources */,
 				0CF3811DCBAE4C35E2081A89 /* LocalAPI.swift in Sources */,

@@ -100,3 +100,76 @@ func encryptedImageEjectUnlockAndRecover() throws {
         #expect(try route.active() == file)
     }
 }
+
+@Test func openRecordsAndEncryptedTransferVerifyWithoutReplacingCurrentMac() throws {
+    try routingFixture { folder, file in
+        let source = try Store(url: file)
+        try source.save(AppInfo("one", "Notes"))
+        let row = Session("one", Date(timeIntervalSince1970: 100), Date(timeIntervalSince1970: 110))
+        try source.save(row)
+        try source.db.write { try $0.execute(sql: "INSERT INTO reviewedSessions VALUES (?)", arguments: [row.id]) }
+        try source.setInventory(["one": "1"])
+        try source.set("mcp", true)
+        let key = try source.grant("Example", scopes: [.totals], days: 1, lifetime: 1)
+        _ = try source.dataset(LocalQuery(.total), key: key)
+        let raw = folder.appending(path: "all.json")
+        let encrypted = folder.appending(path: "mac.chronamove")
+        let password = UUID().uuidString
+        let doc = try source.document()
+        try doc.write(to: raw, password: nil)
+        try doc.write(to: encrypted, password: password)
+        let json = try String(contentsOf: raw, encoding: .utf8)
+        #expect(json.contains("Notes") && !json.contains(key) && !json.contains("digest") && !json.contains("mcp"))
+        #expect(throws: (any Error).self) { try doc.write(to: raw, password: nil) }
+        let bytes = try Data(contentsOf: encrypted)
+        #expect(bytes.range(of: Data("Notes".utf8)) == nil)
+        #expect(throws: (any Error).self) { try TransferDocument.decode(bytes.dropLast(), password: password) }
+        let verified = try TransferDocument.decode(bytes, password: password)
+        #expect(verified.access.count == 1 && verified.reviewed == [row.id])
+        let target = folder.appending(path: "new/history.sqlite")
+        let route = StorageRoute(mode: .personal, root: target)
+        let other = StorageRoute(mode: .professional, root: target)
+        #expect(throws: ModeError.self) { try other.scheduleTransfer(verified) }
+        let before = try route.open()
+        try before.save(AppInfo("previous", "Previous"))
+        try before.db.close()
+        let staged = try route.scheduleTransfer(verified)
+        #expect(try route.active() == target)
+        try Data("changed".utf8).write(to: staged.database)
+        #expect(throws: StorageIssue.failedVerification) { try route.open() }
+        #expect(try route.active() == target)
+        try route.cancel()
+        try route.scheduleTransfer(verified)
+        let ready = try route.open()
+        #expect(try ready.document().counts == verified.counts)
+        #expect(try ready.document().inventory != nil)
+        #expect(try ready.inventoryLog() == nil)
+        #expect(try !ready.get("mcp", false))
+        #expect(try ready.clients().isEmpty)
+        #expect(try ready.history().sessions == [row])
+        try ready.db.close()
+        try route.recover()
+        #expect(try route.open().apps().first?.id == "previous")
+    }
+}
+
+@Test func professionalTransferKeepsTaskLedgerSeparateFromTheDestination() throws {
+    try routingFixture { folder, file in
+        let original = try StorageRoute(mode: .professional, root: file).open()
+        let row = try original.saveWork(
+            WorkEntry(
+                title: "Plan", project: "", start: Date(timeIntervalSince1970: 120),
+                end: Date(timeIntervalSince1970: 170), timed: true))
+        let doc = try original.document()
+        let root = folder.appending(path: "target/history.sqlite")
+        let route = StorageRoute(mode: .professional, root: root)
+        let empty = try route.open()
+        try empty.db.close()
+        try route.scheduleTransfer(doc)
+        let imported = try route.open()
+        #expect(try imported.workEntries() == [row])
+        #expect(try imported.history().sessions.isEmpty)
+        #expect(try imported.get("transferArrival", false))
+        #expect(!FileManager.default.fileExists(atPath: root.path))
+    }
+}

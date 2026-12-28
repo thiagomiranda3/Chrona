@@ -224,9 +224,9 @@ Let people enable, test and disable individual rules. Respect pauses, exclusions
 - [x] Set retention periods independently for each type of information.
 - [ ] Let users review when integrations accessed data and which permissions they used.
 - [ ] Extend the privacy audit into a central panel for reviewing and revoking permissions.
-- [ ] Export all personal records in documented open formats and verify completeness.
+- [x] Export all personal records in documented open formats and verify completeness.
 - [x] Explore a portable mode with a user-selected storage location.
-- [ ] Guide migration between Macs and verify the transferred data before switching stores.
+- [x] Guide migration between Macs and verify the transferred data before switching stores.
 
 ## Later ideas only
 

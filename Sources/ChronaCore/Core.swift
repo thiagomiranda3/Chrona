@@ -298,7 +298,9 @@ public enum Backup {
         return SymmetricKey(data: key)
     }
     public static func encode(_ archive: Archive, password: String) throws -> Data {
-        let json = try JSONEncoder().encode(archive)
+        try seal(JSONEncoder().encode(archive), password: password)
+    }
+    static func seal(_ json: Data, password: String) throws -> Data {
         guard !password.isEmpty else { return json }
         let salt = SymmetricKey(size: .bits128).withUnsafeBytes { Data($0) }
         guard let box = try AES.GCM.seal(json, using: key(password, salt)).combined else {
@@ -307,6 +309,9 @@ public enum Backup {
         return magic + salt + box
     }
     public static func decode(_ data: Data, password: String) throws -> Archive {
+        try JSONDecoder().decode(Archive.self, from: open(data, password: password))
+    }
+    static func open(_ data: Data, password: String) throws -> Data {
         let json: Data
         if data.starts(with: magic) {
             let bytes = data.dropFirst(magic.count)
@@ -317,6 +322,6 @@ public enum Backup {
         } else {
             json = data
         }
-        return try JSONDecoder().decode(Archive.self, from: json)
+        return json
     }
 }

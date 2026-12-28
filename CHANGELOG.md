@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Export verified open records and stage an encrypted Mac transfer with separate histories, integrity checks and a paused start.
 - Move each mode to a verified local folder or an encrypted APFS disk image and recover a previous copy if the volume is unavailable.
 - Preview and schedule retention by app, category, history type and optional activity fields, separately for each mode.
 - Use six offline community templates, undo dashboard imports and exchange report designs without personal titles or history.

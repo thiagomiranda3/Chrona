@@ -92,6 +92,10 @@ The complete active database is inside the new volume. Preferences, the local ro
 
 If the volume is missing, mount it and retry from the mode picker. A prepared move can be cancelled. If the active copy cannot be opened, authenticate to return to the previous verified database. Later records remain in the other file. Never use an active SQLite database as a multi-Mac sync folder.
 
+## Open export and Mac transfer
+
+The [records guide](RECORDS.md) documents the JSON fields, verification and transfer procedure. Open Settings → Storage and choose Export records or transfer to another Mac. The JSON export is plain text. Only encrypted transfer documents are accepted for staging on a second Mac. A new store stays beside the active one until reopening. No network transport is built in.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

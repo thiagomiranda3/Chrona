@@ -155,7 +155,9 @@ extension ModeChoice {
                 } else {
                     preferences = mode == .personal ? .standard : UserDefaults(suiteName: ownID + mode.namespace)!
                 }
-                ready[mode] = Monitor(hub: self, store: db, preferences: preferences)
+                let nextMonitor = Monitor(hub: self, store: db, preferences: preferences)
+                try nextMonitor.handleArrival()
+                ready[mode] = nextMonitor
             }
             for old in removed {
                 try old.store.revoke(nil)
@@ -564,6 +566,13 @@ extension ModeChoice {
                 try restored.updateRunningTask(draft)
                 throw HistoryError.invalid
             } catch WorkError.stale {}
+            restored.defaults.set(true, forKey: "spokenTotals")
+            restored.retentionPolicy = RetentionPolicy(base: 30)
+            try restored.store.set("transferArrival", true)
+            try restored.handleArrival()
+            guard restored.pausedUntil == .distantFuture, !restored.retentionPolicy.active,
+                  !restored.defaults.bool(forKey: "spokenTotals"),
+                  try !restored.store.get("transferArrival", true) else { throw HistoryError.invalid }
         }
     }
 #endif

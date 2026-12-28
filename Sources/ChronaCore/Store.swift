@@ -213,35 +213,36 @@ public final class Store: Sendable {
     }
 
     public func history(_ interval: DateInterval? = nil, mcp: Bool = false) throws -> Archive {
-        try db.read { db in
-            if mcp, try !Self.value(db, "mcp", false) { throw HistoryError.disabled }
-            let projects: [Project] = try Self.value(db, "projects", [])
-            var sessions = try Self.rows(db, interval)
-            if mcp {
-                for i in sessions.indices { sessions[i].purpose = nil }
-            }
-            return Archive(
-                apps: try AppInfo.fetchAll(db), sessions: sessions,
-                projects: mcp ? projects.map { Project($0.id, client: $0.client, rate: $0.rate) } : projects,
-                goals: try Self.value(db, "goals", []),
-                workdays: try Self.value(db, "workdays", Set([2, 3, 4, 5, 6])),
-                focusMinutes: try Self.value(db, "focus", 25), mode: self.mode,
-                equipment: interval == nil && !mcp && self.mode == .personal
-                    ? try Self.value(db, "equipment", []) : nil,
-                licenses: interval == nil && !mcp && self.mode == .personal
-                    ? try Self.value(db, "licenses", []) : nil,
-                experiments: interval == nil && !mcp && self.mode == .personal
-                    ? try Self.value(db, "experiments", []) : nil,
-                workEntries: try interval == nil && !mcp && self.mode == .professional
-                    && (try db.tableExists("workEntries"))
-                    ? WorkEntry.order(Column("start")).fetchAll(db) : nil,
-                business: interval == nil && !mcp && self.mode == .professional
-                    ? try Self.value(db, "business", BusinessBook()) : nil,
-                routine: interval == nil && !mcp && self.mode == .personal
-                    ? try Self.value(db, "routine", Routine()) : nil,
-                journal: try interval == nil && !mcp && self.mode == .personal && (try db.tableExists("journal"))
-                    ? JournalEntry.order(Column("start"), Column("id")).fetchAll(db) : nil)
+        try db.read { try self.records($0, interval: interval, mcp: mcp) }
+    }
+    func records(_ db: Database, interval: DateInterval? = nil, mcp: Bool = false) throws -> Archive {
+        if mcp, try !Self.value(db, "mcp", false) { throw HistoryError.disabled }
+        let projects: [Project] = try Self.value(db, "projects", [])
+        var sessions = try Self.rows(db, interval)
+        if mcp {
+            for i in sessions.indices { sessions[i].purpose = nil }
         }
+        return Archive(
+            apps: try AppInfo.fetchAll(db), sessions: sessions,
+            projects: mcp ? projects.map { Project($0.id, client: $0.client, rate: $0.rate) } : projects,
+            goals: try Self.value(db, "goals", []),
+            workdays: try Self.value(db, "workdays", Set([2, 3, 4, 5, 6])),
+            focusMinutes: try Self.value(db, "focus", 25), mode: self.mode,
+            equipment: interval == nil && !mcp && self.mode == .personal
+                ? try Self.value(db, "equipment", []) : nil,
+            licenses: interval == nil && !mcp && self.mode == .personal
+                ? try Self.value(db, "licenses", []) : nil,
+            experiments: interval == nil && !mcp && self.mode == .personal
+                ? try Self.value(db, "experiments", []) : nil,
+            workEntries: try interval == nil && !mcp && self.mode == .professional
+                && (try db.tableExists("workEntries"))
+                ? WorkEntry.order(Column("start")).fetchAll(db) : nil,
+            business: interval == nil && !mcp && self.mode == .professional
+                ? try Self.value(db, "business", BusinessBook()) : nil,
+            routine: interval == nil && !mcp && self.mode == .personal
+                ? try Self.value(db, "routine", Routine()) : nil,
+            journal: try interval == nil && !mcp && self.mode == .personal && (try db.tableExists("journal"))
+                ? JournalEntry.order(Column("start"), Column("id")).fetchAll(db) : nil)
     }
     /// Sum clipped intervals in SQLite, reading one result per app instead of decoding every session.
     /// GRDB stores these dates to milliseconds. Round each difference before addition to avoid

@@ -137,11 +137,13 @@ public struct InventoryLog: Codable, Sendable, Equatable {
 extension Store {
     public func inventoryLog() throws -> InventoryLog? {
         guard mode == .personal else { throw ModeError.wrongHistory }
+        if try get("inventoryPaused", false) { return nil }
         return try get("inventory", nil as InventoryLog?)
     }
     public func setInventory(_ baseline: [String: String]?, now: Date = .now) throws {
         guard mode == .personal else { throw ModeError.wrongHistory }
         try db.write { db in
+            try db.execute(sql: "DELETE FROM settings WHERE key='inventoryPaused'")
             if let baseline {
                 let visible = try Self.visibleInventory(baseline, db: db, excluding: [])
                 try Self.put(db, "inventory", JSONEncoder().encode(InventoryLog(baseline: visible, now: now)))
@@ -161,7 +163,7 @@ extension Store {
     {
         guard mode == .personal else { throw ModeError.wrongHistory }
         return try db.write { db in
-            guard var log = try Self.value(db, "inventory", nil as InventoryLog?), now >= log.start else {
+            guard try !Self.value(db, "inventoryPaused", false), var log = try Self.value(db, "inventory", nil as InventoryLog?), now >= log.start else {
                 return nil
             }
             let previous = log

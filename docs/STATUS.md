@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Open records and Mac transfer
+
+168 regular tests and the opt-in encrypted disk image test passed locally. The smoke suite and mode checks passed. Verified synthetic exports, secret exclusion, protected records, Personal and Professional transfers, delivery into a second store, rejected truncation, changed staging files, mode mismatch, rollback and a pause on arrival. Reviewed Storage in both languages. Two physical Macs remain untested. GitHub checks for the compiler fix and these additions are pending.
+
 ## Unreleased · Runner compatibility
 
 The GitHub Swift compiler inferred GRDB statement arguments for the migration table list in 7f1b291. The list is now explicitly typed. The local universal app had passed arm64 checks at 20.7–21.2 MB in the menu and 55.4–56.7 MB in the dashboard. Remote confirmation is pending. The earlier standalone CLI run expired waiting for a hosted runner. Its descendants f50715e and 9b8b9ad passed on GitHub.
