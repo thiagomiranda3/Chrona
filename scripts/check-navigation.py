@@ -21,6 +21,7 @@ sheets = {
     "work.issue": ("planning", {"CHRONA_NEW_ISSUE": "team"}),
     "work.issueTeam": ("planning", {"CHRONA_NEW_ISSUE": "choose"}),
     "work.issueReview": ("planning", {"CHRONA_NEW_ISSUE": "review"}),
+    "balanceDays": ("memories", {"CHRONA_BALANCE": "1"}),
     "askDates": ("ask", {"CHRONA_ASK_DATES": "1"}),
     "recentHours": ("ask", {"CHRONA_ASK": "Total last 48 hours", "CHRONA_ASK_CHART": "1"}),
     "work.sendTime": ("tasks", {"CHRONA_SEND_TIME": "edit"}),

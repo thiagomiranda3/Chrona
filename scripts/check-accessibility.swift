@@ -19,7 +19,7 @@ let common = [
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
 let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "weekend", "rules"]
-let complete = common + personal + ["work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.watchTasks", "work.watchActive", "work.issue", "work.issueTeam", "work.issueReview", "askDates", "recentHours", "work.planChanges", "work.dayEntries", "work.projectEntries", "work.sendTime", "work.confirmTime", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "values", "smart", "commits", "experiments", "work.event", "work.notion", "work.todoist", "work.github", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
+let complete = common + personal + ["work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.watchTasks", "work.watchActive", "work.issue", "work.issueTeam", "work.issueReview", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.dayEntries", "work.projectEntries", "work.sendTime", "work.confirmTime", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "values", "smart", "commits", "experiments", "work.event", "work.notion", "work.todoist", "work.github", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
     "work.tasks", "work.planning", "work.timesheet", "work.settings",
@@ -34,6 +34,40 @@ func attribute(_ node: AXUIElement, _ key: String) -> AnyObject? {
     var result: CFTypeRef?
     guard AXUIElementCopyAttributeValue(node, key as CFString, &result) == .success else { return nil }
     return result
+}
+
+// Check the order exposed by the preview's AX tree, independently of keyboard traversal.
+// This does not simulate spoken VoiceOver output or the user's navigation preferences.
+func reviewOrder(_ page: String, _ language: String) -> [String] {
+    func title(_ english: String, _ portuguese: String) -> String { language == "en" ? english : portuguese }
+    let cancel = title("Cancel", "Cancelar")
+    let back = title("Back", "Voltar")
+    let customer = title("Customer ID", "ID do cliente")
+    switch page {
+    case "askDates":
+        return [title("Question about app time", "Pergunta sobre o tempo em apps"),
+                title("Choose dates", "Escolher datas"), title("From", "De"), title("Through", "Até"),
+                title("Insert dates", "Inserir datas")]
+    case "work.directory":
+        return [title("Personal API key", "Chave pessoal da API"), cancel, title("Check names", "Consultar nomes")]
+    case "work.directoryNames":
+        return [title("Find a person", "Buscar pessoa"), cancel, title("Add selected", "Adicionar seleção")]
+    case "work.booksPost":
+        return [title("Sandbox", "Ambiente de testes"), title("Company ID", "ID da empresa"), customer,
+                title("Service item ID", "ID do serviço"), title("OAuth access token", "Token de acesso OAuth"),
+                cancel, title("Check in QuickBooks", "Conferir no QuickBooks")]
+    case "work.booksReview":
+        return [title("Sandbox", "Ambiente de testes"), title("Company", "Empresa"), customer,
+                title("Service", "Serviço"), title("Issued and due", "Emissão e vencimento"),
+                title("Create a test invoice only.", "Criar apenas uma fatura de teste."),
+                cancel, back, title("Create test invoice", "Criar fatura de teste")]
+    case "work.confirmTime":
+        return [title("Start", "Início"), title("End", "Fim"), "Workspace", title("Task ID", "ID da tarefa"),
+                cancel, back, title("Create time entry", "Criar lançamento")]
+    case "work.issueReview":
+        return ["api.linear.app", title("Team", "Equipe"), cancel, back, title("Create in Linear", "Criar no Linear")]
+    default: return []
+    }
 }
 
 func check(_ page: String, _ language: String) throws -> Bool {
@@ -93,6 +127,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
     if page == "work.projectRanks" || page == "work.projectDetail" {
         env["CHRONA_PAGE"] = "ask"
         env["CHRONA_ASK"] = page == "work.projectRanks" ? "Top projects last week" : "Time in project Atlas last week"
+    }
+    if page == "balanceDays" {
+        env["CHRONA_PAGE"] = "memories"
+        env["CHRONA_BALANCE"] = "1"
     }
     if page == "askDates" {
         env["CHRONA_PAGE"] = "ask"
@@ -246,6 +284,8 @@ func check(_ page: String, _ language: String) throws -> Bool {
     var yearSelections = 0
     var valueRows = 0
     var activeSummary = false
+    let order = reviewOrder(page, language)
+    var matched = 0
     func walk(_ node: AXUIElement, _ depth: Int) {
         guard depth < 50, total < 2500, app.isRunning else { return }
         total += 1
@@ -263,6 +303,12 @@ func check(_ page: String, _ language: String) throws -> Bool {
             label.append(linked)
         }
         let value = text("AXValue")
+        if role == "AXSheet" { matched = 0 }
+        if matched < order.count,
+            label.contains(order[matched]) || (role == "AXStaticText" && value == order[matched])
+        {
+            matched += 1
+        }
         if role == "AXTextField", value == (language == "en" ? "Website redesign" : "Redesign do site") {
             draftName = true
         }
@@ -288,6 +334,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
     }
     walk(window, 0)
     print("\(page) \(language) · \(total) nodes · \(count) controls · \(unnamed) unnamed")
+    if matched < order.count {
+        print("Missing or out of order in \(page) \(language) after \(matched) checks · \(order[matched])")
+        return false
+    }
     if ["work.directory","work.booksPost","work.watchTasks","work.issue","work.sendTime","work.xero","work.xeroDraft","work.quickBooks","work.notion","work.todoist","work.github", "work.clickup", "work.linear", "work.linearProjects", "work.asana"].contains(page) && !secure {
         print("Missing secure field")
         return false

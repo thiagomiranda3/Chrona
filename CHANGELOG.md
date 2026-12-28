@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Review daily challenge results, missing days and exceeded limits without reloading your full session history.
 - Insert a custom date range in Ask Chrona or type two dates in English or Portuguese.
 - Suggest task labels for Figma, FigJam, Miro, Canva, Confluence, Google Drawings, Drive, Meet, Zoom and Teams without copying links.
 - Combine project and activity filters in local questions, comparisons, charts and source records.

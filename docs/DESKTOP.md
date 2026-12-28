@@ -181,7 +181,7 @@ With notifications on, eligible coaching checks at most every five minutes. Curr
 
 Open Daily values, Hourly values or Session counts below the corresponding chart for its numbers. Overview summaries combine the metric name, value and sample context. App transitions also expose destinations and counts in the accessibility tree.
 
-For a local developer check, run `swift build --product Chrona` followed by `swift scripts/check-accessibility.swift --all` in an environment with Accessibility permission. The script uses synthetic preview processes, isolated preferences and read-only queries to the windows it launches. The default checks ten pages. Pass individual page names such as `overview work.tasks` or use `--verbose` to inspect roles. Separately test keyboard navigation, VoiceOver, focus indicators and modal editors. Use `CHRONA_PACKAGE_DIR` to put test archives in a separate directory.
+For a local developer check, run `swift build --product Chrona` followed by `swift scripts/check-accessibility.swift --all` in an environment with Accessibility permission. The script uses synthetic preview processes, isolated preferences and read-only queries to the windows it launches. The default checks ten pages. The expanded suite checks the order of date fields and key review steps for Linear, ClickUp and QuickBooks, including the sandbox confirmation before creation. Pass individual page names such as `overview work.tasks` or use `--verbose` to inspect roles. Separately test keyboard navigation, VoiceOver, focus indicators and modal editors. Use `CHRONA_PACKAGE_DIR` to put test archives in a separate directory.
 
 ## Category break totals
 
@@ -516,6 +516,10 @@ Try Suggest task from this tab in the [optional browser timer](BROWSERS.md#profe
 Use the calendar beside the question field to insert dates after a subject such as “Top apps”. Review the text and press Ask. If the field is empty the first question asks for total time. Subsequent date-only questions keep the previous subject.
 
 You can also type “Top apps from 2026-03-07 to 2026-03-09” or “Tempo total de 2026-03-07 até 2026-03-09”. Both dates are included, with local day boundaries. Use dates through today and one period per question.
+
+## Check each balance challenge day
+
+In Personal → Memories turn on personal medals and streaks. Choose the challenge length and your limits, then open Review days. Each completed day shows recorded time and time in apps marked Distracting. See which limit was exceeded or whether there were no records. A day without records breaks the streak and earns no credit. The streak can extend beyond the challenge window. Changing either limit reuses the daily totals. Saving a share card omits the list of dates and individual durations.
 
 ## Optional day controls
 

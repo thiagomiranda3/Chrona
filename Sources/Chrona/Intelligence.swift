@@ -242,8 +242,21 @@ struct ForecastView: View {
 struct Memories: View {
     @ObservedObject var model: Monitor
     let revision: Int
-    @State var book: MemoryBook?
-    @State private var milestones = [JournalEntry]()
+    @State private var snapshot: MemorySnapshot?
+    private var milestones: [JournalEntry] { snapshot?.milestones ?? [] }
+    private struct Request: Equatable {
+        let revision: Int
+        let focus: Int
+    }
+    private var request: Request { Request(revision: revision, focus: model.focus) }
+    private struct Challenge: Equatable {
+        let id: UUID?
+        let hours, minutes, days: Int
+        let enabled: Bool
+    }
+    private var challenge: Challenge {
+        Challenge(id: snapshot?.id, hours: restGoal, minutes: distractionGoal, days: challengeDays, enabled: badges)
+    }
     @State private var journalEdit: JournalEdit?
     private func correct(_ event: MemoryBook.ReturningInterest?) {
         model.attempt {
@@ -294,20 +307,20 @@ struct Memories: View {
             }
         }.sheet(item: $journalEdit) { JournalEditor(model: model, edit: $0) }
     }
-    @State var report: Report?
     @AppStorage("challengeDays") var challengeDays = 7
     @AppStorage("badges") var badges = false
     @AppStorage("restGoal") var restGoal = 8
     @AppStorage("distractionGoal") var distractionGoal = 30
-    @State private var challengeResult = (0, 0)
+    @State private var result: (key: Challenge, balance: MemorySnapshot.Balance)?
     var body: some View {
         Group {
-            if let book, let report {
+            if let book = snapshot?.book {
+                if previewBalance { balancePanel }
                 HStack {
-                    stat(l("Active days", "Dias ativos"), String(report.daily.count), "calendar")
+                    stat(l("Active days", "Dias ativos"), String(book.daily.count), "calendar")
                     stat(
                         l("First recorded day", "Primeiro registro"),
-                        report.daily.keys.min().map(studioDate) ?? "—", "clock.arrow.circlepath")
+                        book.daily.keys.min().map(studioDate) ?? "—", "clock.arrow.circlepath")
                     stat(l("Apps rediscovered", "Apps redescobertos"), String(book.rediscovered.count), "sparkles")
                 }
                 panel(l("On this day", "Neste dia")) {
@@ -349,7 +362,7 @@ struct Memories: View {
                     if let day = book.topDay {
                         studioValue(
                             l("Most recorded time", "Maior tempo registrado"),
-                            studioDate(day) + " · " + report.daily[day, default: 0].elapsed, "calendar")
+                            studioDate(day) + " · " + book.daily[day, default: 0].elapsed, "calendar")
                     }
                     if let block = book.longestFocus {
                         studioValue(
@@ -390,7 +403,7 @@ struct Memories: View {
                     ForEach(book.dormant, id: \.self) { key in
                         studioValue(
                             model.apps[key]?.name ?? key,
-                            report.apps[key, default: 0].elapsed + " · " + studioDate(report.journeys[key]!.last),
+                            book.appSeconds[key, default: 0].elapsed + " · " + studioDate(book.lastUse[key]!),
                             "moon", .lilac)
                     }
                     if book.dormant.isEmpty {
@@ -400,74 +413,100 @@ struct Memories: View {
                                 "Todos os apps registrados tiveram uso recente."))
                     }
                 }
-                panel(l("Balance challenge", "Desafio de equilíbrio")) {
-                    Toggle(
-                        l("Show personal medals and streaks", "Mostrar medalhas e sequências pessoais"),
-                        isOn: $badges)
-                    if badges {
-                        Picker(l("Challenge length", "Duração do desafio"), selection: $challengeDays) {
-                            ForEach([7, 14, 30, 90], id: \.self) { n in Text("\(n) " + l("days", "dias")).tag(n) }
-                        }.pickerStyle(.segmented)
-                        Stepper(
-                            l("Daily screen limit", "Limite diário de uso") + " · \(restGoal)h", value: $restGoal,
-                            in: 1...23)
-                        Stepper(
-                            l("Distraction limit", "Limite de distrações") + " · \(distractionGoal) min",
-                            value: $distractionGoal, in: 0...720, step: 5)
-                        award
-                        Button(l("Save share card", "Salvar cartão para compartilhar")) {
-                            model.attempt { try saveCard(award, "Balance") }
-                        }
-                    }
-                }.task(id: "\(restGoal)-\(distractionGoal)-\(badges)-\(challengeDays)-\(revision)") {
-                    guard badges else { return }
-                    let apps = model.apps
-                    let hours = restGoal
-                    let minutes = distractionGoal
-                    let length = challengeDays
-                    let result = await Task.detached {
-                        let cal = Calendar.current
-                        let today = cal.startOfDay(for: Date())
-                        let distracted = Report(
-                            Archive(
-                                apps: Array(apps.values),
-                                sessions: report.sessions.filter { apps[$0.app]?.rating == "Distracting" })
-                        ).daily
-                        var streak = 0
-                        var wins = 0
-                        for n in 1...max(length, report.daily.count + 1) {
-                            let day = cal.date(byAdding: .day, value: -n, to: today)!
-                            if let time = report.daily[day], time <= Double(hours) * 3600,
-                                distracted[day, default: 0] <= Double(minutes) * 60
-                            {
-                                if n <= length { wins += 1 }
-                                if streak == n - 1 { streak += 1 }
-                            } else if n > length {
-                                break
-                            }
-                        }
-                        return (wins, streak)
-                    }.value
-                    if !Task.isCancelled { challengeResult = result }
-                }
+                if !previewBalance { balancePanel }
             } else {
                 ProgressView()
             }
-        }.task(id: revision) {
-            let db = model.store
-            let focus = model.focus
-            do {
-                let result = try await Task.detached {
-                    let raw = try db.dashboard(nil)
-                    let apps = raw.apps.filter { !$0.ignored && $0.id != Confidential.id }
-                    let r = Report(Archive(apps: apps, sessions: raw.sessions), focusMinutes: focus)
-                    let plan = db.mode == .personal ? try db.routine() : nil
-                    let markers = db.mode == .personal ? try db.journal(.milestone) : []
-                    return (r, MemoryBook(r, plan: plan), markers)
-                }.value
-                guard !Task.isCancelled else { return }
-                (report, book, milestones) = result
-            } catch { model.errorMessage = error.localizedDescription }
+        }.task(id: request) { await load(request) }
+        #if DEBUG
+            .onAppear {
+                if previewBalance { badges = true; showDays = true; restGoal = 5 }
+            }
+        #endif
+    }
+
+    @State private var showDays = false
+    private var previewBalance: Bool {
+        #if DEBUG
+            model.preview && ProcessInfo.processInfo.environment["CHRONA_BALANCE"] != nil
+        #else
+            false
+        #endif
+    }
+    private var balancePanel: some View {
+        panel(l("Balance challenge", "Desafio de equilíbrio")) {
+            Toggle(
+                l("Show personal medals and streaks", "Mostrar medalhas e sequências pessoais"),
+                isOn: $badges)
+            if badges {
+                Picker(l("Challenge length", "Duração do desafio"), selection: $challengeDays) {
+                    ForEach([7, 14, 30, 90], id: \.self) { n in Text("\(n) " + l("days", "dias")).tag(n) }
+                }.pickerStyle(.segmented)
+                Stepper(
+                    l("Daily screen limit", "Limite diário de uso") + " · \(restGoal)h", value: $restGoal,
+                    in: 1...23)
+                Stepper(
+                    l("Distraction limit", "Limite de distrações") + " · \(distractionGoal) min",
+                    value: $distractionGoal, in: 0...720, step: 5)
+                if let result, result.key == challenge {
+                    award(result.balance)
+                    DisclosureGroup(l("Review days", "Conferir dias"), isExpanded: $showDays) {
+                        ForEach(result.balance.days) { day in
+                            balanceDay(day)
+                        }
+                    }
+                    Button(l("Save share card", "Salvar cartão para compartilhar")) {
+                        model.attempt { try saveCard(award(result.balance), "Balance") }
+                    }
+                } else {
+                    ProgressView().controlSize(.small)
+                }
+            }
+        }.task(id: challenge) { await loadBalance(challenge) }
+    }
+
+    private func balanceDay(_ day: MemorySnapshot.Balance.Day) -> some View {
+        let pass = !day.overTotal && !day.overDistraction
+        let label: String
+        if day.total == nil { label = l("No records", "Sem registros") }
+        else if pass { label = l("Within limits", "Dentro dos limites") }
+        else if day.overTotal && day.overDistraction { label = l("Both exceeded", "Acima dos dois limites") }
+        else if day.overTotal { label = l("Screen limit exceeded", "Uso acima do limite") }
+        else { label = l("Distraction limit exceeded", "Distrações acima do limite") }
+        return HStack(spacing: 10) {
+            Image(systemName: day.total == nil ? "minus.circle" : (pass ? "checkmark.circle.fill" : "arrow.up.circle"))
+                .foregroundStyle(day.total == nil ? Color.quiet : (pass ? Color.sea : Color.apricot))
+                .accessibilityHidden(true)
+            Text(studioDate(day.id))
+            Text(label).foregroundStyle(.secondary)
+            Spacer()
+            if let total = day.total {
+                Text(l("Use", "Uso") + " · " + total.elapsed)
+                Text(l("Distracting", "Distrações") + " · " + day.distracted.elapsed)
+            }
+        }.font(.callout).monospacedDigit().padding(.vertical, 4).accessibilityElement(children: .combine)
+    }
+
+    private func loadBalance(_ key: Challenge) async {
+        guard !Task.isCancelled, key.enabled, let snapshot, key.id == snapshot.id else { return }
+        do {
+            let balance = try await snapshot.balance(days: key.days, hours: key.hours, minutes: key.minutes)
+            guard !Task.isCancelled, key == challenge else { return }
+            result = (key, balance)
+        } catch {
+            guard !Task.isCancelled, key == challenge else { return }
+            model.errorMessage = error.localizedDescription
+        }
+    }
+
+    private func load(_ key: Request) async {
+        do {
+            let page = try await model.store.memorySnapshot(focusMinutes: key.focus)
+            guard !Task.isCancelled, key == request, model.revision == key.revision else { return }
+            snapshot = page
+        } catch {
+            guard !Task.isCancelled, key == request, model.revision == key.revision else { return }
+            model.errorMessage = error.localizedDescription
         }
     }
     private func yearTimeline(_ years: [MemoryBook.Year]) -> some View {
@@ -499,18 +538,22 @@ struct Memories: View {
                     "Principais categorias por uso do Mac. Minutos dos hábitos são contabilizados à parte."))
         }
     }
-    var award: some View {
+    private func award(_ balance: MemorySnapshot.Balance) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Chrona · " + l("Balance", "Equilíbrio"), systemImage: "leaf.fill").foregroundStyle(Color.sea)
                 .font(.headline)
-            Text("\(challengeResult.0) / \(challengeDays) " + l("days within limits", "dias dentro dos limites"))
+            Text("\(balance.wins) / \(challengeDays) " + l("days within limits", "dias dentro dos limites"))
                 .font(
                     .title.bold())
-            Text(l("Consecutive days", "Dias seguidos") + " · \(challengeResult.1)")
+            Text(l("Consecutive days", "Dias seguidos") + " · \(balance.streak)")
+            if balance.missing > 0 {
+                Text(l("Days without records", "Dias sem registros") + " · \(balance.missing)")
+                    .foregroundStyle(.secondary)
+            }
             HStack {
                 ForEach([1, challengeDays / 2, challengeDays * 3 / 4, challengeDays], id: \.self) { n in
                     Label("\(n)", systemImage: "medal.fill").foregroundStyle(
-                        n <= challengeResult.0 ? Color.apricot : Color.quiet)
+                        n <= balance.wins ? Color.apricot : Color.quiet)
                 }
             }
             hint(

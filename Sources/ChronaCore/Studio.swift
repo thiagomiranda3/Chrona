@@ -124,12 +124,13 @@ public struct MemoryBook: Sendable {
     public private(set) var interests: [ReturningInterest] = []
     public private(set) var hasDismissals = false
 
-    private mutating func findReturns(_ plan: Routine?, calendar: Calendar) {
+    private mutating func findReturns(_ plan: Routine?, calendar: Calendar, check: () throws -> Void) rethrows {
         var prior = [String: Date]()
         var seen = [String: Int]()
         var candidates = [String: ReturningInterest]()
         hasDismissals = plan?.dismissedReturns?.isEmpty == false
         for day in dailyCategory.keys.sorted() {
+            try check()
             for (category, seconds) in dailyCategory[day] ?? [:] where seconds >= 900 {
                 guard !["System", "Utilities", "Private", "Uncategorized"].contains(category) else { continue }
                 if let previous = prior[category], seen[category, default: 0] >= 2 {
@@ -154,8 +155,29 @@ public struct MemoryBook: Sendable {
     public var currentStreak = 0
     public var longestFocus: DateInterval?
     public var topDay: Date?
+    public private(set) var daily = [Date: Double]()
+    public private(set) var distracted = [Date: Double]()
+    public private(set) var appSeconds = [String: Double]()
+    public private(set) var lastUse = [String: Date]()
+
     public init(_ report: Report, now: Date = .now, calendar cal: Calendar = .current, plan: Routine? = nil) {
-        var prior = [String: Date]()
+        var iterator = report.sessions.makeIterator()
+        self.init(
+            now: now, calendar: cal, plan: plan, categories: report.appCategories,
+            groups: [:], distracting: [], focusMinutes: 0,
+            next: {
+                guard let row = iterator.next() else { return nil }
+                return MemoryVisit(app: row.app, start: row.start, end: row.end)
+            }, check: {})
+        longestFocus = report.focus.max { $0.duration < $1.duration }
+    }
+
+    init(
+        now: Date, calendar cal: Calendar, plan: Routine?, categories: [String: String],
+        groups: [String: String], distracting: Set<String>, focusMinutes: Int,
+        next: () -> MemoryVisit?, check: () throws -> Void
+    ) rethrows {
+        try check()
         var totals = [String: Double]()
         var seen = [String: Date]()
         var daysPerApp = [String: Int]()
@@ -165,15 +187,42 @@ public struct MemoryBook: Sendable {
         var yearly = [Int: Year]()
         var gregorian = Calendar(identifier: .gregorian)
         gregorian.timeZone = cal.timeZone
+        let todayKey = Habit.key(now, cal)
         for habit in plan?.habits ?? [] {
-            for (key, minutes) in habit.minutes where key <= Habit.key(now, cal) {
+            try check()
+            for (key, minutes) in habit.minutes where key <= todayKey {
                 let year = key / 10000
                 yearly[year, default: Year(id: year)].habits[habit.name, default: 0] += minutes
             }
         }
         defer { years = yearly.values.sorted { $0.id > $1.id } }
-        for row in report.sessions {
-            let category = report.appCategories[row.app] ?? "Other"
+        var boundary: DateInterval?
+        var monthKey: Date?
+        var isAnniversary = false
+        var year = 0
+        var count = 0
+        var block: DateInterval?
+        var previousGroup: String?
+        while let row = next() {
+            if count.isMultiple(of: 256) { try check() }
+            count += 1
+            guard row.end > row.start else { continue }
+            let category = categories[row.app] ?? "Other"
+            appSeconds[row.app, default: 0] += row.seconds
+            if focusMinutes > 0 {
+                let group = groups[row.app] ?? row.app
+                if let old = block, previousGroup == group, row.start.timeIntervalSince(old.end) < 1 {
+                    block = DateInterval(start: old.start, end: row.end)
+                } else {
+                    block = DateInterval(start: row.start, end: row.end)
+                }
+                if let block, block.duration >= Double(focusMinutes) * 60,
+                    block.duration > (longestFocus?.duration ?? 0)
+                {
+                    longestFocus = block
+                }
+                previousGroup = group
+            }
             let accumulated = totals[category, default: 0]
             totals[category] = accumulated + row.seconds
             for target in [10, 100, 500, 1000, 5000] {
@@ -183,13 +232,22 @@ public struct MemoryBook: Sendable {
                 }
             }
             if first[row.app] == nil { first[row.app] = row.start }
-            if let last = prior[row.app], row.start.timeIntervalSince(last) >= 30 * 86400 {
+            if let last = lastUse[row.app], row.start.timeIntervalSince(last) >= 30 * 86400 {
                 rediscovered[row.app] = row.start
             }
-            prior[row.app] = row.end
+            lastUse[row.app] = row.end
             var cursor = row.start
             while cursor < row.end {
-                guard let interval = cal.dateInterval(of: .day, for: cursor), interval.end > cursor else { break }
+                if boundary.map({ cursor < $0.start || cursor >= $0.end }) ?? true {
+                    try check()
+                    guard let span = cal.dateInterval(of: .day, for: cursor), span.end > cursor else { break }
+                    boundary = span
+                    monthKey = cal.dateInterval(of: .month, for: span.start)?.start
+                    year = gregorian.component(.year, from: span.start)
+                    isAnniversary =
+                        span.start < today && cal.dateComponents([.day, .month], from: span.start) == anniversary
+                }
+                guard let interval = boundary else { break }
                 let day = interval.start
                 let stop = min(row.end, interval.end)
                 let seconds = stop.timeIntervalSince(cursor)
@@ -199,21 +257,23 @@ public struct MemoryBook: Sendable {
                     daysPerApp[row.app, default: 0] += 1
                     if daysPerApp[row.app] == 100 { records[row.app] = day }
                 }
-                if day < today && cal.dateComponents([.day, .month], from: day) == anniversary {
+                if isAnniversary {
                     anniversaries[day, default: [:]][row.app, default: 0] += seconds
                 }
-                let year = gregorian.component(.year, from: day)
+                daily[day, default: 0] += seconds
+                if distracting.contains(row.app) { distracted[day, default: 0] += seconds }
                 if dailyCategory[day] == nil { yearly[year, default: Year(id: year)].days += 1 }
                 yearly[year, default: Year(id: year)].categories[category, default: 0] += seconds
                 dailyCategory[day, default: [:]][category, default: 0] += seconds
-                if let month = cal.dateInterval(of: .month, for: day)?.start {
+                if let month = monthKey {
                     months[month, default: [:]][category, default: 0] += seconds
                 }
                 cursor = stop
             }
         }
-        findReturns(plan, calendar: cal)
+        try findReturns(plan, calendar: cal, check: check)
         for month in months.keys.sorted() {
+            try check()
             guard let values = months[month],
                 let leader = values.keys.sorted().max(by: { values[$0]! < values[$1]! }),
                 let end = cal.dateInterval(of: .month, for: month)?.end
@@ -225,13 +285,13 @@ public struct MemoryBook: Sendable {
                 eras.append(Era(id: month, end: end, category: leader, seconds: values[leader]!))
             }
         }
-        dormant = prior.filter { now.timeIntervalSince($0.value) >= 30 * 86400 }.keys.sorted {
-            report.apps[$0, default: 0] > report.apps[$1, default: 0]
+        dormant = lastUse.filter { now.timeIntervalSince($0.value) >= 30 * 86400 }.keys.sorted {
+            appSeconds[$0, default: 0] > appSeconds[$1, default: 0]
         }
-        topDay = report.daily.max { $0.value < $1.value }?.key
-        longestFocus = report.focus.max { $0.duration < $1.duration }
+        topDay = daily.max { $0.value < $1.value }?.key
         var last: Date?
-        for day in report.daily.keys.sorted() {
+        for day in daily.keys.sorted() {
+            try check()
             if let last, cal.dateComponents([.day], from: last, to: day).day != 1 { currentStreak = 0 }
             currentStreak += 1
             longStreak = max(longStreak, currentStreak)

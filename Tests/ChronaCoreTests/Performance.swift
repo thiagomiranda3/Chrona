@@ -5,7 +5,7 @@ import Testing
 /// Optional local benchmark. Compare identical queries against one synthetic database.
 /// Timing is diagnostic only, with correctness assertions independent of machine speed.
 @Test(.enabled(if: ProcessInfo.processInfo.environment["CHRONA_BENCHMARK"] == "1"))
-func comparisonBenchmark() throws {
+func comparisonBenchmark() async throws {
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: folder) }
     let store = try Store(url: folder.appending(path: "synthetic.sqlite"))
@@ -43,6 +43,15 @@ func comparisonBenchmark() throws {
         }
         print("Answer chart sessions=\(count * perDay) elapsed=\(duration)")
         if count == days {
+            let then = clock.now
+            let snapshot = try await store.memorySnapshot(focusMinutes: 25, now: end)
+            let loadTime = then.duration(to: clock.now)
+            #expect(snapshot.book.appSeconds.values.reduce(0, +) == Double(days * perDay * 60))
+            let recalc = clock.now
+            for hours in 1...23 {
+                _ = try await snapshot.balance(days: 90, hours: hours, minutes: 30, now: end)
+            }
+            print("Memories sessions=\(count * perDay) load=\(loadTime) 23 changes=\(recalc.duration(to: clock.now))")
             let id = apps[0].id
             var before = [Duration]()
             var after = [Duration]()

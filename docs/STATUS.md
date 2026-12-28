@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Reuse daily totals for the balance challenge
+
+Replaced the full Memories dashboard load and per-adjustment session filtering with a compact read of app IDs and timestamps, plus the current mode's eligible settings and milestones. The page keeps aggregates. Cancellation checks cover reads, aggregation, long visits and streaks. Tested ignored and private activity, DST, group focus, milestones, mode isolation, thresholds and missing days. All 297 optimized tests passed including APFS, TLS, public repository and benchmarks. One million synthetic sessions took 1.46 s to load and 23 challenge changes took 26 ms in total. Verified smoke, modes, universal build, arm64 runtime, both languages in narrow previews, keyboard and named controls. Added and passed 14 focused AX order checks. Speech and manual focus indication remain open.
+
 ## Unreleased · Choose inclusive dates in local questions
 
 Added a calendar control and paired date parsing. Tested DST, leap dates, follow-ups, reversed dates, future dates and invalid or multiple periods. The optimized 295-test suite passed with encrypted storage, proxy, public fixture and benchmarks enabled. With one million synthetic sessions the answer chart took 636 ms, the filtered dashboard median was 198 ms and aggregate comparison median was 707 ms. Verified smoke, modes, PT-BR and English layouts, universal ZIP and DMG and arm64 runtime. Full keyboard traversal passed 198 synthetic language and screen combinations. macOS accessibility inspection passed 192, with no unnamed controls. Verified the new date controls and both Ask screens separately in both languages. These checks do not verify spoken VoiceOver output or every focus indicator.

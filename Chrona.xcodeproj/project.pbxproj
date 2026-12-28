@@ -124,6 +124,7 @@
 		00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */; };
 		0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5ED777FD5F8B686879FEA /* WorkLedger.swift */; };
 		E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8802553068A9648D8279DE3 /* DailyReview.swift */; };
+		DACC6BE8E1A458B26131B0DE /* MemorySnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6020A9D2D4F566313E2F0A4B /* MemorySnapshot.swift */; };
 		BC957FC010E0D561AB601F20 /* LinearDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71F9AE48ECB282A128A48015 /* LinearDirectory.swift */; };
 		1F3E23B23A19E01D743E6F21 /* QuickBooksInvoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4EC460A72F25B38DD2C39FA /* QuickBooksInvoice.swift */; };
 		8E1B3657A2F51842BB5000CF /* PlanWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5CD595EE9410FDD59E47ECB /* PlanWatch.swift */; };
@@ -339,6 +340,7 @@
 		6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSnapshot.swift; sourceTree = "<group>"; };
 		30E5ED777FD5F8B686879FEA /* WorkLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkLedger.swift; sourceTree = "<group>"; };
 		D8802553068A9648D8279DE3 /* DailyReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReview.swift; sourceTree = "<group>"; };
+		6020A9D2D4F566313E2F0A4B /* MemorySnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemorySnapshot.swift; sourceTree = "<group>"; };
 		71F9AE48ECB282A128A48015 /* LinearDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinearDirectory.swift; sourceTree = "<group>"; };
 		A4EC460A72F25B38DD2C39FA /* QuickBooksInvoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickBooksInvoice.swift; sourceTree = "<group>"; };
 		D5CD595EE9410FDD59E47ECB /* PlanWatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanWatch.swift; sourceTree = "<group>"; };
@@ -560,6 +562,7 @@
 				6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */,
 				30E5ED777FD5F8B686879FEA /* WorkLedger.swift */,
 				D8802553068A9648D8279DE3 /* DailyReview.swift */,
+				6020A9D2D4F566313E2F0A4B /* MemorySnapshot.swift */,
 				71F9AE48ECB282A128A48015 /* LinearDirectory.swift */,
 				A4EC460A72F25B38DD2C39FA /* QuickBooksInvoice.swift */,
 				D5CD595EE9410FDD59E47ECB /* PlanWatch.swift */,
@@ -876,6 +879,7 @@
 				00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */,
 				0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */,
 				E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */,
+				DACC6BE8E1A458B26131B0DE /* MemorySnapshot.swift in Sources */,
 				BC957FC010E0D561AB601F20 /* LinearDirectory.swift in Sources */,
 				1F3E23B23A19E01D743E6F21 /* QuickBooksInvoice.swift in Sources */,
 				8E1B3657A2F51842BB5000CF /* PlanWatch.swift in Sources */,
