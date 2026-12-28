@@ -94,14 +94,14 @@ Keep every feature free, open source and useful offline. Use only the selected P
 
 #### 2.9.0 · Categorization, integrations and widgets
 
-- [ ] **Category hierarchy.** Support parent categories, subcategories and totals without double counting.
-- [ ] **App families.** Group editions and versions of the same app in reports while preserving individual rules.
-- [ ] **Website categories.** Categorize sites by domain only with browser access enabled.
-- [ ] **New apps.** Identify recently installed apps and offer a category review. Distinguish installation dates from first recorded use.
-- [ ] **Local learning.** Extend suggestions from manual corrections to more related apps, preserving explicit choices and macOS metadata priority.
+- [x] **Category hierarchy.** Support parent categories, subcategories and totals without double counting.
+- [x] **App families.** Group editions and versions of the same app in reports while preserving individual rules.
+- [x] **Website categories.** Categorize sites by domain only with browser access enabled.
+- [x] **New apps.** Identify recently installed apps and offer a category review. Distinguish installation dates from first recorded use.
+- [x] **Local learning.** Extend suggestions from manual corrections to more related apps, preserving explicit choices and macOS metadata priority.
 - [x] **Confidence.** Explain each suggestion’s source and confidence. Leave ambiguous matches open for review.
-- [ ] **Coverage.** Periodically revisit unresolved apps and show changes in coverage by app count and recorded time.
-- [ ] **Different uses of one app.** Allow study and entertainment within the same app, such as YouTube, using manual labels or explicitly authorized context.
+- [x] **Coverage.** Periodically revisit unresolved apps and show changes in coverage by app count and recorded time.
+- [x] **Different uses of one app.** Allow study and entertainment within the same app, such as YouTube, using manual labels or explicitly authorized context.
 - [ ] **Live summary widget.** Offer a daily Personal summary with explicit consent. Stop sharing and clear the summary on revocation.
 
 #### 3.0.0 · Experience, performance and stability

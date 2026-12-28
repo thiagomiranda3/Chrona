@@ -30,6 +30,12 @@ Rate time quality, mood and energy in Daily review. Each day has four independen
 
 Settings → Schedule can show the hour before bedtime in Daily review. A time before 06:00 ends the previous evening. With notifications enabled, you can opt into one reminder while active in the last 15 minutes. Break reminders now accumulate recorded usage only. A gap reaching the configured idle threshold restarts the count.
 
+## Category details
+
+Categories → Breakdown counts each visible interval once. A purpose selected in the Timeline editor wins over recognized websites and the app category. Website classification uses a local list and only domains from currently enabled browser integrations. Domain exclusions still apply. Unrecognized sites keep the app category. No browsing requests are made. Existing category reports and app rules are unchanged. A custom category such as Projects / Research creates a parent and a child. Families combine matching product editions with the same publisher prefix. Manual corrections for related products appear as suggestions during review.
+
+Applications → New apps checks the main and user Applications directories on request. The date added is a Finder signal that can change with an update or move. It is separate from the earliest retained observation. Unknown dates stay blank. Only saving a rule adds an untracked app. Automatic scans retry unresolved apps weekly. Two anonymous checkpoints show coverage by used apps and by time across rolling 30-day windows. Clear history removes them. Labels on sessions remain in the full local backup and are removed from normal JSON exports, MCP and shared sync copies.
+
 ## Professional timers
 
 Use the play button in the Professional menu or start without a title in Tasks. A new task is non-billable by default. The play button on a saved entry starts a new timer with its title, project, billing flag and linked plan. Use Add time directly from Timesheet to record past work. Completed timers include idle time by default. Tasks offers a review of detected idle intervals for the last 20 affected timers in the current app session. Removing these intervals requires confirmation and may split the task. Invoiced entries are locked. Closing the app keeps the original time and drops pending review prompts.

@@ -59,6 +59,7 @@ final class Monitor: NSObject, ObservableObject {
     private var window: NSWindow?
     private var closeObserver: NSObjectProtocol?
     private var categoryScan: Task<Void, Never>?
+    private var lastCategoryScan = Date.distantPast
     private var wantsRefresh = false
     private var opening = false
     private var lastCheckpoint = Date.distantPast
@@ -239,11 +240,14 @@ final class Monitor: NSObject, ObservableObject {
         update(app, resample: false)
         return app
     }
-    private func refreshCategories() {
+    private func refreshCategories(unresolvedOnly: Bool = false) {
         guard !preview else { return }
         categoryScan?.cancel()
-        let candidates = apps.values.filter(\.usesAutomaticCategory)
-        guard !candidates.isEmpty else { return }
+        lastCategoryScan = .now
+        let candidates = apps.values.filter {
+            $0.usesAutomaticCategory && !$0.ignored && (!unresolvedOnly || $0.needsCategory)
+        }
+        let db = store
         let scan = Task.detached(priority: .utility) {
             var changes = [String: CategorySuggestion]()
             for app in candidates {
@@ -261,14 +265,23 @@ final class Monitor: NSObject, ObservableObject {
             }
             guard let self, !Task.isCancelled, enabled, !changingHistory else { return }
             let current = candidates.filter { results[$0.id] != nil && apps[$0.id] == $0 }
-            guard !current.isEmpty else { return }
-            let review = CategoryReview(mode: mode, apps: current, seconds: [:])
-            attempt {
-                let ids = Set(current.map(\.id))
-                try store.applyCategories(results.filter { ids.contains($0.key) }, review: review)
-                reload()
-                revision += 1
-                refreshToday()
+            if !current.isEmpty {
+                let review = CategoryReview(mode: mode, apps: current, seconds: [:])
+                attempt {
+                    let ids = Set(current.map(\.id))
+                    try store.applyCategories(results.filter { ids.contains($0.key) }, review: review)
+                    reload()
+                    revision += 1
+                    refreshToday()
+                }
+            }
+            let measurement = await Task.detached(priority: .utility) { () -> CategoryCheckpoint? in
+                let previous = try? db.categoryCheckpoints().last?.date
+                guard Date().timeIntervalSince(previous ?? .distantPast) >= 604800 else { return nil }
+                return try? db.measureCategories()
+            }.value
+            if let measurement, !Task.isCancelled, enabled, !changingHistory {
+                attempt { try db.recordCategories(measurement) }
             }
         }
     }
@@ -447,6 +460,7 @@ final class Monitor: NSObject, ObservableObject {
         }
         if preview { return }
         storage.tick(now, db: store)
+        if now.timeIntervalSince(lastCategoryScan) >= 604800 { refreshCategories(unresolvedOnly: true) }
         if now.timeIntervalSince(lastPrune) >= 86400 {
             UpdateService.shared.checkForUpdates()
             lastPrune = now
@@ -454,8 +468,11 @@ final class Monitor: NSObject, ObservableObject {
             if keep > 0, let cutoff = Calendar.current.date(byAdding: .day, value: -keep, to: now) {
                 attempt {
                     try store.remove(DateInterval(start: Date(timeIntervalSince1970: 0), end: cutoff))
-                    if professional { try store.pruneWork(before: cutoff) }
-                    else { try store.pruneRoutine(before: cutoff) }
+                    if professional {
+                        try store.pruneWork(before: cutoff)
+                    } else {
+                        try store.pruneRoutine(before: cutoff)
+                    }
                 }
             }
         }
@@ -573,6 +590,12 @@ final class Monitor: NSObject, ObservableObject {
             #if DEBUG
                 if preview, let window, let path = ProcessInfo.processInfo.environment["CHRONA_SNAPSHOT"] {
                     try? await Task.sleep(for: .seconds(2))
+                    if ProcessInfo.processInfo.environment["CHRONA_PAGE"] == "appAudit" {
+                        let host = NSHostingView(rootView: AppAudit(model: self).environment(\.locale, uiLocale))
+                        window.contentView = host
+                        window.setContentSize(host.fittingSize)
+                        try? await Task.sleep(for: .milliseconds(450))
+                    }
                     if ProcessInfo.processInfo.environment["CHRONA_PAGE"] == "reviewEditor" {
                         let begin = Calendar.current.startOfDay(for: .now).addingTimeInterval(36123)
                         let previewSession = Session("com.apple.Safari", begin, begin.addingTimeInterval(0.25))

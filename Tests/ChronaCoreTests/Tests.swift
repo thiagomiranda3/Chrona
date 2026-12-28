@@ -1157,7 +1157,8 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
         let after = c
         c.branch = "next"
         let initial = tracker.update(at: time(10), app: "a", idle: 0, threshold: 180, context: c)
-        let closed = try #require(initial)
+        var closed = try #require(initial)
+        closed.purpose = .study
         #expect(closed.context == after)
         try db.save(closed)
         let final = tracker.update(at: time(25), app: nil, idle: 0, threshold: 180)
@@ -1177,9 +1178,13 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
             range: DateInterval(start: start, end: time(50)))
         let sync = try Backup.openEncrypted(
             folder.appending(path: device.uuidString + ".chronasync"), password: key)
-        #expect(sync.sessions.allSatisfy { $0.context == nil })
+        #expect(sync.sessions.allSatisfy { $0.context == nil && $0.purpose == nil })
+        #expect(try !String(contentsOf:export,encoding:.utf8).contains("purpose"))
+        try db.set("mcp",true)
+        #expect(try db.history(mcp:true).sessions.allSatisfy { $0.purpose == nil })
         try db.restore(archive)
         #expect(try db.history().sessions.first?.context == after)
+        #expect(try db.history().sessions.first?.purpose == .study)
     }
 }
 @Test func privateMaskKeepsExclusionAndStripsIdentifiers() {

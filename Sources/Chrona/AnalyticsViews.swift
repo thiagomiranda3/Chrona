@@ -85,6 +85,8 @@ extension Dashboard {
                     }
                 }.padding(.horizontal, 12).frame(height: 34).background(
                     Color.page, in: RoundedRectangle(cornerRadius: 9))
+                Button(l("New apps","Novos apps")) { showAppAudit = true }
+                    .sheet(isPresented:$showAppAudit) { AppAudit(model:model) }
                 Toggle(l("Include unused", "Incluir sem uso"), isOn: $showUnused).toggleStyle(.switch).controlSize(
                     .small)
             }
@@ -240,6 +242,31 @@ extension Dashboard {
         }
     }
     var categories: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Picker(Page.categories.title, selection: $categoryDetail) {
+                Text(l("Overview", "Visão geral")).tag(0)
+                Text(l("Breakdown", "Detalhamento")).tag(1)
+                Text(l("App families", "Famílias de apps")).tag(2)
+            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 430)
+            if categoryDetail == 0 {
+                categoryOverview
+            } else {
+                CategoryDetails(
+                    model: model, report: data, revision: loadedRevision, families: categoryDetail == 2
+                ) { id in
+                    profileID = id
+                    page = .applications
+                }
+            }
+        }.onAppear {
+            #if DEBUG
+                if model.preview, let raw = ProcessInfo.processInfo.environment["CHRONA_CATEGORY_DETAIL"] {
+                    categoryDetail = Int(raw) ?? 0
+                }
+            #endif
+        }
+    }
+    private var categoryOverview: some View {
         Group {
             panel(Page.categories.title) { donut }
             if !data.apps.isEmpty {

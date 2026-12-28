@@ -68,6 +68,9 @@ public final class Store: Sendable {
         migrator.registerMigration("optional-environment") { db in
             try db.execute(sql: "ALTER TABLE sessions ADD COLUMN context TEXT")
         }
+        migrator.registerMigration("session-purpose") { db in
+            try db.execute(sql: "ALTER TABLE sessions ADD COLUMN purpose TEXT")
+        }
         migrator.registerMigration("automatic-categories") { db in
             try db.execute(sql: "ALTER TABLE apps ADD COLUMN automaticCategory BOOLEAN")
         }
@@ -153,8 +156,12 @@ public final class Store: Sendable {
         try db.read { db in
             if mcp, try !Self.value(db, "mcp", false) { throw HistoryError.disabled }
             let projects: [Project] = try Self.value(db, "projects", [])
+            var sessions = try Self.rows(db, interval)
+            if mcp {
+                for i in sessions.indices { sessions[i].purpose = nil }
+            }
             return Archive(
-                apps: try AppInfo.fetchAll(db), sessions: try Self.rows(db, interval),
+                apps: try AppInfo.fetchAll(db), sessions: sessions,
                 projects: mcp ? projects.map { Project($0.id, client: $0.client, rate: $0.rate) } : projects,
                 goals: try Self.value(db, "goals", []),
                 workdays: try Self.value(db, "workdays", Set([2, 3, 4, 5, 6])),
@@ -271,7 +278,7 @@ public final class Store: Sendable {
     /// Deleting time records must preserve app exclusions, rules and user preferences.
     public func clearHistory() throws {
         try db.write { db in
-            try db.execute(sql: "DELETE FROM sessions")
+            try db.execute(sql: "DELETE FROM sessions; DELETE FROM settings WHERE key = 'categoryCheckpoints'")
             if self.mode == .personal {
                 var routine = try Self.value(db, "routine", Routine())
                 routine.clearCheckIns()
@@ -362,6 +369,50 @@ extension Store {
                     ])
                 guard db.changesCount == 1 else { throw HistoryError.invalid }
             }
+        }
+    }
+}
+
+public struct CategoryCheckpoint: Codable, Equatable, Sendable {
+    public let date: Date
+    public let classified: Int
+    public let apps: Int
+    public let timeShare: Double?
+}
+
+extension Store {
+    public func firstActivity() throws -> [String: Date] {
+        try db.read { db in
+            let rows = try Row.fetchAll(db, sql: "SELECT app, MIN(start) AS earliest FROM sessions GROUP BY app")
+            return Dictionary(uniqueKeysWithValues: rows.map { ($0["app"] as String, $0["earliest"] as Date) })
+        }
+    }
+
+    public func categoryCheckpoints() throws -> [CategoryCheckpoint] {
+        try get("categoryCheckpoints", [])
+    }
+
+    /// Store only two anonymous aggregates. Coverage compares the last thirty
+    /// calendar days, including today. Sampling never stores names or domains.
+    public func measureCategories(now: Date = .now, calendar cal: Calendar = .current) throws -> CategoryCheckpoint
+    {
+        guard let start = cal.date(byAdding: .day, value: -29, to: cal.startOfDay(for: now)) else {
+            throw HistoryError.invalid
+        }
+        let totals = try comparison(in: DateInterval(start: start, end: now))
+        let records = try apps().filter { $0.id != Confidential.id && !$0.ignored && totals.apps[$0.id] != nil }
+        let review = CategoryReview(mode: mode, apps: records, seconds: totals.apps)
+        let coverage = review.coverage()
+        return CategoryCheckpoint(
+            date: now, classified: coverage.count, apps: records.count, timeShare: coverage.timeShare)
+    }
+    public func recordCategories(_ item: CategoryCheckpoint) throws {
+        guard item.apps > 0 else { return }
+        try db.write { db in
+            var recent: [CategoryCheckpoint] = try Self.value(db, "categoryCheckpoints", [])
+            guard item.date > (recent.last?.date ?? .distantPast) else { return }
+            recent.append(item)
+            try Self.put(db, "categoryCheckpoints", JSONEncoder().encode(Array(recent.suffix(2))))
         }
     }
 }

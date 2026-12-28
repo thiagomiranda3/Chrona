@@ -511,3 +511,117 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
     bad.payments = [payment, payment]
     #expect(!bad.valid)
 }
+
+@Test func breakdownCountsPurposeBeforeAuthorizedSitesAndPreservesAppRules() {
+    let browser = AppInfo("com.apple.Safari", "Safari", category: "Browsing")
+    let draft = AppInfo("org.sample.draft", "Draft", category: "Projects / Research")
+    var hidden = AppInfo("org.sample.private", "Hidden")
+    hidden.ignored = true
+    var selected = Session(browser.id, stamp(0), stamp(10), domain: "youtube.com")
+    selected.purpose = .study
+    let rows = [
+        selected, Session(browser.id, stamp(10), stamp(30), domain: "music.youtube.com"),
+        Session(browser.id, stamp(30), stamp(60), domain: "www.youtube.com"),
+        Session(draft.id, stamp(60), stamp(80), domain: "github.com"),
+        Session(hidden.id, stamp(80), stamp(400), domain: "github.com"),
+    ]
+    let apps = [browser, draft, hidden]
+    let lookup = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0) })
+    let report = Report(Archive(apps: apps, sessions: rows))
+    let lens = CategoryBreakdown(report: report, apps: lookup, browsers: [browser.id])
+    #expect(lens.total == 80 && lens.manual == 10 && lens.classifiedWeb == 50)
+    #expect(lens.groups["Learning"] == ["Education": 10])
+    #expect(lens.groups["Projects"] == ["Research": 20])
+    #expect(lens.domains == ["Music": 20, "Video": 30])
+    #expect(report.categories["Browsing"] == 60)
+    let disabled = CategoryBreakdown(report: report, apps: lookup)
+    #expect(disabled.domains.isEmpty && disabled.groups["Tools"] == ["Browsing": 50])
+    let excluded = CategoryBreakdown(
+        report: report, apps: lookup, browsers: [browser.id], exclusions: "youtube.com")
+    #expect(disabled.groups == excluded.groups)
+    for bad in [
+        "notyoutube.com", "youtube.com.example.net", "youtube.com/a", "x@y.youtube.com", "www..youtube.com",
+    ] {
+        #expect(CategoryBreakdown.website(bad) == nil)
+    }
+}
+
+@Test func familyReportAndLearningRespectPublisherAndEditionBoundaries() {
+    var stable = AppInfo("org.sample.main", "Acme Studio 3.2", category: "Art")
+    stable.automaticCategory = false
+    let early = AppInfo("org.sample.preview", "Acme Studio 4 Early Access", category: AppInfo.otherApps)
+    let unrelated = AppInfo("org.example.preview", "Acme Studio 4 Early Access", category: AppInfo.otherApps)
+    let apps = [stable, early, unrelated]
+    let suggestions = CategorySuggestion.learnedSuggestions(for: [early, unrelated], from: [stable])
+    #expect(suggestions.count == 1 && suggestions[early.id]?.category == "Art")
+    let rows = apps.enumerated().map { n, app in
+        Session(app.id, stamp(Double(n * 60)), stamp(Double((n + 1) * 60)))
+    }
+    let report = Report(Archive(apps: apps, sessions: rows))
+    let result = CategoryBreakdown(
+        report: report, apps: Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0) }))
+    #expect(result.families.count == 1 && result.families.first?.seconds == 120)
+    #expect(CategorySuggestion.family(AppInfo("org.sample.helper", "Helper")) == nil)
+    #expect(CategorySuggestion.family(AppInfo("com.apple.Safari.WebApp.123", "Acme Studio")) == nil)
+    #expect(
+        CategorySuggestion.family(AppInfo("br.com.acme.editor", "Studio"))
+            != CategorySuggestion.family(AppInfo("br.com.other.editor", "Studio")))
+}
+
+@Test func upgradingHistoryPreservesSessionsWithNoPurpose() throws {
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let file = root.appending(path: "old.sqlite")
+    let row = Session("a", stamp(0), stamp(30))
+    do {
+        let old = try Store(url: file)
+        try old.save(AppInfo("a", "A"))
+        try old.save(row)
+        try old.db.write { db in
+            try db.execute(
+                sql:
+                    "ALTER TABLE sessions DROP COLUMN purpose; DELETE FROM grdb_migrations WHERE identifier='session-purpose';"
+            )
+        }
+    }
+    let migrated = try Store(url: file)
+    #expect(try migrated.history().sessions == [row])
+    var edit = row
+    edit.purpose = .research
+    try migrated.edit(edit)
+    #expect(try migrated.history().sessions == [edit])
+}
+
+@Test func weeklyCoverageUsesRecentActiveAppsAndClearsWithHistory() throws {
+    try stores { db, work in
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        var excluded = AppInfo("disabled", "Ignored")
+        excluded.ignored = true
+        var unknown = AppInfo("b", "B", category: AppInfo.otherApps)
+        for app in [AppInfo("a", "A", category: "Games"), unknown, excluded, AppInfo("c", "C"), AppInfo("d", "D")]
+        { try db.save(app) }
+        try db.save(Session("a", stamp(-180), stamp(-60)))
+        try db.save(Session("b", stamp(-60), stamp(0)))
+        try db.save(Session("disabled", stamp(-500), stamp(-200)))
+        try db.save(Session("d", stamp(-90 * 86400), stamp(-90 * 86400 + 50)))
+        #expect(try db.firstActivity()["a"] == stamp(-180))
+        let then = try db.measureCategories(now: stamp(0), calendar: cal)
+        #expect(then.classified == 1 && then.apps == 2)
+        #expect(then.timeShare == 2.0 / 3.0)
+        try db.recordCategories(then)
+        unknown.category = "Design"
+        try db.save(unknown)
+        let now = try db.measureCategories(now: stamp(7 * 86400), calendar: cal)
+        #expect(now.classified == 2 && now.apps == 2 && now.timeShare == 1)
+        try db.recordCategories(now)
+        try db.recordCategories(then)
+        #expect(try db.categoryCheckpoints() == [then, now])
+        #expect(try work.categoryCheckpoints().isEmpty)
+        let next = try db.measureCategories(now: stamp(14 * 86400), calendar: cal)
+        try db.recordCategories(next)
+        #expect(try db.categoryCheckpoints() == [now, next])
+        try db.clearHistory()
+        #expect(try db.categoryCheckpoints().isEmpty)
+    }
+}

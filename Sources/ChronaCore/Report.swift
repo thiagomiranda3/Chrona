@@ -484,6 +484,7 @@ extension Report {
                     if index > 0 { chunk.append(44) }
                     var exported = item
                     exported.context = nil
+                    exported.purpose = nil
                     chunk.append(try encoder.encode(exported))
                 }
                 if chunk.count >= 65536 {

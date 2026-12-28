@@ -48,6 +48,8 @@ func displayDate(_ value: Date) -> String {
 }
 func categoryName(_ name: String) -> String {
     let names = [
+        "Technology": "Tecnologia", "Tools": "Ferramentas", "Organization": "Organização", "Leisure": "Lazer",
+        "Connections": "Conexões", "Learning": "Aprendizado", "Creation": "Criação",
         "Neutral": "Neutro", "Productive": "Produtivo", "Distracting": "Distração",
         "Private": "Privado", "Development": "Desenvolvimento", "Browsing": "Navegação",
         "Communication": "Comunicação",

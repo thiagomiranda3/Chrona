@@ -186,18 +186,35 @@ public struct CategorySuggestion: Sendable, Equatable {
         return key
     }
 
-    public static func learnedSuggestions(for candidates: [AppInfo], from apps: [AppInfo]) -> [String: Self] {
-        func family(_ app: AppInfo) -> String? {
-            guard !app.ignored, app.id != Confidential.id, !isWebApp(app.id.lowercased()) else { return nil }
-            var name = productName(app.name)
-            for suffix in [" beta", " canary", " nightly", " preview"] where name.hasSuffix(suffix) {
-                name.removeLast(suffix.count)
-                break
-            }
-            let namespace = app.id.lowercased().split(separator: ".")
-            guard name.count >= 4, namespace.count >= 3 else { return nil }
-            return namespace.prefix(2).joined(separator: ".") + "/" + name
+    static func family(_ app: AppInfo) -> String? {
+        let id = app.id.lowercased()
+        guard !app.ignored, app.id != Confidential.id, !isWebApp(id), !id.hasPrefix("org.winehq."),
+            !id.hasPrefix("com.codeweavers.crossover."), !id.hasSuffix(".exe")
+        else { return nil }
+        var name = productName(app.name)
+        for suffix in [
+            " technology preview", " developer edition", " early access", " public beta", " release candidate",
+            " insider", " insiders", " stable", " nightly", " preview", " canary", " beta", " alpha", " eap",
+        ] {
+            guard name.hasSuffix(suffix) else { continue }
+            name.removeLast(suffix.count)
+            name = productName(name.trimmingCharacters(in: CharacterSet(charactersIn: " -")))
+            break
         }
+        let namespace = id.split(separator: ".")
+        guard name.count >= 4, namespace.count >= 3,
+            ![
+                "helper", "update", "updater", "launcher", "installer", "browser", "settings", "editor", "server",
+                "client", "service", "manager", "agent", "utility", "console", "monitor", "viewer", "application",
+                "player",
+            ].contains(name)
+        else { return nil }
+        let depth = ["co", "com", "org", "net", "edu"].contains(namespace[1]) && namespace[0].count == 2 ? 3 : 2
+        guard namespace.count > depth else { return nil }
+        return namespace.prefix(depth).joined(separator: ".") + "/" + name
+    }
+
+    public static func learnedSuggestions(for candidates: [AppInfo], from apps: [AppInfo]) -> [String: Self] {
         var labels = [String: Set<String>]()
         for app in apps where app.automaticCategory == false && !app.needsCategory {
             if let key = family(app) { labels[key, default: []].insert(app.category) }
@@ -617,5 +634,120 @@ public struct CategoryReview: Sendable, Identifiable {
             }
         }
         return Coverage(count: count, timeShare: total > 0 ? covered / total : nil)
+    }
+}
+
+/// A separate report lens. Each visible interval contributes once. Alternate
+/// labels never overwrite the app rule used in the rest of the dashboard.
+public struct CategoryBreakdown: Sendable {
+    public struct Family: Identifiable, Sendable {
+        public let id: String
+        public let name: String
+        public let members: [String: Double]
+        public var seconds: Double { members.values.reduce(0, +) }
+    }
+    public private(set) var groups = [String: [String: Double]]()
+    public private(set) var domains = [String: Double]()
+    public private(set) var families = [Family]()
+    public private(set) var total = 0.0
+    public private(set) var manual = 0.0
+    public private(set) var classifiedWeb = 0.0
+
+    public static func group(_ category: String) -> (String, String) {
+        let parts = category.components(separatedBy: " / ")
+        if parts.count > 1, let root = parts.first, !root.isEmpty, parts.dropFirst().allSatisfy({ !$0.isEmpty }) {
+            return (root, parts.dropFirst().joined(separator: " / "))
+        }
+        switch category {
+        case "Development", "Databases", "Infrastructure", "AI": return ("Technology", category)
+        case "Music", "Entertainment", "Games", "Video", "Sports": return ("Leisure", category)
+        case "Education", "Reference", "News", "Books": return ("Learning", category)
+        case "Communication", "Meetings", "Social Networking": return ("Connections", category)
+        case "Design", "Photo Video", "Photography", "Graphics Design": return ("Creation", category)
+        case "System", "Utilities", "Browsing", "Security": return ("Tools", category)
+        case "Business", "Productivity", "Finance": return ("Organization", category)
+        default: return (category, category)
+        }
+    }
+
+    public static func website(_ domain: String, excluding exclusions: String = "") -> String? {
+        let key = domain.lowercased()
+        guard key.utf8.count <= 253, key.contains("."),
+            key.utf8.allSatisfy({ (97...122).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 46 }),
+            !key.split(separator: ".", omittingEmptySubsequences: false).contains(where: { $0.isEmpty }),
+            ContextPolicy.host(of: "https://" + key, exclusions: exclusions) == key
+        else { return nil }
+        var suffix = key[...]
+        while suffix.contains(".") {
+            switch suffix {
+            case "github.com", "gitlab.com", "bitbucket.org", "stackoverflow.com", "developer.apple.com",
+                "swift.org", "npmjs.com", "crates.io", "developer.mozilla.org", "docker.com":
+                return "Development"
+            case "notion.so", "notion.site", "docs.google.com", "calendar.google.com", "trello.com", "linear.app",
+                "asana.com", "clickup.com", "office.com", "airtable.com":
+                return "Productivity"
+            case "mail.google.com", "outlook.live.com", "outlook.office.com", "slack.com", "discord.com",
+                "messenger.com", "web.whatsapp.com", "web.telegram.org":
+                return "Communication"
+            case "meet.google.com", "zoom.us", "teams.microsoft.com": return "Meetings"
+            case "figma.com", "canva.com", "dribbble.com", "behance.net": return "Design"
+            case "chatgpt.com", "claude.ai", "gemini.google.com", "perplexity.ai": return "AI"
+            case "wikipedia.org", "britannica.com": return "Reference"
+            case "coursera.org", "udemy.com", "edx.org", "khanacademy.org", "duolingo.com", "alura.com.br":
+                return "Education"
+            case "music.youtube.com", "spotify.com", "music.apple.com", "soundcloud.com": return "Music"
+            case "youtube.com", "youtu.be", "vimeo.com": return "Video"
+            case "primevideo.com", "netflix.com", "disneyplus.com", "twitch.tv", "globoplay.globo.com":
+                return "Entertainment"
+            case "facebook.com", "instagram.com", "linkedin.com", "twitter.com", "x.com", "reddit.com",
+                "tiktok.com", "bsky.app", "threads.net":
+                return "Social Networking"
+            default: break
+            }
+            suffix = suffix.drop(while: { $0 != "." }).dropFirst()
+        }
+        return nil
+    }
+
+    public init(report: Report, apps: [String: AppInfo], browsers: Set<String> = [], exclusions: String = "") {
+        var websiteCache = [String: String]()
+        var grouped = [String: [String: Double]]()
+        for (id, seconds) in report.apps {
+            guard let app = apps[id], let key = CategorySuggestion.family(app) else { continue }
+            grouped[key, default: [:]][id] = seconds
+        }
+        families = grouped.compactMap { key, members in
+            guard members.count >= 2 else { return nil }
+            let name =
+                members.keys.compactMap { apps[$0]?.name }.sorted {
+                    $0.count == $1.count ? $0 < $1 : $0.count < $1.count
+                }.first ?? key
+            return Family(id: key, name: name, members: members)
+        }.sorted { $0.seconds == $1.seconds ? $0.id < $1.id : $0.seconds > $1.seconds }
+        for row in report.sessions {
+            if Task.isCancelled { return }
+            guard let app = apps[row.app], !app.ignored, row.app != Confidential.id else { continue }
+            var category = app.category
+            if let purpose = row.purpose {
+                category = purpose.rawValue
+                manual += row.seconds
+            } else if browsers.contains(row.app), !row.domain.isEmpty {
+                let match: String
+                if let cached = websiteCache[row.domain] {
+                    match = cached
+                } else {
+                    match = Self.website(row.domain, excluding: exclusions) ?? ""
+                    websiteCache[row.domain] = match
+                }
+                if !match.isEmpty {
+                    category = match
+                    classifiedWeb += row.seconds
+                    domains[match, default: 0] += row.seconds
+                }
+            }
+            let (parent, child) = Self.group(category)
+            groups[parent, default: [:]][child, default: 0] += row.seconds
+            total += row.seconds
+        }
     }
 }

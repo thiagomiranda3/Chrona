@@ -24,6 +24,19 @@ public struct AppInfo: Codable, FetchableRecord, PersistableRecord, Sendable, Id
     }
 }
 
+public enum SessionPurpose: String, Codable, Sendable, CaseIterable, DatabaseValueConvertible {
+    case study = "Education"
+    case work = "Productivity"
+    case leisure = "Entertainment"
+    case development = "Development"
+    case design = "Design"
+    case communication = "Communication"
+    case music = "Music"
+    case games = "Games"
+    case research = "Reference"
+    case meetings = "Meetings"
+}
+
 public struct Session: Codable, FetchableRecord, PersistableRecord, Identifiable, Sendable, Hashable {
     public static let databaseTableName = "sessions"
     public var id = UUID().uuidString
@@ -32,6 +45,7 @@ public struct Session: Codable, FetchableRecord, PersistableRecord, Identifiable
     public var end: Date
     public var project: String
     public var domain: String
+    public var purpose: SessionPurpose?
     public var context: ActivityContext?
     public var reason: String
     public var seconds: Double { max(0, end.timeIntervalSince(start)) }

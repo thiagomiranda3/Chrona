@@ -154,7 +154,9 @@ struct Dashboard: View {
     }
     @State var search = ""
     @State var timelineTarget: DateInterval?
-    @State private var loadedRevision = 0
+    @State var loadedRevision = 0
+    @State var categoryDetail = 0
+    @State var showAppAudit = false
     @State private var loadedRange: DateInterval?
     @State var showUnused = false
     @State var categoryReview: CategoryReview?

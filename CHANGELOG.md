@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Group related apps and categories, label individual visits and review new apps and category coverage.
 - Review unbilled work by project, record partial payments and export separate client statements in Professional.
 - Compare Wrapped periods with last year and preview a summary PNG. Review category and habit changes across years.
 - Explore hours on a dial, compare categories and review transitions and focus days.

@@ -162,6 +162,7 @@ public enum PrivateSync {
             copy.project = ""
             copy.domain = ""
             copy.context = nil
+            copy.purpose = nil
             copy.reason = "sync"
             return copy
         }

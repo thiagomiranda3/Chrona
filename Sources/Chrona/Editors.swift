@@ -168,6 +168,18 @@ struct SessionEditor: View {
                         ).monospacedDigit()
                     }
                 }
+                if session.app != Confidential.id {
+                    GridRow {
+                        Text(l("Purpose", "Finalidade")).foregroundStyle(Color.quiet)
+                        Picker(l("Purpose", "Finalidade"), selection: $session.purpose) {
+                            Text(l("Automatic", "Automática")).tag(nil as SessionPurpose?)
+                            ForEach(SessionPurpose.allCases, id: \.self) { value in
+                                Text(categoryName(value.rawValue)).tag(Optional(value))
+                            }
+                        }.labelsHidden().help(
+                            l("Only for the category breakdown.", "Usada apenas no detalhamento por categoria."))
+                    }
+                }
                 if model.professional || !model.projects.isEmpty {
                     GridRow {
                         Text(l("Project", "Projeto")).foregroundStyle(Color.quiet)
