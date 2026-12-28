@@ -22,8 +22,7 @@ public struct ReportFolder: Codable, Equatable, Sendable {
         inode = info.st_ino
     }
 
-    fileprivate func write(_ csv: String, name: String) throws {
-        guard !name.contains("/") else { throw HistoryError.invalid }
+    func withDirectory<T>(_ body: (Int32) throws -> T) throws -> T {
         let directory = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard directory >= 0 else { throw CocoaError(.fileNoSuchFile) }
         defer { close(directory) }
@@ -31,15 +30,22 @@ public struct ReportFolder: Codable, Equatable, Sendable {
         guard fstat(directory, &info) == 0, info.st_dev == device, info.st_ino == inode else {
             throw HistoryError.disabled
         }
-        let fd = openat(directory, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
-        guard fd >= 0 else { throw CocoaError(.fileWriteUnknown) }
-        let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-        do {
-            try file.write(contentsOf: Data(csv.utf8))
-            try file.close()
-        } catch {
-            unlinkat(directory, name, 0)
-            throw error
+        return try body(directory)
+    }
+
+    fileprivate func write(_ csv: String, name: String) throws {
+        guard !name.contains("/") else { throw HistoryError.invalid }
+        try withDirectory { directory in
+            let fd = openat(directory, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+            guard fd >= 0 else { throw CocoaError(.fileWriteUnknown) }
+            let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            do {
+                try file.write(contentsOf: Data(csv.utf8))
+                try file.close()
+            } catch {
+                unlinkat(directory, name, 0)
+                throw error
+            }
         }
     }
 }

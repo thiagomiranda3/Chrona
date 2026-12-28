@@ -6,6 +6,7 @@ struct PlanFilesView: View {
     @Binding var files: [PlanFile]
     let readOnly: Bool
     @State private var problem = ""
+    @State private var copying = false
 
     private var allowed: Bool {
         model.professional && model.unlocked && !model.preview && model.enabled && !model.changingHistory
@@ -53,6 +54,9 @@ struct PlanFilesView: View {
             HStack {
                 Text(l("Linked files", "Arquivos vinculados")).sectionTitle()
                 Spacer()
+                if !files.isEmpty {
+                    Button(l("Copy…", "Copiar…")) { copying = true }.disabled(!allowed)
+                }
                 if !readOnly {
                     Button(action: add) {
                         Label(l("Link files…", "Vincular arquivos…"), systemImage: "paperclip")
@@ -95,5 +99,110 @@ struct PlanFilesView: View {
                 }
             }
         }
+        .sheet(isPresented: $copying) { CopyFilesView(model: model, files: files) }
+        #if DEBUG
+            .onChange(of: files, initial: true) {
+                if model.preview, ProcessInfo.processInfo.environment["CHRONA_COPIES"] == "1", !files.isEmpty {
+                    copying = true
+                }
+            }
+        #endif
+    }
+}
+
+private struct CopyFilesView: View {
+    @ObservedObject var model: Monitor
+    let files: [PlanFile]
+    @Environment(\.dismiss) private var dismiss
+    @State private var selected = Set<UUID>()
+    @State private var result: URL?
+    @State private var job: Task<URL, Error>?
+    @State private var failed = false
+
+    private var allowed: Bool {
+        model.professional && model.unlocked && !model.preview && model.enabled && !model.changingHistory
+    }
+
+    private func copySelection() {
+        let items = files.filter { selected.contains($0.id) }
+        guard allowed, job == nil, !items.isEmpty else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = l("Save copies", "Salvar cópias")
+        panel.message = l(
+            "A synced folder may share the copies.", "Uma pasta sincronizada pode compartilhar as cópias.")
+        guard panel.runModal() == .OK, let url = panel.url, allowed else { return }
+        failed = false
+        let work = Task.detached(priority: .userInitiated) {
+            try PlanFile.exportCopies(items, to: ReportFolder(url))
+        }
+        job = work
+        Task { @MainActor in
+            defer { job = nil }
+            do {
+                let path = try await work.value
+                guard allowed else { return }
+                result = path
+            } catch is CancellationError {
+            } catch { failed = true }
+        }
+    }
+
+    private func selection(_ file: PlanFile) -> Binding<Bool> {
+        Binding(
+            get: { selected.contains(file.id) },
+            set: { new in
+                if new { selected.insert(file.id) } else { selected.remove(file.id) }
+            })
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(l("Copy linked files", "Copiar arquivos vinculados")).sectionTitle()
+            hint(
+                l(
+                    "Choose files for a new folder. Copies include contents and metadata. Unlinking leaves copies intact.",
+                    "Escolha os arquivos para uma nova pasta. As cópias incluem conteúdo e metadados. Desvincular preserva as cópias."
+                ))
+            List(files) { file in
+                Toggle(isOn: selection(file)) {
+                    Text(verbatim: file.name).lineLimit(2).truncationMode(.middle)
+                }.toggleStyle(.checkbox).padding(.vertical, 4)
+            }.disabled(job != nil || result != nil)
+            if failed {
+                Text(
+                    l(
+                        "Check the destination and link missing or renamed files again.",
+                        "Confira o destino e vincule novamente arquivos ausentes ou renomeados.")
+                )
+                .foregroundStyle(Color.rose)
+            }
+            HStack {
+                if let result {
+                    Button(l("Show copies in Finder", "Mostrar cópias no Finder")) {
+                        if allowed { NSWorkspace.shared.activateFileViewerSelecting([result]) }
+                    }.disabled(!allowed)
+                    Spacer()
+                    Button(l("Done", "Concluir")) { dismiss() }.keyboardShortcut(.defaultAction)
+                } else if let job {
+                    ProgressView().controlSize(.small)
+                    Text(l("Copying files…", "Copiando arquivos…"))
+                    Spacer()
+                    Button(l("Stop", "Parar")) { job.cancel() }.keyboardShortcut(.cancelAction)
+                } else {
+                    Button(l("Cancel", "Cancelar")) { dismiss() }.keyboardShortcut(.cancelAction)
+                    Spacer()
+                    Button(l("Copy", "Copiar") + " (\(selected.count))…", action: copySelection)
+                        .disabled(!allowed || selected.isEmpty).keyboardShortcut(.defaultAction)
+                }
+            }
+        }.padding(20).frame(width: 450, height: 360).background(Color.page)
+            .onDisappear { job?.cancel() }
+            .onChange(of: allowed) { if !allowed { job?.cancel() } }
+            #if DEBUG
+                .onAppear { if model.preview, let first = files.first { selected = [first.id] } }
+            #endif
     }
 }

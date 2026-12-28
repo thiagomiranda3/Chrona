@@ -6,6 +6,14 @@ import ServiceManagement
 import SwiftUI
 import UserNotifications
 
+private extension NSWindow {
+    func closeHistorySheets() {
+        guard let sheet = attachedSheet else { return }
+        sheet.closeHistorySheets()
+        endSheet(sheet)
+    }
+}
+
 var uiLocale: Locale {
     let code = UserDefaults.standard.string(forKey: "language") ?? "auto"
     return code == "auto" ? .current : Locale(identifier: code)
@@ -286,7 +294,7 @@ final class Monitor: NSObject, ObservableObject {
         unlocked = false
         floating?.close()
         floating = nil
-        if let sheet = window?.attachedSheet { window?.endSheet(sheet) }
+        window?.closeHistorySheets()
         window?.close()
     }
     func disable() {
@@ -780,7 +788,7 @@ final class Monitor: NSObject, ObservableObject {
                     try? await Task.sleep(for: .milliseconds(800))
                     await checkPreviewKeys(window)
                     if ProcessInfo.processInfo.environment["CHRONA_SNAPSHOT"] == nil {
-                        if let sheet = window.attachedSheet { window.endSheet(sheet) }
+                        window.closeHistorySheets()
                         NSApp.terminate(nil)
                         return
                     }
@@ -836,14 +844,16 @@ final class Monitor: NSObject, ObservableObject {
                         window.setContentSize(host.fittingSize)
                         try? await Task.sleep(for: .milliseconds(450))
                     }
-                    if let view = (window.attachedSheet ?? window).contentView,
+                    var front = window
+                    while let sheet = front.attachedSheet { front = sheet }
+                    if let view = front.contentView,
                         let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)
                     {
                         view.cacheDisplay(in: view.bounds, to: bitmap)
                         try? bitmap.representation(using: .png, properties: [:])?.write(
                             to: URL(fileURLWithPath: path))
                     }
-                    if let sheet = window.attachedSheet { window.endSheet(sheet) }
+                    window.closeHistorySheets()
                     NSApp.terminate(nil)
                 }
             #endif

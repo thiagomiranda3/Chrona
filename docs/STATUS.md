@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Selected attachment copies
+
+200 regular tests, encrypted APFS, local mode and keyboard checks, universal build and arm64 previews passed. Verified single-folder output, duplicate names, independent repeated copies, unselected files, missing originals, cleanup and destination identity with temporary files. Preview can inspect nested sheets and locking dismisses them from the inside out. Checked English and Portuguese narrow layouts and all 59 named controls with the copy sheet open.
+
 ## Unreleased · Fixed-fee profitability
 
 198 regular tests and encrypted APFS passed. Tested DST and cent conservation, invoiced overrides, currency and scope, all six dimensions, zero-hour projects, stale saves, invalid restores, Personal isolation and MCP exclusion. Rechecked mode isolation, smoke, universal build and arm64 startup. Reviewed both languages and inspected accessible names on the editor, task split and client summary. Price assumptions affect profitability only. Imported summaries do not carry per-project time.

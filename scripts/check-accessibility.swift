@@ -48,6 +48,11 @@ func check(_ page: String, _ language: String) throws -> Bool {
         env["CHRONA_PAGE"] = "planning"
         env["CHRONA_PLANNER"] = String(page.dropFirst("work.plan".count)).lowercased()
     }
+    if page == "work.copies" {
+        env["CHRONA_PAGE"] = "planning"
+        env["CHRONA_PLANNER"] = "files"
+        env["CHRONA_COPIES"] = "1"
+    }
     if let index = ["work.month", "work.week", "work.team", "work.stacked"].firstIndex(of: page) {
         env["CHRONA_PAGE"] = "planning"
         env["CHRONA_PLANNER"] = "calendar"
