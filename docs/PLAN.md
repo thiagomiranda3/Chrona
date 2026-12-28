@@ -75,13 +75,13 @@ Keep every feature free, open source and useful offline. Use only the selected P
 
 **New views**
 
-- [ ] **24-hour clock.** Show daily activity on a circular timeline.
+- [x] **24-hour clock.** Show daily activity on a circular timeline.
 - [x] **Habit calendar.** Show daily consistency, missed check-ins and planned rest days.
-- [ ] **Balance radar.** Compare time allocated to different areas of life.
+- [x] **Balance radar.** Compare time allocated to different areas of life.
 - [ ] **Digital life timeline.** Expand Memories to trace changes in interests and habits across years.
 - [x] **Ideal versus actual.** Turn the daily plan comparison into an aligned visual timeline.
-- [ ] **Distraction map.** Show hours, apps and transition sequences associated with interruptions.
-- [ ] **Focus calendar.** Identify days and hours with the longest sustained sessions.
+- [x] **Distraction map.** Show hours, apps and transition sequences associated with interruptions.
+- [x] **Focus calendar.** Identify days and hours with the longest sustained sessions.
 
 **Chrona Wrapped**
 

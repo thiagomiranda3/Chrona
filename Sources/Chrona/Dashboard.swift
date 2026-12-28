@@ -260,6 +260,10 @@ struct Dashboard: View {
                         {
                             period = choice
                         }
+                        if model.preview && target == .daily && ProcessInfo.processInfo.environment["CHRONA_ROUTINE"] == "4" {
+                            anchor = Calendar.current.date(byAdding:.day,value:-1,to:.now)!
+                            period = .day
+                        }
                         if model.preview && target == .applications && profileID == nil {
                             profileID = ProcessInfo.processInfo.environment["CHRONA_PROFILE"]
                         }

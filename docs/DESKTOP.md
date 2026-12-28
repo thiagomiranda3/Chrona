@@ -16,6 +16,10 @@ Open Patterns in My routine for today's estimate. It adds the range of remaining
 
 Only free slots are proposed for the current weekday. Acceptance adds the weekly block. Dismissal hides this hour for 14 days. Leaving a suggestion viewed for ten seconds unanswered reduces its weight and hides the hour for three days. Decisions are local and resettable. No suggestion notifications. Ask Chrona compares app, category or total use with the previous day, week, month or three months ago. The cutoffs match the shorter period.
 
+## Day map
+
+In Daily review, open [Day map](day-map.png) to select an hour using the ring, the bar chart or the keyboard-accessible picker. The dial scales to the actual day length. The radar compares the six largest categories using the largest one as the scale. Selection also filters the list of app transitions. The focus calendar shows the longest portion of a qualifying block on each of the last 28 days through the selected date. All these calculations run when you open this view.
+
 ## Personal well-being
 
 Rate time quality, mood and energy in Daily review. Each day has four independent entries for the entire day, morning, afternoon and evening. A dash clears a single rating. Clearing the period removes all three. Ratings and habit logs follow history retention by local calendar day. Visit counts use the busiest ten minutes with three or more visits of up to one minute to the same app. Continuous context splits count once.

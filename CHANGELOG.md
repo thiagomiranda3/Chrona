@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Explore hours on a dial, compare categories and review transitions and focus days.
 - Review short visits, record time quality, mood and energy, and opt into wind-down reminders.
 - Ask about changes over time, check a range for today, compare routines and choose weekly focus suggestions.
 - Plan a recurring ideal day, compare activity, set category budgets and track offline habits, streaks, rest days and long-term goals in Personal.

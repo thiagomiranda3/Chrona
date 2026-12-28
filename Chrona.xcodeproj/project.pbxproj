@@ -46,6 +46,7 @@
 		B5B1F68FCFFF2A5DDA377171 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19116D452B55A389FFCC204 /* Studio.swift */; };
 		B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */; };
 		F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */; };
+		7CA56056329E4CFB6156C3BF /* DayMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14AE196AD80CBD69DB09B8B5 /* DayMapView.swift */; };
 		80E1EA7AFFA71559275F8068 /* RoutineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 715DADBF5378B404391CC9C2 /* RoutineView.swift */; };
 		5AEB8177872D6FAB9FAC47F1 /* PageSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AAD9ED3626F1C42CCE9DC35 /* PageSearch.swift */; };
 		0E7E8DB83E0D37BA4EBF9217 /* PlanningView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F826A1CEA0281AD38433B8CB /* PlanningView.swift */; };
@@ -69,6 +70,7 @@
 		00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */; };
 		0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5ED777FD5F8B686879FEA /* WorkLedger.swift */; };
 		E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8802553068A9648D8279DE3 /* DailyReview.swift */; };
+		72ED66E3B5608E12A6406751 /* DayMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89ED3F8E190E648C25D7FD42 /* DayMap.swift */; };
 		AB321E0195D715FA2EF11973 /* Routine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3519C59365A2F3590ACC560B /* Routine.swift */; };
 		3C96D8A3E46F9C7801542804 /* Planning.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30FDA16F09E04C5FFED6799 /* Planning.swift */; };
 		E7FADC3834AD8F0868DC50A5 /* Timesheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBD9396A5B0D18055B27F8CB /* Timesheet.swift */; };
@@ -162,6 +164,7 @@
 		8BCC679EC7A23711A66754FE /* Lab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lab.swift; sourceTree = "<group>"; };
 		7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewView.swift; sourceTree = "<group>"; };
+		14AE196AD80CBD69DB09B8B5 /* DayMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayMapView.swift; sourceTree = "<group>"; };
 		715DADBF5378B404391CC9C2 /* RoutineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineView.swift; sourceTree = "<group>"; };
 		3AAD9ED3626F1C42CCE9DC35 /* PageSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageSearch.swift; sourceTree = "<group>"; };
 		F826A1CEA0281AD38433B8CB /* PlanningView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanningView.swift; sourceTree = "<group>"; };
@@ -183,6 +186,7 @@
 		6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSnapshot.swift; sourceTree = "<group>"; };
 		30E5ED777FD5F8B686879FEA /* WorkLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkLedger.swift; sourceTree = "<group>"; };
 		D8802553068A9648D8279DE3 /* DailyReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReview.swift; sourceTree = "<group>"; };
+		89ED3F8E190E648C25D7FD42 /* DayMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayMap.swift; sourceTree = "<group>"; };
 		3519C59365A2F3590ACC560B /* Routine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Routine.swift; sourceTree = "<group>"; };
 		F30FDA16F09E04C5FFED6799 /* Planning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Planning.swift; sourceTree = "<group>"; };
 		EBD9396A5B0D18055B27F8CB /* Timesheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Timesheet.swift; sourceTree = "<group>"; };
@@ -258,6 +262,7 @@
 				2E619E8E009DAC0AC2D1B08E /* Discover.swift */,
 				7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */,
 				8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */,
+				14AE196AD80CBD69DB09B8B5 /* DayMapView.swift */,
 				715DADBF5378B404391CC9C2 /* RoutineView.swift */,
 				3AAD9ED3626F1C42CCE9DC35 /* PageSearch.swift */,
 				F826A1CEA0281AD38433B8CB /* PlanningView.swift */,
@@ -305,6 +310,7 @@
 				6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */,
 				30E5ED777FD5F8B686879FEA /* WorkLedger.swift */,
 				D8802553068A9648D8279DE3 /* DailyReview.swift */,
+				89ED3F8E190E648C25D7FD42 /* DayMap.swift */,
 				3519C59365A2F3590ACC560B /* Routine.swift */,
 				F30FDA16F09E04C5FFED6799 /* Planning.swift */,
 				EBD9396A5B0D18055B27F8CB /* Timesheet.swift */,
@@ -569,6 +575,7 @@
 				00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */,
 				0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */,
 				E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */,
+				72ED66E3B5608E12A6406751 /* DayMap.swift in Sources */,
 				AB321E0195D715FA2EF11973 /* Routine.swift in Sources */,
 				3C96D8A3E46F9C7801542804 /* Planning.swift in Sources */,
 				E7FADC3834AD8F0868DC50A5 /* Timesheet.swift in Sources */,
@@ -629,6 +636,7 @@
 				56D7F92B1DAC8C66D8EA21AF /* Discover.swift in Sources */,
 				B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */,
 				F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */,
+				7CA56056329E4CFB6156C3BF /* DayMapView.swift in Sources */,
 				80E1EA7AFFA71559275F8068 /* RoutineView.swift in Sources */,
 				5AEB8177872D6FAB9FAC47F1 /* PageSearch.swift in Sources */,
 				0E7E8DB83E0D37BA4EBF9217 /* PlanningView.swift in Sources */,

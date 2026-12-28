@@ -9,6 +9,7 @@ struct DailyReviewView: View {
     let showApp: (String) -> Void
     let showTimeline: () -> Void
     @AppStorage("bedtime") private var bedtime = -1
+    @State private var mapVisible = false
     @State private var review: DailyReview?
     @State private var editing: ReviewItem?
     @State private var showCompleted = false
@@ -17,32 +18,55 @@ struct DailyReviewView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if !failure.isEmpty { Text(failure).foregroundStyle(Color.rose) }
-            if let review, Calendar.current.isDate(review.reviewedDay, inSameDayAs: day) {
-                HStack {
-                    stat(l("Recorded", "Registrado"), report.total.elapsed, "clock")
-                    stat(l("Focus blocks", "Blocos de foco"), report.focusSeconds.elapsed, "scope")
-                    stat(l("Quick returns", "Voltas rápidas"), String(report.quickReturns), "arrow.uturn.backward")
-                }
-                if let plan = review.plan {
-                    ReflectionPanel(model: model, day: day, plan: plan).id(review.reviewedDay)
-                    observations(review)
-                }
-                if report.total > 0 {
-                    insights(review)
-                    goals
-                } else {
-                    ContentUnavailableView(
-                        l("No activity recorded", "Sem atividade registrada"), systemImage: "calendar")
-                }
-                checks(review)
-            } else if failure.isEmpty {
-                ProgressView()
+            if !model.professional {
+                Picker(l("View", "Seção"), selection: $mapVisible) {
+                    Text(l("Review", "Revisão")).tag(false)
+                    Text(l("Day map", "Mapa do dia")).tag(true)
+                }.labelsHidden().pickerStyle(.segmented).frame(width: 245)
+            }
+            if mapVisible && !model.professional {
+                DayMapView(model: model, day: day, revision: revision)
+            } else {
+                summary
             }
         }
-        .task(id: "\(day)-\(revision)-\(bedtime)") { await load() }
+        .onAppear {
+            #if DEBUG
+                if model.preview && ProcessInfo.processInfo.environment["CHRONA_ROUTINE"] == "4" {
+                    mapVisible = true
+                }
+            #endif
+        }
+        .task(id: "\(day)-\(revision)-\(bedtime)-\(mapVisible)") {
+            if !mapVisible { await load() }
+        }
         .sheet(item: $editing) { item in
             SessionEditor(model: model, session: item.session, reviewReason: item.reason)
+        }
+    }
+
+    @ViewBuilder private var summary: some View {
+        if !failure.isEmpty { Text(failure).foregroundStyle(Color.rose) }
+        if let review, Calendar.current.isDate(review.reviewedDay, inSameDayAs: day) {
+            HStack {
+                stat(l("Recorded", "Registrado"), report.total.elapsed, "clock")
+                stat(l("Focus blocks", "Blocos de foco"), report.focusSeconds.elapsed, "scope")
+                stat(l("Quick returns", "Voltas rápidas"), String(report.quickReturns), "arrow.uturn.backward")
+            }
+            if let plan = review.plan {
+                ReflectionPanel(model: model, day: day, plan: plan).id(review.reviewedDay)
+                observations(review)
+            }
+            if report.total > 0 {
+                insights(review)
+                goals
+            } else {
+                ContentUnavailableView(
+                    l("No activity recorded", "Sem atividade registrada"), systemImage: "calendar")
+            }
+            checks(review)
+        } else if failure.isEmpty {
+            ProgressView()
         }
     }
 

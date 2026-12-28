@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Day map
+
+Daily review adds a clock, category radar, hourly transition detail and a 28-day focus calendar. Verified 123 regular tests, including both repeated hours, 23-hour days, hidden apps, shared groups and empty maps. The universal build before this map passed with Personal, Professional and both menus, both dashboard previews and MCP on arm64. Dual menu physical footprint was 21.9M after three seconds in preview.
+
 ## Unreleased · Well-being
 
 Daily review includes short-visit peaks, optional wind-down time, quality, mood and energy. Reminders count recorded activity and reset after an idle gap. Tested 122 regular cases, with two opt-in benchmarks skipped. Checks cover midnight windows, privacy exclusions, reminders, short gaps, context splits, deletion and retention. Rendered both languages in an isolated preview. Real notification delivery needs manual verification with consent.

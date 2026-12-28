@@ -348,3 +348,37 @@ private func calendarForPlan() -> Calendar {
     #expect(try due(1620))
     #expect(try !due(2100))
 }
+
+@Test func dayMapPreservesBothRepeatedHoursGapsFocusAndGroups() throws {
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = try Store(url: root.appending(path: "day.sqlite"))
+    let cal = calendarForPlan()
+    let day = cal.date(from: DateComponents(year: 2025, month: 11, day: 2))!
+    func t(_ seconds: Double) -> Date { day.addingTimeInterval(seconds) }
+    var a = AppInfo("a", "A", category: "Design")
+    var b = AppInfo("b", "B", category: "Design")
+    a.groupName = "suite"
+    b.groupName = "suite"
+    var hidden = AppInfo("private", "Private")
+    hidden.ignored = true
+    for app in [a, b, hidden, AppInfo("c", "C", category: "Music")] { try store.save(app) }
+    try store.save(Session("a", t(3600), t(5400)))
+    try store.save(Session("b", t(5400), t(7200)))
+    try store.save(Session("c", t(7200), t(7500)))
+    try store.save(Session("private", t(7500), t(9000)))
+    try store.save(Session("a", t(9000), t(9600)))
+    let map = try DayMap(store: store, date: day, focus: 25, calendar: cal)
+    #expect(map.hours.count == 25 && map.peaks.count == 28)
+    #expect(map.arcs.count == 3)
+    #expect(map.categories == ["Design": 4200.0, "Music": 300.0])
+    #expect(map.hours[1].seconds == 3600 && map.hours[2].seconds == 900)
+    #expect(map.hours[1].switches == 0 && map.hours[2].switches == 1)
+    #expect(map.routes.count == 1 && map.routes.first?.key.from == "b")
+    #expect(map.peaks.last?.block?.duration == 3600)
+    let spring = cal.date(from: DateComponents(year: 2025, month: 3, day: 9))!
+    let empty = try DayMap(store: store, date: spring, focus: 25, calendar: cal)
+    #expect(empty.hours.count == 23 && empty.arcs.isEmpty && empty.routes.isEmpty)
+    let work = try Store(url: root.appending(path: "work.sqlite"), mode: .professional)
+    #expect(throws: ModeError.self) { try DayMap(store: work, date: day, focus: 25, calendar: cal) }
+}
