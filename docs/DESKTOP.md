@@ -195,7 +195,7 @@ The preview has inert labels. Only the saved HTML contains working links. Closin
 
 ## Starting from an issue
 
-The [Toggl extension](https://support.toggl.com/en-us/article/toggl-track-browser-extension-132qk56/) connects tasks to timers. In the [Chrona popup](BROWSERS.md#professional-timer), click Use task ID from this tab to suggest the service name and task code. Review the editable label and press Start. No new browser permissions are required.
+The [Toggl extension](https://support.toggl.com/en-us/article/toggl-track-browser-extension-132qk56/) connects tasks to timers. In the [Chrona popup](BROWSERS.md#professional-timer), click Suggest task from this tab to suggest a service name and optional task code. Review the editable label and press Start. No new browser permissions are required.
 
 ## Dashboard keyboard guide
 
@@ -238,6 +238,10 @@ Set a billing budget and hourly rate in Professional → Projects. The Planner s
 Granting notifications alone causes no reminder queries. A minute check covers enabled goals and active reminders. Only reminders that depend on current usage request a fresh menu summary. Weekly summaries and software costs share a separate hourly check. There is no additional polling timer.
 
 Maintainers can run Test and release manually on main to test the universal app’s Intel slice in a synthetic session on a [GitHub-hosted Intel Mac](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) with [Xcode 26.3](https://github.com/actions/runner-images/blob/main/images/macos/macos-15-Readme.md). Manual runs cannot publish a release. Pushes and release tags retain the Apple Silicon job.
+
+## Suggesting a document or ticket
+
+The [service integrations supported by Toggl](https://support.toggl.com/en-us/article/toggl-track-browser-extension-132qk56/) include work documents and customer support. In Chrona, use Suggest task from this tab to insert a ticket reference or a generic document service. Add a short description before starting. The [supported formats](BROWSERS.md#professional-timer) avoid copying document IDs, private workspace names or ticket subjects.
 
 ## Optional day controls
 
@@ -345,7 +349,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 
 | Product | Chrona already has | Remaining desktop workflows |
 | --- | --- | --- |
-| [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, task codes from 13 services and timer triggers for Shortcuts | Inline task controls, live connector checks and additional service integrations |
+| [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, task codes from 17 services, six document service labels and timer triggers for Shortcuts | Inline task controls, live connector checks and additional service integrations |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, search, client and project sorting, drag scheduling, recurring calendar blocks, stacked project weeks, team capacity by day, month and day comparisons, editable work drafts and independent browser actions | Portable attachment copies, service-specific controls and live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, offline client dashboard with reviewed Stripe and Square links, partial payment ledger and QuickBooks/Xero invoice CSVs | Fixed-fee allocation, hosted dashboard with revocable access, automatic payment reconciliation and live accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |

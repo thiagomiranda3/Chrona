@@ -34,14 +34,26 @@ function pairing(slot, pair, forget) {
     };
 }
 
-// Only a service label and the stable ID enter the editable timer draft.
+// Copy a reviewed service label, optionally with a short ticket reference.
 function taskReference(raw) {
     let url;
     try { url = new URL(raw); } catch { return ""; }
     if (url.protocol !== "https:" || url.username || url.password || url.port) return "";
     const host = url.hostname;
     const path = url.pathname;
+    // A shared document URL can grant access. Leave identifiers and slugs in the browser.
+    if (host === "docs.google.com") {
+        const type = path.match(/^\/(document|spreadsheets|presentation|forms)\/(?:u\/\d+\/)?d\/(?:e\/)?[\w-]+(?:\/|$)/)?.[1];
+        if (type) return {document:"Google Docs", spreadsheets:"Google Sheets", presentation:"Google Slides", forms:"Google Forms"}[type];
+    }
+    if (host === "airtable.com" && /^\/app[a-zA-Z0-9]{14}(?:\/|$)/.test(path)) return "Airtable";
+    if ((host === "notion.so" || host === "www.notion.so" || /^[a-z0-9-]+\.notion\.site$/.test(host)) &&
+        /^\/(?:[\w-]+\/)?(?:[^/]+-)?[a-f0-9]{32}\/?$/i.test(path)) return "Notion";
     const formats = [
+        ["secure.helpscout.net", /^\/conversation\/(\d+)(?:\/\d+)?\/?$/, "Help Scout #"],
+        ["3.basecamp.com", /^\/\d+\/buckets\/\d+\/todos\/(\d+)\/?$/, "Basecamp #"],
+        [/^[a-z0-9-]+\.freshdesk\.com$/, /^\/a\/tickets\/(\d+)\/?$/, "Freshdesk #"],
+        [/^[a-z0-9-]+\.sentry\.io$/, /^\/issues\/(\d+)\/?$/, "Sentry #"],
         ["github.com", /^\/[\w.-]+\/[\w.-]+\/issues\/(\d+)\/?$/, "GitHub #"],
         ["github.com", /^\/[\w.-]+\/[\w.-]+\/pull\/(\d+)(?:\/(?:files|commits|checks))?\/?$/, "GitHub PR #"],
         ["gitlab.com", /^\/(?:[\w.-]+\/){2,12}-\/issues\/(\d+)\/?$/, "GitLab #"],
@@ -82,7 +94,7 @@ field("reference").onclick = async () => {
         const context = await timerTab();
         if (!context) return;
         const reference = taskReference(context.tab.url);
-        if (!reference) return say("No supported task ID on this tab.", "Nenhum código de tarefa reconhecido nesta aba.");
+        if (!reference) return say("No supported task or document on this tab.", "Nenhuma tarefa ou documento reconhecido nesta aba.");
         const input = field("task");
         const current = input.value.trim();
         const next = current === reference || current.startsWith(reference + " ") ? current :

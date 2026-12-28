@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Suggest timer labels for Google editors, Airtable and Notion, plus ticket codes for Basecamp, Help Scout, Freshdesk and Sentry.
 - Skip unused reminder work, check weekly summaries and software costs hourly and keep active reminders on their own minute schedule.
 - Flag project budgets at risk in Planner and preview the next 30 days of scheduled work in Financials.
 - Estimate profit after labor and expenses by client, project, task, first tag, team or person.

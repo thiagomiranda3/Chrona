@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Document and support timer suggestions
+
+Verified 28 task and document paths including private identifiers, prefix preservation, deceptive domains and inactive tabs in the shared popup and three generated Chromium packages. Checked both popup localizations in isolated WebKit, ran smoke tests, rebuilt the universal app and verified the arm64 menu, dashboards and MCP. Native browser pairing remains untested.
+
 ## Unreleased · Reminder scheduling and Intel verification
 
 192 regular tests plus the encrypted image test passed in isolated stores, along with both language keyboard checks, mode isolation and smoke checks. Checked the universal disk image and ZIP including signatures and versions. Added an independent Intel verification path after GitHub reported macOS ARM runner capacity failures before checkout on aa61ac4 and 85328e5. Local Intel execution uses Rosetta. Native Intel CI and actual notification delivery still need verification.

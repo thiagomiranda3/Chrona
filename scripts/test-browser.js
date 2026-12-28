@@ -78,7 +78,18 @@ vm.runInNewContext(fs.readFileSync("Browser/background.js","utf8"),env);
         ["demo.youtrack.cloud/issue/PRO-37/private","YouTrack PRO-37"],
         ["team.zendesk.com/agent/tickets/91","Zendesk #91"],
         ["app.shortcut.com/team/story/98/private","Shortcut #98"],
-        ["team.monday.com/boards/73/pulses/156","monday.com #156"]
+        ["team.monday.com/boards/73/pulses/156","monday.com #156"],
+        ["secure.helpscout.net/conversation/789/123/","Help Scout #789"],
+        ["3.basecamp.com/321/buckets/222/todos/123","Basecamp #123"],
+        ["company.freshdesk.com/a/tickets/125","Freshdesk #125"],
+        ["team.sentry.io/issues/987/","Sentry #987"],
+        ["docs.google.com/document/d/private-ID_9/edit","Google Docs"],
+        ["docs.google.com/spreadsheets/u/0/d/private/edit","Google Sheets"],
+        ["docs.google.com/presentation/d/private/present","Google Slides"],
+        ["docs.google.com/forms/d/e/private/viewform","Google Forms"],
+        ["airtable.com/app1234567890ABcd/tblPrivate/viwSecret","Airtable"],
+        ["www.notion.so/team/Client-Name-0123456789abcdef0123456789abcdef","Notion"],
+        ["demo.notion.site/0123456789abcdef0123456789abcdef","Notion"]
     ]) {
         draft.value="Review";
         tab.url="https://" + hostAndPath + "?q=secret#private";
@@ -91,7 +102,10 @@ vm.runInNewContext(fs.readFileSync("Browser/background.js","utf8"),env);
     for (const raw of ["https://github.com.example/org/app/issues/42","https://foo@github.com/org/app/issues/42",
         "https://team.atlassian.net.evil.test/browse/PROJ-4","http://github.com/org/app/issues/42",
         "https://app.clickup.com/t/private%20name", "https://github.com/org/app/issues/42/extra",
-        "https://example.com/?next=github.com/org/app/issues/9"]) {
+        "https://airtable.com/shr1234567890ABcd", "https://docs.google.com/document/create",
+        "https://www.notion.so/settings", "https://notion.so.example/0123456789abcdef0123456789abcdef",
+        "https://secure.helpscout.net/conversation/10/secret", "https://team.freshdesk.com/a/tickets/private",
+        "https://docs.google.com.other/document/d/private/edit","https://example.com/?next=github.com/org/app/issues/9"]) {
         tab.url=raw;
         await suggest();
         assert.equal(draft.value,"Desenho");
