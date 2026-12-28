@@ -749,6 +749,10 @@ After you opt in and choose Create time entry, Chrona verifies the destination a
 
 In Professional → Planner → Calendar, choose a date to compare the schedule with saved time in order. Each card includes a project, a type and a duration. Use the previous and next day buttons to cross month boundaries. Select a scheduled card to open its task or use its menu to move the block or draft a time entry. Select a logged card to edit the original saved entry, including any time outside the selected day. Running timers appear when stopped.
 
+## Keyboard controls in the planner
+
+Tab to the calendar grid. Press Left or Right for the adjacent day, or Up or Down for the adjacent week. The highlighted date moves across periods. Each date also remains individually accessible with scheduled and logged totals.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

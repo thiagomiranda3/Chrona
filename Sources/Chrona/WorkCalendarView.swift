@@ -97,43 +97,55 @@ private struct BlockEditor: View {
 private struct ScheduleCell: View {
     let day: WorkCalendar.Day
     let selected: Bool
+    let focused: Bool
     let scale: Double
     let choose: () -> Void
     let drop: (String) -> Bool
     @State private var targeted = false
-    var body: some View {
-        Button(action: choose) {
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 2) {
-                    Text(String(Calendar.current.component(.day, from: day.id))).fontWeight(.semibold)
-                        .lineLimit(1).minimumScaleFactor(0.75)
-                    Spacer(minLength: 0)
-                    if Calendar.current.isDateInToday(day.id) {
-                        Circle().fill(Color.sea).frame(width: 5, height: 5)
-                    }
+    private var outline: Color {
+        if focused && selected { return .accentColor }
+        return selected || targeted ? .sea : .clear
+    }
+    private var cell: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 2) {
+                Text(String(Calendar.current.component(.day, from: day.id))).fontWeight(.semibold)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                Spacer(minLength: 0)
+                if Calendar.current.isDateInToday(day.id) {
+                    Circle().fill(Color.sea).frame(width: 5, height: 5)
                 }
-                Track(ratio: day.planned / scale, color: .lilac).frame(height: 4)
-                Track(ratio: day.logged / scale, color: .wave).frame(height: 4)
-            }.padding(.vertical, 8).padding(.horizontal, 6).background(
-                selected || targeted ? Color.sea.opacity(0.13) : Color.control.opacity(0.55),
-                in: RoundedRectangle(cornerRadius: 8)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8).stroke(selected || targeted ? Color.sea : .clear, lineWidth: 1.5)
-            )
-        }.buttonStyle(.plain)
-            .accessibilityLabel(studioDate(day.id))
-            .accessibilityValue(
-                l("Scheduled ", "Agendado ") + day.planned.elapsed + l(", logged ", ", registrado ")
-                    + day.logged.elapsed
-            )
-            .accessibilityAddTraits(selected ? .isSelected : [])
-            .dropDestination(for: String.self) { strings, _ in
-                guard strings.count == 1, let token = strings.first else { return false }
-                return drop(token)
-            } isTargeted: {
-                targeted = $0
             }
+            Track(ratio: day.planned / scale, color: .lilac).frame(height: 4)
+            Track(ratio: day.logged / scale, color: .wave).frame(height: 4)
+        }.padding(.vertical, 8).padding(.horizontal, 6).background(
+            selected || targeted ? Color.sea.opacity(0.13) : Color.control.opacity(0.55),
+            in: RoundedRectangle(cornerRadius: 8)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8).stroke(
+                outline,
+                lineWidth: selected && focused ? 3 : 1.5)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture { choose() }
+    }
+    var body: some View {
+        cell.accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { choose() }
+        .accessibilityLabel(studioDate(day.id))
+        .accessibilityValue(
+            l("Scheduled ", "Agendado ") + day.planned.elapsed + l(", logged ", ", registrado ")
+                + day.logged.elapsed
+        )
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .dropDestination(for: String.self) { strings, _ in
+            guard strings.count == 1, let token = strings.first else { return false }
+            return drop(token)
+        } isTargeted: {
+            targeted = $0
+        }
     }
 }
 
@@ -151,6 +163,11 @@ struct WorkCalendarView: View {
     @State private var nonce = UUID().uuidString
     @State private var query = ""
     @State private var loading = false
+    @FocusState private var gridFocused: Bool
+    #if DEBUG
+        static var previewGridReady = false
+        @State private var testedInitialFocus = false
+    #endif
 
     private struct Request: Equatable {
         let span: DateInterval
@@ -193,11 +210,12 @@ struct WorkCalendarView: View {
             guard !Task.isCancelled else { return }
             month = result
             #if DEBUG
-            if model.preview && ProcessInfo.processInfo.environment["CHRONA_AGENDA_EDIT"] == "1",
-                let day = result.days.first(where: { cal.isDate($0.id, inSameDayAs: date) }),
-                let row = day.entries.first {
-                savedEntry = day.original(row)
-            }
+                if model.preview && ProcessInfo.processInfo.environment["CHRONA_AGENDA_EDIT"] == "1",
+                    let day = result.days.first(where: { cal.isDate($0.id, inSameDayAs: date) }),
+                    let row = day.entries.first
+                {
+                    savedEntry = day.original(row)
+                }
             #endif
         } catch { if !Task.isCancelled { model.errorMessage = workMessage(error) } }
         if !Task.isCancelled { loading = false }
@@ -274,8 +292,12 @@ struct WorkCalendarView: View {
             ForEach(0..<gap, id: \.self) { _ in Color.clear.frame(height: 1) }
             ForEach(month.days) { day in
                 ScheduleCell(
-                    day: day, selected: calendar.isDate(day.id, inSameDayAs: date), scale: scale,
-                    choose: { date = day.id }, drop: { drop($0, day: day.id) })
+                    day: day, selected: calendar.isDate(day.id, inSameDayAs: date), focused: gridFocused,
+                    scale: scale,
+                    choose: {
+                        date = day.id
+                        gridFocused = true
+                    }, drop: { drop($0, day: day.id) })
             }
         }
     }
@@ -397,19 +419,76 @@ struct WorkCalendarView: View {
         }
     }
 
-    @ViewBuilder private func schedule(_ month: WorkCalendar) -> some View {
-        let day = month.days.first { calendar.isDate($0.id, inSameDayAs: date) }
+    private func selectDay(_ offset: Int) -> KeyPress.Result {
+        guard let next = calendar.date(byAdding: .day, value: offset, to: date) else { return .ignored }
+        date = next
+        #if DEBUG
+            if model.preview, ProcessInfo.processInfo.environment["CHRONA_AGENDA_KEYS"] == "1" {
+                print(
+                    "agenda move", offset, calendar.component(.month, from: next),
+                    calendar.component(.day, from: next))
+            }
+        #endif
+        return .handled
+    }
+
+    private var dayGrid: some View {
+        let title = l("Calendar days", "Dias do calendário")
+        let help = l(
+            "Left and right move one day. Up and down move one week.",
+            "Esquerda e direita mudam o dia. Acima e abaixo mudam a semana.")
+        return VStack {
+            if let month { grid(month) } else if loading { ProgressView().controlSize(.small) }
+        }
+        .focusable()
+        .focused($gridFocused)
+        .focusEffectDisabled()
+        .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow], phases: [.down, .repeat]) { key in
+            guard key.modifiers.intersection([.command, .control, .option, .shift]).isEmpty else { return .ignored }
+            switch key.key {
+            case .leftArrow: return selectDay(-1)
+            case .rightArrow: return selectDay(1)
+            case .upArrow: return selectDay(-7)
+            case .downArrow: return selectDay(7)
+            default: return .ignored
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
+        .accessibilityValue(studioDate(date))
+        .accessibilityHint(help)
+        .help(help)
+        #if DEBUG
+            .task(id: month?.range) {
+                if model.preview, ProcessInfo.processInfo.environment["CHRONA_AGENDA_KEYS"] == "1",
+                    month != nil, !testedInitialFocus {
+                    try? await Task.sleep(for: .milliseconds(80))
+                    guard !Task.isCancelled else { return }
+                    testedInitialFocus = true
+                    gridFocused = true
+                }
+            }
+            .onChange(of: gridFocused) {
+                if model.preview { Self.previewGridReady = gridFocused }
+            }
+        #endif
+    }
+
+    @ViewBuilder private var schedule: some View {
         if layout == 0 {
             HStack(alignment: .top, spacing: 14) {
-                grid(month).frame(minWidth: 310, maxWidth: .infinity)
-                if let day {
+                dayGrid.frame(minWidth: 310, maxWidth: .infinity)
+                if let day = month?.days.first(where: { calendar.isDate($0.id, inSameDayAs: date) }) {
                     Divider()
                     agenda(day).frame(minWidth: 264, maxWidth: .infinity, alignment: .leading)
                 }
             }
         } else {
-            grid(month)
-            WeeklySchedule(week: month, view: layout, roster: book.roster, calendar: calendar, selection: $date)
+            dayGrid
+            if let month {
+                WeeklySchedule(
+                    week: month, view: layout, roster: book.roster, calendar: calendar, selection: $date)
+            }
         }
     }
     private var heading: String {
@@ -457,11 +536,7 @@ struct WorkCalendarView: View {
                         "Drag a task to a day or select a date and click a task. Running timers appear after stopping.",
                         "Arraste a tarefa para um dia ou selecione uma data e clique na tarefa. Cronômetros aparecem ao encerrar."
                     ))
-                if let month {
-                    schedule(month)
-                } else if loading {
-                    ProgressView().controlSize(.small)
-                }
+                schedule
             }.padding(16).surface()
             if layout != 0, let day = month?.days.first(where: { calendar.isDate($0.id, inSameDayAs: date) }) {
                 agenda(day).padding(16).surface()
@@ -473,6 +548,12 @@ struct WorkCalendarView: View {
                         let view = Int(raw)
                     {
                         layout = view
+                        if ProcessInfo.processInfo.environment["CHRONA_AGENDA_KEYS"] == "1",
+                            let start = calendar.date(
+                                from: DateComponents(year: 2024, month: 1, day: 31, hour: 12))
+                        {
+                            date = start
+                        }
                     }
                 #endif
             }

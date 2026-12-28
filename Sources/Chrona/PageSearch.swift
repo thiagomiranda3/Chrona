@@ -275,8 +275,20 @@ struct PageSearch: View {
             }
             return
         }
-        if ProcessInfo.processInfo.environment["CHRONA_YEAR_KEYS"] == "1" {
-            let keys: [(String, UInt16)] = [
+        let agenda = ProcessInfo.processInfo.environment["CHRONA_AGENDA_KEYS"] == "1"
+        if agenda {
+            for _ in 0..<80 where !WorkCalendarView.previewGridReady {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            guard WorkCalendarView.previewGridReady else {
+                print("agenda did not receive focus")
+                return
+            }
+        }
+        if agenda || ProcessInfo.processInfo.environment["CHRONA_YEAR_KEYS"] == "1" {
+            let keys: [(String, UInt16)] = agenda ? [
+                ("\u{f703}", 124), ("\u{f701}", 125), ("\u{f702}", 123), ("\u{f700}", 126),
+            ] : [
                 ("\u{f702}", 123), ("\u{f701}", 125), ("\u{f703}", 124), ("\u{f700}", 126), ("\r", 36),
             ]
             for (text, code) in keys {
@@ -289,7 +301,7 @@ struct PageSearch: View {
                         keyCode: code)
                 else { return }
                 window.sendEvent(press)
-                try? await Task.sleep(for: .milliseconds(50))
+                try? await Task.sleep(for: .milliseconds(agenda ? 150 : 50))
             }
             return
         }

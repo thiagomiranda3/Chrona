@@ -577,6 +577,8 @@ func check(_ page: String, _ language: String) throws -> Bool {
     var yearSelections = 0
     var valueRows = 0
     var filteredValues = false
+    var agendaDates = 0
+    var agendaBlocks = 0
     var activeSummary = false
     var dayTypes = 0
     let order = reviewOrder(page, language)
@@ -599,6 +601,12 @@ func check(_ page: String, _ language: String) throws -> Bool {
         }
         let value = text("AXValue")
         if role == "AXSheet" { matched = 0 }
+        if page == "work.agenda" && role == "AXButton" {
+            if value.contains(language == "en" ? ", logged " : ", registrado ") { agendaDates += 1 }
+            if label.contains(where: { $0.hasPrefix(language == "en" ? "Scheduled, " : "Agendado, ") }) {
+                agendaBlocks += 1
+            }
+        }
         if page == "weeklyValues", label.contains(language == "en" ? "Category" : "Categoria"),
            value == (language == "en" ? "Development" : "Desenvolvimento") { filteredValues = true }
         if matched < order.count,
@@ -656,6 +664,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
     }
     if ["pixels", "atlasCalendar"].contains(page) && yearSelections != 1 {
         print("Expected a single accessible day selector")
+        return false
+    }
+    if page == "work.agenda" && (agendaDates < 28 || agendaBlocks < 1) {
+        print("Missing accessible calendar dates or blocks", agendaDates, agendaBlocks)
         return false
     }
     if page == "weeklyValues" && !filteredValues {

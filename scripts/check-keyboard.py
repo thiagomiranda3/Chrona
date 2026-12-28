@@ -78,3 +78,17 @@ for page in ["ask", "weekend", "journey", "discover"]:
             if page in ("weekend", "journey", "discover") and "period custom" not in result.stdout.splitlines():
                 raise SystemExit(f"{page} {language} did not apply the selected interval")
             print("chart", page, language, "keyboard range, cancellation and activation passed")
+
+for layout in ["0", "1"]:
+    for language in ["en", "pt-BR"]:
+        with TemporaryDirectory() as folder:
+            env = {key: value for key, value in os.environ.items() if not key.startswith("CHRONA_")}
+            env.update(HOME=folder, TMPDIR=folder + "/", CFFIXED_USER_HOME=folder, CHRONA_PAGE="planning",
+                       CHRONA_SMALL="narrow", CHRONA_KEYS="1", CHRONA_PLANNER="calendar", CHRONA_WEEK=layout,
+                       CHRONA_AGENDA_KEYS="1")
+            result = subprocess.run([binary, "--preview", "--check-runtime", "--professional", "-language", language],
+                                    env=env, capture_output=True, check=True, text=True, timeout=25)
+            moves = [line for line in result.stdout.splitlines() if line.startswith("agenda move ")]
+            if moves != ["agenda move 1 2 1", "agenda move 7 2 8", "agenda move -1 2 7", "agenda move -7 1 31"]:
+                raise SystemExit(f"agenda {layout} {language} unexpected day navigation {moves}")
+            print("agenda", layout, language, "day and week arrows across periods passed")

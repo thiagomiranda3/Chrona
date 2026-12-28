@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Calendar arrow navigation
+
+Monthly and weekly selection now keep a single keyboard focus across reloads. The first preview sent keys before initial focus, so it now waits for the loaded grid. Verified the Jan 31 → Feb 1 → Feb 8 → Feb 7 → Jan 31 sequence in both languages and layouts, 26 keyboard scenarios overall, six focus cycles and six accessibility trees. Monthly preview went from 73 to 43 Tab stops while individual days remained accessible. Passed 374 tests with three gated benchmarks, modes and smoke. The next universal check will include this change.
+
 ## Unreleased · Chronological agenda beside the monthly planner
 
 The day list merges scheduled and logged blocks in chronological order. A date change can cancel reading and aggregation. Covered day and month boundaries, 23-hour and 25-hour days, running timers, mixed workspaces, isolation, stable ordering and complete entries for editing. Fixed a wrapped day number, an unnamed task field and a blank light-mode Plan control found in the previews. Passed 374 tests with three benchmarks gated, mode and smoke checks, narrow previews in PT-BR and English, 14 keyboard focus cycles and 14 accessibility checks. Universal build and native startup passed with the GitLab time review included.
