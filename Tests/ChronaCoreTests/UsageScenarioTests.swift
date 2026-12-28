@@ -41,6 +41,16 @@ import Testing
     let tag = try await study.scenario(target: .tag("Studio"))
     #expect(tag.lifetime == 4515 && tag.year == 4500 && tag.baseline.mean == 1500)
     let app = try await study.scenario(target: .app(a.id))
+    let following = try #require(calendar.date(byAdding: .day, value: 1, to: date))
+    let previous = try #require(calendar.date(byAdding: .day, value: -1, to: date))
+    #expect(app.days.map(\.id) == [following, date, previous])
+    #expect(app.days.map(\.seconds) == [0, 3600, 900])
+    #expect(app.days.map { $0.excess(minutes: 15) } == [0, 2700, 0])
+    #expect(app.days.map { $0.saving(reduction: 0.2) } == [0, 720, 180])
+    #expect(try await study.breakdown(on: following, target: .tag("Studio")).isEmpty)
+    #expect(try await study.breakdown(on: following, target: nil) == [b.id: 1200])
+    #expect(try await study.breakdown(on: date, target: .tag("Studio")) == [a.id: 3600])
+    #expect(try await study.breakdown(on: previous, target: .app(a.id)) == [a.id: 900])
     let scenario = app.savings(days: 6, reduction: 0.2, minutes: 30)
     #expect(scenario.reduced == 1800 && scenario.capped == 3600 && scenario.daysAbove == 1)
     #expect(app.savings(days: 6, reduction: 1.5, minutes: 0).reduced == 9000)
@@ -51,6 +61,31 @@ import Testing
     let cancelled = Task {
         withUnsafeCurrentTask { $0?.cancel() }
         return try await study.scenario(target: nil)
+    }
+    await #expect(throws: CancellationError.self) { try await cancelled.value }
+}
+
+@Test func scenarioDayDetailsUseRealSecondsOnFallBackAndAllowCancellation() async throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+    let start = try #require(calendar.date(from: DateComponents(year: 2024, month: 11, day: 3)))
+    let dir = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let db = try Store(url: dir.appending(path: "personal.sqlite"))
+    let range = DateInterval(start: start, duration: 26 * 3600)
+    let app = AppInfo("editor", "Editor")
+    try db.save(app)
+    let report = Report(
+        Archive(apps: [app], sessions: [Session(app.id, range.start, range.end)]),
+        in: range, calendar: calendar)
+    let study = try await db.usageStudy(report: report, now: range.end, calendar: calendar)
+    let scenario = try await study.scenario(target: nil)
+    #expect(scenario.days.map(\.seconds) == [3600, 90000])
+    #expect(scenario.days.map { $0.excess(minutes: 1440) } == [0, 3600])
+    #expect(scenario.savings(days: 2, reduction: 0, minutes: 1440).capped == 3600)
+    let cancelled = Task {
+        withUnsafeCurrentTask { $0?.cancel() }
+        return try await study.breakdown(on: start, target: nil)
     }
     await #expect(throws: CancellationError.self) { try await cancelled.value }
 }

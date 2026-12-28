@@ -13,6 +13,7 @@ struct ForecastView: View {
     @State private var study: UsageStudy?
     @State private var result: UsageScenario?
     @State private var failed = false
+    @State private var reviewingDays = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -34,9 +35,23 @@ struct ForecastView: View {
                                 let value = try await study.scenario(target: target)
                                 guard !Task.isCancelled else { return }
                                 result = value
+                                #if DEBUG
+                                    if model.preview,
+                                        ProcessInfo.processInfo.environment["CHRONA_DAY_REVIEW"] != nil
+                                    {
+                                        reviewingDays = true
+                                    }
+                                #endif
                             } catch { if !Task.isCancelled { failed = true } }
                         }
-                    if let result { comparison(result) }
+                    if let result {
+                        VStack(alignment: .leading, spacing: 16) { comparison(result) }
+                            .sheet(isPresented: $reviewingDays) {
+                                ScenarioDays(
+                                    model: model, study: study, result: result, target: target,
+                                    title: title, minutes: minutes, reduction: reduction / 100)
+                            }
+                    }
                 }
             } else {
                 ProgressView().controlSize(.small)
@@ -130,6 +145,7 @@ struct ForecastView: View {
                     "Separate scenarios based on \(p.samples) active days. The limit only removes time above the cap each day. No settings change.",
                     "Cenários independentes com base em \(p.samples) dias ativos. O limite desconta apenas o excedente de cada dia. Nenhum ajuste é alterado."
                 ))
+            Button(l("Review days and apps…", "Ver dias e apps…")) { reviewingDays = true }
         }
         history(result)
     }
@@ -178,6 +194,130 @@ struct ForecastView: View {
                     "The range assumes independent days and one standard deviation. Partial days can skew estimates. Ignored and private apps are excluded.",
                     "A faixa usa um desvio padrão e supõe dias independentes. Dias parciais podem alterar as estimativas. Apps ignorados e privados ficam de fora."
                 ))
+        }
+    }
+}
+
+private struct ScenarioDays: View {
+    @ObservedObject var model: Monitor
+    let study: UsageStudy
+    let result: UsageScenario
+    let target: UsageFilter?
+    let title: String
+    let minutes: Int
+    let reduction: Double
+    @Environment(\.dismiss) private var dismiss
+    @State private var selected: Date?
+    @State private var above = false
+
+    var body: some View {
+        let rows = above ? result.days.filter { $0.excess(minutes: minutes) > 0 } : result.days
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Label(l("Observed days", "Dias observados"), systemImage: "calendar")
+                    .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Toggle(l("Above limit only", "Só acima do limite"), isOn: $above)
+                    .toggleStyle(.checkbox)
+            }
+            Text(verbatim: title + " · \(minutes) min " + l("per day", "por dia"))
+                .font(.headline).lineLimit(1).help(title)
+            if rows.isEmpty {
+                ContentUnavailableView(
+                    l("No days above the limit", "Nenhum dia acima do limite"), systemImage: "checkmark.circle")
+            } else {
+                HStack(alignment: .top, spacing: 16) {
+                    List(rows, selection: $selected) { day in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(studioDate(day.id)).font(.headline)
+                            HStack {
+                                Text(day.seconds.elapsed)
+                                Spacer()
+                                let excess = day.excess(minutes: minutes)
+                                if excess > 0 { Text("+" + excess.elapsed).bold() }
+                            }.monospacedDigit().font(.callout)
+                        }.padding(.vertical, 4)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(
+                                studioDate(day.id) + " · " + day.seconds.elapsed
+                                    + l(" · Above limit ", " · Acima do limite ")
+                                    + day.excess(minutes: minutes).elapsed
+                            )
+                            .tag(day.id)
+                    }.listStyle(.inset).frame(width: 201)
+                    if let day = rows.first(where: { $0.id == selected }) ?? rows.first {
+                        detail(day).id(day.id)
+                    }
+                }
+            }
+            Divider()
+            HStack {
+                hint(l("Each saving is calculated separately.", "Cada economia é calculada separadamente."))
+                Spacer()
+                Button(l("Done", "Concluir")) { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+        }.padding(20).frame(width: 610, height: 462).background(Color.page)
+            .onAppear {
+                selected = rows.first?.id
+                #if DEBUG
+                    if model.preview && ProcessInfo.processInfo.environment["CHRONA_DAY_REVIEW"] == "above" {
+                        above = true
+                    }
+                #endif
+            }
+            .onChange(of: above) {
+                if !rows.contains(where: { $0.id == selected }) { selected = rows.first?.id }
+            }
+    }
+
+    private func detail(_ day: UsageScenario.Day) -> some View {
+        let date = day.id.formatted(.dateTime.weekday(.wide).day().month().locale(uiLocale))
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(date).font(.headline)
+            studioValue(l("Actual usage", "Uso real"), day.seconds.elapsed, "clock")
+            studioValue(
+                l("Above limit", "Acima do limite"), day.excess(minutes: minutes).elapsed, "hourglass", .apricot)
+            studioValue(
+                l("Saving at ", "Economia com ") + "\(Int((reduction * 100).rounded()))%",
+                day.saving(reduction: reduction).elapsed, "arrow.down.right", .lilac)
+            Divider()
+            Text(Page.applications.title).font(.headline).accessibilityAddTraits(.isHeader)
+            ScenarioApps(model: model, study: study, target: target, day: day)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct ScenarioApps: View {
+    @ObservedObject var model: Monitor
+    let study: UsageStudy
+    let target: UsageFilter?
+    let day: UsageScenario.Day
+    @State private var rows: [(key: String, value: Double)]?
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                if let rows {
+                    if rows.isEmpty { hint(l("No use on this day.", "Sem uso neste dia.")) }
+                    ForEach(rows, id: \.key) { pair in
+                        HStack {
+                            AppBadge(id: pair.key, model: model)
+                            Spacer()
+                            Track(ratio: pair.value / max(0.001, day.seconds), color: .sea)
+                                .frame(width: 70).accessibilityHidden(true)
+                            Text(pair.value.elapsed).monospacedDigit().frame(width: 72, alignment: .trailing)
+                        }.accessibilityElement(children: .combine)
+                    }
+                } else {
+                    ProgressView().controlSize(.small)
+                }
+            }.padding(.trailing, 8)
+        }.task {
+            do {
+                let amounts = try await study.breakdown(on: day.id, target: target)
+                guard !Task.isCancelled else { return }
+                rows = ranking(amounts)
+            } catch { if !Task.isCancelled { rows = [] } }
         }
     }
 }

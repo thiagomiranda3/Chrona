@@ -27,6 +27,8 @@ sheets = {
     "work.issueReview": ("planning", {"CHRONA_NEW_ISSUE": "review"}),
     "detours": ("intelligence", {"CHRONA_DETOURS": "1"}),
     "work.detours": ("intelligence", {"CHRONA_DETOURS": "1"}),
+    "scenarioDays": ("intelligence", {"CHRONA_SCENARIO": "tag", "CHRONA_DAY_REVIEW": "1"}),
+    "work.scenarioDays": ("intelligence", {"CHRONA_SCENARIO": "all", "CHRONA_DAY_REVIEW": "1"}),
     "scenario": ("intelligence", {"CHRONA_SCENARIO": "tag"}),
     "work.scenario": ("intelligence", {"CHRONA_SCENARIO": "all"}),
     "balanceDays": ("memories", {"CHRONA_BALANCE": "1"}),

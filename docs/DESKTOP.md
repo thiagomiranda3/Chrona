@@ -559,6 +559,10 @@ In Professional → Planner → Import → GitHub Issues → Connect, enter owne
 
 Automatic checks are at least an hour apart, including after a network failure. They need an open and unlocked Professional dashboard with tracking active in an eligible app. Closing, pausing or locking drops live results. Reopening can resume checks once due. Select Review results to choose tasks and fields. One source can be monitored at a time. Disconnect in Planner or revoke in Permissions to stop future checks. Already imported tasks remain in your history.
 
+## Inspect the daily sample
+
+In Intelligence → Simulations, choose Review days and apps. Select a date to see the actual time, excess over the daily limit, savings from a proportional reduction and contribution by app. The two savings estimates are independent. Above limit only hides days at or below the chosen cap. A zero is an observed day without matching activity. The list omits days with no eligible observation.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

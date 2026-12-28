@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Review observed days behind a forecast
+
+Daily rows are split at local midnight and include zero-use days in the selected sample. Selecting a row resolves its visible contributing apps without another query. Added 23- and 25-hour day, threshold, cancellation and privacy checks. Local 313-test suite passed with APFS and TLS, benchmarks and public read skipped. Narrow bilingual previews, eight focus and accessibility combinations, modes, smoke, universal build and arm64 runtime passed.
+
 ## Unreleased · Resume public issue checks on one Mac
 
 Professional can now remember one public repository path after a successful read with an empty token. A transactional deadline limits automatic requests across relaunch, network errors and competing readers. Revocation and copying history invalidate the saved permission. Tests exercised these cases using simulated refreshes. No authenticated account or live recurring access was configured. Local 312-test suite passed with APFS and TLS enabled, public read and benchmarks skipped. Verified narrow bilingual previews, ten keyboard and AX checks, smoke, mode isolation, universal build and arm64 runtime. GitHub 52310747585 and 52309083490 expired waiting for runners.

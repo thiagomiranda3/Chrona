@@ -8,7 +8,20 @@ public struct UsageScenario: Sendable {
     public let past: Double
     public let year: Double
     public let comparison: DateInterval
-    private let samples: [Double]
+    public let days: [Day]
+
+    public struct Day: Identifiable, Sendable {
+        public let id: Date
+        public let seconds: Double
+
+        public func excess(minutes: Int) -> Double {
+            max(0, seconds - Double(max(0, minutes)) * 60)
+        }
+
+        public func saving(reduction: Double) -> Double {
+            seconds * min(1, max(0, reduction))
+        }
+    }
 
     init(
         observed: [Date: Double], target: [Date: Double], lifetime: Double, past: Double, year: Double,
@@ -19,7 +32,7 @@ public struct UsageScenario: Sendable {
         self.past = past
         self.year = year
         self.comparison = comparison
-        samples = observed.keys.map { target[$0, default: 0] }
+        days = observed.keys.sorted(by: >).map { Day(id: $0, seconds: target[$0, default: 0]) }
     }
 
     public struct Savings: Sendable {
@@ -29,14 +42,15 @@ public struct UsageScenario: Sendable {
     }
 
     public func savings(days: Int, reduction: Double, minutes: Int) -> Savings {
-        let limit = Double(max(0, minutes)) * 60
         var over = 0
         var excess = 0.0
-        for day in samples where day > limit {
+        for day in self.days {
+            let delta = day.excess(minutes: minutes)
+            guard delta > 0 else { continue }
             over += 1
-            excess += day - limit
+            excess += delta
         }
-        let capped = Double(max(0, days)) * excess / Double(max(1, samples.count))
+        let capped = Double(max(0, days)) * excess / Double(max(1, self.days.count))
         return Savings(
             reduced: baseline.expected(days: days) * min(1, max(0, reduction)), capped: capped, daysAbove: over)
     }
@@ -72,6 +86,18 @@ public struct UsageStudy: Sendable {
         return UsageScenario(
             observed: observed, target: target == nil ? observed : amounts,
             lifetime: all, past: previous, year: ytd, comparison: comparison)
+    }
+
+    /// Resolve just the requested day from the dashboard scope without duplicating session history.
+    public func breakdown(on day: Date, target: UsageFilter?) async throws -> [String: Double] {
+        try Task.checkCancellation()
+        var result = [String: Double]()
+        for (index, app) in choices.enumerated() {
+            if index.isMultiple(of: 128) { try Task.checkCancellation() }
+            guard let amount = daily[app.id]?[day], amount > 0, target?.matches(app) ?? true else { continue }
+            result[app.id] = amount
+        }
+        return result
     }
 
     public let choices: [AppInfo]
