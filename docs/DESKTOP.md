@@ -323,6 +323,10 @@ Chrona rechecks the selected calendar at the scheduled time. It skips canceled, 
 
 In Personal lab → Experiments, only days with recorded activity whose cutoff has passed contribute to the score. Sessions spanning local midnight contribute the time inside each window. The comparison uses the elapsed portion of the trial and the corresponding part of the previous period. To reproduce the optional scoring benchmark on synthetic data, run `CHRONA_BENCHMARK=1 swift test -c release --filter ExperimentTests`.
 
+## Git activity by date
+
+Under Mac & code → Developer insights, select a repository root and assign an alias. Editor activity in the selected workspace depends on the optional Accessibility integration. Compare commits reads local HEAD timestamps on demand between the first and last editor activity in the selected data. The daily chart merges overlapping activity and counts up to 5,000 commits inside those intervals, in the next 15 minutes or at other times within the comparison. The panel reports truncation and includes all authors. It is unsuitable for attributing work to anyone. Chrona keeps the comparison in memory. The access record contains the type of read without the repository path, timestamps of commits or source code.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

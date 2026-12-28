@@ -31,30 +31,7 @@ enum DeveloperReader {
         }
         return context
     }
-    static func commits(_ path: String, since: Date, until: Date) throws -> [Date] {
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-        task.arguments = [
-            "--no-pager", "--no-optional-locks", "-c", "core.fsmonitor=false", "-C", path, "log",
-            "--no-show-signature", "--format=%ct", "--since=@\(Int(since.timeIntervalSince1970))",
-            "--until=@\(Int(until.timeIntervalSince1970))", "--max-count=5000", "HEAD", "--",
-        ]
-        task.environment = [
-            "PATH": "/usr/bin:/bin", "GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1",
-            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
-        ]
-        let pipe = Pipe()
-        task.standardOutput = pipe
-        task.standardError = FileHandle.nullDevice
-        task.standardInput = FileHandle.nullDevice
-        try task.run()
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        task.waitUntilExit()
-        guard task.terminationStatus == 0 else { throw CocoaError(.fileReadUnknown) }
-        return String(decoding: data, as: UTF8.self).split(separator: "\n").compactMap {
-            Double($0).map { Date(timeIntervalSince1970: $0) }
-        }
-    }
+
 }
 
 extension Monitor {
@@ -105,7 +82,14 @@ struct ContextView: View {
     @State private var totals = ContextTotals(Report(Archive(apps: [], sessions: [])))
     @State private var roots = [String: String]()
     @State private var feedback = ""
-    @State private var inspecting = false
+    @State private var inspection: UUID?
+    @State private var comparison: GitComparison?
+    private var inspecting: Bool { inspection != nil }
+    private func clearComparison() {
+        inspection = nil
+        comparison = nil
+        feedback = ""
+    }
     @State private var alias = ""
     func invalidate() {
         model.invalidateContext()
@@ -114,7 +98,7 @@ struct ContextView: View {
     func update(_ folders: [String: String]) {
         model.defaults.set(folders, forKey: "developerRoots")
         roots = folders
-        feedback = ""
+        clearComparison()
         invalidate()
     }
     var body: some View {
@@ -137,6 +121,7 @@ struct ContextView: View {
                         "Use o atalho do Chrona na automação de Foco. Limpe o rótulo ao encerrar o Foco."))
             }
             Toggle(l("Developer insights", "Análise de desenvolvimento"), isOn: $enabled).onChange(of: enabled) {
+                clearComparison()
                 invalidate()
             }
             hint(
@@ -145,11 +130,30 @@ struct ContextView: View {
                     "Apenas sessões futuras. Rótulos ficam no Mac e nos backups. Exportações comuns, MCP e sincronização omitem esse contexto."
                 ))
         }.onAppear { roots = model.repositories }
+            .onDisappear { clearComparison() }
+            .onChange(of: model.unlocked) { if !model.unlocked { clearComparison() } }
+            .sheet(item: $comparison) { GitActivityView(name: $0.id, result: $0.result) }
             .task(id: revision) {
+                clearComparison()
                 let result = await Task.detached { ContextTotals(data) }.value
                 if !Task.isCancelled {
                     totals = result
-                    feedback = ""
+                    #if DEBUG
+                    if model.preview, ProcessInfo.processInfo.environment["CHRONA_GIT"] != nil {
+                        let origin = Calendar.current.startOfDay(for: .now).addingTimeInterval(-9 * 86400)
+                        var intervals = [DateInterval]()
+                        var stamps = [Date]()
+                        for i in 0..<9 {
+                            let start = origin.addingTimeInterval(Double(i * 86400 + 36000))
+                            let block = DateInterval(start: start, duration: Double(1800 + i % 5 * 1500))
+                            intervals.append(block)
+                            stamps += [start, block.end, block.end.addingTimeInterval(1200)]
+                        }
+                        if let demo = try? GitActivity(runs: intervals, commits: stamps) {
+                            comparison = GitComparison(id: "Orbit", result: demo)
+                        }
+                    }
+                    #endif
                 }
             }
         if enabled {
@@ -176,6 +180,7 @@ struct ContextView: View {
                 }.onChange(of: activity) { model.sample() }
                 HStack {
                     TextField(l("Workspace alias", "Apelido do projeto"), text: $alias)
+                        .accessibilityLabel(l("Workspace alias", "Apelido do projeto"))
                     Button(l("Choose folder…", "Selecionar pasta…")) {
                         let panel = NSOpenPanel()
                         panel.canChooseDirectories = true
@@ -247,29 +252,27 @@ struct ContextView: View {
         }
     }
     func check(_ id: String) {
-        guard let root = roots[id], let runs = totals.runs[id], let first = runs.first, let last = runs.last else {
-            return
-        }
-        inspecting = true
+        guard !inspecting, !model.preview, model.enabled, enabled, model.unlocked, !model.changingHistory,
+            let root = roots[id], let runs = totals.runs[id], !runs.isEmpty else { return }
+        let request = UUID()
+        inspection = request
+        feedback = ""
+        model.logUse(.git)
         Task {
-            defer { inspecting = false }
+            defer { if inspection == request { inspection = nil } }
+            guard inspection == request, roots[id] == root, model.enabled, enabled, model.unlocked,
+                !model.changingHistory else { return }
             do {
-                let result = try await Task.detached {
-                    let times = try DeveloperReader.commits(root, since: first.start, until: last.end).sorted()
-                    var n = 0
-                    var index = 0
-                    for t in times {
-                        while index < runs.count && runs[index].end <= t { index += 1 }
-                        if index < runs.count && runs[index].start <= t { n += 1 }
-                    }
-                    return (n, times.count)
+                let result = try await Task.detached(priority: .userInitiated) {
+                    try GitActivity(root: root, runs: runs)
                 }.value
-                if roots[id] == root && enabled {
-                    feedback =
-                        id + " · \(result.0) / \(result.1) "
-                        + l("commits during editor activity", "commits durante uso do editor")
-                }
-            } catch { feedback = l("Git metadata unavailable.", "Metadados do Git indisponíveis.") }
+                guard inspection == request, roots[id] == root, model.enabled, enabled, model.unlocked,
+                    !model.changingHistory else { return }
+                comparison = GitComparison(id: id, result: result)
+            } catch {
+                guard inspection == request, model.enabled, enabled, model.unlocked, !model.changingHistory else { return }
+                feedback = l("Git metadata unavailable.", "Metadados do Git indisponíveis.")
+            }
         }
     }
 }

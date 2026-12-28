@@ -228,9 +228,10 @@ Let people enable, test and disable individual rules. Respect pauses, exclusions
 - [x] Explore a portable mode with a user-selected storage location.
 - [x] Guide migration between Macs and verify the transferred data before switching stores.
 
-## Later ideas only
+## Additional desktop workflows
 
-General-purpose Smart Reminders and Git activity correlation remain deferred.
+- [x] Compare Git timestamps and editor activity by workspace and local day.
+- [ ] Configure general-purpose smart reminders.
 
 ## Release verification for 2.0
 

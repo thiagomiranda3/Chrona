@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Workspace and Git activity
+
+Extended the existing local timestamp counter into a paginated comparison with editor durations by day. Added explicit scope logging and invalidation after a workspace, view or consent change. A real throwaway repository and synthetic timestamps covered parent discovery, overlap, midnight, daylight saving, bounds and clipping. Local results include 221 tests with three optional benchmarks skipped, encrypted APFS, mode isolation, universal build and native ARM runtime checks. PT and EN labels and keyboard cycles passed for the detail view. GitHub ARM 52276351633 expired without acquiring a hosted runner.
+
 ## Unreleased · Personal experiment cancellation and scoring
 
 Reproduced a stale error path in StudyView by code review. Replaced both history reads with cancellable dashboard queries and retained only card metrics. Canceled or superseded loads no longer publish results or errors. Scoring advances through sorted daily windows and handles spanning sessions. Synthetic release comparison on this Mac with 90,000 sessions and 180 days measured 553 ms for the reference calculation and 4.48 ms for the new calculation once. This measures scoring only. Both results agree. Tests cover spring and autumn time changes, cancellation and mode boundaries. Local suite reported 219 tests including encrypted APFS with three optional benchmarks skipped. Ran the three ExperimentTests separately in release mode with the benchmark enabled. Universal build, ARM runtime and mode checks passed. Added a missing hypothesis label. PT/EN preview checks have 36 focus stops and 41 named controls per language.

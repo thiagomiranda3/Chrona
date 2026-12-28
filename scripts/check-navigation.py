@@ -14,6 +14,7 @@ work = common + ["tasks", "planning", "timesheet", "projects"]
 all_pages = common + personal + ["work." + page for page in work]
 standard = ["overview", "applications", "settings", "work.planning", "work.timesheet", "work.tasks"]
 sheets = {
+    "commits": ("context", {"CHRONA_GIT": "1"}),
     "experiments": ("lab", {"CHRONA_LAB": "1"}),
     "work.event": ("tasks", {"CHRONA_EVENTS": "1", "CHRONA_QUEUE": "1"}),
     "work.notion": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "notion"}),
