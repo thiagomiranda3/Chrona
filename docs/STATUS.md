@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Personal rating history
+
+Added side-by-side rating trends for equal current and prior 7, 30 and 90 day windows ending on the selected date. Each metric has an independent denominator. No written intentions or app sessions enter this calculation. Covered cleared scores, empty history, date boundaries and four separate rating periods. Passed 402 tests with three gated benchmarks, modes, smoke, ten focus cycles and ten AX checks with row labels for present and missing scores. Reviewed compact PT and EN empty and populated states, then pressed a synthetic row and verified that Daily review changed to yesterday in both languages. Universal build started for this and the profile changes.
+
 ## Unreleased · App activity by hour and date
 
 Profiles in both modes now open exact occurrences of a local hour, using only the clipped sessions in the current report. The background scan and sort are cancellable. Tests cover repeated hours, missing hours, 30-minute transitions, day counts, session boundaries, ties, clipping and cancellation. Passed 400 tests with three gated benchmarks, both modes, smoke, twelve focus cycles and twelve AX checks including all 24 bars. Inspected compact English and Portuguese previews. Pressing a synthetic date exposed Timeline interval controls in both modes and languages. Universal packaging for this change pending.

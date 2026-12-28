@@ -69,6 +69,8 @@ sheets = {
     "hourValues": ("discover", {"CHRONA_DISCOVER": "2", "CHRONA_HOUR_VALUES": "hours"}),
     "hourApps": ("discover", {"CHRONA_DISCOVER": "2", "CHRONA_HOUR_VALUES": "apps", "CHRONA_VALUE_CATEGORY": "Development"}),
     "coach": ("daily", {"CHRONA_COACH": "1"}),
+    "ratings": ("daily", {"CHRONA_RATINGS": "history"}),
+    "emptyRatings": ("daily", {"CHRONA_RATINGS": "empty"}),
     "outcomes": ("daily", {"CHRONA_COACH": "1", "CHRONA_OUTCOMES": "all"}),
     "openOutcomes": ("daily", {"CHRONA_COACH": "1", "CHRONA_OUTCOMES": "open"}),
     "writtenOutcome": ("daily", {"CHRONA_COACH": "1", "CHRONA_OUTCOMES": "written"}),

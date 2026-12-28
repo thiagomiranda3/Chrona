@@ -278,3 +278,63 @@ public struct OutcomeHistory: Sendable {
         completed = saved.filter(\.completed).count
     }
 }
+
+/// A personal rating belongs only to its period. Empty scores and outcome text never enter a mean.
+public struct RatingHistory: Sendable {
+    public enum Metric: CaseIterable, Sendable { case quality, mood, energy }
+    public struct Day: Identifiable, Sendable {
+        public let id: Date
+        private let quality: Int
+        private let mood: Int
+        private let energy: Int
+
+        fileprivate init(date: Date, value: Reflection) {
+            id = date
+            quality = value.quality
+            mood = value.mood
+            energy = value.energy
+        }
+
+        public subscript(_ metric: Metric) -> Int? {
+            let score = switch metric {
+            case .quality: quality
+            case .mood: mood
+            case .energy: energy
+            }
+            return (1...5).contains(score) ? score : nil
+        }
+        public var rated: Bool { quality > 0 || mood > 0 || energy > 0 }
+    }
+
+    public struct Summary: Sendable {
+        public let count: Int
+        public let average: Double?
+        fileprivate init(_ rows: [Day], _ metric: Metric) {
+            let scores = rows.compactMap { $0[metric] }
+            count = scores.count
+            average = scores.isEmpty ? nil : Double(scores.reduce(0, +)) / Double(scores.count)
+        }
+    }
+
+    /// Newest first, including unscored dates so calendar gaps stay visible.
+    public let days: [Day]
+    public let prior: [Day]
+    public func summary(_ metric: Metric, previous: Bool = false) -> Summary {
+        Summary(previous ? prior : days, metric)
+    }
+
+    public init(
+        _ plan: Routine, through end: Date, period: Int, window: OutcomeHistory.Window, calendar: Calendar = .current
+    ) {
+        var dates = [Day]()
+        var date = calendar.startOfDay(for: end)
+        for _ in 0..<(2 * window.rawValue) {
+            let entry = plan.reflection(on: date, period: period, calendar: calendar)
+            dates.append(Day(date: date, value: entry))
+            guard let previous = calendar.dateInterval(of: .day, for: date.addingTimeInterval(-1)) else { break }
+            date = previous.start
+        }
+        days = Array(dates.prefix(window.rawValue))
+        prior = Array(dates.dropFirst(window.rawValue))
+    }
+}

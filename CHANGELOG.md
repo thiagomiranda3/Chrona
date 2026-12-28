@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Compare Personal time quality, mood and energy across two equal windows with accessible daily ratings and direct links back to Daily review.
 - Open an app’s hourly bars to see contributing dates, rank them by usage and inspect a single occurrence in Timeline.
 - Search for a CSV source time zone by city or region with localized time zone names.
 - Review dates and undo the latest Professional CSV import while all its entries are unchanged and unbilled.

@@ -229,6 +229,18 @@ enum Demo {
                     }
                     routine.habits.append(habit)
                 }
+                if let ratings = ProcessInfo.processInfo.environment["CHRONA_RATINGS"], ratings != "empty" {
+                    for offset in 0..<110 where offset % 6 != 2 {
+                        let date = cal.date(byAdding: .day, value: -offset, to: Date())!
+                        for period in 0..<3 {
+                            var value = Reflection()
+                            value.quality = offset % 7 == 3 ? 0 : 1 + (offset * 3 + period + 2) % 5
+                            value.mood = offset % 4 == 1 ? 0 : 1 + (offset + period + 3) % 5
+                            value.energy = offset % 7 == 4 ? 0 : 1 + (offset * offset + period + 3) % 5
+                            routine.reflect(value, on: date, period: period)
+                        }
+                    }
+                }
                 if let example = ProcessInfo.processInfo.environment["CHRONA_OUTCOMES"], example != "empty" {
                     if example == "written" {
                         var value = Reflection()

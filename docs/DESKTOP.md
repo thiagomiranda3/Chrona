@@ -797,6 +797,10 @@ For local timestamps, choose Find beside Source time zone and search the Mac’s
 
 Open an app under Applications. Select any nonempty bar or Explore peak hour. Usage by date shows every recorded occurrence, with its local time zone, exact duration, session count and the share of the available hour. Switch between most recent and most time. On clock change days, repeated hours have separate rows and count as one active date. Select a row to open that hour in Timeline with just this app selected.
 
+## Compare how your days felt
+
+In Personal, open Daily review and select Rating history. Choose all day, morning, afternoon or evening and a window of 7, 30 or 90 days. Current includes the date selected in Daily review. Previous covers the same number of local calendar days immediately before it. Each chart runs from oldest to newest. Each mean uses just its own recorded ratings on the five-point scale. An empty date stays empty even if another period or measure has a rating. The table lists rated dates starting with the most recent. Select a date to return to Daily review with that period selected.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

@@ -487,3 +487,57 @@ private func calendarForPlan() -> Calendar {
         #expect(removed.entries.map(\.text) == ["Day 7"])
     }
 }
+
+@Test func ratingHistoryUsesSeparateScalesPeriodsAndCalendarDays() throws {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+    for (month, day) in [(3, 10), (11, 3), (1, 2)] {
+        let anchor = try #require(cal.date(from: DateComponents(year: 2025, month: month, day: day, hour: 20)))
+        func date(_ days: Int) -> Date {
+            cal.date(byAdding: .day, value: -days, to: cal.startOfDay(for: anchor))!
+        }
+        var plan = Routine()
+        for (offset, period, quality, mood, energy) in [
+            (-1, 1, 5, 5, 5), (0, 1, 1, 0, 4), (0, 2, 5, 0, 0),
+            (2, 1, 2, 0, 0), (6, 1, 0, 5, 2), (7, 1, 0, 1, 0), (13, 1, 0, 3, 0), (14, 1, 5, 5, 5)
+        ] {
+            var value = Reflection()
+            value.quality = quality
+            value.mood = mood
+            value.energy = energy
+            plan.reflect(value, on: date(offset), period: period, calendar: cal)
+        }
+        let week = RatingHistory(plan, through: anchor, period: 1, window: .week, calendar: cal)
+        #expect(week.days.map(\.id) == (0...6).map(date))
+        #expect(week.prior.map(\.id) == (7...13).map(date))
+        #expect(week.summary(.quality).average == 1.5)
+        #expect(week.summary(.energy).average == 3)
+        #expect(week.summary(.mood).count == 1)
+        #expect(week.summary(.mood).average == 5)
+        #expect(week.summary(.mood, previous: true).average == 2)
+        #expect(week.summary(.quality, previous: true).average == nil)
+        #expect(week.days.filter(\.rated).count == 3)
+        #expect(week.days.first?[.mood] == nil)
+        #expect(week.days.first?[.energy] == 4)
+        plan.reflect(Reflection(), on: date(0), period: 1, calendar: cal)
+        let after = RatingHistory(plan, through: anchor, period: 1, window: .week, calendar: cal)
+        #expect(after.summary(.energy).average == 2)
+        #expect(after.summary(.quality).average == 2)
+    }
+}
+
+@Test func ratingHistoryIgnoresWrittenOutcomesAndNeverUsesAllDayAsFallback() throws {
+    let day = Date(timeIntervalSince1970: 1_735_689_600)
+    var plan = Routine()
+    var written = Reflection()
+    try written.outcome("Review", done: true)
+    plan.reflect(written, on: day, period: 0)
+    let initial = RatingHistory(plan, through: day, period: 0, window: .quarter)
+    #expect(initial.days.count == 90 && initial.prior.count == 90)
+    #expect(initial.days.allSatisfy { !$0.rated })
+    written.energy = 2
+    plan.reflect(written, on: day, period: 0)
+    let morning = RatingHistory(plan, through: day, period: 1, window: .month)
+    #expect(morning.days.count == 30 && morning.summary(.energy).count == 0)
+    #expect(morning.summary(.energy).average == nil)
+}

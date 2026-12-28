@@ -134,6 +134,7 @@ struct Dashboard: View {
     @State var editingSession: Session?
     @State var filter: UsageFilter?
     @State var profileID: String?
+    @State private var reflectionPeriod = 0
     var filterLabel: String {
         switch filter {
         case .app(let id): model.apps[id]?.name ?? id
@@ -386,6 +387,7 @@ struct Dashboard: View {
     private func pageChanged() {
         if page != .timeline { timelineTarget = nil }
         if page != .applications { profileID = nil }
+        if page != .daily { reflectionPeriod = 0 }
         if page == .daily {
             if period != .day { anchor = .now }
             period = .day
@@ -705,7 +707,8 @@ struct Dashboard: View {
                         profileID = id
                         page = .applications
                     },
-                    showTimeline: { page = .timeline })
+                    showTimeline: { page = .timeline }, reflectionPeriod: $reflectionPeriod,
+                    reviewDay: { anchor = $0 })
             }
         case .planning:
             if model.professional { PlanningView(model: model) { page = .tasks } }

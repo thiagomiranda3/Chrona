@@ -8,6 +8,8 @@ struct DailyReviewView: View {
     let revision: Int
     let showApp: (String) -> Void
     let showTimeline: () -> Void
+    @Binding var reflectionPeriod: Int
+    let reviewDay: (Date) -> Void
     @AppStorage("bedtime") private var bedtime = -1
     @State private var section = 0
     private var mapVisible: Bool { section == 1 }
@@ -68,7 +70,8 @@ struct DailyReviewView: View {
                 stat(l("Quick returns", "Voltas rápidas"), String(report.quickReturns), "arrow.uturn.backward")
             }
             if let plan = review.plan {
-                ReflectionPanel(model: model, day: day, plan: plan).id(review.reviewedDay)
+                ReflectionPanel(model: model, day: day, plan: plan, period: $reflectionPeriod, reviewDay: reviewDay)
+                    .id(review.reviewedDay)
                 observations(review)
             }
             if report.total > 0 {
@@ -259,18 +262,23 @@ private struct ReflectionPanel: View {
     @ObservedObject var model: Monitor
     let day: Date
     let plan: Routine
-    @State private var period = 0
+    @Binding var period: Int
+    let reviewDay: (Date) -> Void
+    @State private var showRatings = false
     @State private var failure = ""
     private var current: Reflection { plan.reflection(on: day, period: period) }
 
     var body: some View {
         panel(l("How did it feel?", "Como foi?")) {
-            Picker(l("Period", "Período"), selection: $period) {
-                Text(l("All day", "Dia todo")).tag(0)
-                Text(l("Morning", "Manhã")).tag(1)
-                Text(l("Afternoon", "Tarde")).tag(2)
-                Text(l("Evening", "Noite")).tag(3)
-            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 400)
+            HStack {
+                RatingPeriod(period: $period).frame(maxWidth: 400)
+                Spacer()
+                Button {
+                    showRatings = true
+                } label: {
+                    Label(l("Rating history", "Histórico de avaliações"), systemImage: "chart.bar")
+                }
+            }
             HStack(spacing: 15) {
                 rating(l("Time well spent", "Tempo bem gasto"), \.quality)
                 rating(l("Mood", "Humor"), \.mood)
@@ -294,6 +302,18 @@ private struct ReflectionPanel: View {
             }
             if !failure.isEmpty { Text(failure).foregroundStyle(Color.rose) }
         }
+        .sheet(isPresented: $showRatings) {
+            RatingHistoryView(plan: plan, day: day, period: period) { date, part in
+                guard model.unlocked, !model.professional, !model.changingHistory else { return }
+                period = part
+                reviewDay(date)
+            }
+        }
+        #if DEBUG
+        .onAppear {
+            if model.preview, ProcessInfo.processInfo.environment["CHRONA_RATINGS"] != nil { showRatings = true }
+        }
+        #endif
     }
 
     private func rating(_ title: String, _ path: WritableKeyPath<Reflection, Int>) -> some View {
