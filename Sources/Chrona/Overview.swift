@@ -9,6 +9,16 @@ struct UsagePlot: View {
     var plotTint: Color?
     var metric = BoardStyle.Measure.activity
     var aggregation: Calendar.Component?
+    var workdays: Set<Int>?
+    private func working(_ bin: TimeBin) -> Bool? {
+        workdays?.contains(Calendar.current.component(.weekday, from: bin.start))
+    }
+    private func kind(_ bin: TimeBin) -> String? {
+        working(bin).map { $0 ? l("Workday", "Dia útil") : l("Day off", "Folga") }
+    }
+    private func duration(_ bin: TimeBin) -> String {
+        workdays != nil && bin.values.isEmpty ? l("No record", "Sem registro") : bin.total.elapsed
+    }
     var choose: ((DateInterval) -> Void)?
     @GestureState private var drag: ClosedRange<Int>?
     private func brush(pitch: CGFloat) -> some Gesture {
@@ -94,7 +104,11 @@ struct UsagePlot: View {
         switch aggregation {
         case .year: return d.formatted(fmt.year())
         case .month: return d.formatted(detail ? fmt.month(.abbreviated).year() : fmt.month(.abbreviated))
-        case .day: return d.formatted(fmt.day().month(.abbreviated))
+        case .day:
+            if workdays != nil && detail {
+                return d.formatted(fmt.day().month(.abbreviated).year())
+            }
+            return d.formatted(fmt.day().month(.abbreviated))
         case .hour where detail:
             if let first = bins.first, let last = bins.last,
                 !Calendar.current.isDate(first.start, inSameDayAs: last.end.addingTimeInterval(-0.001)) {
@@ -173,7 +187,8 @@ struct UsagePlot: View {
                         let slices = stacked ? ranking(bin.values) : [(key: "Development", value: bin.total)]
                         for part in slices {
                             let amount = height * part.value / bin.total
-                            let hue = !stacked ? (plotTint ?? shade(part.key)) : shade(part.key)
+                            let tint = working(bin).map { $0 ? Color.sky : Color.sea } ?? plotTint
+                            let hue = !stacked ? (tint ?? shade(part.key)) : shade(part.key)
                             let fill = PlotContext.Paint.linearGradient(
                                 Gradient(colors: [hue, hue.opacity(0.76)]), startPoint: .init(x: x, y: y - amount),
                                 endPoint: .init(x: x, y: h))
@@ -259,7 +274,7 @@ struct UsagePlot: View {
                 return .handled
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(metric.title)
+            .accessibilityLabel(workdays == nil ? metric.title : l("Daily activity", "Atividade diária"))
             .accessibilityValue(accessibleValue)
             .accessibilityHint(
                 compact
@@ -288,7 +303,8 @@ struct UsagePlot: View {
         }
         guard let i = selection ?? firstActive else { return l("No activity", "Sem atividade") }
         let bin = bins[i]
-        var parts = [date(bin.start, bin: bin, detail: true), bin.total.elapsed]
+        var parts = [date(bin.start, bin: bin, detail: true), duration(bin)]
+        if let kind = kind(bin) { parts.append(kind) }
         if stacked {
             for pair in ranking(bin.values) where pair.value > 0 {
                 parts.append(categoryName(pair.key) + " " + pair.value.elapsed)
@@ -299,11 +315,14 @@ struct UsagePlot: View {
     func tooltip(_ bin: TimeBin) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(date(bin.start, bin: bin, detail: true))
-                Spacer()
-                Text(bin.total.elapsed).bold()
+                Text(date(bin.start, bin: bin, detail: true)).lineLimit(1).minimumScaleFactor(0.75)
+                Spacer(minLength: 4)
+                Text(duration(bin)).bold().fixedSize()
             }.foregroundStyle(Color.ink)
-            ForEach(ranking(bin.values).prefix(4), id: \.key) { value in
+            if let label = kind(bin) {
+                Text(label).foregroundStyle(Color.quiet)
+            }
+            ForEach(ranking(bin.values).prefix(workdays == nil ? 4 : 0), id: \.key) { value in
                 HStack(spacing: 4) {
                     Circle().fill(shade(value.key)).frame(width: 6, height: 6)
                     Text(categoryName(value.key)).lineLimit(1)

@@ -38,16 +38,6 @@ extension Dashboard {
             }
         }
     }
-    var trends: some View {
-        Chart(data.daily.keys.sorted(), id: \.self) { day in
-            let y = (data.daily[day] ?? 0) / 60
-            AreaMark(x: .value("Day", day), y: .value("Minutes", y)).foregroundStyle(
-                .linearGradient(
-                    colors: [Color.wave.opacity(0.4), Color.wave.opacity(0.03)], startPoint: .top,
-                    endPoint: .bottom))
-            LineMark(x: .value("Day", day), y: .value("Minutes", y)).foregroundStyle(Color.wave).symbol(.circle)
-        }.frame(height: 165)
-    }
     var donut: some View {
         HStack(spacing: 32) {
             CategoryRing(report: data, filter: $filter).frame(maxWidth: 380)
@@ -248,16 +238,18 @@ extension Dashboard {
                         change.formatted(.percent.precision(.fractionLength(1))), "arrow.up.arrow.down")
                 }
             }
-            panel(l("Daily activity · minutes", "Atividade diária · minutos")) {
-                trends
-                DisclosureGroup(l("Daily values", "Valores diários")) {
-                    LazyVStack(alignment: .leading, spacing: 6) {
-                        ForEach(data.daily.keys.sorted(), id: \.self) { day in
-                            let label = day.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(uiLocale))
-                            Text(label + " · " + (data.daily[day] ?? 0).preciseElapsed).monospacedDigit()
-                        }
+            panel(l("Daily activity", "Atividade diária")) {
+                DayTypeChart(daily: data.daily, interval: range, workdays: model.workdays) { span in
+                    if span == Calendar.current.dateInterval(of: .day, for: span.start) {
+                        anchor = span.start
+                        period = .day
+                        page = .timeline
+                    } else {
+                        first = span.start
+                        last = span.displayEnd
+                        period = .custom
                     }
-                }
+                }.id(range)
             }
         }
     }
@@ -1262,5 +1254,68 @@ private struct DayOffBreakdown: View {
         }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
             .accessibilityRepresentation { Text(verbatim: label(row) + ", " + detail) }
             .help(label(row) + " · " + detail)
+    }
+}
+
+private struct DayTypeChart: View {
+    let daily: [Date: Double]
+    let interval: DateInterval?
+    let workdays: Set<Int>
+    let choose: (DateInterval) -> Void
+    @State private var page = 0
+
+    private func date(_ value: Date) -> String {
+        value.formatted(.dateTime.locale(uiLocale).day().month(.abbreviated).year())
+    }
+
+    private var elapsedInterval: DateInterval? {
+        guard let interval, let today = Calendar.current.dateInterval(of: .day, for: .now),
+            interval.start < today.end else { return interval }
+        return DateInterval(start: interval.start, end: min(interval.end, today.end))
+    }
+
+    private func controls(_ window: DayWindow) -> some View {
+        HStack(spacing: 8) {
+            Circle().fill(Color.sky).frame(width: 8, height: 8)
+            Text(l("Workdays", "Dias úteis"))
+            Circle().fill(Color.sea).frame(width: 8, height: 8)
+            Text(l("Days off", "Folgas"))
+            Spacer()
+            if window.pages > 1 {
+                Button { page = window.page + 1 } label: { Image(systemName: "chevron.left") }
+                    .disabled(window.page + 1 == window.pages)
+                    .accessibilityLabel(l("Earlier days", "Dias anteriores"))
+                if let first = window.bins.first, let last = window.bins.last {
+                    Text(date(first.start) + " – " + date(last.start)).monospacedDigit().lineLimit(1)
+                }
+                Button { page = window.page - 1 } label: { Image(systemName: "chevron.right") }
+                    .disabled(window.page == 0)
+                    .accessibilityLabel(l("Later days", "Dias seguintes"))
+            }
+        }.font(.callout)
+    }
+
+    var body: some View {
+        if let window = DayWindow(daily: daily, interval: elapsedInterval, page: page) {
+            controls(window)
+            UsagePlot(bins: window.bins, stacked: false, aggregation: .day, workdays: workdays, choose: choose)
+                .frame(height: 190)
+                .help(l("Open a day in Timeline or drag to compare a shorter period.",
+                    "Abra um dia na linha do tempo ou arraste para comparar um período menor."))
+            DisclosureGroup(l("Daily values", "Valores diários")) {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(window.bins) { bin in
+                        let working = workdays.contains(Calendar.current.component(.weekday, from: bin.start))
+                        let kind = working ? l("Workday", "Dia útil") : l("Day off", "Folga")
+                        let time = bin.values.isEmpty ? l("No record", "Sem registro") : bin.total.preciseElapsed
+                        Button([date(bin.start), kind, time].joined(separator: " · ")) {
+                            choose(DateInterval(start: bin.start, end: bin.end))
+                        }.buttonStyle(.link).monospacedDigit()
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else {
+            hint(l("No activity in this period.", "Sem atividade neste período."))
+        }
     }
 }

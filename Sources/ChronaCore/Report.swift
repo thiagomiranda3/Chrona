@@ -206,6 +206,38 @@ extension Double {
     }
 }
 
+/// Browse the selected period backwards, with bounded work even across many years.
+public struct DayWindow: Sendable {
+    public let bins: [TimeBin]
+    public let page: Int
+    public let pages: Int
+
+    public init?(
+        daily: [Date: Double], interval: DateInterval?, page: Int, calendar cal: Calendar = .current
+    ) {
+        guard let first = interval?.start ?? daily.keys.min(),
+            let last = interval?.displayEnd ?? daily.keys.max(), first <= last
+        else { return nil }
+        let from = cal.startOfDay(for: first)
+        let to = cal.startOfDay(for: last)
+        guard let days = cal.dateComponents([.day], from: from, to: to).day, days >= 0 else { return nil }
+        let length = 31
+        pages = days / length + 1
+        self.page = min(pages - 1, max(0, page))
+        let lastOffset = days - self.page * length
+        let firstOffset = max(0, lastOffset - length + 1)
+        guard var date = cal.date(byAdding: .day, value: firstOffset, to: from) else { return nil }
+        var result: [TimeBin] = []
+        for _ in firstOffset...lastOffset {
+            guard let day = cal.dateInterval(of: .day, for: date) else { return nil }
+            let values = daily[day.start].map { ["": $0] } ?? [:]
+            result.append(TimeBin(start: day.start, end: day.end, values: values))
+            date = day.end
+        }
+        bins = result
+    }
+}
+
 /// A calendar-aligned column in the overview. Keep empty columns so gaps remain visible.
 public struct TimeBin: Sendable, Identifiable {
     public let start: Date

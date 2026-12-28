@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Selectable activity by day type
+
+Replaced the line across unobserved dates with a bounded bar chart shared with the keyboard-enabled dashboard plot. Passed 338 tests with three benchmarks gated, including a 23-hour day, 31-day boundary, gaps and adjacent pages. Both PT-BR and English keyboard runs selected two days, canceled a first selection and applied a custom period. Six navigation and six AX checks include the day type. Inspected narrow and wide previews, including Quartz rendering. No clipped last date in the reviewed plot. Smoke, modes, universal build and arm64 runtime passed.
+
 ## Unreleased · Personal comparisons by active day
 
 Added searchable workday versus day-off averages for apps and categories. Verified uneven day counts, unobserved groups, midnight splits, custom workdays, ties, interval clipping, group totals and presence on only one side. Passed 337 tests with three benchmarks gated, smoke, mode checks, universal build, arm64 startup, narrow PT-BR and English previews, six focus cycles and six accessibility inspections. Both breakdowns check reading order and at least two complete text rows per language. The daily line chart still clips its last label in the narrow English preview.

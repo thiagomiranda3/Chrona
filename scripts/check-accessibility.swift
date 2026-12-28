@@ -449,6 +449,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
     var yearSelections = 0
     var valueRows = 0
     var activeSummary = false
+    var dayTypes = 0
     let order = reviewOrder(page, language)
     var matched = 0
     func walk(_ node: AXUIElement, _ depth: Int) {
@@ -479,6 +480,9 @@ func check(_ page: String, _ language: String) throws -> Bool {
         }
         if role == "AXButton", label.contains(language == "en" ? "Daily activity" : "Atividade diária"),
            value.contains(" · ") { yearSelections += 1 }
+        if role == "AXButton", label.contains(language == "en" ? "Daily activity" : "Atividade diária"),
+           value.hasSuffix(language == "en" ? ", Workday" : ", Dia útil")
+               || value.hasSuffix(language == "en" ? ", Day off" : ", Folga") { dayTypes += 1 }
         if role == "AXRow" && ["values", "planValues", "atlasCompareValues"].contains(page) { valueRows += 1 }
         if role == "AXStaticText", ["weekendApps", "weekendCategories"].contains(page),
            value.contains(language == "en" ? ", Workdays " : ", Dias úteis "),
@@ -521,6 +525,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
     }
     if ["values", "planValues", "atlasCompareValues", "weekendApps", "weekendCategories"].contains(page) && valueRows < 2 {
         print("Missing chart values")
+        return false
+    }
+    if ["weekend", "weekendApps", "weekendCategories"].contains(page) && dayTypes != 1 {
+        print("Missing day type in chart selection")
         return false
     }
     if page == "overview" && !activeSummary {

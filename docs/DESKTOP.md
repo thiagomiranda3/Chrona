@@ -675,6 +675,10 @@ This setting needs no extension or URL access and cannot detect a browser's priv
 
 Open Personal → Weekends and choose By app or By category. Each column divides the recorded duration by the count of active days in that group. An app can have zero use on an active day. Dates with no activity are excluded. Compare the days off column against workdays, with the largest differences first. Values use hours, minutes and seconds. Use More or Less to filter by direction or search for a name without changing the denominators. Configure workdays in Settings. Both groups need at least one active day.
 
+## Explore individual days off
+
+In Weekends, Daily activity shows up to 31 calendar days per page. Blue bars are workdays and green bars are days off. A gray mark means there was no record. Browse earlier or later pages without changing the comparison above. Open Daily values for dates, day types and durations. Click a day or press Return on the selected bar to open Timeline. Drag or extend a selection with Shift and the arrow keys, then use Return for the keyboard selection. The comparison updates to the selected range. Escape cancels a keyboard range.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

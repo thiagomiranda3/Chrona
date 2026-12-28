@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Browse daily activity by workday and day off, including gaps, keyboard range selection and direct Timeline access.
 - Compare workdays with days off by app and category, search the results and filter increases or decreases per active day.
 - Optionally start a Professional task on a new browser launch and keep foreground usage independent as you switch apps.
 - Optionally save a task started by the browser extension when the originating browser process quits.

@@ -98,6 +98,30 @@ private func database(_ body: (Store, URL) throws -> Void) throws {
     #expect(rows.map(\.displayedDelta) == [-90, 90])
 }
 
+@Test func dayWindowsRetainGapsClipAndPageAcrossClockChanges() throws {
+    let cal = calendar("America/New_York")
+    let first = cal.date(from: DateComponents(year: 2024, month: 3, day: 1))!
+    let end = cal.date(byAdding: .day, value: 35, to: first)!
+    let interval = DateInterval(start: first, end: end)
+    let latest = cal.date(byAdding: .day, value: -1, to: end)!
+    let log = [first: 300.0, latest: 60.0]
+    let current = try #require(DayWindow(daily: log, interval: interval, page: -1, calendar: cal))
+    #expect(current.page == 0 && current.pages == 2)
+    #expect(current.bins.count == 31)
+    #expect(current.bins.last?.end == end)
+    #expect(current.bins.last?.total == 60)
+    #expect(current.bins.dropLast().allSatisfy { $0.values.isEmpty })
+    #expect(current.bins.filter { $0.end.timeIntervalSince($0.start) == 23 * 3600 }.count == 1)
+    let earlier = try #require(DayWindow(daily: log, interval: nil, page: Int.max, calendar: cal))
+    #expect(earlier.page == 1 && earlier.bins.count == 4)
+    #expect(earlier.bins.first?.start == first)
+    #expect(earlier.bins.first?.total == 300)
+    #expect(earlier.bins.last?.end == current.bins.first?.start)
+    #expect(DayWindow(daily: [:], interval: nil, page: 0, calendar: cal) == nil)
+    let exact = DateInterval(start: current.bins[0].start, end: end)
+    #expect(DayWindow(daily: log, interval: exact, page: 0, calendar: cal)?.pages == 1)
+}
+
 @Test func exactMidnight() {
     let data = Report(Archive(apps: apps, sessions: [Session("a", start, time(1800))]), calendar: calendar())
     #expect(data.journeys["a"]?.days == 1)
