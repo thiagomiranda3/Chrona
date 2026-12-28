@@ -12,6 +12,8 @@ private struct MemberForm: View {
     @State var member: StaffMember
     @State private var error = ""
     @State private var removing = false
+    @State private var review: StaffReview?
+    @State private var reading = false
     @State private var date = Date.now
     @Environment(\.dismiss) private var dismiss
 
@@ -31,20 +33,44 @@ private struct MemberForm: View {
             }
         }
     }
-    private func read() {
+    private var canRead: Bool {
+        model.unlocked && model.professional && model.enabled && !model.preview && !model.changingHistory
+            && !model.hub.locked && !member.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && (original.roster.first(where: { $0.id == member.id })?.reported ?? []) == member.reported
+    }
+    private func read(signed: Bool) {
+        guard canRead && !reading else { return }
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
-        guard panel.runModal() == .OK, let url = panel.url, model.enabled, model.unlocked else { return }
-        do {
-            let file = try FileHandle(forReadingFrom: url)
-            defer { try? file.close() }
-            let sheet = try SheetReview.read(file.read(upToCount: 1_000_001) ?? Data())
-            try member.replaceTotals(with: sheet)
-            error = ""
-        } catch {
-            self.error = l("Choose an approved Chrona review file.", "Selecione uma revisão aprovada do Chrona.")
+        panel.resolvesAliases = false
+        guard panel.runModal() == .OK, let url = panel.url, canRead else { return }
+        member.name = member.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        member.role = member.role.trimmingCharacters(in: .whitespacesAndNewlines)
+        reading = true
+        error = ""
+        Task {
+            defer { reading = false }
+            do {
+                let key = signed ? try ReviewIdentity.key().publicKey.rawRepresentation : nil
+                guard canRead else { return }
+                let job = Task.detached(priority: .userInitiated) { [member, store = model.store] in
+                    try store.staffReview(file: url, person: member, approver: key)
+                }
+                let item = try await job.value
+                if canRead { review = item }
+            } catch {
+                self.error =
+                    signed
+                    ? l(
+                        "Use an approval signed on this Mac for an authorized contributor with this exact name.",
+                        "Use uma aprovação assinada neste Mac para um colaborador autorizado com este nome exato.")
+                    : l(
+                        "Choose an approved unsigned review. Check the person's name and availability.",
+                        "Escolha uma revisão aprovada sem assinatura. Confira nome e disponibilidade.")
+            }
         }
     }
+
     private func save(remove: Bool = false) {
         member.name = member.name.trimmingCharacters(in: .whitespacesAndNewlines)
         member.role = member.role.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -62,15 +88,19 @@ private struct MemberForm: View {
             Text(first.date + " – " + last.date + "  ·  " + total.elapsed).monospacedDigit()
         }
         HStack {
-            Button(l("Load approved review…", "Carregar revisão aprovada…")) { read() }
+            Menu(l("Import totals…", "Importar totais…")) {
+                Button(l("Signed approval…", "Aprovação assinada…")) { read(signed: true) }
+                Button(l("Unsigned approval…", "Aprovação sem assinatura…")) { read(signed: false) }
+            }.fixedSize().disabled(!canRead)
+            if reading { ProgressView().controlSize(.small) }
             if !member.reported.isEmpty {
                 Button(l("Clear totals", "Limpar totais")) { try? member.replaceTotals(with: nil) }
             }
         }
         hint(
             l(
-                "Saving replaces this person's daily totals. Review files do not prove identity. No entries are added to your timesheet.",
-                "Salvar substitui os totais diários desta pessoa. O arquivo não comprova identidade. Sua folha de horas permanece intacta."
+                "Enter the person's name before importing. Review new days and conflicts before saving.",
+                "Preencha o nome antes de importar. Confira dias novos e conflitos antes de salvar."
             ))
     }
     var body: some View {
@@ -125,7 +155,29 @@ private struct MemberForm: View {
                                 && member.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     )
             }
-        }.padding(22).frame(width: 465).background(Color.page)
+        }.padding(22).frame(width: 465).background(Color.page).disabled(reading)
+            .sheet(item: $review) { staged in
+                StaffReviewView(model: model, original: original, review: staged) {
+                    review = nil
+                    dismiss()
+                }
+            }
+            #if DEBUG
+                .onAppear {
+                    guard model.preview, ProcessInfo.processInfo.environment["CHRONA_STAFF"] == "review" else {
+                        return
+                    }
+                    let raw = """
+                        {"version":1,"title":"Studio","decision":"approved","days":[
+                        {"date":"2026-01-05","milliseconds":3600000,"billable":1800000},
+                        {"date":"2026-01-06","milliseconds":4200000,"billable":2400000}]}
+                        """
+                    if let old = try? SheetReview.read(Data(raw.utf8)) { try? member.replaceTotals(with: old) }
+                    let incoming = raw.replacingOccurrences(of: "3600000", with: "5000000")
+                    .replacingOccurrences(of: "2026-01-06", with: "2026-01-07")
+                    review = try? model.store.staffReview(data: Data(incoming.utf8), person: member, approver: nil)
+                }
+            #endif
     }
 }
 
@@ -203,7 +255,14 @@ struct StaffingView: View {
                 let entries = try store.workEntries(in: range).filter { $0.id != key.running }
                 return StaffForecast(book: key.book, entries: entries, weekOf: key.date)
             }.value
-            if !Task.isCancelled { forecast = next }
+            if !Task.isCancelled {
+                forecast = next
+                #if DEBUG
+                    if model.preview, ProcessInfo.processInfo.environment["CHRONA_STAFF"] != nil {
+                        editing = key.book.roster.first { !$0.isLocal }
+                    }
+                #endif
+            }
         } catch { if !Task.isCancelled { model.errorMessage = workMessage(error) } }
     }
     private func move(_ interval: Int) {

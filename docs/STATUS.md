@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Approved days in Capacity
+
+Added signed and unsigned review previews for people other than This Mac. Imports keep existing dates by default. Overlap updates and full replacement require confirmation when saved totals would change. A full replacement preview lists days that would be removed. On save, the transaction rechecks the roster, active contributor, approval and age. A test with separate temporary Professional stores and generated in-memory identities exchanged real request and response files, verified sender and recipient, checked expiry and revocation, then added approved days to the forecast. A second test covers three policies and stale edits. No physical two-Mac or real Keychain pairing was performed. 235 local tests with three benchmarks skipped, encrypted APFS, HTTPS proxy, mode, smoke, universal packaging, ARM launch, PT/EN focus and AX checks passed.
+
 ## Unreleased · Revocable client links behind a user-operated HTTPS proxy
 
 Temporary view defaults to the local Mac. The new sharing mode requires a separate proxy confirmation. It keeps the same loopback-only listener, checks the configured host and HTTPS forwarding header, rotates links and records the approved fields without addresses. Synthetic tests cover scope, host and header handling, one active snapshot, statement redaction, revocation and expiration. An isolated Apache process on this Mac forwarded a verified TLS request to Chrona using a temporary certificate and a synthetic statement. No public service, DNS or client data was involved. Run CHRONA_PROXY_TEST=1 swift test --filter TemporaryPortalTests on macOS with Apache, Python 3 and OpenSSL to repeat it. Local results include 233 tests, three optional benchmarks skipped, encrypted APFS, smoke, mode, universal packaging, ARM launch and PT/EN keyboard and AX label checks. Off-device deployment remains unverified.
@@ -18,7 +22,7 @@ Professional can watch one JSON path on this Mac for new tasks or zero-rate proj
 
 ## Hosted verification
 
-[Run 52281029161](https://github.com/thiagomiranda3/Chrona/actions/runs/52281029161) passed on the macOS ARM runner at 5b6687a with tests, smoke, mode isolation and universal disk image verification. This includes changes through Personal smart reminders.
+[Run 52281029161](https://github.com/thiagomiranda3/Chrona/actions/runs/52281029161) passed on the macOS ARM runner at 5b6687a with tests, smoke, mode isolation and universal disk image verification. This includes changes through Personal smart reminders. The same revision passed native Intel launch tests in [run 52281100404](https://github.com/thiagomiranda3/Chrona/actions/runs/52281100404).
 
 ## Native Intel verification
 

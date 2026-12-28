@@ -4,7 +4,7 @@ import Security
 import SwiftUI
 import UniformTypeIdentifiers
 
-private enum ReviewIdentity {
+enum ReviewIdentity {
     private static var query: [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,

@@ -29,6 +29,7 @@ sheets = {
     "work.appTimer": ("settings", {"CHRONA_SETTINGS": "3", "CHRONA_AUTO_TIMER": "1"}),
     "work.copies": ("planning", {"CHRONA_PLANNER": "files", "CHRONA_COPIES": "1"}),
     "work.proxy": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_TEMP": "proxy"}),
+    "work.staff": ("planning", {"CHRONA_PLANNER": "capacity", "CHRONA_STAFF": "review"}),
     "work.temporary": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_TEMP": "1"}),
     "work.match": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_MATCH": "1"}),
     "work.fee": ("timesheet", {"CHRONA_SHEET": "1", "CHRONA_PROFIT": "fee"}),

@@ -192,3 +192,53 @@ extension Store {
         return count
     }
 }
+
+/// Staged day-level changes for one person. Missing days are preserved unless
+/// the user explicitly requests replacement of the entire report.
+public struct StaffReview: Identifiable, Sendable {
+    public enum Policy: Sendable { case keep, update, replace }
+    public let id = UUID()
+    public let person: StaffMember
+    public let sheet: SheetReview
+    public let contributor: ReviewContact?
+    let signature: SignedReview?
+    public let additions: Int
+    public let conflicts: Int
+    public let removedByReplacement: [SheetReview.Day]
+    public var absent: Int { removedByReplacement.count }
+    public let prior: [String: SheetReview.Day]
+
+    init(person: StaffMember, sheet: SheetReview, signature: SignedReview?, contributor: ReviewContact?) throws {
+        guard !person.isLocal, person.valid, sheet.decision == .approved else { throw WorkError.invalid }
+        try sheet.validate()
+        self.person = person
+        self.sheet = sheet
+        self.signature = signature
+        self.contributor = contributor
+        let index = Dictionary(uniqueKeysWithValues: person.reported.map { ($0.date, $0) })
+        prior = index
+        additions = sheet.days.filter { index[$0.date] == nil }.count
+        conflicts = sheet.days.filter { index[$0.date] != nil && index[$0.date] != $0 }.count
+        let provided = Set(sheet.days.map(\.date))
+        removedByReplacement = person.reported.filter { !provided.contains($0.date) }
+    }
+
+    public func merged(_ policy: Policy) throws -> StaffMember {
+        var updated = person
+        if policy == .replace {
+            try updated.replaceTotals(with: sheet)
+        } else {
+            let incoming = Dictionary(uniqueKeysWithValues: sheet.days.map { ($0.date, $0) })
+            let combined = prior.merging(incoming) { old, new in policy == .keep ? old : new }
+            try updated.setReported(combined.values.sorted { $0.date < $1.date })
+        }
+        return updated
+    }
+}
+
+extension StaffMember {
+    fileprivate mutating func setReported(_ days: [SheetReview.Day]) throws {
+        self.reported = days
+        guard !isLocal, valid else { throw WorkError.invalid }
+    }
+}

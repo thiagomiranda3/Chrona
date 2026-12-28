@@ -196,3 +196,67 @@ extension Store {
         return try review.respond(decision, key: key, now: now)
     }
 }
+
+extension Store {
+    /// A signed import is only available to the original approver. An unsigned
+    /// review requires its own explicit UI action and is never a fallback.
+    public func staffReview(file: URL, person: StaffMember, approver: Data?, now: Date = .now) throws
+        -> StaffReview
+    {
+        guard mode == .professional else { throw ModeError.wrongHistory }
+        return try staffReview(data: PlanImport.readJSON(file), person: person, approver: approver, now: now)
+    }
+
+    public func staffReview(data: Data, person: StaffMember, approver: Data?, now: Date = .now) throws
+        -> StaffReview
+    {
+        guard mode == .professional else { throw ModeError.wrongHistory }
+        guard let approver else {
+            return try StaffReview(person: person, sheet: SheetReview.read(data), signature: nil, contributor: nil)
+        }
+        let review = try SignedReview.read(data, now: now)
+        guard review.decision == .approved, review.approver == approver else { throw HistoryError.disabled }
+        let people = try reviewContacts()
+        guard let sender = people.first(where: { $0.workspace == review.workspace && $0.key == review.author }),
+            sender.role == .contributor, sender.name == person.name
+        else { throw HistoryError.disabled }
+        var totals = review.sheet
+        totals.decision = .approved
+        return try StaffReview(person: person, sheet: totals, signature: review, contributor: sender)
+    }
+
+    public func applyStaffReview(
+        _ review: StaffReview, policy: StaffReview.Policy, approver: Data?,
+        replacing original: BusinessBook, now: Date = .now
+    ) throws {
+        guard mode == .professional else { throw ModeError.wrongHistory }
+        let member = try review.merged(policy)
+        try db.write { db in
+            var book = try Self.value(db, "business", BusinessBook())
+            guard book == original, member.id != StaffMember.local,
+                (book.roster.first(where: { $0.id == member.id })?.reported ?? []) == review.person.reported
+            else { throw WorkError.stale }
+            if let proof = review.signature, let sender = review.contributor {
+                let age = now.timeIntervalSince(proof.created)
+                guard approver == proof.approver, proof.author == sender.key, sender.name == member.name,
+                    sender.workspace == proof.workspace, sender.role == .contributor,
+                    proof.decision == .approved, proof.sheet.matches(review.sheet),
+                    age >= -300, age <= 30 * 86400,
+                    try Self.value(db, "reviewContacts.v1", [ReviewContact]()).contains(sender),
+                    !book.roster.contains(where: {
+                        $0.id != member.id && $0.name.caseInsensitiveCompare(member.name) == .orderedSame
+                    })
+                else { throw HistoryError.disabled }
+            } else {
+                guard review.signature == nil, review.contributor == nil, approver == nil else {
+                    throw HistoryError.disabled
+                }
+            }
+            try book.configure(member)
+            try Self.put(db, "business", JSONEncoder().encode(book))
+            try Self.recordAccess(
+                db, client: review.signature == nil ? "JSON" : "Signed review",
+                operation: "staffing.import", permissions: ["staffing.days"], now: now)
+        }
+    }
+}
