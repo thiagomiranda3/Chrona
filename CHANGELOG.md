@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Navigate both annual Atlas charts with one Tab stop, arrow keys and an accessible date summary.
 - Preview and merge approved staff totals, including signed decisions from this Mac, with explicit conflict and removal confirmation.
 - Offer an optional revocable HTTPS statement link through a user-managed reverse proxy on the same Mac.
 - Compare selected invoice balances against Xero and QuickBooks Online using a local response or a one-time read.

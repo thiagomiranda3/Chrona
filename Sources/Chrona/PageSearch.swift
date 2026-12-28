@@ -217,6 +217,24 @@ struct PageSearch: View {
             await checkKeyLoop(front)
             return
         }
+        if ProcessInfo.processInfo.environment["CHRONA_YEAR_KEYS"] == "1" {
+            let keys: [(String, UInt16)] = [
+                ("\u{f702}", 123), ("\u{f701}", 125), ("\u{f703}", 124), ("\u{f700}", 126), ("\r", 36),
+            ]
+            for (text, code) in keys {
+                guard
+                    let press = NSEvent.keyEvent(
+                        with: .keyDown, location: .zero,
+                        modifierFlags: code == 36 ? [] : [.numericPad, .function],
+                        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                        context: nil, characters: text, charactersIgnoringModifiers: text, isARepeat: false,
+                        keyCode: code)
+                else { return }
+                window.sendEvent(press)
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            return
+        }
         func command(
             _ key: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = .command,
             name: String? = nil

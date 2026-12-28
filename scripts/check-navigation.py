@@ -17,6 +17,8 @@ sheets = {
     "work.account": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_ACCOUNT": "export"}),
     "work.xero": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_ACCOUNT": "xero"}),
     "work.quickBooks": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_ACCOUNT": "quickBooks"}),
+    "pixels": ("atlas", {"CHRONA_ATLAS": "pixels"}),
+    "atlasCalendar": ("atlas", {"CHRONA_ATLAS": "calendar"}),
     "values": ("atlas", {"CHRONA_ATLAS": "river", "CHRONA_VALUES": "1"}),
     "smart": ("rules", {"CHRONA_RULES": "4", "CHRONA_SMART": "1"}),
     "commits": ("context", {"CHRONA_GIT": "1"}),

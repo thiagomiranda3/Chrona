@@ -758,14 +758,31 @@ struct YearGrid: View {
     let daily: [Date: Double]
     let year: Date
     let choose: (Date) -> Void
+    let categories: [Date: String]?
+    let colorByCategory: Bool
+    private var jumpsToTimeline: Bool { categories == nil }
+    private var instructions: String {
+        jumpsToTimeline
+            ? l(
+                "Up and down change days. Left and right change weeks. Return opens the timeline.",
+                "Acima e abaixo mudam o dia. Esquerda e direita mudam a semana. Return abre a linha do tempo.")
+            : l(
+                "Up and down change days. Left and right change weeks. Return selects a day.",
+                "Acima e abaixo mudam o dia. Esquerda e direita mudam a semana. Return seleciona um dia.")
+    }
     private let layout: ActivityYear
     @State private var cursor: Int?
     @State private var hover: Int?
     @FocusState private var focused: Bool
 
-    init(daily: [Date: Double], year: Date, choose: @escaping (Date) -> Void) {
+    init(
+        daily: [Date: Double], year: Date, categories: [Date: String]? = nil, colorByCategory: Bool = false,
+        choose: @escaping (Date) -> Void
+    ) {
         self.daily = daily
         self.year = year
+        self.categories = categories
+        self.colorByCategory = colorByCategory
         self.choose = choose
         layout = ActivityYear(anchor: year)
     }
@@ -775,13 +792,26 @@ struct YearGrid: View {
     private func summary(_ index: Int) -> String {
         let date = layout.dates[index]
         let total = daily[date]?.elapsed ?? l("No activity recorded", "Sem atividade registrada")
-        return date.formatted(.dateTime.locale(uiLocale).weekday().day().month().year()) + " · " + total
+        let day = date.formatted(.dateTime.locale(uiLocale).weekday().day().month().year())
+        let category = categories?[date].map { " · " + categoryName($0) } ?? ""
+        return day + " · " + total + category
     }
     private func move(_ days: Int) -> KeyPress.Result {
         hover = nil
-        cursor = layout.move(current, days: days)
+        let next = layout.move(current, days: days)
+        #if DEBUG
+            if Self.testing { print("year move", next - current) }
+        #endif
+        cursor = next
         return .handled
     }
+
+    #if DEBUG
+        private static var testing: Bool {
+            ProcessInfo.processInfo.arguments.contains("--preview")
+                && ProcessInfo.processInfo.environment["CHRONA_YEAR_KEYS"] == "1"
+        }
+    #endif
 
     private func graph(_ size: CGSize) -> some View {
         let peak = max(1, daily.values.max() ?? 0)
@@ -799,7 +829,13 @@ struct YearGrid: View {
                 let shape = Path(roundedRect: rect, cornerRadius: 2)
                 let seconds = daily[day, default: 0]
                 let opacity = seconds > 0 ? 0.2 + 0.8 * seconds / peak : 0.075
-                context.fill(shape, with: .color(.wave.opacity(opacity)))
+                let color: Color
+                if colorByCategory, let id = categories?[day] {
+                    color = shade(id)
+                } else {
+                    color = (jumpsToTimeline ? Color.wave : Color.sea).opacity(opacity)
+                }
+                context.fill(shape, with: .color(color))
                 if index == highlight {
                     context.stroke(shape, with: .color(active ? .ink : .quiet), lineWidth: active ? 2 : 1)
                 }
@@ -808,6 +844,7 @@ struct YearGrid: View {
         .contentShape(Rectangle())
         .onTapGesture { point in
             if let i = layout.hit(x: point.x, y: point.y, width: size.width, height: size.height) {
+                cursor = i
                 choose(layout.dates[i])
             }
         }
@@ -820,39 +857,48 @@ struct YearGrid: View {
         }
     }
 
+    static func months(from first: Date, year: Date) -> some View {
+        HStack(spacing: 0) {
+            let months = Calendar.current.range(of: .month, in: .year, for: year)?.count ?? 12
+            ForEach(0..<months, id: \.self) { offset in
+                if let month = Calendar.current.date(byAdding: .month, value: offset, to: first) {
+                    Text(month.formatted(.dateTime.locale(uiLocale).month(.abbreviated))).font(.caption)
+                        .foregroundStyle(Color.quiet).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }.accessibilityHidden(true)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 0) {
-                let first = layout.dates[0]
-                let months = Calendar.current.range(of: .month, in: .year, for: year)?.count ?? 12
-                ForEach(0..<months, id: \.self) { offset in
-                    if let month = Calendar.current.date(byAdding: .month, value: offset, to: first) {
-                        Text(month.formatted(.dateTime.locale(uiLocale).month(.abbreviated))).font(.caption)
-                            .foregroundStyle(Color.quiet).frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-            }.accessibilityHidden(true)
+            Self.months(from: layout.dates[0], year: year)
             GeometryReader { proxy in graph(proxy.size) }
                 .aspectRatio(CGFloat(layout.columns) / 7, contentMode: .fit)
                 .focusable()
                 .focused($focused)
+                #if DEBUG
+                    .onAppear {
+                        if Self.testing {
+                            cursor = 30
+                            focused = true
+                        }
+                    }
+                #endif
                 .onKeyPress(.leftArrow) { move(-7) }
                 .onKeyPress(.rightArrow) { move(7) }
                 .onKeyPress(.upArrow) { move(-1) }
                 .onKeyPress(.downArrow) { move(1) }
                 .onKeyPress(.return) {
+                    #if DEBUG
+                        if Self.testing { print("year select", current) }
+                    #endif
                     choose(layout.dates[current])
                     return .handled
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(l("Daily activity", "Atividade diária"))
                 .accessibilityValue(summary(current))
-                .accessibilityHint(
-                    l(
-                        "Up and down change days. Left and right change weeks. Return opens the timeline.",
-                        "Acima e abaixo mudam o dia. Esquerda e direita mudam a semana. Return abre a linha do tempo."
-                    )
-                )
+                .accessibilityHint(instructions)
                 .accessibilityAdjustableAction { direction in
                     switch direction {
                     case .increment: _ = move(1)
@@ -864,8 +910,13 @@ struct YearGrid: View {
             HStack {
                 Text(summary(visible)).monospacedDigit().font(.callout).foregroundStyle(Color.ink)
                 Spacer()
-                Text(l("↑↓ Day   ←→ Week   ↩ Open", "↑↓ Dia   ←→ Semana   ↩ Abrir")).font(.caption)
-                    .foregroundStyle(Color.quiet)
+                Text(
+                    jumpsToTimeline
+                        ? l("↑↓ Day   ←→ Week   ↩ Open", "↑↓ Dia   ←→ Semana   ↩ Abrir")
+                        : l("↑↓ Day   ←→ Week   ↩ Select", "↑↓ Dia   ←→ Semana   ↩ Selecionar")
+                )
+                .font(.caption).fixedSize()
+                .foregroundStyle(Color.quiet)
             }.accessibilityHidden(true)
         }.onChange(of: year) {
             cursor = nil

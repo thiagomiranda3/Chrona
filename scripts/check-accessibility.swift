@@ -13,7 +13,7 @@ let common = [
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
 let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "weekend", "rules"]
-let complete = common + personal + ["work.staff", "work.xero", "work.quickBooks", "work.results", "values", "smart", "commits", "experiments", "work.event", "work.notion", "work.todoist", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
+let complete = common + personal + ["work.staff", "work.xero", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "values", "smart", "commits", "experiments", "work.event", "work.notion", "work.todoist", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
     "work.tasks", "work.planning", "work.timesheet", "work.settings",
@@ -52,6 +52,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
         env["CHRONA_PAGE"] = "timesheet"
         env["CHRONA_SHEET"] = "2"
         env["CHRONA_ACCOUNT"] = page == "work.account" ? "export" : String(page.dropFirst("work.".count))
+    }
+    if page == "pixels" || page == "atlasCalendar" {
+        env["CHRONA_PAGE"] = "atlas"
+        env["CHRONA_ATLAS"] = page == "pixels" ? "pixels" : "calendar"
     }
     if page == "values" {
         env["CHRONA_PAGE"] = "atlas"
@@ -149,6 +153,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
     var unnamed = 0
     var total = 0
     var secure = false
+    var yearSelections = 0
     var valueRows = 0
     var activeSummary = false
     func walk(_ node: AXUIElement, _ depth: Int) {
@@ -167,6 +172,8 @@ func check(_ page: String, _ language: String) throws -> Bool {
             label.append(linked)
         }
         let value = text("AXValue")
+        if role == "AXButton", label.contains(language == "en" ? "Daily activity" : "Atividade diária"),
+           value.contains(" · ") { yearSelections += 1 }
         if role == "AXRow" && page == "values" { valueRows += 1 }
         if role == "AXStaticText", value.hasPrefix(language == "en" ? "Active time, " : "Tempo ativo, ") {
             activeSummary = true
@@ -189,6 +196,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
     print("\(page) \(language) · \(total) nodes · \(count) controls · \(unnamed) unnamed")
     if ["work.xero","work.quickBooks","work.notion","work.todoist"].contains(page) && !secure {
         print("Missing secure field")
+        return false
+    }
+    if ["pixels", "atlasCalendar"].contains(page) && yearSelections != 1 {
+        print("Expected a single accessible day selector")
         return false
     }
     if page == "values" && valueRows < 2 {

@@ -369,6 +369,10 @@ In Professional → Planner → Capacity, edit or add a person, fill in their na
 
 New days only preserves saved dates. Update overlaps also replaces changed dates from the incoming file. Replace all removes saved dates missing from the file, listed before the incoming rows. A confirmation is required for changes to existing days. Import and save commits the availability form and totals together. The forecast combines all workspaces, so use full daily figures for that person. A later report for the same day never adds two sets of hours. Only totals are kept. No personal activity, work entries, invoices or payments are imported.
 
+## Navigate an Atlas year
+
+In Activity calendar or Year in pixels the full year takes one Tab stop. Up and Down move a day, Left and Right move a week and Return selects the date. The grid announces the date, time and top category, where available. Hover to compare another date or click to keep the selection. The main Calendar page uses the same keys and opens the timeline on Return.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

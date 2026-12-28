@@ -25,3 +25,17 @@ for page, arguments in [("overview", []), ("timesheet", ["--professional"])]:
                 if match not in lines:
                     raise SystemExit(f"{page} {language} missing {match}\n{result.stdout}")
             print(page, language, "period, date and shortcut guide checks passed")
+
+for mode in ["calendar", "pixels"]:
+    for language in ["en", "pt-BR"]:
+        with TemporaryDirectory() as folder:
+            env = {k: v for k, v in os.environ.items() if not k.startswith("CHRONA_")}
+            env.update(HOME=folder, TMPDIR=folder + "/", CFFIXED_USER_HOME=folder,
+                       CHRONA_PAGE="atlas", CHRONA_PERIOD="year", CHRONA_SMALL="narrow",
+                       CHRONA_ATLAS=mode, CHRONA_KEYS="1", CHRONA_YEAR_KEYS="1")
+            result = subprocess.run([binary, "--preview", "--check-runtime", "-language", language],
+                                    env=env, capture_output=True, check=True, text=True, timeout=25)
+            moves = [s for s in result.stdout.splitlines() if s.startswith("year ")]
+            if moves != ["year move -7", "year move 1", "year move 7", "year move -1", "year select 30"]:
+                raise SystemExit(f"{mode} {language} unexpected grid movement {moves}")
+            print(mode, language, "year navigation and selection passed")

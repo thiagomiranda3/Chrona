@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Atlas keyboard navigation
+
+Reproduced the 256-stop limit on both annual Atlas views. The redesigned windows completed forward and backward loops in 51 stops per language with one calendar control. Direct key dispatch inside each synthetic preview moves one week and one day in both directions and selects the expected day with Return. AX checks now require a single labeled selector with a date and value. Inspected narrow PT and EN layouts, a forced Quartz preview and exported month labels. Local checks include 235 tests with three optional benchmarks skipped, encrypted APFS, HTTPS proxy, mode isolation, universal build and ARM runtime. Manual VoiceOver checks remain separate.
+
 ## Unreleased · Approved days in Capacity
 
 Added signed and unsigned review previews for people other than This Mac. Imports keep existing dates by default. Overlap updates and full replacement require confirmation when saved totals would change. A full replacement preview lists days that would be removed. On save, the transaction rechecks the roster, active contributor, approval and age. A test with separate temporary Professional stores and generated in-memory identities exchanged real request and response files, verified sender and recipient, checked expiry and revocation, then added approved days to the forecast. A second test covers three policies and stale edits. No physical two-Mac or real Keychain pairing was performed. 235 local tests with three benchmarks skipped, encrypted APFS, HTTPS proxy, mode, smoke, universal packaging, ARM launch, PT/EN focus and AX checks passed.

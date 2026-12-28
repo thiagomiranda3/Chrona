@@ -480,14 +480,9 @@ struct AtlasView: View {
         let activity = data.daily[date, default: 0]
         let cat = a.leadingCategory(date)
         let hue = kind == .calendar ? Color.sea.opacity(0.18 + 0.82 * activity / top) : shade(cat)
-        let label = studioDate(date) + " · " + activity.elapsed + " " + categoryName(cat)
-        return Button {
-            self.day = date
-        } label: {
-            RoundedRectangle(cornerRadius: 2).fill(activity > 0 ? hue : Color.control)
-                .frame(width: max(1, d - 2), height: 16).overlay(
-                    RoundedRectangle(cornerRadius: 2).stroke(date == self.day ? Color.ink : Color.clear))
-        }.buttonStyle(.plain).help(label).accessibilityLabel(label)
+        return RoundedRectangle(cornerRadius: 2).fill(activity > 0 ? hue : Color.control)
+            .frame(width: max(1, d - 2), height: 16).overlay(
+                RoundedRectangle(cornerRadius: 2).stroke(date == self.day ? Color.ink : Color.clear))
     }
     func pixels(_ a: AtlasData) -> some View {
         let top = max(1, data.daily.values.max() ?? 0)
@@ -496,22 +491,37 @@ struct AtlasView: View {
         let columns = Int(ceil(Double(offset + a.days.count) / 7))
         return VStack(alignment: .leading, spacing: 14) {
             Text(String(cal.component(.year, from: anchor))).font(.title.bold())
-            GeometryReader { box in
-                let d = box.size.width / CGFloat(columns)
-                ForEach(a.days.indices, id: \.self) { n in
-                    let x = CGFloat((offset + n) / 7) * d + d / 2
-                    let y = CGFloat((offset + n) % 7) * 19 + 9
-                    pixel(a.days[n], a, d, top).position(x: x, y: y)
+            if exporting {
+                YearGrid.months(from: a.days[0], year: anchor)
+                // Static shapes also render in ImageRenderer on Intel.
+                GeometryReader { box in
+                    let d = box.size.width / CGFloat(columns)
+                    ForEach(a.days.indices, id: \.self) { n in
+                        let x = CGFloat((offset + n) / 7) * d + d / 2
+                        let y = CGFloat((offset + n) % 7) * 19 + 9
+                        pixel(a.days[n], a, d, top).position(x: x, y: y)
+                    }
+                }.frame(height: 133)
+            } else {
+                let leading = Dictionary(uniqueKeysWithValues: a.days.compactMap { date -> (Date, String)? in
+                    let category = a.leadingCategory(date)
+                    return category.isEmpty ? nil : (date, category)
+                })
+                YearGrid(daily: data.daily, year: anchor, categories: leading, colorByCategory: kind == .pixels) {
+                    day = $0
                 }
-            }.frame(height: 133)
+            }
             if let day {
                 studioValue(
-                    studioDate(day),
+                    l("Selected · ", "Seleção · ") + studioDate(day),
                     data.daily[day, default: 0].elapsed + " · "
                         + categoryName(a.leadingCategory(day)), "calendar")
             }
             if kind == .pixels {
                 legend(a)
+            } else if exporting {
+                hint(l("Each column is a week. Stronger color means more use.",
+                       "Cada coluna é uma semana. A intensidade indica o uso."))
             } else {
                 hint(
                     l(
