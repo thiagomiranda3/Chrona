@@ -1642,3 +1642,51 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(try home.accesses().isEmpty)
     }
 }
+
+@Test func plannerSeriesClipMidnightKeepAnchorsAndNeverBecomeWork() throws {
+    try stores { home, work in
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = cal.date(from: DateComponents(year: 2024, month: 1, day: 31, hour: 23, minute: 30))!
+        var book = BusinessBook()
+        var plan = WorkPlan("Prototype", project: "A", due: start, minutes: 120)
+        plan.tags = "Mac"
+        plan.notes = "Check contrast"
+        plan.team = "Design"
+        plan.recurrence = .weekly
+        book.plans = [plan]
+        try book.schedule(plan.id, at: start, minutes: 60, repeatEvery: .monthly, times: 3, calendar: cal)
+        let blocks = try #require(book.plans[0].blocks)
+        #expect(blocks.map { cal.component(.day, from: $0.start) } == [31, 29, 31])
+        let snapshot = book
+        #expect(throws: WorkError.overlap) {
+            try book.schedule(plan.id, at: start.addingTimeInterval(-86400), minutes: 15, repeatEvery: .daily, times: 2, calendar: cal)
+        }
+        #expect(book == snapshot)
+        let logged = WorkEntry(title: "Logged", project: "A", start: start, end: start.addingTimeInterval(4500))
+        let february = WorkCalendar(month: blocks[1].start, plans: book.plans, entries: [logged], calendar: cal)
+        #expect(february.days.count == 29)
+        #expect(february.planned == 3600 && february.logged == 2700)
+        #expect(february.days.first?.planned == 1800 && february.days.last?.planned == 1800)
+        let first = try #require(february.days.first?.blocks.first)
+        let draft = first.draft()
+        #expect(draft.seconds == 1800 && draft.start == february.range.start)
+        #expect(draft.planID == plan.id && draft.team == "Design" && draft.tags == "Mac")
+        #expect(draft.billable == false && draft.id != first.draft().id)
+        try book.schedule(plan.id, at: blocks[1].start.addingTimeInterval(-3600), minutes: 45, replacing: blocks[1].id, calendar: cal)
+        #expect(book.plans[0].blocks?.first == blocks.first)
+        try book.unschedule(plan.id, block: blocks[1].id, following: true)
+        #expect(book.plans[0].blocks == [blocks[0]])
+        try book.finish(plan.id, calendar: cal)
+        #expect(book.plans.last?.blocks == nil && book.plans.last?.tags == "Mac")
+        #expect(throws: ModeError.self) { try home.saveBusiness(book, replacing: BusinessBook()) }
+        try work.saveBusiness(book, replacing: BusinessBook())
+        try work.restore(work.history())
+        #expect(try work.business() == book)
+        #expect(try work.workEntries().isEmpty)
+        #expect(try work.history().sessions.isEmpty)
+        try work.saveWork(draft)
+        #expect(throws: WorkError.overlap) { try work.saveWork(first.draft()) }
+        #expect(try work.business() == book)
+    }
+}

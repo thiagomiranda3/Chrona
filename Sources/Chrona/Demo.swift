@@ -85,6 +85,12 @@ enum Demo {
                 plan.steps = ["Navigation", "Keyboard", "Contrast"]
                 plan.checked = [0]
                 book.plans = [plan, WorkPlan("Prototype", project: "Mobile", due: now, minutes: 45)]
+                if ProcessInfo.processInfo.environment["CHRONA_PAGE"] == "planning" {
+                    let today = Calendar.current.startOfDay(for: now)
+                    let start = Calendar.current.date(byAdding: .day, value: -14, to: today)!.addingTimeInterval(9 * 3600)
+                    try book.schedule(plan.id, at: start, minutes: 75, repeatEvery: .weekly, times: 4)
+                    try book.schedule(book.plans[1].id, at: start.addingTimeInterval(14400), minutes: 45, repeatEvery: .daily, times: 18)
+                }
                 book.expenses = [Expense("Materials", project: "Atlas", date: now, amount: 12)]
                 try db.saveBusiness(book, replacing: BusinessBook())
                 for (i, name) in ["Interface audit", "Accessibility review", "Prototype"].enumerated() {

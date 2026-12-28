@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Professional task calendar
+
+170 regular tests plus the optional encrypted image test passed locally. Verified January 31 → February 29 → March 31 recurrence, midnight clipping, a rejected overlapping series without partial writes, individual moves, deleting future repeats, backup round trips, mode isolation and deliberate conversion into non-billable work. Smoke and mode checks passed. Reviewed the narrow calendar with synthetic records in Portuguese and English. Universal and hosted checks are pending.
+
 ## Unreleased · Integration audit and permission center
 
 169 regular tests plus the optional encrypted image test passed locally. Smoke tests verified four MCP tool log entries without arguments, URLs or results, API scope checks and browser handling. The isolated mode check revoked a browser grant in Professional without changing Personal. Tested the 100-event cap, revocation and independent log retention. Reviewed narrow Portuguese and English settings. The previous records build passed universal compilation and arm64 preview checks (20.7–21.4 MB menu and 55.5–57.4 MB dashboard). Remote verification is still pending for the latest commits.

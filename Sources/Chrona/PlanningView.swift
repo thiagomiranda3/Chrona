@@ -40,6 +40,7 @@ struct PlanningView: View {
     @State private var workspace: String?
     @State private var editing: WorkPlan?
     @State private var completed = false
+    @State private var calendarOpen = false
     @State private var billable = false
     private var plans: [WorkPlan] {
         book.plans.filter { plan in
@@ -52,9 +53,18 @@ struct PlanningView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 workspacePicker(model, selection: $workspace).labelsHidden().frame(maxWidth: 190)
-                Picker(l("Show", "Exibir"), selection: $completed) {
-                    Text(l("Open", "Abertas")).tag(false)
-                    Text(l("Done", "Concluídas")).tag(true)
+                Picker(
+                    l("Show", "Exibir"),
+                    selection: Binding<Int>(
+                        get: { calendarOpen ? 2 : completed ? 1 : 0 },
+                        set: { value in
+                            completed = value == 1
+                            calendarOpen = value == 2
+                        })
+                ) {
+                    Text(l("Open", "Abertas")).tag(0)
+                    Text(l("Done", "Concluídas")).tag(1)
+                    Text(l("Calendar", "Calendário")).tag(2)
                 }.pickerStyle(.segmented).labelsHidden().fixedSize()
                 Spacer()
                 Button {
@@ -66,22 +76,32 @@ struct PlanningView: View {
                     Label(l("New task", "Nova tarefa"), systemImage: "plus")
                 }.buttonStyle(.borderedProminent)
             }
-            if !completed {
+            if calendarOpen {
+                WorkCalendarView(model: model, book: book, workspace: workspace, editing: $editing)
+            }
+            if !calendarOpen && !completed {
                 Toggle(l("Start timers as billable", "Iniciar cronômetros como faturáveis"), isOn: $billable)
                 if let active = model.workTimer {
                     Button(l("Open timer · ", "Abrir cronômetro · ") + active.title, action: showTimer)
                 }
             }
-            if plans.isEmpty {
+            if plans.isEmpty && !calendarOpen {
                 ContentUnavailableView(
                     l("No tasks in this list", "Nenhuma tarefa nesta lista"), systemImage: "list.bullet.clipboard",
                     description: Text(
                         l("Set up workspaces in Projects.", "Defina os espaços de trabalho em Projetos."))
                 ).surface()
             }
-            ForEach(plans) { plan in
+            ForEach(calendarOpen ? [] : plans) { plan in
                 card(plan)
             }
+        }
+        .onAppear {
+            #if DEBUG
+                if model.preview {
+                    calendarOpen = ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "calendar"
+                }
+            #endif
         }
         .task(id: model.revision) {
             let store = model.store
@@ -122,11 +142,18 @@ struct PlanningView: View {
                 } else {
                     Button(l("Edit", "Editar")) { editing = plan }
                     Button(l("Start", "Iniciar")) {
-                        model.beginWork(plan.title, project: plan.project, billable: billable, planID: plan.id)
+                        model.beginWork(
+                            plan.title, project: plan.project, billable: billable, planID: plan.id,
+                            tags: plan.tags, team: plan.team)
                         if model.workTimer != nil { showTimer() }
                     }.disabled(model.workTimer != nil || !model.canRegister).accessibilityHint(plan.title)
                 }
             }
+            if let notes = plan.notes, !notes.isEmpty {
+                Text(verbatim: notes).lineLimit(3).textSelection(.enabled)
+            }
+            let labels = [plan.team, plan.tags].compactMap { $0 }.filter { !$0.isEmpty }
+            if !labels.isEmpty { hint(labels.joined(separator: " · ")) }
             ProgressView(value: min(spent, estimate), total: estimate)
                 .tint(spent > estimate ? Color.rose : Color.sea)
                 .accessibilityLabel(l("Time used", "Tempo usado"))
@@ -197,6 +224,14 @@ struct PlanEditor: View {
                 TextField(
                     l("Estimate in minutes", "Estimativa em minutos"), value: $draft.minutes,
                     format: .number.grouping(.never))
+                TextField(l("Team", "Equipe"), text: Binding(get: { draft.team ?? "" }, set: { draft.team = $0 }))
+                TextField(
+                    l("Tags, comma separated", "Tags, separadas por vírgula"),
+                    text: Binding(get: { draft.tags ?? "" }, set: { draft.tags = $0 }))
+                TextField(
+                    l("Notes", "Notas"), text: Binding(get: { draft.notes ?? "" }, set: { draft.notes = $0 }),
+                    axis: .vertical
+                ).lineLimit(1...3)
                 Picker(l("Priority", "Prioridade"), selection: $draft.priority) {
                     ForEach(priorities.indices, id: \.self) { Text(priorities[$0]).tag($0) }
                 }
@@ -230,6 +265,11 @@ struct PlanEditor: View {
     private func save(remove: Bool) {
         var item = draft
         item.title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        var normalized = WorkEntry(
+            title: item.title, project: item.project, start: .now, end: .now, tags: item.tags, team: item.team)
+        normalized.cleanLabels()
+        item.tags = normalized.tags
+        item.team = normalized.team
         item.steps = steps.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter {
             !$0.isEmpty
         }

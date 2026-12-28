@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Schedule recurring tasks in the Professional calendar, compare plans with logged hours and review a day's work before recording it.
 - Review integrations, revoke grants and inspect a bounded access log without saving query text or results.
 - Export verified open records and stage an encrypted Mac transfer with separate histories, integrity checks and a paused start.
 - Move each mode to a verified local folder or an encrypted APFS disk image and recover a previous copy if the volume is unavailable.

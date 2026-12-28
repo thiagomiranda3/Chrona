@@ -13,6 +13,10 @@ public struct WorkPlan: Identifiable, Codable, Sendable, Equatable {
     public var steps = [String]()
     public var checked = Set<Int>()
     public var done = false
+    public var blocks: [PlannedBlock]?
+    public var notes: String?
+    public var tags: String?
+    public var team: String?
     public init(_ title: String, project: String, due: Date, minutes: Int) {
         id = UUID().uuidString
         self.title = title
@@ -21,7 +25,9 @@ public struct WorkPlan: Identifiable, Codable, Sendable, Equatable {
         self.minutes = minutes
     }
     var valid: Bool {
-        UUID(uuidString: id) != nil && title.isWorkLabel && (1...600000).contains(minutes)
+        let labels = WorkEntry(title: title, project: project, start: due, end: due, tags: tags, team: team)
+        return labels.validLabels && (notes?.utf8.count ?? 0) <= 16384
+            && UUID(uuidString: id) != nil && title.isWorkLabel && (1...600000).contains(minutes)
             && (0...2).contains(priority)
             && steps.count <= 100 && steps.allSatisfy(\.isWorkLabel) && checked.isSubset(of: steps.indices)
     }
@@ -56,7 +62,7 @@ public struct BusinessBook: Codable, Sendable, Equatable {
     public var billed: Set<String> { Set(invoices.flatMap { $0.lines.flatMap(\.entries) }) }
     var valid: Bool {
         let ids = invoices.flatMap { $0.lines.flatMap(\.entries) }
-        return Set(plans.map(\.id)).count == plans.count && plans.allSatisfy(\.valid)
+        return scheduleValid && Set(plans.map(\.id)).count == plans.count && plans.allSatisfy(\.valid)
             && Set(expenses.map(\.id)).count == expenses.count
             && expenses.allSatisfy {
                 $0.title.isWorkLabel && !$0.project.isEmpty && $0.amount > 0 && $0.amount <= 1_000_000_000_000
@@ -80,6 +86,9 @@ public struct BusinessBook: Codable, Sendable, Equatable {
         }
         guard let due = calendar.date(byAdding: unit, value: 1, to: plan.due) else { throw WorkError.invalid }
         var next = WorkPlan(plan.title, project: plan.project, due: due, minutes: plan.minutes)
+        next.notes = plan.notes
+        next.tags = plan.tags
+        next.team = plan.team
         next.steps = plan.steps
         next.priority = plan.priority
         next.recurrence = plan.recurrence

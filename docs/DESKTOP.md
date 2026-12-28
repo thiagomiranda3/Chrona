@@ -102,6 +102,12 @@ Settings → Privacy → Permission center lists continuing integrations for thi
 
 Filter the last 100 access entries by tool, integration or scope. The log includes the local API, MCP, voice and search, successful Calendar and Reminder reads, widget updates, inventory scans, scheduled backups, sync and authorized automation. Browser and editor activity is sampled at most once per integration per 15 minutes. Local file exports and general operating system activity are outside this log. Set an access retention limit in Data or clear the log directly.
 
+## Professional task calendar
+
+Planner → Calendar shows scheduled and recorded hours on a common scale within the month. Select a day and click an open task, or drag a task to a date. Review the time and optionally repeat up to 52 times. A collision rejects the whole series. Edit or drag one occurrence independently, or remove it and all later occurrences in that series. Task recurrence on completion remains separate from calendar repeats. Notes, tags and team carry over to the next task.
+
+Each day shows its own share of overnight work. Log time opens a non-billable draft for the selected portion of a block. Review the times and confirm to create an entry. Timers appear after stopping. The calendar never adjusts foreground time. See [TrackingTime's manual entry workflow](https://support.trackingtime.co/en/articles/2437023-track-hours-manually) for the comparison.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -209,7 +215,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | Product | Chrona already has | Remaining desktop workflows |
 | --- | --- | --- |
 | [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions | Browser controls and automation connectors |
-| [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities and recorded work | Drag to arrange planned work on a calendar, month and day comparison, recurring calendar blocks, task details and browser actions |
+| [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, drag scheduling, recurring calendar blocks, month and day comparisons, editable work drafts | Browser actions |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements and partial payment ledger | Opt-in client portal and accounting integrations |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily activity drafts and precise pauses | Task and tag suggestions, coaching and review before sharing |
 | [Rize](https://rize.io/) | App and optional domain summaries, dashboards and file-based timesheet review | Reviewable project attribution, draft timesheets, capacity, utilization and staffing forecasts, role-based approvals and client-level reporting |
