@@ -2153,3 +2153,43 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
     coach.record(.meeting,at:now,calendar:utc)
     #expect(check(.wrapUp,at:now.addingTimeInterval(3800),topics:[.meeting]) == nil)
 }
+
+@Test func checkoutLinksRequireTheReviewedBalanceAndNeverNavigateInPreview() throws {
+    let project = Project("Design", client: "Studio", rate: 100, workspace: "Desk")
+    func issue() throws -> Invoice {
+        let row = WorkEntry(title: "Design", project: project.id, start: origin, end: stamp(3600), billable: true)
+        return try Invoice(entries: [row], projects: [project], currency: "USD")
+    }
+    let first = try issue()
+    let second = try issue()
+    let statement = try #require(ClientStatement.groups([first, second]).first)
+    let stripe = "https://buy.stripe.com/ExampleABC123"
+    let square = "https://square.link/u/Example123"
+    let link = try InvoiceCheckout(stripe, for: first)
+    let links = [link, try InvoiceCheckout(square, for: second)]
+    let preview = try statement.portal(portuguese: true, checkouts: links, preview: true)
+    #expect(preview.contains("Pagar via Stripe") && preview.contains("Pagar via Square"))
+    #expect(!preview.contains("https:") && !preview.contains("href="))
+    let html = try statement.portal(portuguese: false, checkouts: links)
+    #expect(html.contains("href=\"\(stripe)\"") && html.contains("href=\"\(square)\""))
+    #expect(html.contains("no-referrer") && html.contains("Pay via Square"))
+    for bad in [stripe + "\n", stripe + "?email=a", stripe + "#redirect", stripe + "%20",
+                "https://buy.stripe.com/test_ABC123", "https://square.link@other.example/u/aaaa",
+                "http://square.link/u/Test", "https://square.link/u/abc/def", square + "\"",
+                "https://buy.stripe.com.example/abc123", "javascript:alert(1)"] {
+        #expect(throws: BillingError.invalid) { try InvoiceCheckout(bad, for: first) }
+    }
+    let same = try InvoiceCheckout(stripe, for: second)
+    #expect(throws: BillingError.invalid) { try statement.portal(portuguese: false, checkouts: [link, same]) }
+    #expect(throws: BillingError.invalid) { try statement.portal(portuguese: false, checkouts: [link, link]) }
+    var book = BusinessBook()
+    try book.issue(first)
+    try book.recordPayment(first.id, amount: 15, date: origin)
+    let partial = try #require(ClientStatement.groups(book.invoices).first)
+    #expect(throws: BillingError.stale) { try partial.portal(portuguese: false, checkouts: [link]) }
+    #expect(throws: BillingError.stale) { try partial.portal(portuguese: true, checkouts: [same]) }
+    let updated = try InvoiceCheckout(square, for: book.invoices[0])
+    #expect(try partial.portal(portuguese: false, checkouts: [updated]).contains("Pay via Square"))
+    try book.recordPayment(first.id, amount: 85, date: origin)
+    #expect(throws: BillingError.invalid) { try InvoiceCheckout(stripe, for: book.invoices[0]) }
+}

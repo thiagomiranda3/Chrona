@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Client payment links
+
+183 regular tests and the encrypted image test passed in local temporary stores. Checked changed balances, different invoices, paid and partial states, malformed and duplicate links and an inert preview. Reviewed the attachment form in Portuguese and English. Mode isolation, smoke, universal build and arm64 runtime passed. No real URLs opened, payment requests sent or accounts connected. Settlement remains manual.
+
 ## Unreleased · Category reminders and menu work
 
 182 regular tests plus the encrypted image test passed locally. Mode isolation, smoke, universal build and native runtime passed. A release benchmark on 5,000 synthetic sessions measured medians of 17.19 ms for a full report, 5.94 ms for the compact chart and 5.46 ms without hourly buckets. These are local timings, not battery measurements. Covered exclusions, manual changes and a live checkpoint beyond the first five rows.

@@ -122,7 +122,7 @@ Capacity compares weekly availability with saved hours plus future portions of o
 
 ## Client dashboard and accounting
 
-Professional → Timesheet → Invoices → Client statements groups by client, workspace and currency across all dates. Clear the project filter to see statements. Dashboard opens a local WebKit preview. Check project names and breakdown or dated payment history only if needed. Save HTML exports a standalone file with balances, a chart of up to twelve invoice months and expandable invoices. The file needs no server. It is readable by anyone with a copy and cannot be revoked. The app never sends it. The [Harvest client dashboard](https://support.getharvest.com/hc/en-us/articles/360048181172-Using-the-client-dashboard) also offers online payment workflows, still pending here.
+Professional → Timesheet → Invoices → Client statements groups by client, workspace and currency across all dates. Clear the project filter to see statements. Dashboard opens a local WebKit preview. Check project names and breakdown or dated payment history only if needed. Save HTML exports a standalone file with balances, a chart of up to twelve invoice months and expandable invoices. The file needs no server. It is readable by anyone with a copy and cannot be revoked. The app never sends it. The [Harvest client dashboard](https://support.getharvest.com/hc/en-us/articles/360048181172-Using-the-client-dashboard) also offers online payment workflows. Chrona can attach external links. Automatic settlement and hosting remain pending.
 
 Accounting exports up to 100 selected invoices as CSV. Choose the date order and due interval in calendar days, initially 30. Each invoice has one line at full value, including already paid portions. Match customers and currencies, check for duplicates and handle payments separately. No import or payment is initiated by Chrona.
 
@@ -186,6 +186,12 @@ For a local developer check, run `swift build --product Chrona` followed by `swi
 ## Category break totals
 
 Personal category reminders count eligible apps below the menu's first five, including live time. Ignored apps and private bundles stay out of these totals. Changing the menu label refreshes the display. Chrona skips hourly grouping when the menu label does not need a chart.
+
+## Payment links
+
+Under Client dashboard → Payment links, paste a direct [Stripe payment link](https://docs.stripe.com/payment-links/share) on buy.stripe.com or a [Square checkout link](https://developer.squareup.com/reference/square/checkout-api/retrieve-payment-link) on square.link/u/ for each open balance. Custom hosts, parameters and Stripe test links are unsupported. Confirm the recipient, currency and current balance with the provider, then attach. Each URL can serve one invoice in this export. Return to the preview to save.
+
+The preview has inert labels. Only the saved HTML contains working links. Closing the dashboard discards the drafts. If any invoice changes, reopen and review the statement. The link format does not verify who owns it, the amount or payment status. After payment, disable that link with the provider and record the payment in Chrona. Removing it from a new copy cannot recall an earlier file.
 
 ## Optional day controls
 
@@ -295,7 +301,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | --- | --- | --- |
 | [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, plus timer triggers for Shortcuts | Live connector checks and additional service integrations |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, drag scheduling, recurring calendar blocks, month and day comparisons, editable work drafts and independent browser actions | Live extension verification |
-| [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements, offline client dashboard, partial payment ledger and QuickBooks/Xero invoice CSVs | Hosted dashboard with revocable access, payment providers and live accounting sync |
+| [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements, offline client dashboard with reviewed Stripe and Square links, partial payment ledger and QuickBooks/Xero invoice CSVs | Hosted dashboard with revocable access, automatic payment reconciliation and live accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |
 | [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization, staffing forecasts per-client billing reports, role-based signed approvals and scheduled activity CSVs | End-to-end validation of file exchange between Macs |
 

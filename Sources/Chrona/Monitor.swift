@@ -772,6 +772,23 @@ final class Monitor: NSObject, ObservableObject {
                         window.setContentSize(host.fittingSize)
                         try? await Task.sleep(for: .milliseconds(450))
                     }
+                    if ProcessInfo.processInfo.environment["CHRONA_LINKS"] != nil, professional {
+                        let project = Project("Review", client: "Orbit Studio", rate: 140, workspace: "Orbit")
+                        let rows = [1.0, 2.0, 3.0].compactMap { hours -> Invoice? in
+                            let entry = WorkEntry(
+                                title: "Review", project: project.id, start: .now,
+                                end: Date.now.addingTimeInterval(hours * 3600), billable: true)
+                            return try? Invoice(entries: [entry], projects: [project], currency: "BRL")
+                        }
+                        if let statement = ClientStatement.groups(rows).first {
+                            let host = NSHostingView(
+                                rootView: ClientPortalView(model: self, statement: statement).environment(
+                                    \.locale, uiLocale))
+                            window.contentView = host
+                            window.setContentSize(host.fittingSize)
+                            try? await Task.sleep(for: .milliseconds(450))
+                        }
+                    }
                     if ProcessInfo.processInfo.environment["CHRONA_PAGE"] == "menuOptions" {
                         let host = NSHostingView(rootView: MenuOptions(model: self).defaultAppStorage(defaults))
                         window.contentView = host
