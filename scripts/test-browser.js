@@ -59,7 +59,12 @@ vm.runInNewContext(fs.readFileSync("Browser/background.js","utf8"),env);
         get:async()=>settings,set:async data=>Object.assign(settings,data),remove:async slot=>delete settings[slot]
     }},runtime:{...browser.runtime,sendNativeMessage:async(id,msg)=>{destination=id;relay.push(msg);return {received:true}}}};
     if(chromium) api.runtime.getURL = () => "chrome-extension://" + "b".repeat(32) + "/";
-    vm.runInNewContext(fs.readFileSync(process.argv[3] || "Browser/options.js","utf8"),
+    const popupSource = fs.readFileSync(process.argv[3] || "Browser/options.js","utf8");
+    if (popupSource.includes("globalThis.chronaSessionPairing = true;")) {
+        api.storage.session = api.storage.local;
+        api.storage.local = {};
+    }
+    vm.runInNewContext(popupSource,
         {...env,browser:chromium ? undefined : api,chrome:chromium ? api : undefined,
             document,navigator:{language:"pt-BR"}});
     element("task").value="Desenho"; element("project").value="Design";

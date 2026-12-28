@@ -18,8 +18,6 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def build(browser, target, menu=False, inline=False):
     firefox = browser == "firefox"
-    if firefox and inline:
-        raise ValueError("The Firefox variant supports only the popup and page menu.")
     source = ROOT / "Browser"
     manifest = json.loads((source / "manifest.json").read_text())
     popup = (source / "options.html").read_text()
@@ -52,6 +50,11 @@ def build(browser, target, menu=False, inline=False):
             package["background"] = {"service_worker":"menu.js"}
         worker = (source / "chromium-menu.js").read_text()
         if inline:
+            if firefox:
+                js = "globalThis.chronaSessionPairing = true;\n" + js
+                marker = '<p id="consent"'
+                note = '<p data-pt="O pareamento dura até fechar o Firefox.">Pair again after restarting Firefox.</p>'
+                popup = popup.replace(marker, note + "\n" + marker, 1)
             package["permissions"].append("scripting")
             worker = "globalThis.chronaInline = true;\n" + worker
             anchor = '<label><span data-pt="Tarefa">'

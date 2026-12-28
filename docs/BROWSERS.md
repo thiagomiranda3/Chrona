@@ -39,6 +39,12 @@ For a timer without a domain bridge, use Firefox 149 or newer on the Mac.
 
 The timer-only package uses activeTab, storage and native messaging. The menu variant adds contextMenus. Neither has a content script or a permanent website grant. The default timer-only package has no background script.
 
+### Optional Firefox inline review
+
+For a button in the current tab, add `--inline` to the Firefox build command. This includes the page menu and [scripting](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/scripting/executeScript). The timer key uses [session storage](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/session) in this variant. Pair again after restarting Firefox. Forget any stored key before switching variants.
+
+Open a supported task, choose Pin button to this tab and allow the requested browsing activity permission. Select Review in Chrona to open the popup. Edit the suggestion there before starting. The page control receives only a language choice and can ask to open the popup. Reload or select × to remove it. Use the toolbar if the popup cannot open. No permanent host permission is added.
+
 ## Chrome, Edge and Brave timer
 
 The timer-only Chromium popup is available from source for builds with the new relay. It uses [temporary active-tab access](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) on a toolbar click. The default package has no background script, domain pairing or persistent website grant. Leave private browsing access off.
@@ -67,3 +73,5 @@ The isolated page control receives a language choice. It does not read page cont
 ### Developer check
 
 After installing Playwright and its Chromium build in a test environment, run `node scripts/check-browser.cjs`. The [headless extension check](https://playwright.dev/docs/chrome-extensions) uses temporary browser profiles, synthetic pairing data and a mocked website. It checks the actual popup and service worker. A second disposable copy receives access to one intercepted test origin to simulate the toolbar grant, pin the control and review a synthetic issue. Generated variants are checked separately for the absence of permanent website grants. `scripts/smoke.sh` simulates menu gestures and checks native message framing separately. Test real page-menu clicks, foreground checks and revocation end to end on each target browser before claiming full compatibility.
+
+After installing Playwright and its Firefox build in a test environment, run `node scripts/check-firefox.cjs`. This checks the page control with mouse and keyboard on an intercepted page in a disposable browser. Extension messaging is simulated. Verify real toolbar grants and the popup in Firefox separately.

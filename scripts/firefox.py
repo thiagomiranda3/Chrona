@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a Firefox timer popup with an optional context menu and no domain bridge."""
+"""Build a Firefox timer popup with optional page controls and no domain bridge."""
 import argparse
 import json
 import os
@@ -44,13 +44,14 @@ if __name__ == "__main__":
     group.add_argument("--remove", action="store_true", help="Remove only Chrona's matching registration")
     group.add_argument("target", nargs="?", type=Path, help="New directory for the Firefox extension")
     parser.add_argument("--menu", action="store_true", help="Include the optional HTTPS page menu")
+    parser.add_argument("--inline", action="store_true", help="Include the menu and removable review button with session pairing")
     args = parser.parse_args()
     os.umask(0o077)
     try:
         if args.target:
-            print(build("firefox", args.target, menu=args.menu))
-        elif args.menu:
-            parser.error("--menu requires an output directory")
+            print(build("firefox", args.target, menu=args.menu, inline=args.inline))
+        elif args.menu or args.inline:
+            parser.error("--menu and --inline require an output directory")
         else:
             print(register(remove=args.remove))
     except (ValueError, OSError) as error:

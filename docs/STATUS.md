@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Firefox review from the current tab
+
+Optional Firefox inline build verified with web-ext lint, package permission checks and simulated extension messaging. Playwright Firefox checked the real button in intercepted pages in Portuguese and English with mouse, keyboard, dismissal and reload. Three repeated runs cleaned up isolated profiles. Chromium popup and inline tests passed in both languages. Smoke, universal build and arm64 launch passed. Real Firefox installation, toolbar and paired end-to-end flow remain unverified. GitHub run 52289124187 expired without a hosted arm64 runner.
+
 ## Unreleased · Project questions and source records
 
 Project ranking, period comparisons, app details and source pages use recorded session assignments. Unassigned foreground time remains visible. Examined narrow Portuguese and English previews and checked both keyboard loops. Local 250-test suite passed with three performance checks and public GitHub fixture skipped. Encrypted APFS, HTTPS proxy, mode isolation, smoke, universal build and arm64 launch passed. Accessibility tree verification awaits an unlocked session.

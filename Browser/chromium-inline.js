@@ -1,4 +1,4 @@
-// This function runs in Chromium's isolated world, only for a requested active tab.
+// This function runs in the extension's isolated world, only for a requested active tab.
 // The page never receives pairing data, a title, a project or a timer command.
 function mountChrona(pt) {
     if (window.top !== window || location.protocol !== "https:" || document.visibilityState !== "visible") return false;
@@ -27,7 +27,7 @@ function mountChrona(pt) {
         if (!event.isTrusted || !navigator.userActivation.isActive || document.visibilityState !== "visible") return;
         open.disabled = true;
         try {
-            const answer = await chrome.runtime.sendMessage({kind:"review"});
+            const answer = await (globalThis.browser || globalThis.chrome).runtime.sendMessage({kind:"review"});
             if (answer !== true) throw Error("popup");
         } catch {
             open.textContent = pt ? "Use a barra do navegador" : "Use the browser toolbar";
@@ -45,11 +45,12 @@ function mountChrona(pt) {
 
 field("pin").onclick = async () => {
     try {
+        if (!await permit("browsingActivity")) return;
         const context = await timerTab();
         if (!context) return;
         const {tab} = context;
         if (!taskReference(tab.url)) return say("Open a supported task first.", "Abra uma tarefa compatível primeiro.");
-        await client.storage.local.setAccessLevel({accessLevel:"TRUSTED_CONTEXTS"});
+        if (!gecko) await client.storage.local.setAccessLevel({accessLevel:"TRUSTED_CONTEXTS"});
         const [frame] = await client.scripting.executeScript({
             target:{tabId:tab.id}, world:"ISOLATED", func:mountChrona, args:[pt]
         });

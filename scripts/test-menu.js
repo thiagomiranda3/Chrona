@@ -30,6 +30,11 @@ const chrome = {
         set: async value=>Object.assign(session,value),get:async()=>session,remove:async name=>delete session[name]
     }}
 };
+const inlineFirefox = source("options.js").includes("globalThis.chronaSessionPairing = true;");
+if (inlineFirefox) {
+    chrome.storage.session.get = async name => typeof name === "string" && name.startsWith("draft:") ? session : local;
+    chrome.storage.local = {};
+}
 const menu = {menuItemId:"chrona-review-task",frameId:0};
 const click = (change={})=>hooks.click(menu,{...tab,...change});
 (async()=>{
@@ -81,6 +86,35 @@ const click = (change={})=>hooks.click(menu,{...tab,...change});
     assert.deepEqual(session,{});
     if (JSON.parse(source("manifest.json")).permissions.includes("scripting")) {
         assert.equal(typeof hooks.review,"function");
+        local.timerKey = "sample";
+        await open();
+        let pinned = 0;
+        chrome.scripting = {executeScript:async info=>{
+            assert.equal(info.target.tabId,tab.id);
+            assert.equal(info.world,"ISOLATED");
+            assert.equal(info.args.length,1);
+            assert.equal(typeof info.args[0],"boolean");
+            assert.equal(info.func.name,"mountChrona");
+            pinned++;
+            return [{result:true}];
+        }};
+        let locked = 0;
+        if (firefox) {
+            assert.ok(inlineFirefox);
+            chrome.permissions.request = async()=>false;
+            await field("pin").onclick();
+            assert.equal(pinned,0);
+            chrome.permissions.request = async flags=>flags.data_collection.join() === "browsingActivity";
+        } else {
+            chrome.storage.local.setAccessLevel = async data=>{assert.equal(data.accessLevel,"TRUSTED_CONTEXTS");locked++};
+        }
+        tab.incognito=true;
+        await field("pin").onclick();
+        assert.equal(pinned,0);
+        tab.incognito=false;
+        await field("pin").onclick();
+        assert.equal(pinned,1,field("status").textContent);
+        assert.equal(locked,firefox ? 0 : 1);
         const sender = {id:chrome.runtime.id, frameId:0, url:tab.url, tab};
         const count = attempts;
         for (const change of [{id:"other"},{frameId:2},{url:"https://other.example"},{tab:undefined}]) {

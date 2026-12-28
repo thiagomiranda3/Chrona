@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Firefox’s optional inline timer variant adds a removable task review button with session-only pairing.
 - Ask Chrona shows time by project, including unassigned time, with app and session details.
 - Ask Chrona compares time by app tag and opens details from app, category and tag rankings.
 - Compare routine blocks with actual categories in a keyboard-accessible list and separate future time from past gaps.

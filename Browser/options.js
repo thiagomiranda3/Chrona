@@ -10,6 +10,8 @@ if (pt) {
 }
 
 const gecko = !chromium && client.runtime.getURL("").startsWith("moz-extension:");
+// In the optional Firefox inline build, keep pairing data in extension-only session storage.
+const pairStore = gecko && globalThis.chronaSessionPairing ? client.storage.session : client.storage.local;
 if (gecko) field("consent").hidden = false;
 async function authorized(scope) {
     if (!gecko) return true;
@@ -27,7 +29,7 @@ async function permit(scope) {
 
 async function refreshPanel() {
     const domainSlot = gecko ? "firefoxDomainKey" : "key";
-    const saved = await client.storage.local.get(timerOnly ? ["timerKey"] : [domainSlot,"timerKey"]);
+    const saved = await pairStore.get(timerOnly ? ["timerKey"] : [domainSlot,"timerKey"]);
     let timerKey = saved.timerKey;
     let key = !timerOnly && saved[domainSlot];
     if (timerKey && !await authorized("websiteActivity")) timerKey = undefined;
@@ -47,17 +49,17 @@ function pairing(slot, pair, forget) {
         if (!/^[A-Za-z0-9+/]{43}=$/.test(key)) return say("Invalid key", "Chave inválida");
         if (!await permit(slot === "key" ? "browsingActivity" : "websiteActivity")) return;
         if (slot === "key" && gecko) {
-            await client.storage.local.remove("key");
-            await client.storage.local.set({firefoxDomainKey:key});
+            await pairStore.remove("key");
+            await pairStore.set({firefoxDomainKey:key});
         } else {
-            await client.storage.local.set({[slot]:key});
+            await pairStore.set({[slot]:key});
         }
         field(slot).value = "";
         await refreshPanel();
     };
     field(forget).onclick = async () => {
-        if (slot === "key" && gecko) await client.storage.local.remove("firefoxDomainKey");
-        await client.storage.local.remove(slot);
+        if (slot === "key" && gecko) await pairStore.remove("firefoxDomainKey");
+        await pairStore.remove(slot);
         field(slot).value = "";
         await refreshPanel();
     };
@@ -114,7 +116,7 @@ async function timerTab() {
         say("Pair the timer again in Firefox.", "Pareie o cronômetro novamente no Firefox.");
         return;
     }
-    const {timerKey} = await client.storage.local.get("timerKey");
+    const {timerKey} = await pairStore.get("timerKey");
     const win = await client.windows.getLastFocused({populate:true}).catch(() => null);
     const tab = win?.tabs?.find(item => item.active === true);
     if (timerKey && win?.focused === true && win.incognito === false && tab?.incognito === false &&

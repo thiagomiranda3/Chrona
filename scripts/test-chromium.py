@@ -35,15 +35,19 @@ with TemporaryDirectory() as temp:
                 raise AssertionError("unexpected Firefox registration change")
             assert host.exists() and helper.exists()
         host.unlink()
-    for menu_enabled in (False, True):
-        ff = build("firefox", root / ("ff-menu" if menu_enabled else "ff"), menu=menu_enabled)
+    for variant in ("popup", "menu", "inline"):
+        ff = build("firefox", root / ("ff-" + variant), menu=variant == "menu", inline=variant == "inline")
         manifest = json.loads((ff / "manifest.json").read_text())
         assert manifest["browser_specific_settings"]["gecko"]["id"] == "domains@chrona.local"
         assert manifest["incognito"] == "not_allowed"
         assert not set(manifest).intersection({"host_permissions", "content_scripts", "externally_connectable"})
         assert 'id="domains"' not in (ff / "options.html").read_text()
         expected = {"activeTab", "storage", "nativeMessaging"}
-        if menu_enabled:
+        assert ('id="pin"' in (ff / "options.html").read_text()) == (variant == "inline")
+        if variant == "inline":
+            expected.add("scripting")
+            assert 'Pair again after restarting Firefox.' in (ff / "options.html").read_text()
+        if variant != "popup":
             expected.add("contextMenus")
             assert manifest["background"] == {"scripts": ["menu.js"], "persistent": False}
             subprocess.run(["node", "scripts/test-menu.js", str(ff)], check=True)
