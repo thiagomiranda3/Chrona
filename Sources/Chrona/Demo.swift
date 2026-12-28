@@ -14,6 +14,13 @@ enum Demo {
             AppInfo("com.apple.Preview", "Preview", category: "Design"),
         ]
         #if DEBUG
+            if ProcessInfo.processInfo.environment["CHRONA_ASK"] != nil {
+                apps[0].tags = "Studio, Mac"
+                apps[1].tags = "Research, Mac"
+                apps[2].tags = "Studio, Mac"
+                apps[3].tags = "Research"
+                apps[5].tags = "Studio"
+            }
             if ProcessInfo.processInfo.environment["CHRONA_CATEGORIES"] != nil {
                 apps[2] = AppInfo("fiction.tools", "Asset Browser", category: AppInfo.uncategorized)
                 apps[3].category = AppInfo.uncategorized

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Ask about app tags
+
+Tag totals, comparisons and drill-downs now use the visible Personal history and show filtered source sessions for the selected period. Local suite of 248 tests passed with the three performance tests and public network fixture skipped. Encrypted storage, HTTPS proxy, mode isolation, smoke, universal build and arm64 runtime passed. Inspected narrow Portuguese and English previews and checked both keyboard loops. macOS accessibility inspection remains pending while the login session is locked.
+
 ## Unreleased · Personal routine intervals
 
 Added a keyboard-selectable list of civil-day segments as a text alternative to the ideal and actual activity tracks. A cancellable load now prepares one ordered pass over the foreground intervals. Upcoming time is separate from elapsed gaps. Tests cover cross-block sessions, categories, confidential rows, rest days, future dates and both daylight-saving transitions. Reviewed narrow Portuguese and English layouts. Both languages passed forward and reverse focus cycles and real arrow selection within the preview window, along with dashboard, timesheet and Atlas keyboard regressions. Rerun AX and VoiceOver while unlocked. 246 tests reported with four optional checks skipped. Mode isolation, smoke, universal packaging and arm64 runtime passed.

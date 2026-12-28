@@ -4,18 +4,27 @@ import GRDB
 /// Resolve a bounded set of questions without sending queries or history to a service.
 public struct HistoryQuestion: Sendable {
     public enum Subject: Equatable, Sendable {
-        case total, applications, categories
+        case total, applications, categories, tags
         case app(String)
         case category(String)
+        case tag(String)
 
         public var filter: UsageFilter? {
             switch self {
             case .app(let id): .app(id)
             case .category(let key): .category(key)
+            case .tag(let key): .tag(key)
             default: nil
             }
         }
     }
+    fileprivate static func tag(_ text: String, in apps: [AppInfo], normalize: (String) -> String) -> String? {
+        let key = String(text.drop(while: { $0 != " " }).dropFirst())
+        guard !key.isEmpty else { return nil }
+        let candidates = Set(apps.flatMap(\.tagSet)).filter { normalize($0) == key }
+        return candidates.count == 1 ? candidates.first : nil
+    }
+
     public let range: DateInterval
     public let subject: Subject
     public init(range: DateInterval, filter: UsageFilter?) {
@@ -23,6 +32,7 @@ public struct HistoryQuestion: Sendable {
         switch filter {
         case .app(let id): subject = .app(id)
         case .category(let key): subject = .category(key)
+        case .tag(let key): subject = .tag(key)
         default: subject = .total
         }
     }
@@ -128,11 +138,14 @@ public struct HistoryQuestion: Sendable {
         case "apps", "top apps", "most used apps", "which apps did i use", "apps mais usados",
             "quais apps mais usei", "quais apps usei", "aplicativos mais usados":
             subject = .applications
+        case "tags", "top tags", "most used tags", "etiquetas", "tags mais usadas", "etiquetas mais usadas":
+            subject = .tags
         case "categorias", "categorias mais usadas", "top categorias", "categories", "top categories":
             subject = .categories
         default:
             let prefixes = [
-                "no ", "na ", "in ", "tempo em ", "quanto tempo em ", "quanto tempo passei no ",
+                "no ", "na ", "in ", "time with ", "quanto tempo com a ", "tempo com a ", "tempo em ",
+                "quanto tempo em ", "quanto tempo passei no ",
                 "quanto tempo passei na ", "quanto tempo usei o ",
                 "quanto tempo usei a ",
                 "quanto tempo usei ", "quanto tempo no ", "quanto tempo na ", "tempo no ", "tempo na ",
@@ -141,6 +154,11 @@ public struct HistoryQuestion: Sendable {
             let name =
                 prefixes.first(where: { question.hasPrefix($0) }).map { String(question.dropFirst($0.count)) }
                 ?? question
+            if name.hasPrefix("tag ") || name.hasPrefix("etiqueta ") {
+                guard let tag = Self.tag(name, in: eligible, normalize: words) else { return nil }
+                subject = .tag(tag)
+                return
+            }
             let prefix = ["category ", "categoria "].first(where: name.hasPrefix)
             let key = String(name.dropFirst(prefix?.count ?? 0))
             let matches = prefix == nil ? eligible.filter { words($0.name) == key } : []
@@ -202,7 +220,12 @@ public struct HistoryComparison: Sendable {
         let eligible = apps.filter { !$0.ignored && $0.id != Confidential.id }
         let categoryOnly = query.hasPrefix("categoria ") || query.hasPrefix("category ")
         if categoryOnly { query = String(query.dropFirst(query.hasPrefix("category ") ? 9 : 10)) }
-        if !categoryOnly && ["", "compare", "comparar", "total", "tempo total", "total time"].contains(query) {
+        if !categoryOnly && (query.hasPrefix("tag ") || query.hasPrefix("etiqueta ")) {
+            guard let tag = HistoryQuestion.tag(query, in: eligible, normalize: words) else { return nil }
+            filter = .tag(tag)
+        } else if !categoryOnly
+            && ["", "compare", "comparar", "total", "tempo total", "total time"].contains(query)
+        {
             filter = nil
         } else {
             let names: [AppInfo] = categoryOnly ? [] : eligible.filter { words($0.name) == query }
@@ -241,11 +264,14 @@ public struct HistoryComparison: Sendable {
 
     public func totals(_ db: Store) throws -> (Double?, Double?) {
         func measured(_ period: DateInterval) throws -> Double? {
-            let report = try db.comparison(in: period, visibleOnly: true)
+            let tags: Bool
+            if case .tag = filter { tags = true } else { tags = false }
+            let report = try db.comparison(in: period, visibleOnly: true, includeTags: tags)
             guard report.total > 0 else { return nil }
             switch filter {
             case .app(let id): return report.apps[id, default: 0]
             case .category(let name): return report.categories[name, default: 0]
+            case .tag(let name): return report.tags[name, default: 0]
             default: return report.total
             }
         }

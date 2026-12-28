@@ -20,10 +20,12 @@ struct AskView: View {
         let message: String
         let values: [(String, String)]
         var shares: [Double] = []
+        var details: [UsageFilter] = []
     }
     @State private var text = ""
     @State private var request = ""
     @State private var requestID: UUID?
+    @State private var selection: HistoryQuestion?
     @State private var answers = [Answer]()
     @State private var error = ""
     @FocusState private var focused: Bool
@@ -32,23 +34,26 @@ struct AskView: View {
             l("How long did I use my Mac today?", "Quanto tempo usei o Mac hoje?"),
             l("Top apps last week", "Quais apps mais usei na semana passada?"),
             l("Top categories this month", "Categorias mais usadas neste mês"),
+            l("Top tags last week", "Etiquetas mais usadas na semana passada"),
             l("Compare this week vs last week", "Compare esta semana vs semana passada"),
             l(
                 "Am I using social media more than three months ago?",
                 "Estou usando redes sociais mais do que há três meses?"),
         ]
     }
-    private func ask(_ value: String) {
+    private func ask(_ value: String, selected: HistoryQuestion? = nil) {
         let input = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !input.isEmpty else { return }
         error = ""
         request = input
+        selection = selected
         requestID = UUID()
         text = ""
         focused = true
     }
     private func clear() {
         requestID = nil
+        selection = nil
         request = ""
         answers = []
         error = ""
@@ -99,17 +104,22 @@ struct AskView: View {
                 panel(answer.question) {
                     hint(answer.message)
                     ForEach(answer.values.indices, id: \.self) { i in
-                        HStack(spacing:14) {
-                            if i > 0 && answer.shares.indices.contains(i-1) {
-                                Text(answer.values[i].0).lineLimit(1).frame(width:130,alignment:.leading)
-                                Track(ratio:answer.shares[i-1],color:.sea).accessibilityHidden(true)
-                                Text(answer.shares[i-1].formatted(.percent.precision(.fractionLength(0)).locale(uiLocale))).foregroundStyle(Color.quiet).frame(width:46,alignment:.trailing)
-                            } else {
-                                Text(answer.values[i].0)
-                                Spacer()
+                        if i > 0, answer.details.indices.contains(i - 1) {
+                            Button {
+                                let selected = HistoryQuestion(
+                                    range: answer.context.range, filter: answer.details[i - 1])
+                                ask(answer.values[i].0, selected: selected)
+                            } label: {
+                                answerRow(answer, index: i)
                             }
-                            Text(answer.values[i].1).fontWeight(.medium).frame(minWidth:76,alignment:.trailing)
-                        }.monospacedDigit().accessibilityElement(children:.combine)
+                            .buttonStyle(HoverButton(radius: 6))
+                            .accessibilityHint(
+                                l(
+                                    "Inspect this item for the same period.",
+                                    "Ver este item no mesmo período."))
+                        } else {
+                            answerRow(answer, index: i)
+                        }
                     }
                     HistorySources(
                         store: model.store, range: answer.context.range, filter: answer.context.subject.filter)
@@ -144,8 +154,8 @@ struct AskView: View {
                 } else {
                     text = input
                     error = l(
-                        "Use an exact app or category name, or try a different period.",
-                        "Use o nome exato do app ou da categoria ou tente outro período.")
+                        "Try an app, a category, “tag” followed by a name or a different period.",
+                        "Tente um app, uma categoria, “etiqueta” seguida do nome ou outro período.")
                 }
             } catch {
                 if !Task.isCancelled && id == requestID { self.error = error.localizedDescription }
@@ -153,11 +163,33 @@ struct AskView: View {
         }
     }
 
+    private func answerRow(_ answer: Answer, index: Int) -> some View {
+        let pair = answer.values[index]
+        return HStack(spacing: 12) {
+            if index > 0, answer.shares.indices.contains(index - 1) {
+                let share = answer.shares[index - 1]
+                Text(pair.0).lineLimit(1).frame(width: 130, alignment: .leading)
+                Track(ratio: share, color: .sea).accessibilityHidden(true)
+                Text(share.formatted(.percent.precision(.fractionLength(0)).locale(uiLocale)))
+                    .foregroundStyle(Color.quiet).frame(width: 46, alignment: .trailing)
+            } else {
+                Text(pair.0)
+                Spacer()
+            }
+            Text(pair.1).fontWeight(.medium).frame(minWidth: 76, alignment: .trailing)
+            if index > 0, answer.details.indices.contains(index - 1) {
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.quiet)
+                    .accessibilityHidden(true)
+            }
+        }.monospacedDigit().padding(.vertical, 3).contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
+    }
+
     private func reply(_ input: String) async throws -> Answer? {
         let db = model.store
         let apps = Array(model.apps.values)
         let aliases = Dictionary(uniqueKeysWithValues: Set(apps.map(\.category)).map { ($0, categoryName($0)) })
-        if let comparison = HistoryComparison(input, apps: apps, aliases: aliases) {
+        if selection == nil, let comparison = HistoryComparison(input, apps: apps, aliases: aliases) {
             let task = Task.detached { try comparison.totals(db) }
             let (a, b) = try await withTaskCancellationHandler {
                 try await task.value
@@ -166,10 +198,14 @@ struct AskView: View {
             }
             return compare(input, comparison, a, b)
         }
-        guard let question = HistoryQuestion(input, apps: apps, previous: answers.first?.context, aliases: aliases)
+        guard
+            let question = selection
+                ?? HistoryQuestion(input, apps: apps, previous: answers.first?.context, aliases: aliases)
         else { return nil }
         let task = Task.detached {
-            try db.comparison(in: question.range, filter: question.subject.filter, visibleOnly: true)
+            try db.comparison(
+                in: question.range, filter: question.subject.filter, visibleOnly: true,
+                includeTags: question.subject == .tags)
         }
         let report = try await withTaskCancellationHandler {
             try await task.value
@@ -179,21 +215,43 @@ struct AskView: View {
         let total = report.total > 0 ? report.total.elapsed : l("No records", "Sem registros")
         var rows = [("Total", total)]
         var shares = [Double]()
+        var links = [UsageFilter]()
+        var message = askRange(question.range)
         switch question.subject {
-        case .app(let id): rows = [(model.apps[id]?.name ?? id, total)]
-        case .category(let key): rows = [(categoryName(key), total)]
-        case .categories:
-            let items = ranking(report.categories).prefix(10)
-            shares = items.map { $0.value / report.total }
-            rows += items.map { (categoryName($0.key), $0.value.elapsed) }
-        case .applications:
+        case .tag, .category, .applications:
+            if case .tag(let tag) = question.subject {
+                rows = [(l("Tag", "Etiqueta") + " · " + tag, total)]
+            } else if case .category(let key) = question.subject {
+                rows = [(categoryName(key), total)]
+            }
             let items = ranking(report.apps).prefix(10)
             shares = items.map { $0.value / report.total }
+            links = items.map { .app($0.key) }
             rows += items.map { (model.apps[$0.key]?.name ?? $0.key, $0.value.elapsed) }
+        case .tags:
+            let items = ranking(report.tags).prefix(10)
+            links = items.map { .tag($0.key) }
+            shares = items.map { $0.value / report.total }
+            rows = [(l("All visible activity", "Toda a atividade visível"), total)]
+            rows += items.map { ($0.key, $0.value.elapsed) }
+            message +=
+                " · "
+                + (items.isEmpty
+                    ? l("No tagged activity.", "Sem atividade com etiquetas.")
+                    : l(
+                        "Shares use all visible activity. Apps can have several tags.",
+                        "As porcentagens usam toda a atividade visível. Um app pode ter várias etiquetas."))
+        case .app(let id): rows = [(model.apps[id]?.name ?? id, total)]
+        case .categories:
+            let items = ranking(report.categories).prefix(10)
+            links = items.map { .category($0.key) }
+            shares = items.map { $0.value / report.total }
+            rows += items.map { (categoryName($0.key), $0.value.elapsed) }
         case .total: break
         }
         return Answer(
-            question: input, context: question, prior: nil, message: askRange(question.range), values: rows,shares:shares)
+            question: input, context: question, prior: nil, message: message, values: rows, shares: shares,
+            details: links)
     }
 
     private func compare(_ input: String, _ comparison: HistoryComparison, _ a: Double?, _ b: Double?) -> Answer {

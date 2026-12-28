@@ -409,6 +409,10 @@ The optional [Firefox timer-only build](BROWSERS.md#firefox-consent-and-timer-on
 
 In Personal → My routine → Ideal day choose By time. The list places planned blocks and the intervals between them in order. Use the arrow keys to move through the rows. Planned shows scheduled blocks. Unplanned shows recorded time outside them. Other categories highlights blocks with activity in a different category. Each row lists the category totals, time matching the plan and elapsed time without a visible record. Upcoming time appears separately. The view excludes ignored and private apps and respects rest days and local clock changes.
 
+## Explore time by tag
+
+Try “Top tags last week”, “Time with tag Studio last week” or “Compare tag Focus today vs yesterday”. Follow up with “And yesterday?” to retain the selection. Each tag’s share uses all visible time in the period. Apps can have multiple tags, so shares may add up to more than 100%. Select an app, category or tag in a ranking to inspect its time and source sessions for the same dates. Private and ignored apps stay hidden.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

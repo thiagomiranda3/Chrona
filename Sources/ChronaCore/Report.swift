@@ -20,6 +20,12 @@ public struct DayGroup: Sendable, Codable {
     public var share: Double = 0
 }
 
+extension AppInfo {
+    var tagSet: Set<String> {
+        Set(tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }).subtracting([""])
+    }
+}
+
 public struct Report: Sendable {
     public var sessions: [Session] = []
     public var total: Double = 0
@@ -64,9 +70,7 @@ public struct Report: Sendable {
     ) {
         let info = Dictionary(uniqueKeysWithValues: archive.apps.map { ($0.id, $0) })
         appCategories = info.mapValues { $0.category }
-        let appTags = info.mapValues { app in
-            Set(app.tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }).subtracting([""])
-        }
+        let appTags = info.mapValues(\.tagSet)
         var lastDay = [String: Date]()
         // Sessions are chronological. Reuse the calendar boundaries only within the same
         // absolute hour so repeated hours during a fall-back still contribute separately.

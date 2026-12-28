@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Ask Chrona compares time by app tag and opens details from app, category and tag rankings.
 - Compare routine blocks with actual categories in a keyboard-accessible list and separate future time from past gaps.
 - Add a Firefox timer-only build, an optional task menu and separate Firefox data permissions. Re-pair existing Firefox domain bridges after upgrading.
 - Look up a single Stripe Checkout event with an independently configured CLI before confirming a local payment.
