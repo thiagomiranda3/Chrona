@@ -238,3 +238,15 @@ private struct TimeFixture {
     await #expect(throws: CancellationError.self) { try await task.value }
     #expect(try f.db.get("gitLabTime.v1", [String]()).isEmpty)
 }
+
+@Test func gitLabTimeParsesCompleteZonedTimestampsAcrossFoundationVersions() {
+    let date = Date(timeIntervalSince1970: 1_700_000_000)
+    for stamp in ["2023-11-14T22:13:20.000Z", "2023-11-14T22:13:20Z",
+                  "2023-11-14T19:13:20.000000-03:00", "2023-11-14T23:13:20+01:00"] {
+        #expect(GitLabTime.receiptDate(stamp) == date)
+    }
+    for stamp in ["22:13:20.000Z", "2023-11-14T22:13:20", "2023-11-14T22:13:20.0000001Z",
+                  "2023-11-14T22:13:20.Z", "2023-11-14T22:13:20Zjunk"] {
+        #expect(GitLabTime.receiptDate(stamp) == nil)
+    }
+}

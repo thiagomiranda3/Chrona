@@ -166,14 +166,21 @@ public struct GitLabTime: Sendable {
             try Task.checkCancellation()
             let result = try Payload<Created>.read(try await send(post)).timelogCreate
             let log = result.timelog
-            let date =
-                (try? Date(log.spentAt, strategy: .iso8601))
-                ?? (try? Date(log.spentAt, strategy: .iso8601.time(includingFractionalSeconds: true)))
+            let date = Self.receiptDate(log.spentAt)
             guard result.errors.isEmpty, log.issue.id == confirmed.globalID,
                 log.id.wholeMatch(of: /(?:gid:\/\/gitlab\/Timelog\/)?[1-9][0-9]*/) != nil,
                 log.user == confirmed.account, log.summary == "Chrona", log.timeSpent == seconds, date == start
             else { throw Failure.uncertain }
         } catch { throw Failure.uncertain }
+    }
+
+    /// GitLab returns complete ISO timestamps. Require a zone and the same whole-second precision we sent.
+    static func receiptDate(_ text: String) -> Date? {
+        guard text.wholeMatch(of: /[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.0{1,9})?(?:Z|[+-][0-9]{2}:[0-9]{2})/) != nil
+        else { return nil }
+        let stamp = text.split(separator: ".", maxSplits: 1)
+        let seconds = stamp.count == 2 ? String(stamp[0]) + String(stamp[1].drop(while: { $0 == "0" })) : text
+        return try? Date(seconds, strategy: Date.ISO8601FormatStyle())
     }
 
     #if DEBUG

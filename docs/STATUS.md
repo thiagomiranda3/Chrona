@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · GitLab receipt compatibility
+
+Intel run 52348551032 reported two uncertain GitLab time receipts in synthetic tests. Avoid relying on optional fractional seconds in the platform ISO parser. Validate a complete, zoned timestamp and normalize only zero fractional parts. All seven focused tests passed on the local arm64 Mac, including offsets, subsecond mismatch and incomplete timestamps. Intel verification pending.
+
 ## Unreleased · Scheduled work gap review
 
 Professional Calendar subtracts saved work across workspaces, clips the active timer and the day and excludes assignments to others. Verified half-open intervals across midnight, rollback on conflicting entries, changed plans, cancellation and no Personal access. The preview used to open a sheet twice as data loaded. Accessibility inspection encountered an AttributeGraph cycle and isolated preview processes had to be terminated. Updated the preview to await its blocks, replaced the nested list with a scrolling stack and repeated the checks. Passed 378 tests with three gated benchmarks, smoke, modes, narrow previews in both languages, ten focus cycles and ten accessibility checks. Hosted jobs 52345504073 and 52345787300 had no runner. Intel 52348551032 started on 710c16e. The next universal check will include the new review.
