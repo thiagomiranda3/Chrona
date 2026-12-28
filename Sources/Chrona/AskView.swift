@@ -31,6 +31,7 @@ struct AskView: View {
         var shares: [Double] = []
         var details: [HistoryQuestion.Subject] = []
     }
+    @State private var datesVisible = false
     @State private var text = ""
     @State private var request = ""
     @State private var requestID: UUID?
@@ -62,11 +63,13 @@ struct AskView: View {
         error = ""
         request = input
         selection = selected
+        datesVisible = false
         requestID = UUID()
         text = ""
         focused = true
     }
     private func clear() {
+        datesVisible = false
         requestID = nil
         selection = nil
         request = ""
@@ -81,9 +84,22 @@ struct AskView: View {
                     TextField(l("Time in Safari yesterday", "Quanto tempo no Safari ontem?"), text: $text)
                         .accessibilityLabel(l("Question about app time", "Pergunta sobre o tempo em apps"))
                         .textFieldStyle(.roundedBorder).focused($focused).onSubmit { ask(text) }
+                    Toggle(isOn: $datesVisible) {
+                        Label(l("Choose dates", "Escolher datas"), systemImage: "calendar")
+                    }.toggleStyle(.button).labelStyle(.iconOnly)
+                        .help(l("Choose dates", "Escolher datas"))
                     Button(l("Ask", "Perguntar")) { ask(text) }.disabled(text.isEmpty)
                     if !answers.isEmpty || requestID != nil || !error.isEmpty {
                         Button(l("Clear", "Limpar")) { clear() }
+                    }
+                }
+                if datesVisible {
+                    QuestionDates { interval in
+                        let subject = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let base = subject.isEmpty && answers.isEmpty ? "Total" : subject
+                        text = base.isEmpty ? interval : base + " " + interval
+                        datesVisible = false
+                        focused = true
                     }
                 }
                 if requestID != nil { ProgressView().controlSize(.small) }
@@ -160,7 +176,10 @@ struct AskView: View {
         .task {
             focused = true
             #if DEBUG
-                if model.preview, let input = ProcessInfo.processInfo.environment["CHRONA_ASK"] {
+                if model.preview, ProcessInfo.processInfo.environment["CHRONA_ASK_DATES"] != nil {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    datesVisible = true
+                } else if model.preview, let input = ProcessInfo.processInfo.environment["CHRONA_ASK"] {
                     try? await Task.sleep(for: .milliseconds(100))
                     ask(input == "demo" ? examples[1] : input)
                 }
@@ -357,6 +376,35 @@ struct AskView: View {
         let context = HistoryQuestion(
             range: comparison.current, filter: comparison.filter, project: comparison.project)
         return Answer(question: input, context: context, prior: comparison.prior, message: message, values: rows)
+    }
+}
+
+private struct QuestionDates: View {
+    let insert: (String) -> Void
+    @State private var first = Calendar.current.date(byAdding: .day, value: -6, to: .now) ?? .now
+    @State private var last = Date.now
+
+    var body: some View {
+        let calendar = Calendar.current
+        let valid = calendar.startOfDay(for: first) <= calendar.startOfDay(for: last)
+        let limits = Date(timeIntervalSince1970: 0)...Date.now
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                DatePicker(l("From", "De"), selection: $first, in: limits, displayedComponents: .date)
+                DatePicker(l("Through", "Até"), selection: $last, in: limits, displayedComponents: .date)
+                Spacer()
+                Button(l("Insert dates", "Inserir datas")) {
+                    let a = StaffMember.dayKey(first)
+                    let b = StaffMember.dayKey(last)
+                    insert(a == b ? a : l("from \(a) to \(b)", "de \(a) até \(b)"))
+                }.disabled(!valid)
+            }
+            hint(valid
+                ? l("Includes both days. Insert after a subject without dates, then review your question.",
+                    "Inclui os dois dias. Insira após um assunto sem datas e revise a pergunta.")
+                : l("Choose an end date on or after the first day.",
+                    "A data final deve ser igual ou posterior à inicial."))
+        }
     }
 }
 

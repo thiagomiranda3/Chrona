@@ -213,16 +213,46 @@ public struct HistoryQuestion: Sendable {
         }
         // Parse explicit dates before looking for years, so an invalid date never falls back to a whole year.
         let fields = query.split(separator: " ")
-        for (i, field) in fields.enumerated() where field.count == 4 {
+        func day(_ index: Int) -> DateInterval? {
+            guard index + 2 < fields.count, fields[index].count == 4,
+                let year = Int(fields[index]), year >= 1970, year <= calendar.component(.year, from: now),
+                let month = Int(fields[index + 1]), let day = Int(fields[index + 2]),
+                (1...12).contains(month), (1...31).contains(day)
+            else { return nil }
+            let components = DateComponents(year: year, month: month, day: day)
+            guard let date = calendar.date(from: components), date <= now,
+                calendar.date(date, matchesComponents: components)
+            else { return nil }
+            return calendar.dateInterval(of: .day, for: date)
+        }
+        // An explicit interval includes both civil dates, including short and long days.
+        var pairedDates = Set<Int>()
+        for i in fields.indices where i + 6 < fields.count && fields[i].count == 4 && fields[i + 4].count == 4 {
+            let prefix = i > 0 ? fields[i - 1] : ""
+            let connector = fields[i + 3]
+            let firstIndex: Int
+            switch connector {
+            case "to", "through": firstIndex = prefix == "from" ? i - 1 : i
+            case "a", "ate": firstIndex = prefix == "de" ? i - 1 : i
+            case "and" where prefix == "between", "e" where prefix == "entre": firstIndex = i - 1
+            default: continue
+            }
+            guard Int(fields[i]) != nil, Int(fields[i + 4]) != nil else { continue }
+            guard firstIndex == 0 || i + 7 == fields.count else { return nil }
+            guard let first = day(i), let last = day(i + 4), first.start <= last.start,
+                pairedDates.isEmpty
+            else { return nil }
+            let phrase = fields[firstIndex...(i + 6)].joined(separator: " ")
+            match(phrase, DateInterval(start: first.start, end: last.end))
+            guard candidates.count == 1 else { return nil }
+            pairedDates = [i, i + 4]
+        }
+        for (i, field) in fields.enumerated() where field.count == 4 && !pairedDates.contains(i) {
             guard let year = Int(field), year >= 1970, year <= calendar.component(.year, from: now) else {
                 continue
             }
-            if i + 2 < fields.count, let month = Int(fields[i + 1]), let day = Int(fields[i + 2]) {
-                let components = DateComponents(year: year, month: month, day: day)
-                guard let date = calendar.date(from: components),
-                    calendar.date(date, matchesComponents: components),
-                    let interval = calendar.dateInterval(of: .day, for: date), date <= now
-                else { return nil }
+            if i + 2 < fields.count, Int(fields[i + 1]) != nil, Int(fields[i + 2]) != nil {
+                guard let interval = day(i) else { return nil }
                 match(fields[i...i + 2].joined(separator: " "), interval)
             } else if let date = calendar.date(from: DateComponents(year: year, month: 1, day: 1)),
                 let interval = calendar.dateInterval(of: .year, for: date)

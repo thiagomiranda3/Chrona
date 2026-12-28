@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Choose inclusive dates in local questions
+
+Added a calendar control and paired date parsing. Tested DST, leap dates, follow-ups, reversed dates, future dates and invalid or multiple periods. The optimized 295-test suite passed with encrypted storage, proxy, public fixture and benchmarks enabled. With one million synthetic sessions the answer chart took 636 ms, the filtered dashboard median was 198 ms and aggregate comparison median was 707 ms. Verified smoke, modes, PT-BR and English layouts, universal ZIP and DMG and arm64 runtime. Full keyboard traversal passed 198 synthetic language and screen combinations. macOS accessibility inspection passed 192, with no unnamed controls. Verified the new date controls and both Ask screens separately in both languages. These checks do not verify spoken VoiceOver output or every focus indicator.
+
 ## Unreleased · Document and meeting suggestions in the browser
 
 Added ten service-only labels, including seven for documents and boards and three for meetings. The headless Chromium check exercised the popup with an intercepted Confluence document and verified the exact draft in PT-BR and English. Firefox tested the removable control with simulated extension APIs. Checked malformed, private and unrelated URLs, isolated packages, smoke, modes, APFS, TLS, universal build and arm64 launch. Local 293-test suite passed with benchmarks and public fixture skipped. No website grants or real profiles changed. Real toolbar and account checks remain open. GitHub 52302055075 expired before acquiring a hosted arm64 runner.

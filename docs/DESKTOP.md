@@ -511,6 +511,12 @@ In Ask Chrona try “Safari in project Design yesterday”, “Category Developm
 
 Try Suggest task from this tab in the [optional browser timer](BROWSERS.md#professional-timer). A supported board, design or meeting adds a service name to the draft. Review the task and project before starting. No document key, meeting code, file title or URL is extracted into the task. The button does not join meetings, check attendance or start a timer automatically.
 
+## Ask about a range of dates
+
+Use the calendar beside the question field to insert dates after a subject such as “Top apps”. Review the text and press Ask. If the field is empty the first question asks for total time. Subsequent date-only questions keep the previous subject.
+
+You can also type “Top apps from 2026-03-07 to 2026-03-09” or “Tempo total de 2026-03-07 até 2026-03-09”. Both dates are included, with local day boundaries. Use dates through today and one period per question.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
