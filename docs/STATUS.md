@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Ranked profit breakdowns
+
+Professional now cancels superseded report work, including grouping, splits, imported days, sorting and totals. Sorting by a new metric reuses the calculated groups. Added missing-rate, zero-revenue, stable ordering and cancellation checks across six dimensions with a 520-entry fee fixture. All 383 tests passed with three gated benchmarks, plus smoke and modes. Checked compact EN and PT views and eight keyboard cycles. AX inspection initially exposed only the row title. Switched to text representations and required spoken metric names in the tree. Rebuilt and passed all eight AX checks. Intel 52350079778 started testing deb589f. Universal verification pending.
+
 ## Unreleased · Personal week comparison
 
 Compare a full week against its predecessor by local day and category. The sheet distinguishes gaps from observed days with zero use of the chosen category. Open either date in Timeline with the filter applied. Covered year changes, 23 and 25 hour days, sparse samples and partial intervals. Passed 381 tests with three gated benchmarks, mode isolation and smoke checks. Reviewed narrow PT and EN layouts, 12 focus cycles and 12 accessibility trees with no unnamed controls. Universal verification and the Intel receipt retest remain queued.

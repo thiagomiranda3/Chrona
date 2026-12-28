@@ -199,3 +199,71 @@ private struct CancellationProbe {
     #expect(pairs.rows.first?.currentValue == 120)
     #expect(WeekdayPairs(current: [], prior: [full], category: nil).maximum == 0)
 }
+
+@Test func profitRankingKeepsUnpricedWorkLastAndTotalsIntact() async throws {
+    let rates = [("A", 120.0), ("B", 15), ("C", 0), ("D", 100), ("E", 120)]
+    let projects = rates.map { Project($0.0, client: $0.0, rate: $0.1) }
+    let entries = projects.enumerated().map { index, project in
+        let start = origin.addingTimeInterval(Double(index * 3600))
+        return WorkEntry(
+            title: project.id, project: project.id, start: start, end: start.addingTimeInterval(3600),
+            billable: project.id != "D")
+    }
+    var book = BusinessBook()
+    var me = book.roster[0]
+    me.hourlyCost = 30
+    try book.configure(me)
+    book.expenses = [Expense("Travel", project: "A", date: origin, amount: 10)]
+    let sheet = Timesheet(entries: entries, projects: projects, book: book, range: nil)
+    let report = try await ProfitReport.load(sheet: sheet, roster: book.roster, group: .project)
+    let expected: [ProfitReport.Order: [String]] = [
+        .time: ["A", "B", "C", "D", "E"], .profit: ["E", "A", "B", "D", "C"],
+        .losses: ["D", "B", "A", "E", "C"], .revenue: ["A", "E", "B", "D", "C"],
+        .margin: ["E", "A", "B", "C", "D"], .lowMargin: ["B", "A", "E", "C", "D"],
+    ]
+    for order in ProfitReport.Order.allCases {
+        let result = try await report.ranked(by: order)
+        #expect(result.map(\.label) == expected[order])
+        #expect(result.first(where: { $0.label == "C" })?.profit == nil)
+        #expect(result.first(where: { $0.label == "D" })?.profit == -30)
+        #expect(result.first(where: { $0.label == "D" })?.margin == nil)
+    }
+    #expect(report.total.profit == nil)
+    #expect(report.total.labor == 150)
+    #expect(report.total.expenses == 10)
+    #expect(report.rows.map(\.label) == expected[.time])
+}
+
+@Test func profitCancellationAndFixedFeesAcrossGroups() async throws {
+    let entries = (0..<520).map { index in
+        let start = origin.addingTimeInterval(Double(index * 10))
+        return WorkEntry(
+            title: "Task \(index)", project: "A", start: start, end: start.addingTimeInterval(9),
+            billable: true, tags: "Tag \(index)", team: "Team \(index)")
+    }
+    var book = BusinessBook()
+    try book.setFee(FixedFee(project: "A", currency: "USD", amount: 123, start: origin, end: origin))
+    let sheet = Timesheet(entries: entries, projects: [Project("A", client: "One", rate: 80)], book: book, range: nil)
+    let roster = book.roster
+    for group in ProfitReport.Group.allCases {
+        var probe = CancellationProbe()
+        #expect(throws: CancellationError.self) {
+            try ProfitReport(sheet: sheet, roster: roster, group: group, checking: { try probe.check() })
+        }
+        let report = try await ProfitReport.load(sheet: sheet, roster: roster, group: group, currency: "USD")
+        #expect(report.total.revenue == 123)
+        let ordered = try await report.ranked(by: .revenue)
+        #expect(ordered.reduce(Decimal.zero) { $0 + ($1.revenue ?? 0) } == 123)
+        if group == .task {
+            var ranking = CancellationProbe()
+            #expect(throws: CancellationError.self) {
+                try report.ranked(by: .margin, checking: { try ranking.check() })
+            }
+        }
+    }
+    let task = Task {
+        withUnsafeCurrentTask { $0?.cancel() }
+        return try await ProfitReport.load(sheet: sheet, roster: roster, group: .task)
+    }
+    await #expect(throws: CancellationError.self) { try await task.value }
+}

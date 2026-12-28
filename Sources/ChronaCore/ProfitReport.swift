@@ -44,17 +44,96 @@ public struct ProfitReport: Sendable {
         sheet: Timesheet, roster: [StaffMember], group: Group, calendar: Calendar = .current,
         currency: String = Locale.current.currency?.identifier ?? "USD", even: Bool = false
     ) {
+        self.init(
+            sheet: sheet, roster: roster, group: group, calendar: calendar,
+            currency: currency, even: even, checking: {})
+    }
+
+    public static func load(
+        sheet: Timesheet, roster: [StaffMember], group: Group, calendar: Calendar = .current,
+        currency: String = Locale.current.currency?.identifier ?? "USD", even: Bool = false
+    ) async throws -> Self {
+        try await calculate {
+            try Self(
+                sheet: sheet, roster: roster, group: group, calendar: calendar, currency: currency,
+                even: even, checking: Task.checkCancellation)
+        }
+    }
+
+    public enum Order: String, CaseIterable, Sendable {
+        case time, profit, losses, margin, lowMargin, revenue
+    }
+
+    /// Reuse the existing breakdown so switching metrics never reallocates fixed fees.
+    public func ranked(by order: Order) async throws -> [Row] {
+        try Task.checkCancellation()
+        if order == .time { return rows }
+        return try await Self.calculate { try ranked(by: order, checking: Task.checkCancellation) }
+    }
+
+    func ranked(by order: Order, checking check: () throws -> Void) rethrows -> [Row] {
+        let ascending = order == .losses || order == .lowMargin
+        var items = [(row: Row, value: Decimal?)]()
+        items.reserveCapacity(rows.count)
+        for (index, row) in rows.enumerated() {
+            if index.isMultiple(of: 128) { try check() }
+            let value: Decimal?
+            switch order {
+            case .time: return rows
+            case .profit, .losses: value = row.profit
+            case .margin, .lowMargin: value = row.margin
+            case .revenue: value = row.revenue
+            }
+            items.append((row, value))
+        }
+        var comparisons = 0
+        try items.sort { lhs, rhs in
+            comparisons += 1
+            if comparisons.isMultiple(of: 256) { try check() }
+            guard let a = lhs.value else { return false }
+            guard let b = rhs.value else { return true }
+            return ascending ? a < b : a > b
+        }
+        try check()
+        return items.map(\.row)
+    }
+
+    private static func calculate<T: Sendable>(_ operation: @escaping @Sendable () throws -> T) async throws -> T {
+        try Task.checkCancellation()
+        let worker = Task.detached(priority: .userInitiated, operation: operation)
+        let result = try await withTaskCancellationHandler {
+            try await worker.value
+        } onCancel: {
+            worker.cancel()
+        }
+        try Task.checkCancellation()
+        return result
+    }
+
+    init(
+        sheet: Timesheet, roster: [StaffMember], group: Group, calendar: Calendar = .current,
+        currency: String = Locale.current.currency?.identifier ?? "USD", even: Bool = false,
+        checking check: () throws -> Void
+    ) rethrows {
+        try check()
         feeCount = sheet.fees.count
         raisedFee = sheet.fees.values.contains(where: \.raised)
         currencyMismatch = sheet.fees.values.contains { $0.currency != currency }
-        let known = Dictionary(uniqueKeysWithValues: sheet.balances.map { ($0.id, $0) })
+        var known = [String: Timesheet.Balance]()
+        var expenses = Decimal.zero
+        for (index, balance) in sheet.balances.enumerated() {
+            if index.isMultiple(of: 128) { try check() }
+            known[balance.id] = balance
+            expenses += balance.cost
+        }
         let cost = roster.first(where: \.isLocal)?.hourlyCost
         var grouped = [Key: Row]()
         let dimension = group == .task || group == .tag || group == .team
         if dimension {
             // Round once per project and group, even when many entries last only seconds.
             var parts = [String: [String: Row]]()
-            for entry in sheet.rows {
+            for (index, entry) in sheet.rows.enumerated() {
+                if index.isMultiple(of: 128) { try check() }
                 let label: String
                 switch group {
                 case .tag: label = entry.labels.first ?? ""
@@ -68,19 +147,24 @@ public struct ProfitReport: Sendable {
                 parts[entry.project, default: [:]][key] = row
             }
             for (project, labels) in parts {
+                try check()
                 let rate = known[project]?.rate ?? 0
                 let fee = sheet.fees[project]
-                for row in Self.split(labels, rate: rate, fee: fee, currency: currency, even: even) {
+                let split = try Self.split(
+                    labels, rate: rate, fee: fee, currency: currency, even: even, checking: check)
+                for (index, row) in split.enumerated() {
+                    if index.isMultiple(of: 128) { try check() }
                     grouped[row.id, default: Row(id: row.id, label: row.label)].merge(row)
                 }
             }
-            if sheet.cost > 0 {
+            if expenses > 0 {
                 var unallocated = Row(id: .expenses, label: "")
-                unallocated.expenses = sheet.cost
+                unallocated.expenses = expenses
                 grouped[.expenses] = unallocated
             }
         } else {
-            for balance in sheet.balances {
+            for (index, balance) in sheet.balances.enumerated() {
+                if index.isMultiple(of: 128) { try check() }
                 let label = group == .client ? balance.client : balance.id
                 let key: Key = group == .person ? .member(StaffMember.local) : .local(label)
                 var row = Row(id: key, label: group == .person ? "" : label)
@@ -99,7 +183,9 @@ public struct ProfitReport: Sendable {
                 grouped[key, default: Row(id: key, label: row.label)].merge(row)
             }
         }
-        for (id, fee) in sheet.fees where (known[id]?.seconds ?? 0) == 0 {
+        for (id, fee) in sheet.fees {
+            try check()
+            guard (known[id]?.seconds ?? 0) == 0 else { continue }
             if !dimension && known[id] != nil && group != .person { continue }
             let label = group == .project ? id : fee.client
             let key: Key = dimension || group == .person ? .unattributed : .local(label)
@@ -107,7 +193,8 @@ public struct ProfitReport: Sendable {
             row.revenue = fee.currency == currency ? fee.amount : nil
             grouped[key, default: Row(id: key, label: label)].merge(row)
         }
-        for key in Array(grouped.keys) {
+        for (index, key) in Array(grouped.keys).enumerated() {
+            if index.isMultiple(of: 128) { try check() }
             if var row = grouped[key] {
                 row.labor = Self.estimate(row.seconds, rate: cost)
                 grouped[key] = row
@@ -120,8 +207,10 @@ public struct ProfitReport: Sendable {
             let first = range.map { StaffMember.dayKey($0.start, calendar: calendar) }
             let last = range.map { StaffMember.dayKey($0.displayEnd, calendar: calendar) }
             for member in roster where !member.isLocal {
+                try check()
                 var row = Row(id: .member(member.id), label: member.name)
-                for day in member.reported {
+                for (index, day) in member.reported.enumerated() {
+                    if index.isMultiple(of: 128) { try check() }
                     if let first, day.date < first { continue }
                     if let last, day.date > last { continue }
                     row.seconds += Double(day.milliseconds) / 1000
@@ -135,23 +224,49 @@ public struct ProfitReport: Sendable {
             }
         }
         hasRemote = remote
-        rows = grouped.values.sorted {
+        try check()
+        var comparisons = 0
+        rows = try grouped.values.sorted {
+            comparisons += 1
+            if comparisons.isMultiple(of: 256) { try check() }
             if $0.seconds != $1.seconds { return $0.seconds > $1.seconds }
             return $0.label.localizedStandardCompare($1.label) == .orderedAscending
         }
-        total = rows.reduce(into: Row(id: .local(""), label: "")) { $0.merge($1) }
+        var summary = Row(id: .local(""), label: "")
+        for (index, row) in rows.enumerated() {
+            if index.isMultiple(of: 128) { try check() }
+            summary.merge(row)
+        }
+        try check()
+        total = summary
     }
 
     private static func split(
         _ labels: [String: Row], rate: Double, fee: FixedFee.Share?,
-        currency: String, even: Bool
-    ) -> [Row] {
-        let ordered = labels.sorted { $0.key < $1.key }.map(\.value)
-        let total = even ? Decimal(ordered.count) : ordered.reduce(Decimal.zero) { $0 + Decimal($1.seconds) }
+        currency: String, even: Bool, checking check: () throws -> Void
+    ) rethrows -> [Row] {
+        var comparisons = 0
+        let ordered = try labels.sorted {
+            comparisons += 1
+            if comparisons.isMultiple(of: 256) { try check() }
+            return $0.key < $1.key
+        }
+        var total = Decimal.zero
+        if fee != nil {
+            if even {
+                total = Decimal(ordered.count)
+            } else {
+                for (index, item) in ordered.enumerated() {
+                    if index.isMultiple(of: 128) { try check() }
+                    total += Decimal(item.value.seconds)
+                }
+            }
+        }
         var cumulative = Decimal.zero
         var assigned = Decimal.zero
-        return ordered.map { item in
-            var row = item
+        return try ordered.enumerated().map { index, item in
+            if index.isMultiple(of: 128) { try check() }
+            var row = item.value
             if let fee {
                 cumulative += even ? 1 : Decimal(row.seconds)
                 let share = total > 0 ? FixedFee.rounded(fee.amount * cumulative / total) : 0

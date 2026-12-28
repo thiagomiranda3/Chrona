@@ -44,6 +44,10 @@ func reviewOrder(_ page: String, _ language: String) -> [String] {
     let back = title("Back", "Voltar")
     let customer = title("Customer ID", "ID do cliente")
     switch page {
+    case "work.profit", "work.split":
+        return [title("Profit and margin", "Lucro e margem"), title("Group by", "Agrupar por"),
+                title("Fixed fee", "Preço fechado"), title("Hourly rates", "Tarifas por hora"),
+                title("Sort by", "Ordenar por")]
     case "categoryList", "categoryMissing":
         return [title("App, ID, tag or category", "App, ID, tag ou categoria"), title("Suggestions", "Sugestões"),
                 title("Category suggestions", "Sugestões de categoria"),
@@ -563,6 +567,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
         env["CHRONA_SHEET"] = "1"
         let codes = ["work.rates": "rate", "work.fee": "fee", "work.split": "task"]
         env["CHRONA_PROFIT"] = codes[page] ?? "client"
+        if page == "work.split" { env["CHRONA_PROFIT_SORT"] = "losses" }
     }
     env["CHRONA_SMALL"] = "narrow"
     env["CHRONA_PERIOD"] = "seven"
@@ -622,6 +627,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
     var activeSummary = false
     var dayTypes = 0
     let order = reviewOrder(page, language)
+    var profitRows = 0
     var matched = 0
     func walk(_ node: AXUIElement, _ depth: Int) {
         guard depth < 50, total < 2500, app.isRunning else { return }
@@ -656,6 +662,12 @@ func check(_ page: String, _ language: String) throws -> Bool {
         }
         if ["weeklyValues", "weekCategory"].contains(page), label.contains(language == "en" ? "Category" : "Categoria"),
            value == (language == "en" ? "Development" : "Desenvolvimento") { filteredValues = true }
+        if ["work.profit", "work.split"].contains(page), role == "AXStaticText",
+           value.contains(language == "en" ? ", Profit " : ", Lucro "),
+           value.contains(language == "en" ? ", Margin " : ", Margem "),
+           value.contains(language == "en" ? ", Expenses " : ", Despesas ") {
+            profitRows += 1
+        }
         if matched < order.count,
             label.contains(order[matched]) || (role == "AXStaticText" && value == order[matched])
         {
@@ -719,6 +731,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
     }
     if page == "work.agenda" && (agendaDates < 28 || agendaBlocks < 1) {
         print("Missing accessible calendar dates or blocks", agendaDates, agendaBlocks)
+        return false
+    }
+    if ["work.profit", "work.split"].contains(page) && profitRows < 2 {
+        print("Missing profit and margin values", profitRows)
         return false
     }
     if ["weekPairs", "weekCategory"].contains(page) && comparisonDays != 7 {

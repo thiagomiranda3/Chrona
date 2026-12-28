@@ -761,6 +761,10 @@ In Professional → Planner → Calendar, select a day and choose Review unlogge
 
 Open Personal → Explore → Weekly review → Compare weeks. Choose a category or all activity. Each row pairs the same day of the week with the previous week. Select a duration on either side to see its sessions in Timeline. A zero indicates other categories were recorded on that day. Missing history gets no change estimate. The average daily change uses only matched days and requires at least four pairs.
 
+## Review profitability by outcome
+
+In Professional → Timesheet → Financials, choose a group in Profit and margin. Sort by the most time, highest revenue, or highest or lowest profit or margin. Use Lowest profit to find losses first. Missing estimates appear last in either direction. A zero-revenue row can have a loss even when its margin is unavailable. Changing the order leaves the total and fixed fee allocation unchanged.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

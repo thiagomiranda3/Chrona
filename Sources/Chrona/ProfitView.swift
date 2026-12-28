@@ -87,6 +87,19 @@ extension ProfitReport.Group {
     }
 }
 
+extension ProfitReport.Order {
+    fileprivate var title: String {
+        switch self {
+        case .time: l("Most time", "Mais tempo")
+        case .profit: l("Highest profit", "Maior lucro")
+        case .losses: l("Lowest profit", "Menor lucro")
+        case .margin: l("Highest margin", "Maior margem")
+        case .lowMargin: l("Lowest margin", "Menor margem")
+        case .revenue: l("Highest revenue", "Maior receita")
+        }
+    }
+}
+
 struct ProfitView: View {
     @ObservedObject var model: Monitor
     let book: BusinessBook
@@ -97,13 +110,20 @@ struct ProfitView: View {
     @State private var even = false
     @State private var group = ProfitReport.Group.client
     @State private var edit: RateEdit?
-    @State private var report: ProfitReport?
+    @State private var snapshot: (Key, ProfitReport)?
     @State private var limit = 10
+    @State private var order = ProfitReport.Order.time
+    @State private var ranked: (ProfitReport.Order, [ProfitReport.Row])?
 
     private struct Key: Equatable {
         let group: ProfitReport.Group
         let revision: UUID
         let even: Bool
+    }
+
+    private struct Request: Equatable {
+        let key: Key
+        let order: ProfitReport.Order
     }
 
     private func name(_ row: ProfitReport.Row) -> String {
@@ -120,12 +140,24 @@ struct ProfitView: View {
     }
 
     private func detail(_ row: ProfitReport.Row, total: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        let title = total ? l("Total", "Total") : name(row)
+        let margin = row.margin?.formatted(.percent.precision(.fractionLength(1)).locale(uiLocale))
+        let missing = l("Unavailable", "Indisponível")
+        func spoken(_ value: Decimal?) -> String { value == nil ? missing : amount(value) }
+        let summary = [
+            l("Profit ", "Lucro ") + spoken(row.profit),
+            l("Margin ", "Margem ") + (margin ?? missing),
+            row.seconds.preciseElapsed,
+            l("Revenue ", "Receita ") + spoken(row.revenue),
+            l("Labor ", "Trabalho ") + spoken(row.labor),
+            l("Expenses ", "Despesas ") + amount(row.expenses),
+        ]
+        return VStack(alignment: .leading, spacing: 5) {
             HStack {
-                Text(total ? l("Total", "Total") : name(row)).lineLimit(1).help(name(row))
+                Text(title).lineLimit(1).help(title)
                 Spacer()
                 Text(amount(row.profit)).foregroundStyle((row.profit ?? 0) < 0 ? Color.rose : Color.ink)
-                Text(row.margin?.formatted(.percent.precision(.fractionLength(1)).locale(uiLocale)) ?? "—")
+                Text(margin ?? "—")
                     .foregroundStyle(Color.quiet)
             }.font(.system(size: total ? 16 : 14, weight: .semibold))
             Text(
@@ -137,7 +169,31 @@ struct ProfitView: View {
                 ].joined(separator: "   ·   ")
             )
             .font(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
-        }.monospacedDigit().accessibilityElement(children: .combine)
+        }.monospacedDigit().accessibilityRepresentation {
+            Text(([title] + summary).joined(separator: ", "))
+        }
+    }
+
+    private func breakdown(_ data: ProfitReport) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text(group.title + " · " + String(data.rows.count)).font(.headline)
+                Spacer()
+                Picker(l("Sort by", "Ordenar por"), selection: $order) {
+                    ForEach(ProfitReport.Order.allCases, id: \.self) { option in
+                        Text(option.title).tag(option)
+                    }
+                }.fixedSize()
+            }
+            if let (metric, rows) = ranked, metric == order {
+                ForEach(rows.prefix(limit)) { row in detail(row) }
+                if limit < rows.count {
+                    Button(l("Show more", "Ver mais")) { limit += 20 }
+                }
+            } else {
+                ProgressView().controlSize(.small)
+            }
+        }
     }
 
     private var filters: some View {
@@ -227,10 +283,11 @@ struct ProfitView: View {
     }
 
     var body: some View {
-        panel(l("Profit and margin", "Lucro e margem")) {
+        let key = Key(group: group, revision: revision, even: even)
+        return panel(l("Profit and margin", "Lucro e margem")) {
             filters
             hint(note)
-            if let report {
+            if let (source, report) = snapshot, source == key {
                 feeInfo(report)
                 if report.rows.isEmpty {
                     hint(l("No time or expenses in this period.", "Sem horas ou despesas neste período."))
@@ -244,32 +301,40 @@ struct ProfitView: View {
                     }
                     detail(report.total, total: true)
                     Divider()
-                    ForEach(report.rows.prefix(limit)) { row in detail(row) }
-                    if limit < report.rows.count {
-                        Button(l("Show more", "Ver mais")) { limit += 20 }
-                    }
+                    breakdown(report)
                 }
             } else {
                 ProgressView().controlSize(.small)
             }
-        }.task(id: Key(group: group, revision: revision, even: even)) {
-            report = nil
+        }.task(id: Request(key: key, order: order)) {
             limit = 10
-            let roster = book.roster
-            let choice = group
-            let split = even
-            let code = profitCurrency
-            let snapshot = sheet
-            let result = await Task.detached(priority: .userInitiated) {
-                ProfitReport(sheet: snapshot, roster: roster, group: choice, currency: code, even: split)
-            }.value
-            if !Task.isCancelled { report = result }
+            ranked = nil
+            do {
+                let data: ProfitReport
+                if let (source, saved) = snapshot, source == key {
+                    data = saved
+                } else {
+                    snapshot = nil
+                    data = try await ProfitReport.load(
+                        sheet: sheet, roster: book.roster, group: group, currency: profitCurrency, even: even)
+                    try Task.checkCancellation()
+                    snapshot = (key, data)
+                }
+                let metric = order
+                let values = try await data.ranked(by: metric)
+                try Task.checkCancellation()
+                ranked = (metric, values)
+            } catch {
+                // A superseded request has no result to publish.
+            }
         }
         .sheet(item: $feeEdit) { FixedFeeForm(model: model, edit: $0, currency: profitCurrency) }
         .sheet(item: $edit) { row in RateForm(model: model, edit: row) }
         #if DEBUG
             .onAppear {
                 if model.preview, let code = ProcessInfo.processInfo.environment["CHRONA_PROFIT"] {
+                    let sort = ProcessInfo.processInfo.environment["CHRONA_PROFIT_SORT"] ?? ""
+                    order = ProfitReport.Order(rawValue: sort) ?? .time
                     group = ProfitReport.Group(rawValue: code) ?? .client
                     if code == "fee", let project = projects.first(where: { $0.id == "Atlas" }) {
                         feeEdit = FeeEdit(book: book, project: project)

@@ -151,6 +151,9 @@ sheets = {
     "work.temporary": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_TEMP": "1"}),
     "work.stripeCLI": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_MATCH": "cli"}),
     "work.match": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_MATCH": "1"}),
+    "work.profit": ("timesheet", {"CHRONA_SHEET": "1", "CHRONA_PROFIT": "client"}),
+    "work.rates": ("timesheet", {"CHRONA_SHEET": "1", "CHRONA_PROFIT": "rate"}),
+    "work.split": ("timesheet", {"CHRONA_SHEET": "1", "CHRONA_PROFIT": "task", "CHRONA_PROFIT_SORT": "losses"}),
     "work.fee": ("timesheet", {"CHRONA_SHEET": "1", "CHRONA_PROFIT": "fee"}),
     "work.checkout": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_LINKS": "1"}),
 }

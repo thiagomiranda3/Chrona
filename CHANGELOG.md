@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Sort Professional profitability by time, revenue, profit or margin and cancel outdated calculations when changing the report.
 - Compare weekly activity by category and jump to sessions for either date, with missing days labeled separately.
 - Review open intervals in planned work, edit individual drafts or save selected non-billable time with all-or-nothing conflict checks.
 - Move through planner dates with the arrow keys and keep keyboard focus across month and week changes.
