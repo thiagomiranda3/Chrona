@@ -89,10 +89,11 @@ async function timerTab() {
     say("Use a regular web tab with the timer paired.", "Use uma aba comum da web com o cronômetro pareado.");
 }
 
-field("reference").onclick = async () => {
+async function suggest(expectedTab) {
     try {
         const context = await timerTab();
-        if (!context) return;
+        if (!context || (expectedTab !== undefined && expectedTab !== context.tab.id)) return;
+        if (expectedTab !== undefined && field("task").value) return;
         const reference = taskReference(context.tab.url);
         if (!reference) return say("No supported task or document on this tab.", "Nenhuma tarefa ou documento reconhecido nesta aba.");
         const input = field("task");
@@ -103,7 +104,24 @@ field("reference").onclick = async () => {
         input.value = next;
         say("Review the task before starting.", "Revise a tarefa antes de iniciar.");
     } catch { say("Tab unavailable.", "Aba indisponível."); }
-};
+}
+field("reference").onclick = () => suggest();
+
+async function menuDraft() {
+    if (!chromium || !globalThis.chronaMenu) return;
+    try {
+        const win = await client.windows.getLastFocused();
+        if (!win.focused || win.incognito !== false) return;
+        const slot = "draft:" + win.id;
+        const draft = (await client.storage.session.get(slot))[slot];
+        if (!draft) return;
+        await client.storage.session.remove(slot);
+        const age = Date.now() - draft.time;
+        if (Number.isInteger(draft.tab) && age >= 0 && age <= 5000 && !field("controls").hidden) {
+            await suggest(draft.tab);
+        }
+    } catch { say("Tab unavailable.", "Aba indisponível."); }
+}
 
 async function timer(action) {
     const context = await timerTab();
@@ -138,4 +156,4 @@ for (const action of ["start","stop"]) {
 }
 if (!chromium) pairing("key","pair","forget");
 pairing("timerKey","pairTimer","forgetTimer");
-refreshPanel();
+refreshPanel().then(menuDraft);

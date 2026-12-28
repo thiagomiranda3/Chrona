@@ -27,7 +27,7 @@ The encrypted packet contains the command, browser app ID, timestamp, reviewed t
 
 ## Chrome, Edge and Brave timer
 
-The timer-only Chromium popup is available from source for builds with the new relay. It uses [temporary active-tab access](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) on a toolbar click. There is no background script, domain pairing or persistent website grant. Leave private browsing access off.
+The timer-only Chromium popup is available from source for builds with the new relay. It uses [temporary active-tab access](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) on a toolbar click. The default package has no background script, domain pairing or persistent website grant. Leave private browsing access off.
 
 1. Install a matching Chrona build in Applications. From the source tree, run `python3 scripts/chromium.py build chrome "$HOME/Applications/Chrona-Chrome"`. Keep this new folder in place.
 2. Open the browser's extensions manager, enable developer mode and load that folder as an unpacked extension. Copy the displayed extension ID.
@@ -35,4 +35,15 @@ The timer-only Chromium popup is available from source for builds with the new r
 4. Under Professional → Settings → Integrations → Browser extensions, enable timer control and pair the new popup as described above. Use the toolbar from a regular web page.
 5. To disconnect, forget the key, run `python3 scripts/chromium.py remove chrome EXTENSION_ID` with the same ID and remove the extension in the browser. Revoke the timer grant in Chrona to disconnect all paired browsers.
 
-For [Edge](https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/native-messaging) or Brave, substitute `edge` or `brave` in every command and choose a different extension folder per browser. The package declares its intended foreground browser. Browser profiles of one app share the same app ID. Keep the timer key private. A store listing and live browser verification are pending.
+For [Edge](https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/native-messaging) or Brave, substitute `edge` or `brave` in every command and choose a different extension folder per browser. The package declares its intended foreground browser. Browser profiles of one app share the same app ID. Keep the timer key private. A store listing and live end-to-end relay verification are pending.
+
+
+### Optional Chromium page menu
+
+For Chromium 127 or later, append `--menu` when building a new extension directory. This variant adds a [page context menu](https://developer.chrome.com/docs/extensions/reference/api/contextMenus) and a small extension service worker. Follow the registration steps for its actual ID. Right-click the page background on an HTTPS task and choose Review task in Chrona. The [popup](https://developer.chrome.com/docs/extensions/reference/api/action#method-openPopup) suggests a label for recognized paths. Edit the draft and click Start. Use the toolbar if the browser does not offer the menu.
+
+The menu does not inject page scripts or request permanent website permissions. Only the tab number and timestamp are held under a window-specific session key, consumed once by the popup and ignored after five seconds. Switching to another tab prevents reuse there. To remove this feature, remove the extension and its relay registration and use the default package.
+
+### Developer check
+
+After installing Playwright and its Chromium build in a test environment, run `node scripts/check-browser.cjs`. The [headless extension check](https://playwright.dev/docs/chrome-extensions) uses temporary browser profiles, synthetic pairing data and a mocked website. It checks the actual popup and service worker. `scripts/smoke.sh` simulates menu gestures and checks native message framing separately. Test real page-menu clicks, foreground checks and revocation end to end on each target browser before claiming full compatibility.

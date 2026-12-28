@@ -1,0 +1,77 @@
+// Simulate Chrome's page-menu gesture and verify the extension boundary without contacting a service.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const path = require("node:path");
+const source = file => fs.readFileSync(path.join(process.argv[2], file), "utf8");
+const hooks = {};
+const listener = key => ({addListener: handler => {hooks[key] = handler}});
+const local = {timerKey: "sample"};
+const session = {};
+const tab = {id: 51, windowId: 16, active: true, incognito: false,
+    url: "https://github.com/team/repo/issues/42?hidden=test", title:"Hidden"};
+const win = {id:16, focused:true, incognito:false, tabs:[tab]};
+const fields = {};
+const field = name => fields[name] ||= {value:""};
+let attempts = 0;
+let unavailable = false;
+const chrome = {
+    action: {openPopup: async ({windowId}) => {
+        assert.equal(windowId, 16);
+        attempts++;
+        if (unavailable) throw Error("closed");
+    }},
+    i18n:{getUILanguage:()=> "pt-BR"},
+    windows:{getLastFocused:async()=>win},
+    contextMenus:{create: data=>{hooks.menu = data}, onClicked:listener("click")},
+    runtime:{onInstalled:listener("install"), sendNativeMessage:async()=>assert.fail("Unexpected timer command")},
+    storage:{local:{get:async()=>local},session:{
+        set: async value=>Object.assign(session,value),get:async()=>session,remove:async name=>delete session[name]
+    }}
+};
+const menu = {menuItemId:"chrona-review-task",frameId:0};
+const click = (change={})=>hooks.click(menu,{...tab,...change});
+(async()=>{
+    vm.runInNewContext(source("menu.js"),{chrome});
+    hooks.install();
+    assert.equal(hooks.menu.id,menu.menuItemId);
+    assert.equal(hooks.menu.documentUrlPatterns.join(),"https://*/*");
+    assert.ok(hooks.menu.title.includes("Revisar"));
+    await hooks.click({...menu, frameId: 2},tab);
+    await hooks.click({menuItemId:"other"},tab);
+    for(const change of [{incognito:true},{incognito:undefined},{active:false},{id:-1},{windowId:undefined}])
+        await click(change);
+    assert.equal(attempts,0);
+    unavailable=true;
+    await click();
+    assert.deepEqual(session,{});
+    unavailable=false;
+    const popup = {chrome, URL, navigator:{language:"en"},document:{getElementById:field}};
+    const open = () => vm.runInNewContext(source("options.js"), {...popup});
+    await click();
+    assert.deepEqual(Object.keys(session["draft:16"]).sort(),["tab","time"]);
+    await open();
+    assert.equal(field("task").value,"GitHub #42");
+    assert.deepEqual(session,{});
+    field("task").value="";
+    await open();
+    assert.equal(field("task").value,"");
+    await click({id:99});
+    await open();
+    assert.equal(field("task").value,"");
+    await click();
+    session["draft:16"].time -= 6000;
+    await open();
+    assert.equal(field("task").value,"");
+    await click();
+    field("task").value="My own draft";
+    await open();
+    assert.equal(field("task").value,"My own draft");
+    field("task").value="";
+    await click();
+    delete local.timerKey;
+    await open();
+    assert.equal(field("task").value,"");
+    assert.deepEqual(session,{});
+    console.log("Verified optional page menu, private tab rejection and one-use task suggestion");
+})().catch(error=>{console.error(error);process.exitCode=1});

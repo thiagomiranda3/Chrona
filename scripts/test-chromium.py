@@ -21,6 +21,13 @@ with TemporaryDirectory() as temp:
         assert manifest["incognito"] == "not_allowed"
         assert not set(manifest).intersection({"background", "host_permissions", "content_scripts"})
         assert 'id="domains"' not in (popup / "options.html").read_text()
+        menu = build(browser, root / (browser + "-menu"), menu=True)
+        extra = json.loads((menu / "manifest.json").read_text())
+        assert set(extra["permissions"]) == set(manifest["permissions"]) | {"contextMenus"}
+        assert extra["background"] == {"service_worker":"menu.js"}
+        assert not set(extra).intersection({"host_permissions", "content_scripts", "externally_connectable"})
+        assert extra["minimum_chrome_version"] == "127" and extra["incognito"] == "not_allowed"
+        subprocess.run(["node", "scripts/test-menu.js", str(menu)], check=True)
         extension = "ap" * 16
         host = register(browser, extension, helper=helper)
         assert host.parent == root / "Library/Application Support" / folder / "NativeMessagingHosts"

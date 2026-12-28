@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Optional Chromium page menu
+
+Verified native popup opening, worker, local synthetic pairing, persistence, removal and unavailable page data before a gesture on a disposable headless Chromium profile in Portuguese and English using Playwright 1.66.1. Simulated exact, stale, wrong-frame, changed-tab, unpaired, private and failed popup requests for three packages. Smoke, universal build and arm64 runtime checks passed. The real context-menu gesture, native forwarding from branded browsers and extension distribution remain pending.
+
 ## Unreleased · Selected attachment copies
 
 200 regular tests, encrypted APFS, local mode and keyboard checks, universal build and arm64 previews passed. Verified single-folder output, duplicate names, independent repeated copies, unselected files, missing originals, cleanup and destination identity with temporary files. Preview can inspect nested sheets and locking dismisses them from the inside out. Checked English and Portuguese narrow layouts and all 59 named controls with the copy sheet open.
