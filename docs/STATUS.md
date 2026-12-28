@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Browser task favorites
+
+Added eight explicit Professional favorites, local draft reuse, per-entry deletion and pairing cleanup. Saving favorites no longer prompts a domain refresh. Verified storage and revocation in browser scripts, narrow PT/EN previews, six isolated Chromium cases, simulated Firefox controls in both languages and lint across four Firefox variants (one existing Android warning). Smoke, mode isolation, 320 Swift tests with three benchmarks skipped, universal app with matching Safari resources and arm64 runtime passed. No real profile or pairing used. Intel run 52311954350 passed on 14cd3a7. Runs 52319456982 and 52319457910 for 5315e59 still pending completion.
+
 ## Unreleased · Diagnose archive verification failures
 
 GitHub run 52315700557 provided no failing command. Added named phases and disk tool output, up to three attempts for verification and read-only attachment, and a guard against reusing a partially mounted volume. Local failure injection verified recovery after a single verify or attach failure, rejection after persistent failures and checksum rejection before mounting. Fresh universal DMG and ZIP passed checksums, signatures, versions, matching architectures, MCP and arm64 launches. The original remote failure remains unconfirmed. No release tag or installation.

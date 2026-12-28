@@ -27,14 +27,101 @@ async function permit(scope) {
     return false;
 }
 
+// Explicit local favorites only. Selecting a row never contacts a tab or starts a timer.
+const maxFavorites = 8;
+let favorites = [];
+let favoriteBusy = false;
+let pairingRevision = 0;
+function validFavorite(item) {
+    return typeof item?.task === "string" && !!item.task.trim() && typeof item.project === "string" &&
+        [item.task,item.project].every(value => value.length <= 200 && !/[\u0000-\u001f\u007f]/.test(value));
+}
+function readFavorites(value) {
+    if (!Array.isArray(value)) return [];
+    return value.slice(0,maxFavorites).filter(validFavorite).map(({task,project})=>({task,project}));
+}
+function showFavorites(value) {
+    favorites = readFavorites(value);
+    const select = field("favorite");
+    select.textContent = "";
+    for (const [index,item] of favorites.entries()) {
+        const option = document.createElement("option");
+        option.textContent = [item.task,item.project].filter(Boolean).join(" · ");
+        option.value = String(index);
+        select.appendChild(option);
+    }
+    field("savedTasks").hidden = favorites.length === 0;
+    field("favoriteCount").textContent = favorites.length + " / " + maxFavorites;
+}
+function clearTimerFields() {
+    field("task").value = "";
+    field("project").value = "";
+    field("favorites").open = false;
+    showFavorites([]);
+}
+async function favoriteAction(action) {
+    if (favoriteBusy || field("controls").hidden || client.extension?.inIncognitoContext) return;
+    favoriteBusy = true;
+    const revision = pairingRevision;
+    const index = field("favorite").selectedIndex;
+    const selected = favorites[index];
+    const task = field("task").value.trim();
+    const project = field("project").value.trim();
+    try {
+        const saved = await pairStore.get(["timerKey","timerFavorites"]);
+        if (!saved.timerKey || !await authorized("websiteActivity")) {
+            clearTimerFields();
+            return await refreshPanel();
+        }
+        if (revision !== pairingRevision) return;
+        const latest = readFavorites(saved.timerFavorites);
+        if (action === "save") {
+            if (!validFavorite({task,project})) return say("Enter a task first.", "Digite uma tarefa primeiro.");
+            if (latest.some(item => item.task === task && item.project === project))
+                return say("Already saved.", "Já está nos favoritos.");
+            if (latest.length >= maxFavorites) return say("Remove a favorite first.", "Remova um favorito primeiro.");
+            latest.unshift({task,project});
+        } else {
+            if (!selected || selected.task !== latest[index]?.task || selected.project !== latest[index]?.project) {
+                showFavorites(latest);
+                return say("Favorites changed. Choose again.", "Os favoritos mudaram. Escolha novamente.");
+            }
+            if (action === "use") {
+                field("task").value = selected.task;
+                field("project").value = selected.project;
+                field("favorites").open = false;
+                field("task").focus();
+                return say("Review before starting.", "Revise antes de iniciar.");
+            }
+            latest.splice(index,1);
+        }
+        if (latest.length) await pairStore.set({timerFavorites:latest});
+        else await pairStore.remove("timerFavorites");
+        const current = await pairStore.get(["timerKey","timerFavorites"]);
+        if (!current.timerKey || current.timerKey !== saved.timerKey || !await authorized("websiteActivity")) {
+            clearTimerFields();
+            if (!current.timerKey || JSON.stringify(current.timerFavorites) === JSON.stringify(latest)) await pairStore.remove("timerFavorites");
+            return await refreshPanel();
+        }
+        showFavorites(current.timerFavorites);
+        if (action === "save") say("Saved in this browser.", "Salvo neste navegador.");
+        else say("Favorite removed.", "Favorito removido.");
+    } catch {
+        say("Could not access favorites.", "Não foi possível acessar os favoritos.");
+    } finally { favoriteBusy = false; }
+}
+for (const action of ["save","use","remove"]) field(action + "Favorite").onclick = () => favoriteAction(action);
+
 async function refreshPanel() {
     const domainSlot = gecko ? "firefoxDomainKey" : "key";
-    const saved = await pairStore.get(timerOnly ? ["timerKey"] : [domainSlot,"timerKey"]);
+    const saved = await pairStore.get(timerOnly ? ["timerKey","timerFavorites"] : [domainSlot,"timerKey","timerFavorites"]);
     let timerKey = saved.timerKey;
     let key = !timerOnly && saved[domainSlot];
     if (timerKey && !await authorized("websiteActivity")) timerKey = undefined;
     if (key && !await authorized("browsingActivity")) key = undefined;
     field("controls").hidden = !timerKey;
+    if (timerKey && !client.extension?.inIncognitoContext) showFavorites(saved.timerFavorites);
+    else clearTimerFields();
     field("work").open = timerOnly && !timerKey;
     if (timerOnly) return say(timerKey ? "Timer key saved" : "Timer off", timerKey ? "Chave salva" : "Cronômetro desconectado");
     field("domains").open = !timerKey && !key;
@@ -48,6 +135,10 @@ function pairing(slot, pair, forget) {
         const key = field(slot).value.trim();
         if (!/^[A-Za-z0-9+/]{43}=$/.test(key)) return say("Invalid key", "Chave inválida");
         if (!await permit(slot === "key" ? "browsingActivity" : "websiteActivity")) return;
+        if (slot === "timerKey") {
+            await pairStore.remove("timerFavorites");
+            clearTimerFields();
+        }
         if (slot === "key" && gecko) {
             await pairStore.remove("key");
             await pairStore.set({firefoxDomainKey:key});
@@ -59,6 +150,10 @@ function pairing(slot, pair, forget) {
     };
     field(forget).onclick = async () => {
         if (slot === "key" && gecko) await pairStore.remove("firefoxDomainKey");
+        if (slot === "timerKey") {
+            clearTimerFields();
+            await pairStore.remove("timerFavorites");
+        }
         await pairStore.remove(slot);
         field(slot).value = "";
         await refreshPanel();
@@ -208,4 +303,11 @@ for (const action of ["start","stop"]) {
 }
 if (!timerOnly) pairing("key","pair","forget");
 pairing("timerKey","pairTimer","forgetTimer");
+client.storage.onChanged?.addListener(changes => {
+    if (changes.timerKey) {
+        pairingRevision++;
+        clearTimerFields();
+        refreshPanel().catch(() => { field("controls").hidden = true; });
+    }
+});
 refreshPanel().then(menuDraft);

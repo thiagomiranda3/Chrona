@@ -583,6 +583,10 @@ Check the project or list, its parent and the title. Creation is a separate acti
 
 In Personal → Journal → Phases, choose phases A and B and use Swap to reverse their order. Daily change shows the average per calendar day in each phase and the signed difference B minus A. Switch between Categories and Applications. The largest changes appear first, including apps seen only in one phase. Averages include unrecorded days and partial days. Private and ignored activity is excluded.
 
+## Reuse a browser timer draft
+
+In the paired Professional popup, save up to eight [browser favorites](BROWSERS.md#favorite-tasks). Each one holds a task and optional project. Filling a draft leaves the timer stopped until you choose to start it. Favorites are plain text in the local browser profile or session-only in Firefox inline. Forget the pairing in that profile to clear them.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -689,7 +693,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 
 | Product | Chrona already has | Remaining desktop workflows |
 | --- | --- | --- |
-| [Toggl Track](https://toggl.com/track/) | App history, one-click, repeat and foreground-app timers, project-linked focus, editable timers, single and batch Calendar starts, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, task codes from 17 services, 13 document and three meeting service labels, optional Firefox and Chromium page menus and inline drafts, timer triggers for Shortcuts | Live connector checks and additional service integrations |
+| [Toggl Track](https://toggl.com/track/) | App history, browser favorites, one-click, repeat and foreground-app timers, project-linked focus, editable timers, single and batch Calendar starts, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, task codes from 17 services, 13 document and three meeting service labels, optional Firefox and Chromium page menus and inline drafts, timer triggers for Shortcuts | Live connector checks and additional service integrations |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, selected file copies, search, client and project sorting, task estimate reviews by client and project, drag scheduling, recurring calendar blocks, stacked project weeks, team capacity by day, month and day comparisons, editable work drafts and independent browser actions and optional inline task review | Live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, hourly and fixed-fee profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, temporary on-device or reverse-proxied HTTPS client view, offline dashboard with reviewed Stripe and Square links, local and Stripe CLI event matching, partial payment ledger and QuickBooks/Xero invoice CSVs and one-time balance reads, reviewed Xero draft and US QuickBooks service invoice creation | External hosting verification, live account reconciliation checks, connected account verification and additional tax regions |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, reviewed project drafts from Shortcuts, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |

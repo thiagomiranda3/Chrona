@@ -27,6 +27,12 @@ Start requests a non-billable timer in the running Professional mode. Stop and s
 
 The encrypted packet contains the command, browser app ID, timestamp, reviewed task and project. The popup skips private, unknown and internal pages. No tab title, URL, page text or domain is included in a timer command. The integration log contains the timer permission and time. Turn the switch off in Chrona or revoke browser timer access under Settings → Privacy, then use Forget key in the popup. Revocation leaves the active timer under manual control.
 
+## Favorite tasks
+
+In the paired Professional popup, type a task and optional project and save up to eight favorites. Selecting a favorite and filling the fields only updates the draft. Review it before starting a timer. Saving or filling a favorite needs no page read. No favorites are collected automatically.
+
+Favorites contain plain text in the local browser profile alongside the pairing. In the Firefox inline package they use session storage and disappear when the browser closes. You can remove individual entries. Forgetting or replacing the timer pairing in the extension clears the list, as does withdrawing Firefox website activity consent. Revoking access from the Mac alone cannot erase browser data. Forget the pairing in each browser profile too.
+
 ## Firefox consent and timer-only build
 
 The Firefox development add-on requests [data permissions](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/) on demand for native messaging to Chrona. Use Firefox 140 or newer for the combined extension. Pairing a timer requests website activity. Pairing domains or using Suggest task requests browsing activity. Allowing a suggestion alone leaves host sharing off. Only a new explicit domain pairing enables it. After upgrading, pair domains again if desired. A pre-update domain key stays inactive. If you revoke access under Firefox → Add-ons → Permissions and data, the affected actions stop. Forget keys and revoke the grants inside Chrona to clear both ends.

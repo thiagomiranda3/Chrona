@@ -4,11 +4,13 @@
 :root{color-scheme:light dark;font:13px/1.45 system-ui;--shade:light-dark(#e3e8ea,#414548);--accent:light-dark(#006d62,#6bddc7)}
 body{width:320px;margin:18px auto;padding:0 16px}header,section,details{margin-bottom:14px}
 header{font-size:19px;font-weight:650;color:var(--accent)}section,details{border:1px solid var(--shade);border-radius:14px;padding:12px}
-summary,strong{font-weight:600;cursor:pointer}label{display:block}input,button{font:inherit;padding:7px 9px;margin:4px 0 9px;border-radius:8px;border:1px solid var(--shade)}
-input{width:100%;box-sizing:border-box}button{cursor:pointer;font-weight:500}button:first-child{background:var(--accent);color:light-dark(white,#07352e)}
-p{margin:7px 0}#status{font-size:12px}button:disabled{opacity:.5}
+summary,strong{font-weight:600;cursor:pointer}label{display:block}input,select,button{font:inherit;padding:7px 9px;margin:4px 0 9px;border-radius:8px;border:1px solid var(--shade)}
+input,select{width:100%;box-sizing:border-box}button{cursor:pointer;font-weight:500}button:first-child{background:var(--accent);color:light-dark(white,#07352e)}
+p{margin:7px 0}#status{font-size:12px;line-height:1.35;margin:-8px 0 10px;overflow-wrap:anywhere}button:disabled{opacity:.5}
+#favorites{margin:4px 0 0;padding:8px 10px}#favorites p{font-size:12px}#favoriteCount{float:right;font-variant-numeric:tabular-nums}
 </style>
 <header>Chrona</header>
+<p id="status" role="status"></p>
 <section id="controls" hidden>
 <strong data-pt="Cronômetro profissional">Professional timer</strong>
 <p data-pt="Tarefa não faturável. Revise o texto antes de iniciar. O título e a URL completa ficam no navegador.">Non-billable task. Review before starting. The tab title and full URL stay in the browser.</p>
@@ -16,6 +18,16 @@ p{margin:7px 0}#status{font-size:12px}button:disabled{opacity:.5}
 <label><span data-pt="Tarefa">Task</span><input id="task" maxlength="200" autocomplete="off"></label>
 <label><span data-pt="Projeto existente (opcional)">Existing project (optional)</span><input id="project" maxlength="200" autocomplete="off"></label>
 <div><button id="start" data-pt="Iniciar">Start</button> <button id="stop" data-pt="Parar e salvar">Stop and save</button></div>
+<details id="favorites">
+<summary><span data-pt="Favoritos">Favorites</span> <small id="favoriteCount"></small></summary>
+<p id="retention" data-pt="A tarefa e o projeto ficam em texto simples neste navegador. Esquecer ou trocar a chave apaga os favoritos.">Task and project are saved as plain text in this browser. Forgetting or replacing the key clears favorites.</p>
+<div id="savedTasks" hidden>
+<label><span data-pt="Tarefas salvas">Saved tasks</span><select id="favorite"></select></label>
+<button id="useFavorite" data-pt="Preencher">Fill in</button>
+<button id="removeFavorite" data-pt="Remover">Remove</button>
+</div>
+<button id="saveFavorite" data-pt="Salvar tarefa atual">Save current task</button>
+</details>
 </section>
 <details id="work">
 <summary data-pt="Parear cronômetro">Pair work timer</summary>
@@ -30,4 +42,4 @@ p{margin:7px 0}#status{font-size:12px}button:disabled{opacity:.5}
 <label><span data-pt="Chave de domínios">Domain key</span><input id="key" type="password" autocomplete="off"></label>
 <div><button id="pair" data-pt="Parear">Pair</button> <button id="forget" data-pt="Esquecer chave">Forget key</button></div>
 </details>
-<p id="status" role="status"></p><script src="options.js"></script></html>
+<script src="options.js"></script></html>

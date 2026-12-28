@@ -39,7 +39,9 @@ browser.tabs.onUpdated.addListener((id, changes, tab) => {
     if (tab.active && (changes.url || changes.status === "complete")) refresh();
 });
 browser.windows.onFocusChanged.addListener(refresh);
-browser.storage.onChanged.addListener(refresh);
+browser.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && (gecko ? changes.firefoxDomainKey : changes.key)) refresh();
+});
 if (gecko) {
     browser.permissions.onRemoved.addListener(change => {
         const revoked = change.data_collection || [];
@@ -49,7 +51,10 @@ if (gecko) {
             browser.storage.local.remove("firefoxDomainKey");
             browser.storage.local.remove("key");
         }
-        if (revoked.includes("websiteActivity")) browser.storage.local.remove("timerKey");
+        if (revoked.includes("websiteActivity")) {
+            browser.storage.local.remove("timerKey");
+            browser.storage.local.remove("timerFavorites");
+        }
     });
 }
 refresh();

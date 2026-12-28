@@ -49,8 +49,8 @@ vm.runInNewContext(fs.readFileSync("Browser/background.js","utf8"),env);
     assert.equal(env.hostname({...win,focused:false},tab),"");
     assert.equal(env.hostname({...win,incognito:true},tab),"");
     const fields = {};
-    const element = id => fields[id] ||= {value:""};
-    const document = {getElementById:element,documentElement:{},querySelectorAll:()=>[]};
+    const element = id => fields[id] ||= {value:"",selectedIndex:0,appendChild(){},focus(){}};
+    const document = {createElement:()=>({}),getElementById:element,documentElement:{},querySelectorAll:()=>[]};
     const timerKey = randomBytes(32);
     const settings = {timerKey:timerKey.toString("base64")};
     const relay = [];
@@ -67,7 +67,33 @@ vm.runInNewContext(fs.readFileSync("Browser/background.js","utf8"),env);
     vm.runInNewContext(popupSource,
         {...env,browser:chromium ? undefined : api,chrome:chromium ? api : undefined,
             document,navigator:{language:"pt-BR"}});
+    await new Promise(resolve=>setImmediate(resolve));
     element("task").value="Desenho"; element("project").value="Design";
+    {
+        for (let i=0; i<2; i++) await element("saveFavorite").onclick();
+        assert.deepEqual(JSON.parse(JSON.stringify(settings.timerFavorites)),[{task:"Desenho",project:"Design"}]);
+        element("task").value = "Different";
+        element("project").value = "";
+        await element("useFavorite").onclick();
+        assert.equal(element("task").value,"Desenho");
+        assert.equal(element("project").value,"Design");
+        assert.equal(relay.length,0);
+        await element("removeFavorite").onclick();
+        assert.equal(settings.timerFavorites,undefined);
+        for(let i=0;i<10;i++){
+            element("task").value="Task " + i;
+            await element("saveFavorite").onclick();
+        }
+        assert.equal(settings.timerFavorites.length,8);
+        assert.equal(relay.length,0);
+        await element("forgetTimer").onclick();
+        assert.equal(settings.timerFavorites,undefined);
+        assert.equal(element("task").value,"");
+        element("timerKey").value=timerKey.toString("base64");
+        await element("pairTimer").onclick();
+        element("task").value="Desenho";
+        element("project").value="Design";
+    }
     for (const change of [{incognito:true},{incognito:undefined},{incognito:false,url:"file:///tmp/skip"}]){
         Object.assign(tab,change);
         await element("start").onclick();
@@ -180,6 +206,20 @@ vm.runInNewContext(fs.readFileSync("Browser/background.js","utf8"),env);
             assert.equal(spawnSync(process.argv[2],args,{input:Buffer.concat([size,nonTimer])}).status,1);
         }
     }
+    if (!chromium && process.argv[3]) {
+        let revokeTimer;
+        const removed = [];
+        const storage = {remove:async names=>removed.push([...names])};
+        const source = require("node:path").join(require("node:path").dirname(process.argv[3]),"revoke.js");
+        vm.runInNewContext(fs.readFileSync(source,"utf8"),{browser:{
+            permissions:{onRemoved:{addListener:fn=>{revokeTimer=fn}}},
+            storage:{local:storage,session:storage}
+        }});
+        await revokeTimer({data_collection:["browsingActivity"]});
+        assert.equal(removed.length,0);
+        await revokeTimer({data_collection:["websiteActivity"]});
+        assert.deepEqual(removed,[["timerKey","timerFavorites"],["timerKey","timerFavorites"]]);
+    }
     if (!chromium) {
         domainsPaired = false;
         await env.publish();
@@ -204,7 +244,7 @@ vm.runInNewContext(fs.readFileSync("Browser/background.js","utf8"),env);
         const removed=[];
         browser.storage.local.remove=async name=>removed.push(name);
         revoked({data_collection:["websiteActivity","browsingActivity"]});
-        assert.deepEqual(removed,["firefoxDomainKey","key","timerKey"]);
+        assert.deepEqual(removed,["firefoxDomainKey","key","timerKey","timerFavorites"]);
         if (!process.argv[3]) {
             element("key").value=key.toString("base64");
             await element("pair").onclick();

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Save and reuse up to eight Professional timer drafts in the browser without reading the active tab.
 - Compare daily changes by app and category across two Personal journal phases without loading two full dashboards.
 - Create and link a reviewed task in an Asana project or ClickUp list without sharing recorded time or notes.
 - Search goal targets, filter goals and limits, edit durations in place and confirm removals.

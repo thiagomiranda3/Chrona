@@ -41,16 +41,21 @@ def build(browser, target, menu=False, inline=False):
         js = "globalThis.chronaTarget = " + json.dumps(BROWSERS[browser][1]) + ";\n"
     js += (source / "options.js").read_text()
     target.mkdir(parents=True, exist_ok=False)
+    if firefox:
+        package["background"] = {"scripts": ["revoke.js"], "persistent": False}
+        (target / "revoke.js").write_text((source / "firefox-revoke.js").read_text())
     if menu or inline:
         package["permissions"].append("contextMenus")
         if firefox:
-            package["background"] = {"scripts": ["menu.js"], "persistent": False}
+            package["background"]["scripts"].append("menu.js")
         else:
             package["minimum_chrome_version"] = "127"
             package["background"] = {"service_worker":"menu.js"}
         worker = (source / "chromium-menu.js").read_text()
         if inline:
             if firefox:
+                popup = popup.replace("Task and project are saved as plain text in this browser.", "Task and project stay in memory until Firefox closes.")
+                popup = popup.replace("A tarefa e o projeto ficam em texto simples neste navegador.", "A tarefa e o projeto ficam na memória até fechar o Firefox.")
                 js = "globalThis.chronaSessionPairing = true;\n" + js
                 marker = '<p id="consent"'
                 note = '<p data-pt="O pareamento dura até fechar o Firefox.">Pair again after restarting Firefox.</p>'

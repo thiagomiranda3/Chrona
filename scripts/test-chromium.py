@@ -49,10 +49,10 @@ with TemporaryDirectory() as temp:
             assert 'Pair again after restarting Firefox.' in (ff / "options.html").read_text()
         if variant != "popup":
             expected.add("contextMenus")
-            assert manifest["background"] == {"scripts": ["menu.js"], "persistent": False}
+            assert manifest["background"] == {"scripts": ["revoke.js", "menu.js"], "persistent": False}
             subprocess.run(["node", "scripts/test-menu.js", str(ff)], check=True)
         else:
-            assert "background" not in manifest
+            assert manifest["background"] == {"scripts": ["revoke.js"], "persistent": False}
         assert set(manifest["permissions"]) == expected
         subprocess.run(["node", "scripts/test-browser.js", sys.argv[1], str(ff / "options.js")], check=True)
     print("Verified isolated Firefox timer packages")
