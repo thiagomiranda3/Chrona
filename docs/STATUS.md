@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Process power in Diagnostics
+
+Optional metrics now use two snapshots of this process. Tested units, zero, missing and reset counters. Passed 357 tests with three benchmarks gated, narrow PT-BR and English single and two-sample previews, four keyboard cycles and four checks of the accessibility reading order, universal build and native runtime. The optimized battery traces confirmed both stores again, with 15 s and 8 s idle delays and 20 s recorded before the gap. Both recovered the return to within 1 ms. The earlier hosted arm64 job 52337447456 expired without a runner. Intel run 52339019821 passed tests, smoke and mode checks and is building the universal app.
+
 ## Unreleased · Real battery scheduling and local context cancellation
 
 On an unplugged Mac, the timer ran both preview stores through the same 20 seconds of activity, 65 seconds away and subsequent return. With adaptation enabled the real idle poll was 15 seconds and resumed at 95.58 s. Without it the poll was 8 seconds and resumed at 88.37 s. Both debug traces stored exactly 20 s and backdated the next session to 85 s within 1 ms. The optimized trace is running separately.

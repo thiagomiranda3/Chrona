@@ -32,11 +32,23 @@ struct Diagnostics: View {
     private func snapshot() -> ResourceSample.Snapshot {
         let system = ProcessInfo.processInfo
         let (plugged, charge) = Self.battery()
+        let usage = Self.counters()
         return ResourceSample.Snapshot(
             uptime: system.systemUptime, cpuSeconds: Double(clock()) / Double(CLOCKS_PER_SEC),
             memory: Self.footprint(), checks: model.samples, scheduled: model.scheduledSamples,
             economy: model.hub.conservesPower(model.defaults), lowPower: system.isLowPowerModeEnabled,
-            thermalPressure: system.thermalState.rawValue >= 2, pluggedIn: plugged, charge: charge)
+            thermalPressure: system.thermalState.rawValue >= 2, pluggedIn: plugged, charge: charge,
+            energyNanojoules: usage?.ri_energy_nj, interrupts: usage?.ri_interrupt_wkups)
+    }
+    private static func counters() -> rusage_info_v6? {
+        var usage = rusage_info_v6()
+        let count = MemoryLayout<rusage_info_v6>.stride / MemoryLayout<rusage_info_t?>.stride
+        let code = withUnsafeMutablePointer(to: &usage) { ptr in
+            ptr.withMemoryRebound(to: rusage_info_t?.self, capacity: count) {
+                proc_pid_rusage(getpid(), RUSAGE_INFO_V6, $0)
+            }
+        }
+        return code == 0 ? usage : nil
     }
     private static func footprint() -> Int64 {
         var info = task_vm_info_data_t()
@@ -497,8 +509,8 @@ private struct ResourceReadings: View {
             }
             Text(
                 l(
-                    "CPU is relative to one core. Other checks include app switches. Power readings cover the whole Mac at the start and end. For a fair comparison use similar workloads over at least a minute.",
-                    "CPU relativa a um núcleo. Outras consultas incluem trocas de app. A carga da bateria é a do Mac inteiro no início e no fim. Compare cargas de trabalho semelhantes por pelo menos um minuto."
+                    "CPU is relative to one core. Average power and wakeups cover the Chrona process across modes. A dash means unavailable. Charge covers the whole Mac. Compare similar workloads over at least a minute.",
+                    "CPU relativa a um núcleo. Potência média e despertares abrangem todos os modos do Chrona. Traço indica dado indisponível. A carga é a do Mac inteiro. Compare usos semelhantes por pelo menos um minuto."
                 )
             ).font(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
         }.padding(18).frame(width: 630).background(Color.page)
@@ -525,6 +537,14 @@ private struct ResourceReadings: View {
         [
             metric(l("Duration", "Duração")) { Self.number($0.elapsed) + " s" },
             metric("CPU") { Self.percent($0.cpuPercent) },
+            metric(l("Chrona power estimate", "Potência estimada do Chrona")) { sample in
+                guard let power = sample.processMilliwatts else { return "—" }
+                let value = Self.number(power)
+                return power < 0.01 ? "< " + Self.number(0.01) + " mW" : value + " mW"
+            },
+            metric(l("Interrupt wakeups", "Despertares por interrupção")) { sample in
+                sample.interruptWakeups.map { String($0) } ?? "—"
+            },
             metric(l("Memory", "Memória")) { span($0, memory) },
             metric(l("Daily query", "Consulta diária")) { Self.number($0.queryMS) + " ms" },
             metric(l("Scheduled checks", "Consultas agendadas")) { String($0.scheduled) },
@@ -569,7 +589,9 @@ private struct ResourceReadings: View {
                 return .init(
                     uptime: end ? 70 : 10, cpuSeconds: end ? 2.12 : 2, memory: end ? 79_000_000 : 78_000_000,
                     checks: end ? 28 : 5, scheduled: end ? (saving ? 9 : 15) : 3,
-                    economy: power, lowPower: false, thermalPressure: false, pluggedIn: !power, charge: 0.81)
+                    economy: power, lowPower: false, thermalPressure: false, pluggedIn: !power, charge: 0.81,
+                    energyNanojoules: end ? (saving ? 52_000_000 : 85_000_000) : 10_000_000,
+                    interrupts: end ? (saving ? 28 : 35) : 20)
             }
             return ResourceSample(start: point(false), end: point(true), queryMS: 1.2)
         }

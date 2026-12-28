@@ -715,6 +715,10 @@ Build the app and run `python3 scripts/profile-runtime.py dist/.build.noindex/Ch
 
 For the actual timer on this Mac run the same command with `--idle`, then with `--idle --no-adapt`. Both checks use the live power source and disposable histories. The script exercises a minute-long idle threshold and verifies the recorded start and end even when the poll occurs later. The trace uses synthetic input. It never reads actual foreground events or changes your settings. Thermal pressure or Low Power Mode can still force the slower schedule.
 
+## Check Chrona’s own power use
+
+Local diagnostics shows the estimated average power in milliwatts and interrupt wakeups for the Chrona process, including both modes when enabled. The battery percentage refers to the entire Mac. Unavailable measurements appear as a dash. Choose a minute or more with a similar workload when comparing readings. The counters are read only when you measure.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

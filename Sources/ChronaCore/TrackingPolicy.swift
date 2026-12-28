@@ -129,10 +129,13 @@ public struct ResourceSample: Sendable {
         public let economy, lowPower, thermalPressure: Bool
         public let pluggedIn: Bool?
         public let charge: Double?
+        let energyNanojoules: UInt64?
+        let interrupts: UInt64?
 
         public init(
             uptime: Double, cpuSeconds: Double, memory: Int64, checks: Int, scheduled: Int,
-            economy: Bool, lowPower: Bool, thermalPressure: Bool, pluggedIn: Bool?, charge: Double?
+            economy: Bool, lowPower: Bool, thermalPressure: Bool, pluggedIn: Bool?, charge: Double?,
+            energyNanojoules: UInt64? = nil, interrupts: UInt64? = nil
         ) {
             self.uptime = uptime
             self.cpuSeconds = cpuSeconds
@@ -143,6 +146,8 @@ public struct ResourceSample: Sendable {
             self.lowPower = lowPower
             self.thermalPressure = thermalPressure
             self.pluggedIn = pluggedIn
+            self.energyNanojoules = energyNanojoules
+            self.interrupts = interrupts
             self.charge = charge.flatMap { (0...1).contains($0) ? $0 : nil }
         }
     }
@@ -154,6 +159,16 @@ public struct ResourceSample: Sendable {
     public var scheduled: Int { end.scheduled - start.scheduled }
     public var other: Int { checks - scheduled }
     public var scheduledPerMinute: Double { Double(scheduled) * 60 / elapsed }
+    /// Per-process counters can be unsupported or reset. Never interpret a flat energy counter as zero costs.
+    public var processMilliwatts: Double? {
+        guard let a = start.energyNanojoules, let b = end.energyNanojoules, b > a else { return nil }
+        let average = Double(b - a) / 1_000_000 / elapsed
+        return average.isFinite ? average : nil
+    }
+    public var interruptWakeups: UInt64? {
+        guard let a = start.interrupts, let b = end.interrupts, b >= a else { return nil }
+        return b - a
+    }
     public var conditionsChanged: Bool {
         start.pluggedIn != end.pluggedIn || start.economy != end.economy
             || start.lowPower != end.lowPower || start.thermalPressure != end.thermalPressure

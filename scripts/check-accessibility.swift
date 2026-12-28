@@ -44,6 +44,12 @@ func reviewOrder(_ page: String, _ language: String) -> [String] {
     let back = title("Back", "Voltar")
     let customer = title("Customer ID", "ID do cliente")
     switch page {
+    case "resources", "work.resources":
+        return [title("Local diagnostics", "Diagnóstico local"), title("Copy metrics", "Copiar métricas"),
+                title("Done", "Concluir"), title("Duration", "Duração"), "CPU",
+                title("Chrona power estimate", "Potência estimada do Chrona"),
+                title("Interrupt wakeups", "Despertares por interrupção"),
+                title("Memory", "Memória"), title("Power", "Alimentação")]
     case "journeyReturns":
         return [title("App, category or tag", "App, categoria ou tag"), title("Clear search", "Limpar busca"),
                 title("Sort by", "Ordenar por"), "Safari", title("Profile", "Perfil"), title("Explore", "Explorar"),

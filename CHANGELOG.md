@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Compare estimated process power and interrupt wakeups in Local diagnostics.
 - Check idle recovery using real battery conditions and stop stale local context calculations.
 - Stop obsolete report and chart calculations when switching between periods.
 - Search and rank app journeys, inspect activity over time and open selected dates or ranges in Timeline.

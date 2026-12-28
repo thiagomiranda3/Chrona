@@ -29,3 +29,23 @@ import Testing
     #expect(ResourceSample(start: start, end: point(120, 6, 103, 82), queryMS: 0) == nil)
     #expect(ResourceSample(start: start, end: point(120, 9, 102, 90), queryMS: 0) == nil)
 }
+
+@Test func processPowerUsesElapsedTimeAndRejectsResetOrUnsupportedCounters() throws {
+    func point(_ uptime: Double, _ energy: UInt64?, _ wakes: UInt64?) -> ResourceSample.Snapshot {
+        .init(
+            uptime: uptime, cpuSeconds: 0, memory: 0, checks: 0, scheduled: 0,
+            economy: false, lowPower: false, thermalPressure: false, pluggedIn: nil, charge: nil,
+            energyNanojoules: energy, interrupts: wakes)
+    }
+    let start = point(75, 1_000_000, 10)
+    let valid = try #require(ResourceSample(start: start, end: point(155, 201_000_000, 17), queryMS: 1))
+    #expect(valid.processMilliwatts == 2.5)
+    #expect(valid.interruptWakeups == 7)
+    let flat = try #require(ResourceSample(start: start, end: point(90, 1_000_000, 10), queryMS: 1))
+    #expect(flat.processMilliwatts == nil && flat.interruptWakeups == 0)
+    for end in [point(100, nil, nil), point(100, 1, 1)] {
+        let sample = try #require(ResourceSample(start: start, end: end, queryMS: 1))
+        #expect(sample.processMilliwatts == nil && sample.interruptWakeups == nil)
+        #expect(sample.elapsed == 25)
+    }
+}
