@@ -582,6 +582,25 @@ private struct PhaseView: View {
         #endif
     }
 
+    private func changeRow(_ item: PhaseSummary.Change) -> some View {
+        let delta = item.difference
+        let sign = delta > 0 ? "+" : "−"
+        let diff: String = abs(delta) < 0.5 ? "—" : sign + abs(delta).elapsed
+        let label: String = byApp ? (model.apps[item.id]?.name ?? item.id) : categoryName(item.id)
+        let before = item.before.elapsed
+        let after = item.after.elapsed
+        let parts = [label, "A " + before, "B " + after, l("Change ", "Variação ") + diff]
+        return HStack {
+            Text(label).lineLimit(1).help(label)
+            Spacer()
+            Text(before).frame(width: 86, alignment: .trailing)
+            Text(after).frame(width: 86, alignment: .trailing)
+            Text(diff).foregroundStyle(delta > 0 ? Color.lilac : Color.sea)
+                .frame(width: 100, alignment: .trailing)
+        }.monospacedDigit().accessibilityElement(children: .ignore)
+            .accessibilityLabel(parts.joined(separator: " · "))
+    }
+
     private func changes(_ rows: [PhaseSummary.Change]) -> some View {
         panel(l("Daily change · A → B", "Variação diária · A → B")) {
             Picker(l("Group by", "Agrupar por"), selection: $byApp) {
@@ -599,22 +618,7 @@ private struct PhaseView: View {
                     Text("B").frame(width: 86, alignment: .trailing)
                     Text(l("Change", "Variação")).frame(width: 100, alignment: .trailing)
                 }.font(.caption).foregroundStyle(Color.quiet)
-                ForEach(rows.prefix(limit)) { item in
-                    let delta = item.difference
-                    let diff = abs(delta) < 0.5 ? "—" : (delta > 0 ? "+" : "−") + abs(delta).elapsed
-                    let label = byApp ? model.apps[item.id]?.name ?? item.id : categoryName(item.id)
-                    HStack {
-                        Text(label).lineLimit(1).help(label)
-                        Spacer()
-                        Text(item.before.elapsed).frame(width: 86, alignment: .trailing)
-                        Text(item.after.elapsed).frame(width: 86, alignment: .trailing)
-                        Text(diff).foregroundStyle(delta > 0 ? Color.lilac : Color.sea)
-                            .frame(width: 100, alignment: .trailing)
-                    }.monospacedDigit().accessibilityElement(children: .ignore)
-                        .accessibilityLabel(
-                            label + " · A " + item.before.elapsed + " · B " + item.after.elapsed
-                                + l(" · Change ", " · Variação ") + diff)
-                }
+                ForEach(rows.prefix(limit)) { item in changeRow(item) }
                 if rows.count > limit {
                     Button(l("Show more", "Mostrar mais")) { limit += 20 }
                 }

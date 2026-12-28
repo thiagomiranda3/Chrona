@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Journal compiler compatibility
+
+Split the phase delta row and its accessible text into a smaller SwiftUI expression after Intel run 52319456982 timed out during type inference on JournalView.swift. Local debug build, 323 tests (three benchmarks skipped), four PT/EN keyboard and accessibility runs passed. Narrow app comparison previews matched the preceding images byte for byte. Local universal rebuild in progress. Repeat Intel validation on this revision.
+
 ## Unreleased · Compare repeated tasks
 
 Professional task review now compares average time per entry before and after a selected date. A temporary timesheet with a daylight saving transition, shuffled rows, excluded tags and unequal entry counts verifies the projection, strict minimums and setup cost. 323 Swift tests with three benchmarks skipped, isolated mode checks, smoke, narrow English and Portuguese previews, focus and accessibility checks, universal build and native arm64 startup passed locally. Intel 52319456982 failed to type-check the phase change table on 5315e59. The fix is being validated separately.
