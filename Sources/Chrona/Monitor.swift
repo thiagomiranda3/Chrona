@@ -456,7 +456,8 @@ final class Monitor: NSObject, ObservableObject {
             }
         }
         let label = defaults.integer(forKey: "label")
-        let display = !needsAuth && (menuOpen || label == 1 || label == 3 || label == 4)
+        let floatingTotals = floating != nil && (1...2).contains(defaults.integer(forKey: "floatMetric"))
+        let display = !needsAuth && (menuOpen || floatingTotals || label == 1 || label == 3 || label == 4)
         let due = now.timeIntervalSince(lastNotice) >= 60
         if (display && (closed != nil || oldStatus != status || due))
             || (due && (defaults.bool(forKey: "notifications") || widgetDue(now)))
@@ -496,7 +497,7 @@ final class Monitor: NSObject, ObservableObject {
         let db = store
         let info = apps
         let idle = idleMinutes
-        let chart = menuOpen && !needsAuth
+        let chart = menuOpen && !needsAuth && defaults.object(forKey: "quickChart") as? Bool != false
         let minutes = focus
         let now = Date()
         let current = active
@@ -612,7 +613,17 @@ final class Monitor: NSObject, ObservableObject {
                         window.setContentSize(host.fittingSize)
                         try? await Task.sleep(for: .milliseconds(450))
                     }
+                    if ProcessInfo.processInfo.environment["CHRONA_PAGE"] == "menuOptions" {
+                        let host = NSHostingView(rootView: MenuOptions(model: self).defaultAppStorage(defaults))
+                        window.contentView = host
+                        window.setContentSize(host.fittingSize)
+                        try? await Task.sleep(for: .milliseconds(450))
+                    }
                     if ProcessInfo.processInfo.environment["CHRONA_PAGE"] == "popover" {
+                        if ProcessInfo.processInfo.environment["CHRONA_PINS"] == "1" {
+                            defaults.set(professional ? "tasks,timesheet" : "daily,routine", forKey: "quickPins")
+                            defaults.set(false, forKey: "quickClock")
+                        }
                         let host = NSHostingView(rootView: QuickView(model: self).defaultAppStorage(defaults))
                         window.contentView = host
                         window.setContentSize(host.fittingSize)

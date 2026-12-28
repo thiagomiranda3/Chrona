@@ -149,3 +149,112 @@ struct ReportDesigner: View {
         }.padding(24).background(hue.opacity(0.09), in: RoundedRectangle(cornerRadius: 16))
     }
 }
+
+extension Page {
+    static func pins(work: Bool) -> [Page] {
+        let shared: [Page] = [.daily, .timeline, .applications, .categories, .focus, .settings]
+        return shared + (work ? [.tasks, .timesheet, .planning, .projects] : [.routine, .memories, .discover])
+    }
+}
+
+struct MenuOptions: View {
+    @ObservedObject var model: Monitor
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("quickTotal") private var total = true
+    @AppStorage("quickFocus") private var focus = true
+    @AppStorage("quickChart") private var chart = true
+    @AppStorage("quickActive") private var active = true
+    @AppStorage("quickClock") private var clock = true
+    @AppStorage("quickWork") private var work = true
+    @AppStorage("quickProjects") private var projects = true
+    @AppStorage("quickRows") private var rows = 5
+    @AppStorage("quickPins") private var pins = ""
+    @AppStorage("floatStyle") private var style = 0
+    @AppStorage("floatLabel") private var label = true
+    @AppStorage("floatMetric") private var metric = 0
+    private var selected: [String] { pins.split(separator: ",").map(String.init) }
+    private func binding(_ page: Page) -> Binding<Bool> {
+        Binding(
+            get: { selected.contains(page.rawValue) },
+            set: { on in
+                var next = selected.filter { $0 != page.rawValue }
+                if on && next.count < 3 { next.append(page.rawValue) }
+                pins = next.joined(separator: ",")
+            })
+    }
+    private var metrics: some View {
+        Section(l("Menu details", "Detalhes do menu")) {
+            Toggle(l("Total today", "Total de hoje"), isOn: $total)
+            Toggle(l("Focus time", "Tempo de foco"), isOn: $focus)
+            Toggle(l("Activity chart", "Gráfico de atividade"), isOn: $chart)
+            Toggle(l("Current session", "Sessão atual"), isOn: $active)
+            Toggle(l("Focus controls", "Controles de foco"), isOn: $clock)
+            Stepper(l("Top apps", "Apps mais usados") + " · \(rows)", value: $rows, in: 0...5)
+            if model.professional {
+                Toggle(l("Task timer", "Cronômetro de tarefa"), isOn: $work)
+                Toggle(l("Project picker", "Seletor de projeto"), isOn: $projects)
+            }
+        }
+    }
+    private var shortcuts: some View {
+        Section(l("Pin up to three shortcuts", "Fixe até três atalhos")) {
+            LazyVGrid(
+                columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
+                alignment: .leading, spacing: 12
+            ) {
+                ForEach(Page.pins(work: model.professional)) { page in
+                    Toggle(page.title, isOn: binding(page)).toggleStyle(.checkbox)
+                        .disabled(!selected.contains(page.rawValue) && selected.count >= 3)
+                }
+            }.padding(.vertical, 6)
+        }
+    }
+    private var floating: some View {
+        Section(l("Floating panel", "Painel flutuante")) {
+            Picker(l("Layout", "Disposição"), selection: $style) {
+                Text(l("Compact", "Compacto")).tag(0)
+                Text(l("Wide", "Largo")).tag(1)
+                Text(l("Two rows", "Duas linhas")).tag(2)
+            }
+            Picker(l("Timer", "Tempo"), selection: $metric) {
+                Text(l("Session", "Sessão")).tag(0)
+                Text(l("Total today", "Total de hoje")).tag(1)
+                Text(l("Focus today", "Foco hoje")).tag(2)
+                if model.professional { Text(l("Task", "Tarefa")).tag(3) }
+            }
+            Toggle(l("Show active app", "Mostrar app ativo"), isOn: $label)
+            Button(l("Show floating panel", "Mostrar painel flutuante")) { model.float() }
+        }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(l("Menu and floating panel", "Menu e painel flutuante") + " · " + model.mode.title).font(
+                .title2.bold())
+            Form {
+                metrics
+                shortcuts
+                floating
+            }.formStyle(.grouped)
+            HStack {
+                Button(l("Restore defaults", "Restaurar padrões")) {
+                    total = true
+                    focus = true
+                    chart = true
+                    active = true
+                    clock = true
+                    work = true
+                    projects = true
+                    rows = 5
+                    pins = ""
+                    style = 0
+                    label = true
+                    metric = 0
+                }
+                Spacer()
+                Button(l("Done", "Concluir")) { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+        }.padding(20).frame(width: 500, height: 570).background(Color.page)
+            .onChange(of: style) { model.resizeFloating(style) }
+            .onChange(of: metric) { model.refreshToday() }
+    }
+}

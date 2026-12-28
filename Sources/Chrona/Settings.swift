@@ -29,6 +29,7 @@ struct SettingsView: View {
     @AppStorage("excludedHosts") var excludedHosts = ""
     @AppStorage("editor") var editor = false
     @State private var tab = 0
+    @State private var menuOptions = false
     @State var login = SMAppService.mainApp.status == .enabled
     @State var confirm = false
     @State private var clearing = false
@@ -77,6 +78,12 @@ struct SettingsView: View {
                             Text(l("Six-hour sparkline", "Gráfico das últimas seis horas")).tag(4)
                             Text(l("Session", "Sessão")).tag(2)
                             Text(l("Focus share", "Foco (%)")).tag(3)
+                        }
+                        Button(l("Customize menu and floating panel", "Personalizar menu e painel flutuante")) {
+                            menuOptions = true
+                        }
+                        .sheet(isPresented: $menuOptions) {
+                            MenuOptions(model: model).defaultAppStorage(model.defaults)
                         }
                         Stepper(l("Idle timeout", "Inatividade") + " · \(idle) min", value: $idle, in: 1...180)
                             .onChange(

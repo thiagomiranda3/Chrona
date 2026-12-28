@@ -106,8 +106,8 @@ Keep every feature free, open source and useful offline. Use only the selected P
 
 #### 3.0.0 · Experience, performance and stability
 
-- [ ] **Menu bar.** Let users choose visible metrics and quick actions.
-- [ ] **Floating panel.** Make the compact panel’s contents and layout configurable.
+- [x] **Menu bar.** Let users choose visible metrics and quick actions.
+- [x] **Floating panel.** Make the compact panel’s contents and layout configurable.
 - [ ] **Responsive layouts.** Refine compact windows and make better use of large displays.
 - [ ] **Resource use.** Reduce memory and CPU in the background and with the dashboard open. Compare measurements against the existing targets.
 - [ ] **Battery saver.** Adapt background work automatically to power conditions and verify collection accuracy and unplugged energy use.

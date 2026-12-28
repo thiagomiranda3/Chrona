@@ -125,7 +125,35 @@ struct QuickView: View {
     @ObservedObject private var updates = UpdateService.shared
     @AppStorage("appearance", store: .standard) var appearance = "auto"
     @AppStorage("language", store: .standard) var language = "auto"
+    @AppStorage("quickTotal") private var showTotal = true
+    @AppStorage("quickFocus") private var showFocus = true
+    @AppStorage("quickChart") private var showChart = true
+    @AppStorage("quickActive") private var showActive = true
+    @AppStorage("quickClock") private var showClock = true
+    @AppStorage("quickWork") private var showWork = true
+    @AppStorage("quickProjects") private var showProjects = true
+    @AppStorage("quickRows") private var rows = 5
+    @AppStorage("quickPins") private var pinned = ""
     var bins: [TimeBin] { model.today.bins }
+    private var pins: [Page] {
+        let allowed = Page.pins(work: model.professional)
+        return pinned.split(separator: ",").compactMap { Page(rawValue: String($0)) }.filter {
+            allowed.contains($0)
+        }.prefix(3).map { $0 }
+    }
+    private var shortcuts: some View {
+        HStack(spacing: 7) {
+            ForEach(pins) { page in
+                Button {
+                    open(page)
+                } label: {
+                    Label(page.title, systemImage: page.icon).font(.caption.bold()).lineLimit(1)
+                        .frame(maxWidth: .infinity).padding(.vertical, 6)
+                        .background(Color.control, in: RoundedRectangle(cornerRadius: 8))
+                }.buttonStyle(HoverButton()).help(page.title)
+            }
+        }
+    }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func open(_ page: Page, app: String? = nil, time: DateInterval? = nil) {
@@ -209,47 +237,55 @@ struct QuickView: View {
 
     var summary: some View {
         VStack(alignment: .leading, spacing: 13) {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(l("Active today", "Tempo ativo hoje")).font(.callout).foregroundStyle(Color.quiet)
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        let total = model.today.liveTotal(at: context.date, active: model.active)
-                        let seconds = Int(total)
-                        Text(String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)).font(
-                            .system(size: 29, weight: .bold, design: .rounded)
-                        ).monospacedDigit()
-                            .accessibilityLabel(total.elapsed)
-                            .contentTransition(reduceMotion ? .identity : .numericText(value: total))
-                    }
+            if showTotal || showFocus {
+                HStack {
+                    if showTotal { todayTotal }
+                    Spacer()
+                    if showFocus { todayFocus }
                 }
-                Spacer()
-                Button {
-                    open(.focus)
-                } label: {
-                    HStack(spacing: 9) {
-                        ZStack {
-                            Circle().stroke(Color.lilac.opacity(0.15), lineWidth: 4)
-                            Circle().trim(
-                                from: 0, to: min(1, model.today.focusSeconds / max(1, model.today.total))
-                            ).stroke(Color.lilac, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                                .rotationEffect(.degrees(-90))
-                            Image(systemName: "scope").foregroundStyle(Color.lilac)
-                        }.frame(width: 33, height: 33)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(l("Focus", "Foco")).font(.caption).foregroundStyle(Color.quiet)
-                            Text(model.today.focusSeconds.elapsed).font(
-                                .system(size: 15, weight: .semibold, design: .rounded)
-                            ).monospacedDigit()
-                        }
-                    }.padding(5)
-                }.buttonStyle(HoverButton())
             }
-            if !bins.isEmpty {
+            if showChart && !bins.isEmpty {
                 UsagePlot(bins: bins, stacked: true, compact: true) { span in open(.timeline, time: span) }.frame(
                     height: 80)
             }
-            liveSession
+            if showActive { liveSession }
         }.padding(15).surface()
+    }
+    private var todayTotal: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(l("Active today", "Tempo ativo hoje")).font(.callout).foregroundStyle(Color.quiet)
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let total = model.today.liveTotal(at: context.date, active: model.active)
+                let seconds = Int(total)
+                Text(String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)).font(
+                    .system(size: 29, weight: .bold, design: .rounded)
+                ).monospacedDigit()
+                    .accessibilityLabel(total.elapsed)
+                    .contentTransition(reduceMotion ? .identity : .numericText(value: total))
+            }
+        }
+    }
+    private var todayFocus: some View {
+        Button {
+            open(.focus)
+        } label: {
+            HStack(spacing: 9) {
+                ZStack {
+                    Circle().stroke(Color.lilac.opacity(0.15), lineWidth: 4)
+                    Circle().trim(
+                        from: 0, to: min(1, model.today.focusSeconds / max(1, model.today.total))
+                    ).stroke(Color.lilac, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Image(systemName: "scope").foregroundStyle(Color.lilac)
+                }.frame(width: 33, height: 33)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(l("Focus", "Foco")).font(.caption).foregroundStyle(Color.quiet)
+                    Text(model.today.focusSeconds.elapsed).font(
+                        .system(size: 15, weight: .semibold, design: .rounded)
+                    ).monospacedDigit()
+                }
+            }.padding(5)
+        }.buttonStyle(HoverButton())
     }
     var appList: some View {
         VStack(alignment: .leading, spacing: 9) {
@@ -258,7 +294,7 @@ struct QuickView: View {
             }
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let top = ranking(model.today.liveApps(at: context.date, active: model.active))
-                ForEach(Array(top.prefix(5)), id: \.key) { row in
+                ForEach(Array(top.prefix(max(0, min(5, rows)))), id: \.key) { row in
                     Button {
                         open(.applications, app: row.key)
                     } label: {
@@ -329,10 +365,10 @@ struct QuickView: View {
             statusBar
             MenuModes(hub: model.hub, model: model)
             if !protect {
-                summary
-                FocusControls(model: model, clock: model.clock, compact: true)
-                if !model.today.apps.isEmpty { appList }
-                if model.professional {
+                if showTotal || showFocus || showActive || (showChart && !bins.isEmpty) { summary }
+                if showClock { FocusControls(model: model, clock: model.clock, compact: true) }
+                if rows > 0 && !model.today.apps.isEmpty { appList }
+                if model.professional && (showWork || model.workTimer != nil) {
                     HStack {
                         Button {
                             open(.tasks)
@@ -363,12 +399,13 @@ struct QuickView: View {
                                     : l("Stop task timer", "Parar cronômetro da tarefa"))
                     }
                 }
-                if model.professional && !model.projects.isEmpty {
+                if showProjects && model.professional && !model.projects.isEmpty {
                     Picker(l("Project", "Projeto"), selection: $model.selectedProject) {
                         Text(l("Automatic", "Automático")).tag("")
                         ForEach(model.projects) { Text($0.id).tag($0.id) }
                     }.onChange(of: model.selectedProject) { model.sample() }
                 }
+                if !pins.isEmpty { shortcuts }
             }
             if !updates.availableVersion.isEmpty {
                 Link(

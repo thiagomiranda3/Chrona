@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Menu and floating panel
+
+Per-mode menu metrics, controls, top app count, pinned actions, floating layouts and timer choices are configurable from General settings. Active work timers remain reachable. The 131 regular tests passed. Reviewed the isolated options and pinned menu previews. Live panel resizing with multiple displays is pending.
+
 ## Unreleased · Mac widget
 
 Summary sharing is opt-in and gated by a team-signed App Group. The existing focus widget remains independent. Tested expiration, corruption, three-field payload, repeated deletion and ad hoc rejection. The 131 regular Swift tests, mode isolation, MCP and browser smoke tests passed. Verified universal build and runtime previews and type-checked both widget configurations. End-to-end App Group access and WidgetKit refresh on signed hardware remain open. GitHub verification succeeded through 73395c5.

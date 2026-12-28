@@ -2,6 +2,10 @@
 
 The current scope is macOS. Keep the [Personal roadmap](PLAN.md#personal-after-240) and [implementation ledger](STATUS.md) in sync. Skip work requiring iPhone, iPad, Watch, TV or Vision Pro. Desktop widgets, Siri, Spotlight, Shortcuts and optional Mac integrations are in scope. Work through remaining items, then revisit measured reliability, accessibility, resource use and new workflow improvements.
 
+## Menu and floating panel
+
+In Settings → General, customize each mode independently. Choose whether to show activity, total time, the active app, focus time and controls, as well as zero to five top apps. Pin up to three shortcuts. The Professional task control remains visible while a task is running. The floating panel has compact, wide and two-row layouts and can show session length, today’s total, today’s focus or an active Professional task. The active app’s name is optional. Dashboard protection hides metrics. Restore defaults resets only these controls.
+
 ## Personal routines
 
 [My routine](routine.png) is a Personal-only page. Choose a day. Set a block name, category or any app, start, end and repeating weekdays. To end at midnight use 24:00. Split overnight plans into two blocks. Changes affect the recurring template for all dates. The lower track uses saved foreground sessions. Hours without a record stay blank, including the future. The time matching a block is the recorded overlap with the chosen category. The comparison honors the actual local day length.

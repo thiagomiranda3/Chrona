@@ -161,41 +161,105 @@ struct FocusControls: View {
 
 struct FloatingSession: View {
     @ObservedObject var model: Monitor
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { tick in
-            HStack {
-                Image(systemName: model.mode.symbol).foregroundStyle(model.mode.color)
-                Text(model.needsAuth ? model.mode.title : model.status).lineLimit(1)
-                Spacer()
-                if !model.needsAuth, let active = model.active {
-                    Text(max(0, tick.date.timeIntervalSince(active.start)).elapsed).monospacedDigit()
-                }
-                Button {
-                    model.floating?.close()
-                    model.floating = nil
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                }.buttonStyle(.plain).accessibilityLabel(l("Close", "Fechar"))
-            }.padding(14).frame(width: 285).background(.regularMaterial)
+    @AppStorage("floatStyle") private var style = 0
+    @AppStorage("floatMetric") private var metric = 0
+    @AppStorage("floatLabel") private var label = true
+    @AppStorage("protect") private var protect = false
+
+    static func size(_ style: Int) -> CGSize {
+        switch style {
+        case 1: CGSize(width: 375, height: 50)
+        case 2: CGSize(width: 240, height: 78)
+        default: CGSize(width: 285, height: 50)
         }
+    }
+    private var caption: String {
+        if protect { return model.mode.title }
+        if label { return model.status }
+        switch metric {
+        case 1: return l("Today", "Hoje")
+        case 2: return l("Focus", "Foco")
+        case 3: return l("Task", "Tarefa")
+        default: return l("Session", "Sessão")
+        }
+    }
+    private var indicator: some View {
+        HStack {
+            Image(systemName: model.mode.symbol).foregroundStyle(model.mode.color)
+            Text(caption).lineLimit(1).truncationMode(.middle)
+        }
+    }
+    private var close: some View {
+        Button {
+            model.floating?.close()
+            model.floating = nil
+        } label: {
+            Image(systemName: "xmark.circle.fill")
+        }
+        .buttonStyle(.plain).accessibilityLabel(l("Close", "Fechar"))
+    }
+
+    @ViewBuilder private var time: some View {
+        if !protect {
+            switch metric {
+            case 1:
+                TimelineView(.periodic(from: .now, by: 1)) { tick in
+                    Text(model.today.liveTotal(at: tick.date, active: model.active).elapsed)
+                }
+            case 2:
+                Text(model.today.focusSeconds.elapsed)
+            case 3:
+                if model.professional, let task = model.workTimer {
+                    Text(task.start, style: .timer)
+                } else {
+                    Text("—")
+                }
+            default:
+                if let active = model.active { Text(active.start, style: .timer) } else { Text("—") }
+            }
+        }
+    }
+    var body: some View {
+        let size = Self.size(style)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                indicator
+                Spacer()
+                if style != 2 { time.monospacedDigit().fixedSize() }
+                close
+            }
+            if style == 2 {
+                time.font(.title2.bold()).monospacedDigit().foregroundStyle(model.mode.color)
+            }
+        }.padding(.horizontal, 14).frame(width: size.width, height: size.height).background(.regularMaterial)
     }
 }
 extension Monitor {
+    func resizeFloating(_ style: Int) {
+        guard let window = floating else { return }
+        let size = FloatingSession.size(style)
+        let old = window.frame
+        let target = NSRect(x: old.minX, y: old.maxY - size.height, width: size.width, height: size.height)
+        let frame = window.constrainFrameRect(target, to: window.screen)
+        window.setFrame(frame, display: true)
+    }
     func float() {
         guard enabled, !hub.locked else { return }
         if floating == nil {
+            let size = FloatingSession.size(defaults.integer(forKey: "floatStyle"))
             let window = NSPanel(
-                contentRect: NSRect(x: 0, y: 0, width: 285, height: 50),
-                styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
+                contentRect: NSRect(origin: .zero, size: size), styleMask: [.nonactivatingPanel, .borderless],
+                backing: .buffered, defer: false)
             window.level = .floating
             window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
             window.isMovableByWindowBackground = true
             window.isReleasedWhenClosed = false
             window.hidesOnDeactivate = false
-            window.contentView = NSHostingView(rootView: FloatingSession(model: self))
+            window.contentView = NSHostingView(rootView: FloatingSession(model: self).defaultAppStorage(defaults))
             window.center()
             floating = window
         }
+        refreshToday()
         floating?.orderFrontRegardless()
     }
 }
