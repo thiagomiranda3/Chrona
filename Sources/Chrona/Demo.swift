@@ -151,6 +151,12 @@ enum Demo {
                             project: projects[0].id, start: begin, end: begin.addingTimeInterval(1500), team: "Core"))
                     }
                 }
+                if ProcessInfo.processInfo.environment["CHRONA_PLAN_CHANGES"] != nil {
+                    let data = Data(#"{"results":[{"id":"a","title":"Initial review","minutes":90,"day":"2026-10-10"}]}"#.utf8)
+                    let incoming = try PlanImport(data: data, source: .tasks)
+                    try db.importPlans(incoming, selection: Set(incoming.items.map(\.id)), project: "Atlas",
+                                       due: now, minutes: 30, expectedProjects: projects)
+                }
                 if ProcessInfo.processInfo.environment["CHRONA_SHEET"] == "2" {
                     let billed = try db.workEntries(in: nil).filter { $0.project == "Atlas" }
                     let item = try Invoice(entries: billed, projects: projects, currency: "BRL")

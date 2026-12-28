@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Review title, due date and estimate changes to imported tasks and save selected edits and new tasks together.
 - Check a saved Professional task against ClickUp and explicitly confirm a single time entry.
 - Review the individual time entries behind each daily or project total and filter by billable status.
 - Cancel outdated timesheet requests and keep hours and invoice status consistent across filters.

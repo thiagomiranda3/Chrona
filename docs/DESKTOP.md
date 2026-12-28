@@ -467,6 +467,10 @@ In Professional → Tasks, select the share button beside a saved entry. Review 
 
 Confirm the destination before choosing Create time entry. Chrona repeats the checks and submits the [task ID, start, duration and billing flag](https://developer.clickup.com/reference/createatimeentry) once for the authenticated account. Local labels, title and notes stay private. The token is discarded. Revoke it in ClickUp. The local audit records attempts without task IDs. A provider change between checks and submission is possible. Stop waiting cannot undo a request. Verify any uncertain result in ClickUp before retrying. Tested using simulated responses.
 
+## Update tasks you imported
+
+Reopen Professional → Planner → Import with a fresh JSON page or a one-time connection. New and Changes appear when an open task matches a unique imported identifier and a supported field changed. Choose individual titles, due dates and estimates. No field is preselected. Both tabs are saved together. Missing values never erase local ones. The import leaves the destination, scheduled blocks, steps, notes, files, logged time and completed tasks alone. Review changes again if the book changed. Automatic file intake still adds new tasks only.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

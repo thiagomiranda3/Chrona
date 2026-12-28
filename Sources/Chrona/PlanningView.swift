@@ -41,6 +41,7 @@ struct PlanningView: View {
     @State private var actual = [String: Double]()
     @State private var workspace: String?
     @State private var importing = false
+    @State private var loadedRevision: Int?
     @State private var editing: WorkPlan?
     @State private var section = 0
     @State private var query = ""
@@ -109,7 +110,7 @@ struct PlanningView: View {
                     Spacer()
                     Button { importing = true } label: {
                         Label(l("Import…", "Importar…"), systemImage: "tray.and.arrow.down")
-                    }
+                    }.disabled(loadedRevision != model.revision)
                 }
                 if let active = model.workTimer {
                     Button(l("Open timer · ", "Abrir cronômetro · ") + active.title, action: showTimer)
@@ -133,21 +134,24 @@ struct PlanningView: View {
             #if DEBUG
                 if model.preview {
                     let value = ProcessInfo.processInfo.environment["CHRONA_PLANNER"]
-                    importing = value == "intake"
                     section = value == "capacity" ? 3 : value == "calendar" ? 2 : 0
                 }
             #endif
         }
-        .task(id: model.revision) {
+        .task(id: model.revision) { [revision = model.revision] in
             let store = model.store
             let running = model.workTimer?.id
             do {
                 let result = try await Task.detached {
                     (try store.business(), try store.plannedSeconds(excluding: running))
                 }.value
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, revision == model.revision else { return }
                 (book, actual) = result
+                loadedRevision = revision
                 #if DEBUG
+                    if model.preview, ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "intake" {
+                        importing = true
+                    }
                     if model.preview,
                         ["fields", "details", "files"].contains(
                             ProcessInfo.processInfo.environment["CHRONA_PLANNER"] ?? "")

@@ -25,6 +25,9 @@ struct PlanImportView: View {
     @State private var source = PlanImport.Source.notion
     @State private var batch: PlanImport?
     @State private var selected = Set<String>()
+    @State private var updates: PlanUpdates?
+    @State private var fields = Set<PlanUpdates.Key>()
+    @State private var showingChanges = false
     @State private var message = ""
     @State private var reading = false
     @State private var connecting = false
@@ -40,7 +43,7 @@ struct PlanImportView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 11) {
             Label(l("Import into planning", "Importar para o planejamento"), systemImage: "tray.and.arrow.down")
                 .font(.title2.bold()).accessibilityAddTraits(.isHeader)
             HStack {
@@ -60,7 +63,22 @@ struct PlanImportView: View {
                 }
             }
             if let batch {
-                review(batch)
+                if let updates, !updates.rows.isEmpty {
+                    Picker(l("Import type", "Tipo de importação"), selection: $showingChanges) {
+                        Text(
+                            l("New", "Novas")
+                                + " · \(selected.count)/\(batch.available(book: book, projects: model.projects).count)"
+                        ).tag(false)
+                        Text(
+                            l("Changes", "Alterações")
+                                + " · \(fields.count)/\(updates.rows.reduce(0) { $0 + $1.changes.count })"
+                        ).tag(true)
+                    }.pickerStyle(.segmented).labelsHidden()
+                        .accessibilityLabel(l("Import type", "Tipo de importação"))
+                    if showingChanges { reviewChanges(updates) } else { review(batch) }
+                } else {
+                    review(batch)
+                }
             } else {
                 hint(
                     l(
@@ -72,6 +90,7 @@ struct PlanImportView: View {
                         .textSelection(.enabled).font(.caption.monospaced())
                 }
                 PlanFeedView(model: model, source: source).disabled(reading)
+                Spacer(minLength: 0)
             }
             if !message.isEmpty { Text(message).foregroundStyle(Color.rose) }
             Divider()
@@ -79,23 +98,44 @@ struct PlanImportView: View {
                 Button(l("Cancel", "Cancelar")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
                 if reading { ProgressView().controlSize(.small) }
-                Button(l("Import selected", "Importar seleção") + " · \(selected.count)", action: save)
-                    .disabled(!allowed || reading || selected.isEmpty)
+                Button(saveLabel, action: save)
+                    .disabled(!allowed || reading || (selected.isEmpty && fields.isEmpty))
                     .keyboardShortcut(.defaultAction)
             }
         }
-        .padding(22).frame(width: 608).fixedSize(horizontal: false, vertical: true)
+        .padding(20).frame(width: 608, height: 496, alignment: .topLeading)
         .background(Color.surface)
+        .onChange(of: book) {
+            guard let batch else { return }
+            clear()
+            receive(batch)
+            message = l(
+                "Tasks changed. Review your selections again.",
+                "As tarefas mudaram. Revise sua seleção novamente.")
+        }
         .sheet(isPresented: $connecting) {
             PlanConnectionView(model: model, source: source) { incoming in
                 guard allowed, incoming.source == source else { return }
                 clear()
-                batch = incoming
+                receive(incoming)
             }
         }
         #if DEBUG
             .onAppear {
-                if model.preview, ProcessInfo.processInfo.environment["CHRONA_DESTINATIONS"] == "1" {
+                if model.preview, ProcessInfo.processInfo.environment["CHRONA_PLAN_CHANGES"] != nil {
+                    source = .tasks
+                    Task { @MainActor in
+                        await Task.yield()
+                        let data = Data(
+                            #"{"results":[{"id":"a","title":"Accessibility review","minutes":120,"day":"2026-11-10"},{"id":"b","title":"New"}]}"#
+                                .utf8)
+                        if let incoming = try? PlanImport(data: data, source: .tasks) {
+                            receive(incoming)
+                            showingChanges = true
+                            if let key = updates?.rows.first?.changes.first { fields.insert(key) }
+                        }
+                    }
+                } else if model.preview, ProcessInfo.processInfo.environment["CHRONA_DESTINATIONS"] == "1" {
                     source = .tasks
                     Task { @MainActor in
                         await Task.yield()
@@ -198,7 +238,7 @@ struct PlanImportView: View {
                     }
                 }
             }.padding(10)
-        }.frame(height: 168).background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        }.frame(minHeight: 60, maxHeight: .infinity).background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
         if batch.more {
             hint(
                 l(
@@ -207,8 +247,8 @@ struct PlanImportView: View {
         }
         hint(
             l(
-                "Adds new items only. No timers start and no hours are logged.",
-                "Adiciona apenas itens novos, sem iniciar cronômetros nem registrar horas."))
+                "This list shows new items only. No hours are logged.",
+                "Esta lista mostra apenas itens novos. Nenhuma hora será registrada."))
     }
 
     private func destination(_ item: PlanImport.Item, matched: String?) -> some View {
@@ -227,7 +267,83 @@ struct PlanImportView: View {
         }.labelsHidden().frame(width: 168)
     }
 
+    private var saveLabel: String {
+        if fields.isEmpty { return l("Import selected", "Importar seleção") + " · \(selected.count)" }
+        return l("Apply selection", "Aplicar seleção") + " · \(selected.count + fields.count)"
+    }
+
+    private func receive(_ incoming: PlanImport) {
+        batch = incoming
+        let changes = PlanUpdates(incoming, book: book)
+        updates = changes
+        showingChanges = !changes.rows.isEmpty && incoming.available(book: book, projects: model.projects).isEmpty
+    }
+
+    private func reviewChanges(_ updates: PlanUpdates) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            hint(
+                l(
+                    "Check each field you want to replace. Selected new tasks and edits are saved together.",
+                    "Marque os campos que quer substituir. As tarefas novas e as alterações selecionadas serão salvas juntas."
+                ))
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    ForEach(updates.rows) { row in
+                        VStack(alignment: .leading, spacing: 9) {
+                            Text(row.before.title).font(.headline)
+                            if !row.before.project.isEmpty { Text(row.before.project).foregroundStyle(.secondary) }
+                            ForEach(row.changes, id: \.self) { key in
+                                fieldChoice(row, key: key)
+                            }
+                        }.padding(12).frame(maxWidth: .infinity, alignment: .leading).surface()
+                    }
+                }.padding(.trailing, 10)
+            }.frame(minHeight: 60, maxHeight: .infinity)
+            hint(
+                l(
+                    "Notes, scheduled blocks and logged hours stay unchanged.",
+                    "Notas, blocos agendados e horas registradas permanecem iguais."))
+        }
+    }
+
+    private func fieldChoice(_ row: PlanUpdates.Row, key: PlanUpdates.Key) -> some View {
+        let label: String
+        let before: String
+        let after: String
+        switch key.field {
+        case .title:
+            label = l("Title", "Título")
+            before = row.before.title
+            after = row.after.title
+        case .due:
+            label = l("Due date", "Prazo")
+            let style = Date.FormatStyle.dateTime.locale(uiLocale).day().month().year()
+            before = row.before.due.formatted(style)
+            after = row.after.due.formatted(style)
+        case .minutes:
+            label = l("Estimate", "Estimativa")
+            before = "\(row.before.minutes) min"
+            after = "\(row.after.minutes) min"
+        }
+        return Toggle(
+            isOn: Binding(
+                get: { fields.contains(key) },
+                set: { if $0 { fields.insert(key) } else { fields.remove(key) } }
+            )
+        ) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(label).frame(width: 90, alignment: .leading)
+                Text(before).foregroundStyle(.secondary)
+                Image(systemName: "arrow.right").foregroundStyle(.secondary).accessibilityHidden(true)
+                Text(after).fontWeight(.medium)
+            }.fixedSize(horizontal: false, vertical: true)
+        }.accessibilityLabel(row.before.title + " · " + label + " · " + before + l(" to ", " para ") + after)
+    }
+
     private func clear() {
+        fields.removeAll()
+        showingChanges = false
+        updates = nil
         useNames = false
         overrides = [:]
         batch = nil
@@ -256,7 +372,7 @@ struct PlanImportView: View {
                         "Nenhum item compatível. Confira a origem e o arquivo JSON.")
                     return
                 }
-                batch = value
+                receive(value)
             } catch {
                 message = l(
                     "Check the JSON format, unique IDs, dates and file size.",
@@ -277,7 +393,8 @@ struct PlanImportView: View {
             try model.store.importPlans(
                 batch, selection: selected, project: source.importsProjects ? "" : project,
                 due: date, minutes: minutes, expectedProjects: model.projects,
-                destinations: destinations.filter { selected.contains($0.key) })
+                destinations: destinations.filter { selected.contains($0.key) },
+                updates: updates, fields: fields)
             model.reload()
             model.revision += 1
             dismiss()

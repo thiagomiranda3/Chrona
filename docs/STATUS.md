@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Reconcile existing plans by field
+
+Added an explicit Professional update review for imported tasks. One local transaction validates the original book, incoming page and destinations. Verified field selection, preserved notes and blocks, missing provider fields, daylight saving, duplicate matches, completion, cross-source and mode isolation, stale reads and rollback after an invalid addition. Fixed a loading race and clipped import sheet found in narrow previews. Verified PT-BR and English review, intake, routes and focus cycles, keyboard tests, local 273-test suite with benchmarks and public fixture skipped, encrypted APFS, HTTPS, modes, smoke, universal build and arm64 launch.
+
 ## Unreleased · Review and post one ClickUp time entry
 
 The Professional task list now offers a single-use check and a separate confirmation. Tests used injected responses for exact payloads, task and workspace checks, conflicts, source binding, cancellation, changed local entries, timeouts and conflicting receipts. No live account was used. Local 270-test suite passed with three benchmarks and the public repository test skipped. Verified encrypted storage, TLS, modes, smoke, universal build, arm64 runtime, narrow PT-BR and English windows and focus cycles. Live provider behavior and concurrent edits from other devices remain unverified.

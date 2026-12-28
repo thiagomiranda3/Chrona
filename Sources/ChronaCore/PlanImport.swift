@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 import GRDB
 
-public struct PlanImport: Sendable {
+public struct PlanImport: Sendable, Equatable {
     public enum Source: String, CaseIterable, Sendable, Codable {
         case notion, todoist, projects, asana, clickup, github, linear, linearProjects, tasks
 
@@ -12,7 +12,7 @@ public struct PlanImport: Sendable {
     public enum Issue: Error { case malformed, large, stale, duplicate }
     public static let limit = 2 * 1024 * 1024
 
-    public struct Item: Identifiable, Sendable {
+    public struct Item: Identifiable, Sendable, Equatable {
         public let id: String
         public let title: String
         public let due: Date?
@@ -420,13 +420,21 @@ extension Store {
     /// Revalidate the exact selection against the current book and append in a single transaction.
     public func importPlans(
         _ batch: PlanImport, selection: Set<String>, project: String, due: Date, minutes: Int,
-        expectedProjects: [Project], destinations: [String: String] = [:]
+        expectedProjects: [Project], destinations: [String: String] = [:],
+        updates: PlanUpdates? = nil, fields: Set<PlanUpdates.Key> = []
     ) throws {
         guard mode == .professional else { throw ModeError.wrongHistory }
-        guard !selection.isEmpty, (1...600000).contains(minutes), due.timeIntervalSince1970.isFinite else {
+        guard !selection.isEmpty || !fields.isEmpty, (1...600000).contains(minutes), due.timeIntervalSince1970.isFinite else {
             throw PlanImport.Issue.malformed
         }
         try db.write { db in
+            if !fields.isEmpty {
+                guard let updates, updates.batch == batch else { throw PlanImport.Issue.stale }
+                let current = try Self.value(db, "business", BusinessBook())
+                let next = try updates.merging(fields, with: current)
+                guard next.valid else { throw PlanImport.Issue.malformed }
+                try Self.put(db, "business", JSONEncoder().encode(next))
+            }
             _ = try Self.appendPlans(
                 batch, selection: selection, project: project, due: due, minutes: minutes,
                 expectedProjects: expectedProjects, db: db, destinations: destinations)
