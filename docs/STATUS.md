@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Week drafts
+
+151 regular tests passed locally, two benchmarks skipped. Mode isolation checks passed. Reviewed narrow Portuguese draft editing and English priority selection. Verified day-off exclusions, existing blocks, historical peaks, first openings and nonexistent local hours. The weekly brief passed local universal compilation and arm64 runtime scenarios.
+
 ## Unreleased · Weekly brief and sequences
 
 150 regular tests passed locally. Reviewed both languages in narrow windows. Tested sparse and paired days, exclusion boundaries, two-day leaders, exact context permission switches and manual choices. The calendar controls job passed on GitHub, including the previous Professional changes whose original job expired before acquiring a runner.

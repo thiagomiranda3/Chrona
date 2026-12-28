@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Draft editable recurring blocks from priorities, availability and recent activity.
 - Review weekly narratives, recurring app sequences and proposed goals. Accept optional context labels when editing a visit.
 - Follow up on questions in either language and inspect the records behind answers.
 - Track study and hobby goals with milestones, linked apps and completion estimates by quarter and year.

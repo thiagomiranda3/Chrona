@@ -1149,3 +1149,42 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
     #expect(
         row.suggestedPurpose(for: AppInfo(Confidential.id, "Private"), focusLabels: true, developer: true) == nil)
 }
+
+@Test func weekDraftRespectsAvailabilityPracticeHoursAndClockChanges() throws {
+    try stores { home, _ in
+        var cal = Calendar(identifier: .gregorian)
+        cal.firstWeekday = 2
+        cal.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let monday = try #require(cal.date(from: DateComponents(year: 2024, month: 3, day: 4)))
+        let prior = try #require(cal.date(byAdding: .day, value: -7, to: monday))
+        let start = prior.addingTimeInterval(13 * 3600)
+        try home.save(AppInfo("a", "App", category: "Design"))
+        try home.save(Session("a", start, start.addingTimeInterval(3600)))
+        let brief = try WeeklyBrief(store: home, focus: 25, now: monday, calendar: cal)
+        var plan = Routine()
+        plan.blocks = [IdealBlock("Lunch", start: 720, end: 780, weekdays: [2, 3])]
+        let tue = try #require(cal.date(byAdding: .day, value: 1, to: monday))
+        plan.breaks = [TimeOff(from: tue, through: tue, calendar: cal)]
+        let result = try brief.draft(
+            for: monday, plan: plan, priorities: ["Design", "Music"], weekdays: [2, 3, 4],
+            earliest: 600, latest: 960, duration: 60, calendar: cal)
+        #expect(result.count == 2)
+        #expect(result.first?.start == 780 && result.first?.weekdays == [2])
+        #expect(result.last?.start == 600 && result.last?.weekdays == [4] && result.last?.category == "Music")
+        #expect(plan.blocks.count == 1)
+        plan.blocks += result
+        #expect(plan.valid)
+        let blocked = try brief.draft(
+            for: monday, plan: plan, priorities: ["Study"], weekdays: [2],
+            earliest: 720, latest: 840, duration: 60, calendar: cal)
+        #expect(blocked.isEmpty)
+        let skipped = try brief.draft(
+            for: monday, plan: plan, priorities: ["Study"], weekdays: [1],
+            earliest: 120, latest: 180, duration: 60, calendar: cal)
+        #expect(skipped.isEmpty)
+        #expect(throws: HistoryError.self) {
+            try brief.draft(
+                for: monday, plan: plan, priorities: [], weekdays: [2], earliest: 8, latest: 12, duration: 60)
+        }
+    }
+}

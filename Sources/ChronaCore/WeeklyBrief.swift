@@ -133,3 +133,65 @@ public struct WeeklyBrief: Sendable {
             strongestDifference: strongest?.1 ?? 0)
     }
 }
+
+extension WeeklyBrief {
+    /// At most one recurring block per selected weekday. Rotate in priority order,
+    /// then rank available slots by recorded category time on matching weekdays.
+    public func draft(
+        for date: Date, plan: Routine, priorities: [String], weekdays: Set<Int>,
+        earliest: Int, latest: Int, duration: Int, calendar cal: Calendar = .current
+    ) throws -> [IdealBlock] {
+        guard plan.valid, !priorities.isEmpty, priorities.count <= 7,
+            priorities.allSatisfy({
+                !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.count <= 120
+            }),
+            !weekdays.isEmpty, weekdays.isSubset(of: Set(1...7)), earliest >= 0, latest <= 1440,
+            earliest < latest, (15...240).contains(duration), duration <= latest - earliest,
+            let week = cal.dateInterval(of: .weekOfYear, for: date)
+        else { throw HistoryError.invalid }
+        var blocks = [IdealBlock]()
+        for index in 0..<7 {
+            try Task.checkCancellation()
+            guard let day = cal.date(byAdding: .day, value: index, to: week.start),
+                !plan.isResting(on: day, calendar: cal)
+            else { continue }
+            let weekday = cal.component(.weekday, from: day)
+            guard weekdays.contains(weekday) else { continue }
+            let category = priorities[blocks.count % priorities.count]
+            let occupied = plan.blocks.filter { $0.weekdays.contains(weekday) }
+            let comparable = days.filter { cal.component(.weekday, from: $0.date) == weekday }
+            var best: IdealBlock?
+            var score = -1.0
+            for start in stride(from: earliest, through: latest - duration, by: 15) {
+                let end = start + duration
+                guard !occupied.contains(where: { $0.start < end && $0.end > start }) else { continue }
+                let block = IdealBlock(category, category: category, start: start, end: end, weekdays: [weekday])
+                guard block.matchesClock(on: day, calendar: cal) else { continue }
+                var value = 0.0
+                for hour in start / 60...(end - 1) / 60 {
+                    let overlap = min(end, (hour + 1) * 60) - max(start, hour * 60)
+                    for past in comparable {
+                        value += (past.hours[hour]?[category] ?? 0) * Double(overlap) / 60
+                    }
+                }
+                if value > score {
+                    best = block
+                    score = value
+                }
+            }
+            if let best { blocks.append(best) }
+        }
+        return blocks
+    }
+}
+
+extension IdealBlock {
+    public func matchesClock(on day: Date, calendar cal: Calendar = .current) -> Bool {
+        guard (0..<1440).contains(start), end > start, end <= 1440,
+            let span = window(on: day, calendar: cal)
+        else { return false }
+        return span.duration == Double((end - start) * 60)
+            && cal.component(.hour, from: span.start) * 60 + cal.component(.minute, from: span.start) == start
+            && cal.component(.hour, from: span.end) * 60 + cal.component(.minute, from: span.end) == end % 1440
+    }
+}

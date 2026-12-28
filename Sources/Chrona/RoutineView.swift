@@ -70,6 +70,7 @@ struct RoutineView: View {
                         log: { editor = RoutineEdit(habit: $0, log: true) },
                         schedule: schedulePractice, save: persist)
                 case 4:
+                    WeekDraft(model: model, day: day, options: categories, plan: plan, save: persist)
                     ReminderAgenda(model: model, day: day) { editor = RoutineEdit(block: $0) }
                     WeekView(
                         model: model, day: $day, plan: plan,
@@ -798,5 +799,197 @@ private struct OfferExposure: View {
         }.onDisappear {
             if eligible { skipped() }
         }
+    }
+}
+
+private struct WeekDraft: View {
+    @ObservedObject var model: Monitor
+    let day: Date
+    let options: [String]
+    let plan: Routine
+    let save: (Routine) throws -> Void
+    @State private var expanded = false
+    @State private var priorities = [String]()
+    @State private var category = ""
+    @State private var days = Set<Int>()
+    @State private var start = 540
+    @State private var end = 1020
+    @State private var duration = 60
+    @State private var results = [IdealBlock]()
+    @State private var status = ""
+    @State private var request: UUID?
+    @State private var generated = false
+    private var draft: Routine {
+        var next = plan
+        next.blocks += results
+        return next
+    }
+    private var available: [String] { options.filter { !priorities.contains($0) } }
+    var body: some View {
+        DisclosureGroup(l("Draft recurring blocks", "Sugerir blocos recorrentes"), isExpanded: $expanded) {
+            VStack(alignment: .leading, spacing: 14) {
+                hint(
+                    l(
+                        "Choose up to seven priorities in order. Alternate one per day. The last two complete weeks inform the time. Otherwise use the first opening. Existing blocks and days off in the selected week are skipped.",
+                        "Escolha até sete prioridades em ordem. O plano alterna uma por dia. O horário segue as últimas duas semanas completas ou a primeira vaga. Blocos existentes e descansos da semana selecionada ficam de fora."
+                    ))
+                if generated { review } else { fields.disabled(request != nil) }
+                if !status.isEmpty { hint(status) }
+            }.padding(.top, 12)
+        }.padding(14).surface()
+            .onAppear {
+                days = model.workdays
+                category = available.first ?? ""
+                #if DEBUG
+                    if model.preview, let view = ProcessInfo.processInfo.environment["CHRONA_DRAFT"] {
+                        expanded = true
+                        priorities = ["Development", "Design"]
+                        category = available.first ?? ""
+                        if view == "review" { request = UUID() }
+                    }
+                #endif
+            }
+            .onChange(of: day) { _, _ in reset() }
+            .onChange(of: plan) { _, _ in reset() }
+            .onChange(of: expanded) { _, open in if !open { reset() } }
+            .task(id: request) { [id = request] in
+                guard let id, request == id, model.unlocked else { return }
+                await generate(id)
+            }
+    }
+    private func reset() {
+        results = []
+        request = nil
+        status = ""
+        generated = false
+    }
+    private var fields: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Picker(l("Priority", "Prioridade"), selection: $category) {
+                    ForEach(available, id: \.self) { key in Text(categoryName(key)).tag(key) }
+                }
+                Button(l("Add", "Adicionar")) {
+                    priorities.append(category)
+                    category = available.first ?? ""
+                }.disabled(priorities.count >= 7 || category.isEmpty || !available.contains(category))
+            }
+            ForEach(priorities, id: \.self) { key in
+                HStack {
+                    Text(categoryName(key))
+                    Spacer()
+                    Button(l("Remove", "Remover")) {
+                        priorities.removeAll { $0 == key }
+                        category = key
+                    }
+                }
+            }
+            HStack {
+                ForEach(1...7, id: \.self) { n in
+                    Toggle(
+                        uiLocale.calendar.shortWeekdaySymbols[n - 1],
+                        isOn: Binding(
+                            get: { days.contains(n) },
+                            set: { flag in
+                                if flag { days.insert(n) } else { days.remove(n) }
+                            })
+                    ).toggleStyle(.button)
+                }
+            }
+            HStack {
+                Stepper(l("From ", "De ") + clockLabel(start), value: $start, in: 0...1425, step: 15)
+                Spacer()
+                Stepper(l("To ", "Até ") + clockLabel(end), value: $end, in: 15...1440, step: 15)
+                Spacer()
+                Stepper("\(duration) min", value: $duration, in: 15...240, step: 15)
+            }
+            Button(l("Prepare draft", "Criar rascunho")) { request = UUID() }
+                .disabled(days.isEmpty || priorities.isEmpty || start + duration > end)
+        }
+    }
+    private var canSave: Bool {
+        let cal = Calendar.current
+        guard draft.valid, !results.isEmpty, let week = cal.dateInterval(of: .weekOfYear, for: day) else {
+            return false
+        }
+        return results.allSatisfy { block in
+            guard let weekday = block.weekdays.first,
+                let date = cal.date(byAdding: .day, value: (weekday - cal.firstWeekday + 7) % 7, to: week.start)
+            else { return false }
+            return block.matchesClock(on: date, calendar: cal)
+        }
+    }
+    private var review: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach($results) { $block in
+                HStack {
+                    let id = block.id
+                    let weekday = block.weekdays.first ?? 1
+                    Text(uiLocale.calendar.shortWeekdaySymbols[weekday - 1]).frame(width: 42, alignment: .leading)
+                    TextField(l("Name", "Nome"), text: $block.title).textFieldStyle(.roundedBorder)
+                    Stepper(
+                        clockLabel(block.start) + " – " + clockLabel(block.end),
+                        value: Binding(
+                            get: { block.start },
+                            set: {
+                                block.start = $0
+                                block.end = $0 + duration
+                            }
+                        ), in: start...(end - duration), step: 15)
+                    Button {
+                        results.removeAll { $0.id == id }
+                    } label: {
+                        Image(systemName: "minus.circle")
+                    }
+                    .accessibilityLabel(l("Remove block", "Remover bloco"))
+                }
+            }
+            if !results.isEmpty && !canSave {
+                hint(l("Check names and time conflicts.", "Confira nomes e conflitos de horário."))
+            }
+            HStack {
+                Button(l("Edit priorities", "Editar prioridades")) { reset() }
+                Spacer()
+                Button(l("Save recurring blocks", "Salvar blocos recorrentes")) {
+                    do {
+                        try save(draft)
+                        reset()
+                        expanded = false
+                    } catch { status = error.localizedDescription }
+                }.disabled(!canSave)
+            }
+        }
+    }
+    private func generate(_ id: UUID) async {
+        let db = model.store
+        let focus = model.focus
+        let selection = priorities
+        let weekdays = days
+        let low = start
+        let high = end
+        let minutes = duration
+        let work = Task.detached(priority: .userInitiated) { [plan, day] in
+            let brief = try WeeklyBrief(store: db, focus: focus)
+            return try brief.draft(
+                for: day, plan: plan, priorities: selection, weekdays: weekdays, earliest: low, latest: high,
+                duration: minutes)
+        }
+        defer { if id == request { request = nil } }
+        do {
+            var next = try await withTaskCancellationHandler {
+                try await work.value
+            } onCancel: {
+                work.cancel()
+            }
+            guard !Task.isCancelled, id == request, model.unlocked else { return }
+            for i in next.indices { next[i].title = categoryName(next[i].title) }
+            generated = !next.isEmpty
+            results = next
+            status =
+                next.count < days.count
+                ? l(
+                    "Some days have no opening or are set aside for rest.",
+                    "Alguns dias estão sem vaga ou reservados para descanso.") : ""
+        } catch { if !Task.isCancelled { status = error.localizedDescription } }
     }
 }

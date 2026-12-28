@@ -14,6 +14,10 @@ Sequences show up to four recurring three-app paths with gaps of at most five mi
 
 The Personal session editor can suggest a purpose when a recorded focus label or developer signal matches and its switch remains enabled. Existing purposes win. Accept and save to change a record.
 
+## Drafting a week
+
+Personal → My routine → Week → Draft recurring blocks rotates selected priorities in order across available days. It ranks free quarter-hour starts by category minutes per hour on matching weekdays in the two preceding complete weeks. Ties favor the first opening. The selected week supplies days off and local clock changes. Edit names and times or remove days before saving. Saved blocks recur weekly until changed. No Calendar access or model is required.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

@@ -150,7 +150,7 @@ Offer optional processing on compatible Macs. Keep existing local queries availa
 - [x] Suggest goals for review before adding them.
 - [x] Use authorized context to suggest activity labels while preserving manual choices.
 - [x] Explain observed changes in routines with supporting comparisons and uncertainty.
-- [ ] Draft a weekly plan from priorities, available time and past routines for the user to edit.
+- [x] Draft a weekly plan from priorities, available time and past routines for the user to edit.
 
 #### 3.4 · Mac organization and app inventory
 
