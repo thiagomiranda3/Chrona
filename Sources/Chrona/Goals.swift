@@ -33,7 +33,7 @@ extension Monitor {
             return values
         }.value
     }
-    func checkGoals() {
+    func checkGoals(_ due: ReminderClock.Due) {
         Task {
             do {
                 let source = store
@@ -41,10 +41,11 @@ extension Monitor {
                     try source.timeOff().contains { $0.contains(.now) }
                 }.value
                 guard canNotify && !resting else { return }
-                try await suggestCategoryBreak()
-                try await checkReminders()
-                try await renewals()
-                try await coachCheckIn()
+                if due.needsMenu { try await suggestCategoryBreak() }
+                try await checkReminders(due)
+                if due.periodic { try await renewals() }
+                guard due.frequent, canNotify else { return }
+                if due.needsMenu { try await coachCheckIn() }
                 guard !goals.isEmpty else { return }
                 let values = try await goalValues()
                 guard canNotify else { return }
@@ -170,11 +171,11 @@ struct GoalsView: View {
 }
 
 extension Monitor {
-    func checkReminders() async throws {
+    func checkReminders(_ due: ReminderClock.Due) async throws {
         let cal = Calendar.current
         let now = Date()
         let center = UNUserNotificationCenter.current()
-        if defaults.bool(forKey: "weekly"), let week = cal.dateInterval(of: .weekOfYear, for: now),
+        if due.periodic, defaults.bool(forKey: "weekly"), let week = cal.dateInterval(of: .weekOfYear, for: now),
             defaults.object(forKey: "lastWeekly") as? Date != week.start,
             let previous = cal.dateInterval(of: .weekOfYear, for: week.start.addingTimeInterval(-1))
         {
@@ -204,12 +205,13 @@ extension Monitor {
                         " · " + l("On plan ", "No plano ") + weekPlan.matched.elapsed + " / "
                         + weekPlan.due.elapsed
                 }
-                guard canNotify else { return }
+                guard canNotify, defaults.bool(forKey: "weekly") else { return }
                 try await center.add(
                     UNNotificationRequest(identifier: "weekly" + mode.namespace, content: content, trigger: nil))
             }
             defaults.set(week.start, forKey: "lastWeekly")
         }
+        guard due.frequent, canNotify else { return }
         if !professional, enabled, active != nil, defaults.bool(forKey: "restReminder"),
             let bedtime = defaults.object(forKey: "bedtime") as? Int,
             let target = WindDown.reminder(
@@ -228,6 +230,7 @@ extension Monitor {
             defaults.set(target, forKey: "lastRest")
             return
         }
+        guard due.needsMenu else { return }
         let minutes = defaults.integer(forKey: "breakMinutes")
         let hour = cal.component(.hour, from: now)
         let last = defaults.object(forKey: "lastBreak") as? Date ?? .distantPast

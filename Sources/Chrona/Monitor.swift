@@ -99,8 +99,8 @@ final class Monitor: NSObject, ObservableObject {
         }
     }
     var lastWidget = Date.distantPast
-    private var lastNotice = Date.distantPast
-    private var reminderCheck = Date.distantPast
+    private var lastMenuRefresh = Date.distantPast
+    private var reminderClock = ReminderClock()
     @Published var apps: [String: AppInfo] = [:]
     @Published var projects: [Project] = []
     @Published var goals: [Goal] = []
@@ -602,9 +602,11 @@ final class Monitor: NSObject, ObservableObject {
         let label = defaults.integer(forKey: "label")
         let floatingTotals = floating != nil && (1...2).contains(defaults.integer(forKey: "floatMetric"))
         let display = !needsAuth && (menuOpen || floatingTotals || label == 1 || label == 3 || label == 4)
-        let due = now.timeIntervalSince(lastNotice) >= 60
+        let due = now < lastMenuRefresh || now.timeIntervalSince(lastMenuRefresh) >= 60
+        let reminders = dueReminders(at: now)
+        if !reminders.needsMenu { startReminders(reminders, at: now) }
         if (display && (closed != nil || oldStatus != status || due))
-            || (due && (defaults.bool(forKey: "notifications") || widgetDue(now)))
+            || (due && widgetDue(now)) || reminders.needsMenu
         {
             refreshToday()
         }
@@ -638,18 +640,33 @@ final class Monitor: NSObject, ObservableObject {
             remaining: presence == nil && elapsed < threshold ? threshold - elapsed : threshold)
         schedule(min(delay, next?.timeIntervalSince(now) ?? delay))
     }
+    private func dueReminders(at now: Date) -> ReminderClock.Due {
+        guard !preview, defaults.bool(forKey: "notifications") else { return .none }
+        return reminderClock.due(
+            at: now, allowed: canNotify, personal: !professional, active: active != nil,
+            goals: !goals.isEmpty, breaks: defaults.integer(forKey: "breakMinutes") > 0,
+            category: rules.suggestBreak, coach: defaults.integer(forKey: "coachDaily") > 0,
+            bedtime: defaults.bool(forKey: "restReminder") && defaults.object(forKey: "bedtime") != nil,
+            weekly: defaults.bool(forKey: "weekly"),
+            costs: defaults.bool(forKey: "renewalNotice") || defaults.bool(forKey: "lowNotice"))
+    }
+    private func startReminders(_ due: ReminderClock.Due, at now: Date) {
+        guard due.any && canNotify else { return }
+        reminderClock.begin(due, at: now)
+        checkGoals(due)
+    }
     func refreshToday() {
         guard !refreshing else {
             wantsRefresh = true
             return
         }
         refreshing = true
-        lastNotice = Date()
+        lastMenuRefresh = Date()
         let db = store
         let info = apps
         let idle = idleMinutes
         let includeHourly = !needsAuth && defaults.integer(forKey: "label") == 4
-        let categoryRule = !professional && rules.suggestBreak && defaults.bool(forKey: "notifications")
+        let categoryRule = !professional && rules.suggestBreak && dueReminders(at: lastMenuRefresh).needsMenu
         let chart = menuOpen && !needsAuth && defaults.object(forKey: "quickChart") as? Bool != false
         let minutes = focus
         let now = Date()
@@ -672,9 +689,12 @@ final class Monitor: NSObject, ObservableObject {
                 today = refreshed
                 if widgetDue(now) { publishWidget(now) }
                 if preview && CommandLine.arguments.contains("--menu-only") { signalPreview("menu") }
-                if !preview && canNotify && now.timeIntervalSince(reminderCheck) >= 60 {
-                    reminderCheck = now
-                    checkGoals()
+                let finished = Date()
+                let due = dueReminders(at: finished)
+                if due.needsMenu && !professional && rules.suggestBreak && !categoryRule {
+                    wantsRefresh = true
+                } else {
+                    startReminders(due, at: finished)
                 }
             } catch { errorMessage = error.localizedDescription }
         }

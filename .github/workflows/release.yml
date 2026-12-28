@@ -1,5 +1,7 @@
 name: Test and release
 on:
+  # An explicit dispatch also checks the Intel slice on native hardware.
+  workflow_dispatch:
   push:
     branches: [main]
     tags: ['v*.*.*']
@@ -14,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    runs-on: macos-15
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && 'macos-15-intel' || 'macos-15' }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
@@ -53,6 +55,9 @@ jobs:
           else
             scripts/verify-release.sh
           fi
+      - name: Exercise the packaged Intel app with isolated sample data
+        if: github.event_name == 'workflow_dispatch'
+        run: python3 scripts/test-runtime.py dist/.build.noindex/Chrona.app x86_64
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: Chrona-macOS

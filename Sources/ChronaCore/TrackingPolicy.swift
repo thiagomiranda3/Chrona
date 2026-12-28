@@ -84,3 +84,38 @@ public struct ReviewList: Sendable {
 extension ReviewItem {
     public func toggled() -> ReviewItem { ReviewItem(session: session, reason: reason, reviewed: !reviewed) }
 }
+
+/// Policy only. A notification grant on its own never schedules database work.
+public struct ReminderClock: Sendable {
+    public struct Due: Equatable, Sendable {
+        public let frequent: Bool
+        public let periodic: Bool
+        public let needsMenu: Bool
+        public var any: Bool { frequent || periodic }
+        public static let none = Self(frequent: false, periodic: false, needsMenu: false)
+    }
+    private var recent = Date.distantPast
+    private var slow = Date.distantPast
+    public init() {}
+
+    public func due(
+        at now: Date, allowed: Bool, personal: Bool, active: Bool,
+        goals: Bool, breaks: Bool, category: Bool, coach: Bool, bedtime: Bool,
+        weekly: Bool, costs: Bool
+    ) -> Due {
+        guard allowed else { return .none }
+        let usesMenu = active && (breaks || (personal && (category || coach)))
+        let frequent =
+            (usesMenu || goals || (active && personal && bedtime))
+            && (now < recent || now.timeIntervalSince(recent) >= 60)
+        let periodic =
+            (weekly || (personal && costs))
+            && (now < slow || now.timeIntervalSince(slow) >= 3600)
+        return Due(frequent: frequent, periodic: periodic, needsMenu: frequent && usesMenu)
+    }
+
+    public mutating func begin(_ due: Due, at now: Date) {
+        if due.frequent { recent = now }
+        if due.periodic { slow = now }
+    }
+}

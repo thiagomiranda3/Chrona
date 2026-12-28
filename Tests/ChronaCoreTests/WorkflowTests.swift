@@ -2467,3 +2467,32 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(throws: ModeError.self) { try personal.budgetOutlook(projects: projects, excluding: nil) }
     }
 }
+
+@Test func reminderClockGatesMenuAndKeepsIndependentIntervals() {
+    var clock = ReminderClock()
+    func due(_ offset: Double = 0, allowed: Bool = true, personal: Bool = true, active: Bool = true,
+             goals: Bool = false, breaks: Bool = false, category: Bool = false, coach: Bool = false,
+             bedtime: Bool = false, weekly: Bool = false, costs: Bool = false) -> ReminderClock.Due {
+        clock.due(at: stamp(offset), allowed: allowed, personal: personal, active: active, goals: goals,
+                  breaks: breaks, category: category, coach: coach, bedtime: bedtime, weekly: weekly, costs: costs)
+    }
+    #expect(due() == .none)
+    #expect(due(allowed: false, goals: true, weekly: true) == .none)
+    #expect(due(personal: false, category: true, coach: true, bedtime: true, costs: true) == .none)
+    #expect(due(active: false, breaks: true, category: true, coach: true, bedtime: true) == .none)
+    #expect(due(goals: true).frequent && !due(goals: true).needsMenu)
+    #expect(due(bedtime: true).frequent && !due(bedtime: true).needsMenu)
+    #expect(due(category: true).needsMenu && due(coach: true).needsMenu)
+    #expect(due(personal: false, breaks: true).needsMenu)
+    #expect(due(weekly: true).periodic && !due(costs: true).needsMenu)
+    let both = due(breaks: true, weekly: true)
+    #expect(both.frequent && both.periodic && both.needsMenu)
+    clock.begin(both, at: origin)
+    #expect(due(59, goals: true, costs: true) == .none)
+    let next = due(60, goals: true, costs: true)
+    #expect(next.frequent && !next.periodic && !next.needsMenu)
+    clock.begin(next, at: stamp(60))
+    #expect(due(3599, weekly: true) == .none)
+    #expect(due(3600, weekly: true).periodic)
+    #expect(due(-2, goals: true, weekly: true).periodic)
+}

@@ -233,6 +233,12 @@ As in the [Harvest profitability report](https://support.getharvest.com/hc/en-us
 
 Set a billing budget and hourly rate in Professional → Projects. The Planner shows an alert if projected usage reaches 90%, could reach the limit or has already reached it. Open Timesheet → Financials for the projection and the first scheduled block that could reach the limit. The outlook combines all saved local billable hours with the next 30 days of scheduled, incomplete work assigned to this Mac. It assumes all these future blocks are billable at current rates. In-progress timers, unscheduled estimates, other people's hours and expenses stay out. The period-specific comparison remains separate.
 
+## Reminder scheduling and Intel verification
+
+Granting notifications alone causes no reminder queries. A minute check covers enabled goals and active reminders. Only reminders that depend on current usage request a fresh menu summary. Weekly summaries and software costs share a separate hourly check. There is no additional polling timer.
+
+Maintainers can run Test and release manually on main to test the universal app’s Intel slice in a synthetic session on a [GitHub-hosted Intel Mac](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) with [Xcode 26.3](https://github.com/actions/runner-images/blob/main/images/macos/macos-15-Readme.md). Manual runs cannot publish a release. Pushes and release tags retain the Apple Silicon job.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

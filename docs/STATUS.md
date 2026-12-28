@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Reminder scheduling and Intel verification
+
+192 regular tests plus the encrypted image test passed in isolated stores, along with both language keyboard checks, mode isolation and smoke checks. Checked the universal disk image and ZIP including signatures and versions. Added an independent Intel verification path after GitHub reported macOS ARM runner capacity failures before checkout on aa61ac4 and 85328e5. Local Intel execution uses Rosetta. Native Intel CI and actual notification delivery still need verification.
+
 ## Unreleased · Professional budget warnings
 
 191 regular tests and the encrypted image test passed, along with smoke, mode isolation, universal build and native runtime. Verified partial blocks at both ends of the next 30 days, completed and delegated tasks, exclusion of the running timer, near and reached limits and missing rates. Reviewed the narrow Planner and Financials in both languages. All 176 controls in the four accessibility snapshots had names. No background permission required.
