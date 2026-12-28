@@ -12,6 +12,8 @@ struct AccountingView: View {
     @State private var terms = 30
     @State private var selection = Set<UUID>()
     @State private var error = ""
+    @State private var comparing = false
+    private var selected: [Invoice] { statement.invoices.filter { selection.contains($0.id) } }
 
     private func load() {
         let panel = NSOpenPanel()
@@ -112,7 +114,7 @@ struct AccountingView: View {
     var body: some View {
         let total = statement.invoices.filter { selection.contains($0.id) }.reduce(Decimal.zero) { $0 + $1.total }
         VStack(alignment: .leading, spacing: 12) {
-            Label(l("Accounting export", "Exportação contábil"), systemImage: "tablecells").sectionTitle()
+            Label(l("Accounting", "Contabilidade"), systemImage: "tablecells").sectionTitle()
             Text(statement.id.client + " · " + statement.id.currency).font(.headline).lineLimit(1)
             options
             HStack {
@@ -133,10 +135,30 @@ struct AccountingView: View {
             HStack {
                 Button(l("Close", "Fechar")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
+                Button(l("Compare balances…", "Comparar saldos…")) { comparing = true }
+                    .help(l("Select up to 20 invoices", "Selecione até 20 faturas"))
+                    .disabled(!(1...20).contains(selection.count))
                 Button(l("Save CSV…", "Salvar CSV…")) { save() }.buttonStyle(.borderedProminent)
                     .disabled(selection.isEmpty || (format == .xero && template == nil))
             }
         }.padding(20).frame(width: 540, height: 525)
             .onChange(of: format) { error = "" }
+            .sheet(isPresented: $comparing) {
+                if let request = try? InvoiceComparison(format: format, invoices: selected) {
+                    InvoiceComparisonView(request: request, model: model)
+                } else {
+                    Text(l("Check the invoice selection.", "Confira a seleção de faturas.")).padding()
+                    Button(l("Close","Fechar")) { comparing = false }.keyboardShortcut(.cancelAction).padding()
+                }
+            }
+            #if DEBUG
+                .onAppear {
+                    if model.preview, let name = ProcessInfo.processInfo.environment["CHRONA_ACCOUNT"] {
+                        selection = Set(statement.invoices.prefix(20).map(\.id))
+                        format = name == "xero" ? .xero : .quickBooks
+                        comparing = name != "export"
+                    }
+                }
+            #endif
     }
 }

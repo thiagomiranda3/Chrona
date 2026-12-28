@@ -138,6 +138,10 @@ public struct PlanImport: Sendable {
     }
 
     public static func read(_ url: URL, source: Source) throws -> Self {
+        try Self(data: readJSON(url), source: source)
+    }
+
+    static func readJSON(_ url: URL) throws -> Data {
         guard url.isFileURL else { throw Issue.malformed }
         let fd = open(url.path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
         guard fd >= 0 else { throw Issue.malformed }
@@ -149,7 +153,7 @@ public struct PlanImport: Sendable {
         guard let bytes = try input.read(upToCount: limit + 1), bytes.count == info.st_size else {
             throw Issue.malformed
         }
-        return try Self(data: bytes, source: source)
+        return bytes
     }
 }
 

@@ -55,28 +55,43 @@ public enum PlanConnection {
     public static func read(_ source: PlanImport.Source, token: String, database: String) async throws
         -> PlanImport
     {
+        let session = ephemeralSession()
+        defer { session.invalidateAndCancel() }
+        return try await fetch(source, token: token, database: database) { request in
+            try await readOnce(request, session: session)
+        }
+    }
+
+    private static func ephemeralSession() -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCredentialStorage = nil
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
         configuration.urlCache = nil
         configuration.timeoutIntervalForResource = 30
-        let session = URLSession(configuration: configuration, delegate: DirectOnly(), delegateQueue: nil)
+        return URLSession(configuration: configuration, delegate: DirectOnly(), delegateQueue: nil)
+    }
+
+    static func readOnce(_ request: URLRequest) async throws -> Data {
+        let session = ephemeralSession()
         defer { session.invalidateAndCancel() }
-        return try await fetch(source, token: token, database: database) { request in
-            let (bytes, response) = try await session.bytes(for: request)
-            guard let http = response as? HTTPURLResponse, response.url == request.url else {
-                throw Issue.response
-            }
-            try check(status: http.statusCode)
-            guard response.expectedContentLength <= PlanImport.limit else { throw PlanImport.Issue.large }
-            var data = Data()
-            for try await byte in bytes {
-                guard data.count < PlanImport.limit else { throw PlanImport.Issue.large }
-                data.append(byte)
-            }
-            return data
+        return try await readOnce(request, session: session)
+    }
+
+    private static func readOnce(_ request: URLRequest, session: URLSession) async throws -> Data {
+        try Task.checkCancellation()
+        let (bytes, response) = try await session.bytes(for: request)
+        guard let http = response as? HTTPURLResponse, response.url == request.url else {
+            throw Issue.response
         }
+        try check(status: http.statusCode)
+        guard response.expectedContentLength <= PlanImport.limit else { throw PlanImport.Issue.large }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < PlanImport.limit else { throw PlanImport.Issue.large }
+            data.append(byte)
+        }
+        return data
     }
 
     static func check(status: Int) throws {

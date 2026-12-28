@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Accounting balance comparison
+
+Professional checks up to twenty selected invoices from a single client statement against a QuickBooks Online or Xero JSON response or one direct GET. The code and customer checks use the same accounting export as the CSV. Unknown currencies and duplicate, stale or unselected records cannot silently match. The two platforms share the ephemeral, bounded provider reader. Synthetic responses and request construction, local file reads, link rejection, a partial payment, credits, audit scope and a changed ledger were tested. No external accounts or credentials were used. Local results include 230 tests with three optional benchmarks skipped, encrypted APFS, smoke, mode, universal packaging and native ARM launch checks. Keyboard navigation passed in both languages for accounting and each connection dialog. AX checks include results and enforce secure fields on all four connectors.
+
 ## Unreleased · Searchable Atlas values
 
 All ten Atlas views have a keyboard-friendly list with a localized filter. The chart and list share category grouping and calendar tie breaks. Opening a list pauses playback and captures the displayed mode. A debug isolation fixture verifies all ten with three synthetic sessions. The full preview suite passed 114 PT/EN AX inspections and 118 keyboard walks before adding the new sheet, with separate PT/EN runs on the final reader, both Atlas pages and dashboard shortcut checks. The AX test now requires actual rows after an empty initial preview exposed a timing issue. Local checks passed with 227 tests including encrypted APFS, three optional benchmarks skipped, mode isolation, universal packaging and ARM runtime. Manual VoiceOver and focus visibility review remain open.
@@ -7,6 +11,10 @@ All ten Atlas views have a keyboard-friendly list with a localized filter. The c
 ## Unreleased · Automatic planning intake
 
 Professional can watch one JSON path on this Mac for new tasks or zero-rate projects. The initial read establishes a baseline. The next read and previous stamp comparison run at utility priority. The transaction checks the current grant and destination, handles manual duplicates and logs scope. Tests cover rollback, folder replacement, symbolic links, device mismatch, revocation, manual and automatic overlap, partial pages, history deletion and restoration. 227 local tests with three optional benchmarks skipped, encrypted APFS, isolation and smoke checks passed. The setup, reviewed import and both provider dialogs passed keyboard and AX label checks in PT and EN. Real provider accounts and Shortcuts were not used. Universal packaging and ARM launch checks passed. All 227 release tests passed including the three benchmarks. On one million synthetic sessions, median comparison took 679 ms versus 2.79 s for the reference and app filtering took 205 ms versus 2.73 s for full loading. Both comparisons checked equal output. These are query timings, separate from dashboard launch.
+
+## Hosted verification
+
+[Run 52281029161](https://github.com/thiagomiranda3/Chrona/actions/runs/52281029161) passed on the macOS ARM runner at 5b6687a with tests, smoke, mode isolation and universal disk image verification. This includes changes through Personal smart reminders.
 
 ## Native Intel verification
 

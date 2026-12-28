@@ -13,7 +13,7 @@ let common = [
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
 let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "weekend", "rules"]
-let complete = common + personal + ["values", "smart", "commits", "experiments", "work.event", "work.notion", "work.todoist", "work.feed", "work.intake", "work.appTimer", "work.temporary", "work.checkout", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
+let complete = common + personal + ["work.xero", "work.quickBooks", "work.results", "values", "smart", "commits", "experiments", "work.event", "work.notion", "work.todoist", "work.feed", "work.intake", "work.appTimer", "work.temporary", "work.checkout", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
     "work.tasks", "work.planning", "work.timesheet", "work.settings",
@@ -47,6 +47,11 @@ func check(_ page: String, _ language: String) throws -> Bool {
     if ["work.planFields", "work.planDetails", "work.planFiles"].contains(page) {
         env["CHRONA_PAGE"] = "planning"
         env["CHRONA_PLANNER"] = String(page.dropFirst("work.plan".count)).lowercased()
+    }
+    if ["work.xero","work.quickBooks","work.results","work.account"].contains(page) {
+        env["CHRONA_PAGE"] = "timesheet"
+        env["CHRONA_SHEET"] = "2"
+        env["CHRONA_ACCOUNT"] = page == "work.account" ? "export" : String(page.dropFirst("work.".count))
     }
     if page == "values" {
         env["CHRONA_PAGE"] = "atlas"
@@ -138,6 +143,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
     var count = 0
     var unnamed = 0
     var total = 0
+    var secure = false
     var valueRows = 0
     var activeSummary = false
     func walk(_ node: AXUIElement, _ depth: Int) {
@@ -146,6 +152,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
         func text(_ key: String) -> String { attribute(node, key) as? String ?? "" }
         let role = text("AXRole")
         let subrole = text("AXSubrole")
+        if subrole == "AXSecureTextField" { secure = true }
         guard role != "AXScrollBar", !systemRoles.contains(subrole) else { return }
         var label = ["AXTitle", "AXDescription", "AXHelp"].map(text).filter { !$0.isEmpty }
         if label.isEmpty, let related = attribute(node, "AXTitleUIElement"),
@@ -175,6 +182,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
     }
     walk(window, 0)
     print("\(page) \(language) · \(total) nodes · \(count) controls · \(unnamed) unnamed")
+    if ["work.xero","work.quickBooks","work.notion","work.todoist"].contains(page) && !secure {
+        print("Missing secure field")
+        return false
+    }
     if page == "values" && valueRows < 2 {
         print("Missing Atlas values")
         return false

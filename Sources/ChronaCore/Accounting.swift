@@ -71,7 +71,7 @@ public struct AccountingBatch: Sendable {
                     && item.currency == statement.id.currency,
                 let due = cal.date(byAdding: .day, value: dueDays, to: item.date)
             else { throw BillingError.invalid }
-            let number = "CH-" + item.id.uuidString.replacingOccurrences(of: "-", with: "").prefix(16)
+            let number = item.accountingNumber
             let date = formatter.string(from: item.date)
             let deadline = formatter.string(from: due)
             let amount = NSDecimalNumber(decimal: item.total).stringValue

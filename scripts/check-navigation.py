@@ -14,6 +14,9 @@ work = common + ["tasks", "planning", "timesheet", "projects"]
 all_pages = common + personal + ["work." + page for page in work]
 standard = ["overview", "applications", "settings", "work.planning", "work.timesheet", "work.tasks"]
 sheets = {
+    "work.account": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_ACCOUNT": "export"}),
+    "work.xero": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_ACCOUNT": "xero"}),
+    "work.quickBooks": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_ACCOUNT": "quickBooks"}),
     "values": ("atlas", {"CHRONA_ATLAS": "river", "CHRONA_VALUES": "1"}),
     "smart": ("rules", {"CHRONA_RULES": "4", "CHRONA_SMART": "1"}),
     "commits": ("context", {"CHRONA_GIT": "1"}),

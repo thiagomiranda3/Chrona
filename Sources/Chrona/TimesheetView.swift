@@ -569,6 +569,7 @@ private struct StatementView: View {
                     #if DEBUG
                     .onAppear {
                         let env = ProcessInfo.processInfo.environment
+                        if model.preview && env["CHRONA_ACCOUNT"] != nil { accounting = true }
                         if model.preview && (env["CHRONA_TEMP"] != nil || (env["CHRONA_LINKS"] != nil && env["CHRONA_SNAPSHOT"] == nil)) {
                             portal = true
                         }
