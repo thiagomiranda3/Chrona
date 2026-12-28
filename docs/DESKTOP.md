@@ -685,6 +685,12 @@ In Professional → Planning, use Share task → Review for Zapier. A [Catch Hoo
 
 The same single-use confirmation and delivery safeguards apply as for a time entry. An edit or deletion invalidates the draft. The receiving Zap may take further actions. Check Zap History before retrying an uncertain delivery.
 
+## Export a planned task to Calendar
+
+In Professional → Planning, open Share task → Export to Calendar. Keep or remove the all-day deadline and select up to 100 scheduled blocks. Use task title is off by default. The event label shows what will be included. A deadline leaves the calendar free, while blocks reserve time. The [iCalendar file](https://www.rfc-editor.org/rfc/rfc5545.html) uses the local due date, UTC block times and fresh event identifiers. It leaves projects, notes, attendees, local IDs and reminders out.
+
+Save to a private folder, then [import the file in Calendar on Mac](https://support.apple.com/guide/calendar/icl1023/mac). Select the intended calendar. Each export is an independent copy. Repeated imports can duplicate events. Chrona does not read or edit your calendars in this workflow.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

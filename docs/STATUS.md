@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Calendar files for planned work
+
+Professional Planning exports a local .ics file containing a deadline, selected blocks or both. The default event has a generic title. An independent parser (icalendar 7.3.3) verified two synthetic events, UTC and local date boundaries, punctuation and multi-byte text. Tests also cover invalid selections, line injection, the repeated hour, opt-in titles and the event limit. All 343 tests passed with three benchmarks gated. English and Portuguese narrow previews, keyboard and ordered AX checks, smoke, modes, universal build and arm64 runtime passed. No import into a personal Calendar account was attempted. GitHub Intel run 52329389410 passed on eb0c871. ARM run 52332006350 expired before acquiring a hosted runner.
+
 ## Unreleased · Reviewed Zapier task export
 
 Professional Planning can send one open or completed task to a standard Zapier Catch Hook. Simulated requests verified the exact JSON, local dates across time zones, minimal fields, a stale edit, deletion, rejection in Personal, uncertain delivery and single use. Passed 340 tests with three benchmarks gated, modes, smoke, narrow PT-BR and English previews, ten accessibility and ten keyboard focus checks, universal build and arm64 runtime. Live Zap history and downstream checks require a configured account.

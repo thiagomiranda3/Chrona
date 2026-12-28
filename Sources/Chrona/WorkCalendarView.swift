@@ -1,5 +1,6 @@
 import ChronaCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 private struct BlockDraft: Identifiable {
     let id = UUID()
@@ -558,6 +559,103 @@ private struct WeeklySchedule: View {
                 }
                 ForEach(week.days) { day in bars(day, top: top, scale: scale) }
             }
+        }
+    }
+}
+
+struct PlanCalendarExport: View {
+    @ObservedObject var model: Monitor
+    let plan: WorkPlan
+    @Environment(\.dismiss) private var dismiss
+    @State private var deadline = true
+    @State private var includeTitle = false
+    @State private var selected = Set<UUID>()
+    @State private var error = ""
+
+    private var label: String { includeTitle ? plan.title : l("Task", "Tarefa") }
+    private var count: Int { selected.count + (deadline ? 1 : 0) }
+    private var allowed: Bool {
+        model.enabled && model.professional && !model.preview && !model.hub.locked && model.unlocked
+            && !model.changingHistory
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label(l("Export to Calendar", "Exportar para o Calendário"), systemImage: "calendar.badge.plus")
+                .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Text(verbatim: plan.title).font(.headline).lineLimit(2).help(plan.title)
+            Toggle(l("Use task title", "Usar título da tarefa"), isOn: $includeTitle)
+            LabeledContent(l("Event name", "Nome do evento")) {
+                Text(verbatim: label).lineLimit(2).help(label)
+            }
+            Divider()
+            Toggle(isOn: $deadline) {
+                Text(l("All-day deadline", "Prazo de dia inteiro") + " · "
+                    + plan.due.formatted(.dateTime.locale(uiLocale).day().month().year()))
+            }
+            if let blocks = plan.blocks, !blocks.isEmpty {
+                blockPicker(blocks.sorted { $0.start < $1.start })
+            }
+            hint(l(
+                "Deadlines leave your calendar free. Work blocks mark time as busy. Import the file once to avoid duplicates. Notes and projects stay private.",
+                "O prazo deixa sua agenda livre. Os blocos marcam o horário como ocupado. Importe o arquivo uma vez para evitar duplicatas. Notas e projetos ficam de fora."
+            ))
+            if !error.isEmpty { Text(error).foregroundStyle(Color.rose) }
+            Divider()
+            HStack {
+                Text(l("Events", "Eventos") + " · \(count)").monospacedDigit()
+                Spacer()
+                Button(l("Cancel", "Cancelar")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(l("Save .ics…", "Salvar .ics…")) { save() }
+                    .keyboardShortcut(.defaultAction).disabled(!allowed || count == 0)
+            }
+        }.padding(20).frame(width: 560).fixedSize(horizontal: false, vertical: true)
+            .background(Color.surface)
+            .onChange(of: allowed) { if !allowed { dismiss() } }
+    }
+
+    private func blockPicker(_ blocks: [PlannedBlock]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(l("Scheduled blocks", "Blocos planejados")).font(.headline)
+                Spacer()
+                if blocks.count <= 100 {
+                    Button(l("Select all", "Selecionar todos")) { selected = Set(blocks.map(\.id)) }
+                } else {
+                    Text("\(selected.count)/100").monospacedDigit()
+                }
+                Button(l("Clear", "Limpar")) { selected.removeAll() }.disabled(selected.isEmpty)
+            }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 9) {
+                    ForEach(blocks) { block in
+                        let time = displayDate(block.start) + " · \(block.minutes) min"
+                        Toggle(time, isOn: Binding(
+                            get: { selected.contains(block.id) },
+                            set: { include in
+                                if !include { selected.remove(block.id) }
+                                else if selected.count < 100 { selected.insert(block.id) }
+                            }
+                        )).disabled(selected.count == 100 && !selected.contains(block.id))
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }.frame(height: min(116, CGFloat(blocks.count) * 28)).padding(10).surface()
+        }
+    }
+
+    private func save() {
+        guard allowed, count > 0, let type = UTType(filenameExtension: "ics") else { return }
+        let dialog = NSSavePanel()
+        dialog.allowedContentTypes = [type]
+        dialog.nameFieldStringValue = "Chrona.ics"
+        guard dialog.runModal() == .OK, let url = dialog.url, allowed else { return }
+        do {
+            guard try model.store.business().plans.contains(plan) else { throw WorkError.stale }
+            let data = try PlanCalendarFile.make(plan, deadline: deadline, blocks: selected, summary: label)
+            try data.write(to: url, options: .atomic)
+            dismiss()
+        } catch {
+            self.error = workMessage(error)
         }
     }
 }

@@ -163,3 +163,79 @@ public struct WorkCalendar: Sendable {
         days = dates.values.sorted { $0.id < $1.id }
     }
 }
+
+/// A standalone RFC 5545 snapshot. Only the selected dates and a reviewed label leave the planner.
+public enum PlanCalendarFile {
+    public static func make(
+        _ plan: WorkPlan, deadline: Bool, blocks: Set<UUID>, summary: String,
+        timeZone: TimeZone = .current, now: Date = .now
+    ) throws -> Data {
+        let selected = (plan.blocks ?? []).filter { blocks.contains($0.id) }.sorted { $0.start < $1.start }
+        guard plan.valid, summary.isWorkLabel, summary.utf8.count <= 8192,
+            deadline || !selected.isEmpty, selected.count == blocks.count, selected.count <= 100,
+            Set(selected.map(\.id)) == blocks, selected.allSatisfy(\.valid)
+        else { throw WorkError.invalid }
+
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
+        let stamp = formatter.string(from: now)
+        let label = try text(summary)
+        var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Chrona//Planner//EN", "CALSCALE:GREGORIAN"]
+        func append(_ start: String, _ end: String, busy: Bool) {
+            lines += [
+                "BEGIN:VEVENT", "UID:\(UUID().uuidString)@chrona.invalid", "DTSTAMP:" + stamp,
+                start, end, "SUMMARY:" + label, busy ? "TRANSP:OPAQUE" : "TRANSP:TRANSPARENT", "END:VEVENT",
+            ]
+        }
+        if deadline {
+            var local = Calendar(identifier: .gregorian)
+            local.timeZone = timeZone
+            guard let day = local.dateInterval(of: .day, for: plan.due) else { throw WorkError.invalid }
+            func date(_ value: Date) throws -> String {
+                let parts = local.dateComponents([.era, .year, .month, .day], from: value)
+                guard parts.era == 1, let year = parts.year, (1...9999).contains(year),
+                    let month = parts.month, let day = parts.day else { throw WorkError.invalid }
+                return String(format: "%04d%02d%02d", year, month, day)
+            }
+            try append("DTSTART;VALUE=DATE:" + date(day.start), "DTEND;VALUE=DATE:" + date(day.end), busy: false)
+        }
+        for block in selected {
+            append("DTSTART:" + formatter.string(from: block.start),
+                "DTEND:" + formatter.string(from: block.end), busy: true)
+        }
+        lines.append("END:VCALENDAR")
+        return Data(lines.map(fold).joined().utf8)
+    }
+
+    private static func text(_ value: String) throws -> String {
+        let lines = value.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: .newlines)
+        let escaped = try lines.map { part in
+            guard part.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value != 127 }) else {
+                throw WorkError.invalid
+            }
+            return part.replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: ";", with: "\\;")
+                .replacingOccurrences(of: ",", with: "\\,")
+        }
+        return escaped.joined(separator: "\\n")
+    }
+
+    /// Continuation whitespace counts toward the 75-octet limit. Keep UTF-8 scalars intact.
+    private static func fold(_ line: String) -> String {
+        var result = ""
+        var width = 0
+        for scalar in line.unicodeScalars {
+            let bytes = scalar.utf8.count
+            if width + bytes > 75 {
+                result += "\r\n "
+                width = 1
+            }
+            result.unicodeScalars.append(scalar)
+            width += bytes
+        }
+        return result + "\r\n"
+    }
+}
