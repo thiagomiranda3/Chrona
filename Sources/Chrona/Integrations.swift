@@ -256,6 +256,8 @@ struct CalendarMatching: View {
     @State private var snapshot = [WorkEntry]()
     @State private var slots = [String: EventTimer]()
     @State private var proposal: EventTimer?
+    @State private var batch: EventDay?
+    private var choices: [EventTimer] { events.compactMap { slots[$0.id] } }
     @State private var scheduling: WorkPlan?
     @State private var book = BusinessBook()
     @State private var requestID = UUID()
@@ -270,8 +272,8 @@ struct CalendarMatching: View {
             VStack(alignment: .leading, spacing: 10) {
                 hint(
                     l(
-                        "Read one day to start a timer for a live event, plan upcoming work or review unlogged time. Chrona never changes Calendar.",
-                        "Leia um dia para iniciar uma tarefa em um evento atual, planejar um compromisso futuro ou revisar horas sem lançamento. O Chrona não altera o Calendário."
+                        "Read one day to start a timer for a live event, schedule upcoming timers or review unlogged time. Chrona never changes Calendar.",
+                        "Leia um dia para iniciar uma tarefa em um evento atual, agendar cronômetros ou revisar horas sem lançamento. O Chrona não altera o Calendário."
                     ))
                 HStack {
                     DatePicker(l("Date", "Data"), selection: $day, displayedComponents: .date)
@@ -281,7 +283,15 @@ struct CalendarMatching: View {
                 }
                 if !note.isEmpty { Text(note) }
                 if !events.isEmpty {
-                    Text(l("Current and upcoming", "Em andamento e próximos")).font(.headline)
+                    HStack {
+                        Text(l("Current and upcoming", "Em andamento e próximos")).font(.headline)
+                        Spacer()
+                        if choices.count > 1 {
+                            Button(l("Schedule several…", "Agendar vários…")) {
+                                batch = EventDay(slots: choices, project: project)
+                            }.disabled(model.eventQueue.count >= 20)
+                        }
+                    }
                     ForEach(events) { event in eventRow(event) }
                 }
                 if !options.isEmpty { Text(l("Unlogged time", "Horas sem lançamento")).font(.headline) }
@@ -310,13 +320,27 @@ struct CalendarMatching: View {
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                 if !model.preview && EKEventStore.authorizationStatus(for: .event) != .fullAccess { clear() }
             }
+            .sheet(item: $batch) { day in EventDayView(model: model, day: day) }
             .sheet(item: $proposal) { item in EventTimerView(model: model, slot: item) }
             .sheet(item: $scheduling) { plan in PlanEditor(model: model, book: book, draft: plan) }
             #if DEBUG
                 .onAppear {
                     if model.preview && ProcessInfo.processInfo.environment["CHRONA_EVENTS"] == "1" {
                         expanded = true
-                        if ProcessInfo.processInfo.environment["CHRONA_QUEUE"] != nil {
+                        if let action = ProcessInfo.processInfo.environment["CHRONA_QUEUE"], ["day", "list"].contains(action) {
+                            let start = Date.now.addingTimeInterval(1800)
+                            let names = ["Design review", "Planning", "Studio", "Research"]
+                            let slots = names.enumerated().map { index, title in
+                                let date = start.addingTimeInterval([0.0, 600.0, 3600.0, 5400.0][index])
+                                let row = WorkEntry(title: title, project: "", start: date, end: date.addingTimeInterval(1800))
+                                return EventTimer(event: row, calendar: "sample", item: String(index))
+                            }
+                            if action == "list" {
+                                model.eventQueue = [slots[0].assigned(to: "Atlas"), slots[2]]
+                            } else {
+                                batch = EventDay(slots: slots, project: "Atlas")
+                            }
+                        } else if ProcessInfo.processInfo.environment["CHRONA_QUEUE"] != nil {
                             let event = WorkEntry(title: "Orbit Studio", project: "Atlas", start: Date.now.addingTimeInterval(600), end: Date.now.addingTimeInterval(2400))
                             proposal = EventTimer(event: event, calendar: "test", item: "test")
                         }
@@ -374,6 +398,8 @@ struct CalendarMatching: View {
         requestID = UUID()
         options = []
         snapshot = []
+        batch = nil
+        proposal = nil
         slots = [:]
         events = []
         note = ""

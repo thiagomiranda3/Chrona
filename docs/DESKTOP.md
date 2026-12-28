@@ -521,6 +521,12 @@ You can also type “Top apps from 2026-03-07 to 2026-03-09” or “Tempo total
 
 In Personal → Memories turn on personal medals and streaks. Choose the challenge length and your limits, then open Review days. Each completed day shows recorded time and time in apps marked Distracting. See which limit was exceeded or whether there were no records. A day without records breaks the streak and earns no credit. The streak can extend beyond the challenge window. Changing either limit reuses the daily totals. Saving a share card omits the list of dates and individual durations.
 
+## Schedule timers together
+
+In Professional → Tasks → Compare with Calendar, read one day. Choose Schedule several when at least two future occurrences are available. Choose a project or No project and check the events to schedule. Review the total duration and any conflicts. Chrona checks the whole selection against the current queue when you confirm. If a time has passed, a project disappeared, intervals overlap or the queue would exceed 20, nothing is added. Adjacent time slots are allowed.
+
+Each event follows the [single occurrence rules](#schedule-a-calendar-timer-once). These timers are non-billable. Chrona only reads Calendar and keeps the queue in memory. Cancel an individual item or confirm Cancel all to remove the pending timers you reviewed. A timer that already started keeps running.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -627,7 +633,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 
 | Product | Chrona already has | Remaining desktop workflows |
 | --- | --- | --- |
-| [Toggl Track](https://toggl.com/track/) | App history, one-click, repeat and foreground-app timers, project-linked focus, editable timers, one-time Calendar starts, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, task codes from 17 services, 13 document and three meeting service labels, optional Firefox and Chromium page menus and inline drafts, timer triggers for Shortcuts | Live connector checks and additional service integrations |
+| [Toggl Track](https://toggl.com/track/) | App history, one-click, repeat and foreground-app timers, project-linked focus, editable timers, single and batch Calendar starts, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, task codes from 17 services, 13 document and three meeting service labels, optional Firefox and Chromium page menus and inline drafts, timer triggers for Shortcuts | Live connector checks and additional service integrations |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, selected file copies, search, client and project sorting, drag scheduling, recurring calendar blocks, stacked project weeks, team capacity by day, month and day comparisons, editable work drafts and independent browser actions and optional inline task review | Live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, hourly and fixed-fee profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, temporary on-device or reverse-proxied HTTPS client view, offline dashboard with reviewed Stripe and Square links, local and Stripe CLI event matching, partial payment ledger and QuickBooks/Xero invoice CSVs and one-time balance reads, reviewed Xero draft and US QuickBooks service invoice creation | External hosting verification, live account reconciliation checks, connected account verification and additional tax regions |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, reviewed project drafts from Shortcuts, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |

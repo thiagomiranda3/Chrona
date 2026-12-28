@@ -46,6 +46,8 @@ sheets = {
     "smart": ("rules", {"CHRONA_RULES": "4", "CHRONA_SMART": "1"}),
     "commits": ("context", {"CHRONA_GIT": "1"}),
     "experiments": ("lab", {"CHRONA_LAB": "1"}),
+    "work.eventList": ("tasks", {"CHRONA_EVENTS": "1", "CHRONA_QUEUE": "list"}),
+    "work.eventDay": ("tasks", {"CHRONA_EVENTS": "1", "CHRONA_QUEUE": "day"}),
     "work.event": ("tasks", {"CHRONA_EVENTS": "1", "CHRONA_QUEUE": "1"}),
     "work.draft": ("projects", {"CHRONA_PROJECT_DRAFT": "1"}),
     "work.planChanges": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_PLAN_CHANGES": "1"}),

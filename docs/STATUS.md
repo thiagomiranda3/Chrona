@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Review a day of Calendar timers
+
+Added a selection sheet, project selector, live conflict checks, atomic queue validation and confirmation before canceling a batch. Verified 298 local tests including APFS and TLS with benchmarks and public fixture skipped. Smoke, mode isolation, universal build, arm64 runtime, narrow previews, focus cycles and control names passed in both languages. Used synthetic events. Real calendar delivery and spoken VoiceOver remain open. GitHub arm64 run 52305579583 passed for 24688ff.
+
 ## Unreleased · Reuse daily totals for the balance challenge
 
 Replaced the full Memories dashboard load and per-adjustment session filtering with a compact read of app IDs and timestamps, plus the current mode's eligible settings and milestones. The page keeps aggregates. Cancellation checks cover reads, aggregation, long visits and streaks. Tested ignored and private activity, DST, group focus, milestones, mode isolation, thresholds and missing days. All 297 optimized tests passed including APFS, TLS, public repository and benchmarks. One million synthetic sessions took 1.46 s to load and 23 challenge changes took 26 ms in total. Verified smoke, modes, universal build, arm64 runtime, both languages in narrow previews, keyboard and named controls. Added and passed 14 focused AX order checks. Speech and manual focus indication remain open.

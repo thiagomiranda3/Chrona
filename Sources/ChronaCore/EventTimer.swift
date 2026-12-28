@@ -16,7 +16,36 @@ public struct EventTimer: Identifiable, Sendable, Equatable {
     public func canQueue(among existing: [Self], at now: Date) -> Bool {
         !calendar.isEmpty && !item.isEmpty && event.title.isWorkLabel && event.start > now
             && (1...86400).contains(event.seconds) && existing.count < 20
-            && !existing.contains { $0.event.end > event.start && $0.event.start < event.end }
+            && !existing.contains { $0.id == id || ($0.event.end > event.start && $0.event.start < event.end) }
+    }
+
+    /// Validate the whole selection against the live queue before publishing a single change.
+    public enum QueueError: Error { case full, changed, conflict, project }
+
+    public static func adding(
+        _ selection: [Self], to existing: [Self], projects: [Project], at now: Date
+    ) throws -> [Self] {
+        guard !selection.isEmpty else { throw QueueError.changed }
+        guard existing.count + selection.count <= 20 else { throw QueueError.full }
+        var result = existing
+        for slot in selection {
+            let row = slot.event
+            guard slot.canQueue(among: [], at: now), row.billable != true, row.planID == nil,
+                row.tags == nil, row.team == nil, !row.timed
+            else { throw QueueError.changed }
+            guard row.project.isEmpty || projects.contains(where: { $0.id == row.project }) else {
+                throw QueueError.project
+            }
+            guard slot.canQueue(among: result, at: now) else { throw QueueError.conflict }
+            result.append(slot)
+        }
+        return result.sorted { $0.event.start < $1.event.start }
+    }
+
+    public func assigned(to project: String) -> Self {
+        var row = event
+        row.project = project
+        return Self(event: row, calendar: calendar, item: item)
     }
 
     public func canStart(at now: Date, projects: [Project]) -> Bool {
