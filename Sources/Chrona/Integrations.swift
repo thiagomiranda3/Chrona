@@ -240,6 +240,8 @@ struct CalendarMatching: View {
     @State private var options = [WorkEntry]()
     @State private var events = [WorkEntry]()
     @State private var snapshot = [WorkEntry]()
+    @State private var slots = [String: EventTimer]()
+    @State private var proposal: EventTimer?
     @State private var scheduling: WorkPlan?
     @State private var book = BusinessBook()
     @State private var requestID = UUID()
@@ -247,6 +249,9 @@ struct CalendarMatching: View {
     @State private var expanded = false
     @State private var busy = false
     var body: some View {
+        if !model.eventQueue.isEmpty || !model.eventNotice.isEmpty {
+            EventQueueView(model: model)
+        }
         DisclosureGroup(l("Compare with Calendar", "Conferir com o Calendário"), isExpanded: $expanded) {
             VStack(alignment: .leading, spacing: 10) {
                 hint(
@@ -291,11 +296,16 @@ struct CalendarMatching: View {
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                 if !model.preview && EKEventStore.authorizationStatus(for: .event) != .fullAccess { clear() }
             }
+            .sheet(item: $proposal) { item in EventTimerView(model: model, slot: item) }
             .sheet(item: $scheduling) { plan in PlanEditor(model: model, book: book, draft: plan) }
             #if DEBUG
                 .onAppear {
                     if model.preview && ProcessInfo.processInfo.environment["CHRONA_EVENTS"] == "1" {
                         expanded = true
+                        if ProcessInfo.processInfo.environment["CHRONA_QUEUE"] != nil {
+                            let event = WorkEntry(title: "Orbit Studio", project: "Atlas", start: Date.now.addingTimeInterval(600), end: Date.now.addingTimeInterval(2400))
+                            proposal = EventTimer(event: event, calendar: "test", item: "test")
+                        }
                     }
                 }
                 .onChange(of: expanded) {
@@ -325,6 +335,11 @@ struct CalendarMatching: View {
                         minutes: min(600000, max(1, Int(ceil(event.seconds / 60)))))
                 }
             }
+            if event.start > Date.now, let slot = slots[event.id] {
+                Button(l("Schedule timer…", "Agendar cronômetro…")) { proposal = slot }
+                    .disabled(!slot.canQueue(among: model.eventQueue, at: .now))
+                    .accessibilityHint(event.title)
+            }
             if event.start <= Date.now {
                 Button(l("Start now", "Iniciar agora")) {
                     guard Date.now < event.end else {
@@ -345,6 +360,7 @@ struct CalendarMatching: View {
         requestID = UUID()
         options = []
         snapshot = []
+        slots = [:]
         events = []
         note = ""
     }
@@ -389,8 +405,13 @@ struct CalendarMatching: View {
             for event in results
             where !event.isAllDay && event.status != .canceled && event.endDate > event.startDate {
                 let title = String((event.title ?? "").prefix(200))
-                snapshot.append(
-                    WorkEntry(title: title, project: project, start: event.startDate, end: event.endDate))
+                let row = WorkEntry(title: title, project: project, start: event.startDate, end: event.endDate)
+                snapshot.append(row)
+                if let calendar = event.calendar, event.startDate > Date.now,
+                    event.attendees?.contains(where: { $0.isCurrentUser && $0.participantStatus == .declined }) != true {
+                    slots[row.id] = EventTimer(event: row, calendar: calendar.calendarIdentifier,
+                                               item: event.calendarItemIdentifier)
+                }
             }
             if snapshot.isEmpty { note = l("No events", "Sem eventos") }
             compare()

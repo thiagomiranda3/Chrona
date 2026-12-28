@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · One-time Calendar timers
+
+Professional Tasks supports queued, non-billable timers with a second EventKit check and cancellation. The isolated monitor test injects an already verified occurrence, checks a start two seconds late and an end observed ten seconds late, protects a manual timer, skips missed starts and tests idle, lock and disable. Event identity, renames, overlaps, project validity and grace periods have dedicated checks. 216 tests reported, two optional benchmarks skipped, encrypted APFS, modes, smoke, universal build and ARM launch checks passed. PT/EN Tasks and event confirmation passed keyboard and accessibility label checks. Real Calendar access, delivery and background timing need separate verification.
+
 ## Unreleased · One-time planning connections
 
 Added read-only queries from the Professional import sheet and a scoped record of each request. Synthetic requests cover provider paths and parameters, cursor handling, repeated cursors, bounds, failures and audit isolation. Real accounts, live network behavior and scheduled refresh are unverified. Local results include 215 tests with two optional benchmarks skipped, encrypted APFS, smoke, mode, universal build and local ARM runtime checks. PT/EN preview checks found three keyboard stops for Notion and two for Todoist, including named secure credential fields.

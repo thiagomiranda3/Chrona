@@ -178,8 +178,9 @@ final class Monitor: NSObject, ObservableObject {
         if current.seconds > 0 { next = try store.saveWork(next, replacing: current) }
         workTimer = next
     }
-    func saveTimer(at now: Date = .now, finish: Bool = true, manual: Bool = false) {
+    func saveTimer(at time: Date = .now, finish: Bool = true, manual: Bool = false) {
         guard var row = workTimer else { return }
+        let now = min(time, eventStop ?? time)
         let manuallyStarted = manualTimerID == row.id
         let previous = row.seconds > 0 ? row : nil
         if !finish && now.timeIntervalSince(row.end) < 60 { return }
@@ -190,6 +191,7 @@ final class Monitor: NSObject, ObservableObject {
             browserTimer = nil
             if manual, !foregroundRules.isEmpty { suppressedApp = timedApp ?? active?.app }
             timedApp = nil
+            eventStop = nil
         }
         guard now > row.end, now.timeIntervalSince(row.start) >= 0.001 else { return }
         row.end = now
@@ -251,6 +253,12 @@ final class Monitor: NSObject, ObservableObject {
     @Published var timerAutomationStatus = ""
     var runningAutomations = Set<TimerAutomation.Event>()
     @Published var foregroundRules = [ForegroundTimerRule]()
+    @Published var eventQueue = [EventTimer]()
+    @Published var eventNotice = ""
+    var eventStop: Date?
+    var suspendedEvents = false
+    var checkingEvent: String?
+    var verifiedEvent: String?
     var timedApp: String?
     var suppressedApp: String?
     var browserTimer: (id:String, app:String)?
@@ -448,15 +456,23 @@ final class Monitor: NSObject, ObservableObject {
     func stop(_ reason: String, at now: Date = .now, elapsed: Double? = nil) {
         deliveryJob?.cancel()
         if widgetEnabled && lastWidget != .distantPast { clearWidget() }
-        if timedApp == nil { saveTimer(at: now) }
+        if !automaticTimer { saveTimer(at: now) }
+        if professional {
+            if ["restore", "quit", "disabled"].contains(reason) {
+                clearEvents()
+            } else {
+                suspendedEvents = !eventQueue.isEmpty
+                skipBlockedEvents(at: now)
+            }
+        }
         if clock.until != nil { clock.toggle(resample: false) }
         wakeAfter = nil
         invalidateContext()
         if let s = tracker.update(at: now, app: nil, idle: elapsed ?? idle, threshold: 180, reason: reason) {
-            if timedApp != nil { saveTimer(at: s.end) }
+            if automaticTimer { saveTimer(at: s.end) }
             attempt { try store.save(s) }
         }
-        if timedApp != nil { saveTimer(at: active?.end ?? now) }
+        if automaticTimer { saveTimer(at: active?.end ?? now) }
         active = nil
         lastCheckpoint = .distantPast
     }
@@ -567,13 +583,18 @@ final class Monitor: NSObject, ObservableObject {
             if let next { schedule(next.timeIntervalSince(now)) }
             return
         }
-        if timedApp == nil, let running = workTimer {
+        if !automaticTimer, let running = workTimer {
             saveTimer(at: now, finish: now < running.end)
         }
         guard allowed else {
-            if timedApp != nil { saveTimer(at: active?.end ?? now) }
+            suspendedEvents = !eventQueue.isEmpty
+            if automaticTimer { saveTimer(at: active?.end ?? now) }
             schedule(3)
             return
+        }
+        if suspendedEvents {
+            skipBlockedEvents(at: now)
+            suspendedEvents = false
         }
         let app = simulated ?? front.flatMap(info)
         let eligible = privateApp(app?.ignored == false ? app : nil)
@@ -594,10 +615,13 @@ final class Monitor: NSObject, ObservableObject {
             at: now, app: eligible?.id, idle: elapsed, threshold: threshold,
             project: project, domain: currentDomain, reason: app?.ignored == true ? "ignored" : "switch",
             presence: presence, context: environment(eligible))
-        if professional, !foregroundRules.isEmpty || timedApp != nil {
+        if professional, !eventQueue.isEmpty || eventStop != nil {
+            followEvents(current: tracker.current, closed: closed, checkpoint: tracker.checkpoint, at: now)
+        }
+        if professional, checkingEvent == nil, !foregroundRules.isEmpty || timedApp != nil {
             followForeground(eligible, current: tracker.current, closed: closed, checkpoint: tracker.checkpoint, at: now)
         }
-        if timedApp == nil, let running = workTimer {
+        if !automaticTimer, let running = workTimer {
             if let closed, closed.reason == "idle", awaySince == nil {
                 awaySince = max(running.start, closed.end)
             }
@@ -660,7 +684,12 @@ final class Monitor: NSObject, ObservableObject {
         let delay = TrackingPolicy.interval(
             away: tracker.isIdle, contextual: contextual, media: probe, saving: saving,
             remaining: presence == nil && elapsed < threshold ? threshold - elapsed : threshold)
-        schedule(min(delay, next?.timeIntervalSince(now) ?? delay))
+        var interval = min(delay, next?.timeIntervalSince(now) ?? delay)
+        if let eventStop { interval = min(interval, eventStop.timeIntervalSince(now)) }
+        if let start = eventQueue.first?.event.start, start > now {
+            interval = min(interval, start.timeIntervalSince(now))
+        }
+        schedule(interval)
     }
     private func dueReminders(at now: Date) -> ReminderClock.Due {
         guard !preview, defaults.bool(forKey: "notifications") else { return .none }

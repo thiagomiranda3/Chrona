@@ -373,6 +373,52 @@ extension ModeChoice {
 #if DEBUG
     extension ModeHub {
         /// Deliver nested sleep, screen lock and user-switch transitions to the real monitors.
+        private func checkEventTimers(_ work: Monitor, base: Date) throws {
+            let app = AppInfo("test.call", "Call")
+            func visit(_ offset: Double, idle: Double = 0) {
+                work.process(
+                    now: base.addingTimeInterval(offset), idle: idle, allowed: true, front: nil,
+                    saving: false, audio: nil, simulated: app)
+            }
+            func schedule(_ start: Double, _ end: Double) {
+                let event = WorkEntry(
+                    title: "Scheduled", project: "Atlas", start: base.addingTimeInterval(start),
+                    end: base.addingTimeInterval(end))
+                work.eventQueue = [EventTimer(event: event, calendar: "sample", item: "one")]
+                work.verifiedEvent = event.id
+            }
+            schedule(750, 800)
+            visit(749)
+            guard work.workTimer == nil, work.eventQueue.count == 1 else { throw HistoryError.invalid }
+            visit(752)
+            guard work.workTimer?.title == "Scheduled", work.workTimer?.billable == false,
+                work.eventQueue.isEmpty else { throw HistoryError.invalid }
+            visit(810)
+            guard work.workTimer == nil, work.eventStop == nil,
+                try work.store.workEntries().last?.seconds == 48 else { throw HistoryError.invalid }
+            schedule(830, 850)
+            work.beginWork("Own", project: "", at: base.addingTimeInterval(820), manual: true)
+            visit(832)
+            guard work.workTimer?.title == "Own", work.eventQueue.isEmpty else { throw HistoryError.invalid }
+            work.saveTimer(at: base.addingTimeInterval(840), manual: true)
+            schedule(860, 900)
+            visit(893)
+            guard work.workTimer == nil, work.eventQueue.isEmpty else { throw HistoryError.invalid }
+            schedule(910, 1180)
+            visit(910)
+            visit(920)
+            visit(1110, idle: 190)
+            guard work.workTimer == nil, try work.store.workEntries().last?.seconds == 10,
+                work.idleReviews.isEmpty else { throw HistoryError.invalid }
+            schedule(1130, 1150)
+            work.stop("locked", at: base.addingTimeInterval(1120), elapsed: 0)
+            visit(1135)
+            guard work.workTimer == nil, work.eventQueue.isEmpty else { throw HistoryError.invalid }
+            schedule(1150, 1170)
+            work.stop("disabled", at: base.addingTimeInterval(1140), elapsed: 0)
+            guard work.eventQueue.isEmpty, work.verifiedEvent == nil else { throw HistoryError.invalid }
+        }
+
         private func checkForegroundTimers(_ work: Monitor, app: AppInfo, base: Date) throws {
             let rule = ForegroundTimerRule(app: app.id, title: "Design", project: "Atlas")
             work.foregroundRules = [rule]
@@ -753,6 +799,7 @@ extension ModeChoice {
             guard home.granted(.domainBridge), !restored.granted(.domainBridge),
                   restored.defaults.string(forKey: "domainPairing") == nil else { throw HistoryError.invalid }
             try checkForegroundTimers(restored, app: app, base: base)
+            try checkEventTimers(restored, base: base)
             restored.defaults.set(true, forKey: "spokenTotals")
             restored.retentionPolicy = RetentionPolicy(base: 30)
             try restored.store.set("transferArrival", true)

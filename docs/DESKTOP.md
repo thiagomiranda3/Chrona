@@ -313,6 +313,12 @@ In Professional → Planning → Open → Import, select Notion, Todoist tasks o
 
 Fetch for review sends the token to the provider over HTTPS. Requests use the Notion data source ID when applicable, pagination parameters and a page cursor when needed. No Chrona history is sent. The app requests up to five pages of 50 results, 2 MiB each. Additional pages can be imported as JSON. Cancel stops pending work. Completed requests cannot be recalled. Chrona keeps no stored token, follows no redirects and logs the provider, request time and type of read locally. Disable the credential at the provider to revoke it. Saving reviewed items is a separate step.
 
+## Schedule a Calendar timer once
+
+In Professional → Tasks, read a day in Compare with Calendar. Choose Schedule timer for a future event and check the project and time. Chrona queues up to 20 non-overlapping occurrences of at most one day each in memory. Cancel in Tasks. Quitting, disabling Professional or replacing history clears the queue.
+
+Chrona rechecks the selected calendar at the scheduled time. It skips canceled, declined, missing, moved or renamed events, missing projects and unavailable access. The title check uses the first 200 characters. It also skips if another timer is running, the Mac is inactive or tracking is unavailable. A start must happen within 30 seconds. Only time from the actual start counts. A switch to excluded or anonymous activity, idle, pause or lock can stop the timer early. No automatic restart. The original end caps the entry even when a sample arrives late. Changes after start are not monitored. No Calendar writes or timer shortcuts.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -419,7 +425,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 
 | Product | Chrona already has | Remaining desktop workflows |
 | --- | --- | --- |
-| [Toggl Track](https://toggl.com/track/) | App history, one-click, repeat and foreground-app timers, project-linked focus, editable timers, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, task codes from 17 services, six document service labels, optional Chromium page-menu and inline drafts and timer triggers for Shortcuts | Live connector checks and additional service integrations |
+| [Toggl Track](https://toggl.com/track/) | App history, one-click, repeat and foreground-app timers, project-linked focus, editable timers, one-time Calendar starts, post-timer idle review, team and tag filters, Calendar actions and timer controls for Safari, Firefox, Chrome, Edge and Brave, task codes from 17 services, six document service labels, optional Chromium page-menu and inline drafts and timer triggers for Shortcuts | Live connector checks and additional service integrations |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, typed task fields, local file links, selected file copies, search, client and project sorting, drag scheduling, recurring calendar blocks, stacked project weeks, team capacity by day, month and day comparisons, editable work drafts and independent browser actions and optional inline task review | Live extension verification |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, hourly and fixed-fee profit estimates by client, project, first tag, task, team and person, invoices, unbilled projects, client statements, temporary on-device client view, offline dashboard with reviewed Stripe and Square links, local Stripe event matching, partial payment ledger and QuickBooks/Xero invoice CSVs | Revocable remote hosting, live payment reconciliation and accounting sync |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily drafts, precise pauses, activity and tag suggestions, sharing review, optional local coaching and post-meeting prompts | Live calendar and reminder delivery verification |

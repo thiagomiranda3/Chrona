@@ -47,6 +47,7 @@
 		B5B1F68FCFFF2A5DDA377171 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19116D452B55A389FFCC204 /* Studio.swift */; };
 		B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */; };
 		F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */; };
+		B3D7FF073AD53C005ADABD32 /* EventTimerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38DAAB5E82299155DA72B260 /* EventTimerView.swift */; };
 		DFE04E738E5694D02E7A717C /* PlanConnectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47C6BE3F36ECE27E66F8EEC6 /* PlanConnectionView.swift */; };
 		CF1FA5448322DE25B3DF8DD4 /* PlanImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C26AA257CB70896DA7729D11 /* PlanImportView.swift */; };
 		A8BD2D798AA1D8F5369BF1DC /* ForegroundTimerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4DD16883BD97DD1CDF0A75D /* ForegroundTimerView.swift */; };
@@ -109,6 +110,7 @@
 		00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */; };
 		0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5ED777FD5F8B686879FEA /* WorkLedger.swift */; };
 		E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8802553068A9648D8279DE3 /* DailyReview.swift */; };
+		DCCFD112C02112301F5FE395 /* EventTimer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB87E5CF32573F61E4008AA4 /* EventTimer.swift */; };
 		3340B9DD10DEADEA100F5582 /* PlanConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF8491F8DA1F98D7B453579C /* PlanConnection.swift */; };
 		7A8A080FF2A974BD1D02121B /* PlanImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D5B331FA874FCFF9B27C67B /* PlanImport.swift */; };
 		34CFEF71C4578AD64BB2497C /* ForegroundTimer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D03A0DDDA25E604B87451137 /* ForegroundTimer.swift */; };
@@ -237,6 +239,7 @@
 		8BCC679EC7A23711A66754FE /* Lab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lab.swift; sourceTree = "<group>"; };
 		7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewView.swift; sourceTree = "<group>"; };
+		38DAAB5E82299155DA72B260 /* EventTimerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventTimerView.swift; sourceTree = "<group>"; };
 		47C6BE3F36ECE27E66F8EEC6 /* PlanConnectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanConnectionView.swift; sourceTree = "<group>"; };
 		C26AA257CB70896DA7729D11 /* PlanImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanImportView.swift; sourceTree = "<group>"; };
 		B4DD16883BD97DD1CDF0A75D /* ForegroundTimerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForegroundTimerView.swift; sourceTree = "<group>"; };
@@ -296,6 +299,7 @@
 		6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSnapshot.swift; sourceTree = "<group>"; };
 		30E5ED777FD5F8B686879FEA /* WorkLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkLedger.swift; sourceTree = "<group>"; };
 		D8802553068A9648D8279DE3 /* DailyReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReview.swift; sourceTree = "<group>"; };
+		DB87E5CF32573F61E4008AA4 /* EventTimer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventTimer.swift; sourceTree = "<group>"; };
 		BF8491F8DA1F98D7B453579C /* PlanConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanConnection.swift; sourceTree = "<group>"; };
 		8D5B331FA874FCFF9B27C67B /* PlanImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanImport.swift; sourceTree = "<group>"; };
 		D03A0DDDA25E604B87451137 /* ForegroundTimer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForegroundTimer.swift; sourceTree = "<group>"; };
@@ -405,6 +409,7 @@
 				2E619E8E009DAC0AC2D1B08E /* Discover.swift */,
 				7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */,
 				8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */,
+				38DAAB5E82299155DA72B260 /* EventTimerView.swift */,
 				47C6BE3F36ECE27E66F8EEC6 /* PlanConnectionView.swift */,
 				C26AA257CB70896DA7729D11 /* PlanImportView.swift */,
 				B4DD16883BD97DD1CDF0A75D /* ForegroundTimerView.swift */,
@@ -490,6 +495,7 @@
 				6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */,
 				30E5ED777FD5F8B686879FEA /* WorkLedger.swift */,
 				D8802553068A9648D8279DE3 /* DailyReview.swift */,
+				DB87E5CF32573F61E4008AA4 /* EventTimer.swift */,
 				BF8491F8DA1F98D7B453579C /* PlanConnection.swift */,
 				8D5B331FA874FCFF9B27C67B /* PlanImport.swift */,
 				D03A0DDDA25E604B87451137 /* ForegroundTimer.swift */,
@@ -791,6 +797,7 @@
 				00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */,
 				0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */,
 				E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */,
+				DCCFD112C02112301F5FE395 /* EventTimer.swift in Sources */,
 				3340B9DD10DEADEA100F5582 /* PlanConnection.swift in Sources */,
 				7A8A080FF2A974BD1D02121B /* PlanImport.swift in Sources */,
 				34CFEF71C4578AD64BB2497C /* ForegroundTimer.swift in Sources */,
@@ -886,6 +893,7 @@
 				56D7F92B1DAC8C66D8EA21AF /* Discover.swift in Sources */,
 				B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */,
 				F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */,
+				B3D7FF073AD53C005ADABD32 /* EventTimerView.swift in Sources */,
 				DFE04E738E5694D02E7A717C /* PlanConnectionView.swift in Sources */,
 				CF1FA5448322DE25B3DF8DD4 /* PlanImportView.swift in Sources */,
 				A8BD2D798AA1D8F5369BF1DC /* ForegroundTimerView.swift in Sources */,
