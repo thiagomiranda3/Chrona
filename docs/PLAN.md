@@ -212,8 +212,8 @@ Let people enable, test and disable individual rules. Respect pauses, exclusions
 - [x] Provide a general command-line interface.
 - [x] Design an extension system with permissions users can inspect and revoke.
 - [x] Support advanced queries over the user's own data.
-- [ ] Offer optional export of selected notes and summaries to Obsidian.
-- [ ] Integrate selected queries and actions with Raycast.
+- [x] Offer optional export of selected notes and summaries to Obsidian.
+- [x] Integrate selected queries and actions with Raycast.
 - [x] Export structured datasets with documented fields for analysis tools.
 - [ ] Create a community library of reusable dashboard and report templates with no personal history attached.
 

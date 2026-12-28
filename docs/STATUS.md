@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Markdown notes and Raycast
+
+162 regular tests passed locally, including selected notes, sealed capsules, embedded Markdown fences and two successive exports in a temporary folder. Reviewed the Portuguese and English previews and corrected contrast. Mode checks validated date navigation across a clock change and rejected unsupported paths and mode overrides. All six shell scripts passed syntax checks. Live Raycast and Obsidian installations were not used. The previous CLI build passed universal compilation and arm64 preview checks (21.0–21.5 MB menu and 54.8–55.9 MB dashboard).
+
 ## Unreleased · Scoped desktop API
 
 161 regular tests passed locally. The isolated mode script verifies grant cleanup. The CLI smoke test exercises a real debug helper on temporary synthetic files, including rejected filters, missing Professional database, audit, revocation and all output formats. Reviewed Integrations at narrow width in both languages. These grants apply to the helper and do not restrict filesystem access. MCP retains its independent permission.

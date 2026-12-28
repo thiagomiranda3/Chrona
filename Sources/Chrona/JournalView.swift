@@ -129,12 +129,13 @@ struct JournalEditor: View {
                     Button(l("Save", "Salvar")) { save() }.disabled(!allowed).keyboardShortcut(.defaultAction)
                 }
             }
-        }.padding(24).frame(width: 565).background(Color.page).foregroundStyle(.primary).onAppear { typing = true }.interactiveDismissDisabled()
+        }.padding(24).frame(width: 565).background(Color.page).foregroundStyle(.primary).onAppear { typing = true }
+            .interactiveDismissDisabled()
     }
 }
 
-private extension Double {
-    var journalDuration: String { rounded() < 1 ? "00:00:00" : rounded().preciseElapsed }
+extension Double {
+    fileprivate var journalDuration: String { rounded() < 1 ? "00:00:00" : rounded().preciseElapsed }
 }
 extension JournalDraft {
     fileprivate func summary() -> String {
@@ -170,6 +171,7 @@ struct JournalView: View {
     @State private var hits = [JournalHit]()
     @State private var loading = false
     @State private var expanded = false
+    @State private var exporting = false
 
     private struct Request: Equatable {
         let revision: Int
@@ -254,6 +256,11 @@ struct JournalView: View {
             Button(l("Today", "Hoje")) { date = .now }
             Spacer()
             if let draft {
+                Button {
+                    exporting = true
+                } label: {
+                    Label("Obsidian…", systemImage: "square.and.arrow.up")
+                }.help(l("Export selected notes to Markdown", "Exportar notas selecionadas em Markdown"))
                 let existing = entries.first { $0.kind == .daily && $0.start == draft.range.start }
                 Button {
                     if let existing {
@@ -400,6 +407,11 @@ struct JournalView: View {
             }
             guard !Task.isCancelled && request == key else { return }
             (draft, entries, hits) = result
+            #if DEBUG
+                if model.preview && ProcessInfo.processInfo.environment["CHRONA_MARKDOWN"] == "1" && draft != nil {
+                    exporting = true
+                }
+            #endif
         } catch is CancellationError { return } catch {
             if !Task.isCancelled { model.errorMessage = error.localizedDescription }
         }
@@ -415,6 +427,11 @@ struct JournalView: View {
             case 1: library
             case 2: search
             default: PhaseView(model: model, phases: entries, edit: { editing = JournalEdit($0, existing: true) })
+            }
+        }
+        .sheet(isPresented: $exporting) {
+            if let draft {
+                NoteExport(model: model, draft: draft, entries: entries.filter { !$0.sealed(at: .now) })
             }
         }
         .sheet(item: $editing) { JournalEditor(model: model, edit: $0) }
@@ -513,5 +530,106 @@ private struct PhaseStats: View {
                 if !Task.isCancelled { result = stats }
             } catch is CancellationError { return } catch { model.errorMessage = error.localizedDescription }
         }
+    }
+}
+
+private struct NoteExport: View {
+    @ObservedObject var model: Monitor
+    let draft: JournalDraft
+    let entries: [JournalEntry]
+    @State private var selected = Set<String>()
+    @State private var summary = false
+    @State private var details = false
+    @State private var error = ""
+    @State private var saved: URL?
+    @Environment(\.dismiss) private var dismiss
+
+    private var markdown: String {
+        var text: String?
+        if summary {
+            text =
+                details
+                ? draft.summary()
+                : l("Recorded", "Registrado") + " · " + draft.recorded.journalDuration + "\n"
+                    + l("Unrecorded", "Sem registro") + " · " + draft.missing.journalDuration
+        }
+        return JournalMarkdown.document(
+            date: studioDate(draft.range.start), summary: text,
+            entries: entries, selected: selected
+        ) { $0.title }
+    }
+    private func save() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = l("Save here", "Salvar aqui")
+        let generation = model.hub.generation
+        let output = markdown
+        guard panel.runModal() == .OK, let folder = panel.url, !model.preview, !model.hub.locked,
+            model.hub.generation == generation, model.enabled, !model.professional
+        else { return }
+        do { saved = try JournalMarkdown.write(output, to: folder, day: draft.range.start) } catch {
+            self.error = error.localizedDescription
+        }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Obsidian · Markdown").font(.title2.bold())
+            hint(
+                l(
+                    "Choose a vault or any folder. A new plain text note stays there after export. Vault sync and plugins may share the contents.",
+                    "Escolha um cofre ou uma pasta. A nova nota fica em texto simples após a exportação. Sincronização e plugins podem compartilhar seu conteúdo."
+                ))
+            if let saved {
+                Label(saved.lastPathComponent, systemImage: "checkmark.circle")
+                Button(l("Show in Finder", "Mostrar no Finder")) {
+                    NSWorkspace.shared.activateFileViewerSelecting([saved])
+                }
+                Spacer()
+            } else {
+                Toggle(l("Include daily totals", "Incluir totais do dia"), isOn: $summary)
+                Toggle(
+                    l("Include times and app names", "Incluir horários e nomes de apps"),
+                    isOn: Binding(get: { summary && details }, set: { details = $0 })
+                ).disabled(!summary)
+                if !entries.isEmpty {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 8) {
+                            ForEach(entries) { entry in
+                                Toggle(
+                                    isOn: Binding(
+                                        get: { selected.contains(entry.id) },
+                                        set: {
+                                            if $0 { selected.insert(entry.id) } else { selected.remove(entry.id) }
+                                        })
+                                ) {
+                                    Text(entry.kind.title + " · " + entry.text).lineLimit(2)
+                                }
+                            }
+                        }
+                    }.frame(maxHeight: 120)
+                }
+                Text(l("File preview", "Prévia do arquivo")).font(.headline)
+                ScrollView {
+                    Text(
+                        verbatim: markdown.isEmpty
+                            ? l("Select a summary or note.", "Escolha um resumo ou uma nota.") : markdown
+                    )
+                    .font(.caption.monospaced()).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }.padding(10).background(Color.control, in: RoundedRectangle(cornerRadius: 10))
+                if !error.isEmpty { Text(error).foregroundStyle(.red) }
+            }
+            HStack {
+                Spacer()
+                Button(l("Close", "Fechar")) { dismiss() }.keyboardShortcut(.cancelAction)
+                if saved == nil {
+                    Button(l("Choose vault folder…", "Escolher pasta do cofre…")) { save() }
+                        .disabled(markdown.isEmpty || model.preview).buttonStyle(.borderedProminent)
+                }
+            }
+        }.padding(22).frame(width: 540, height: 510).background(Color.surface)
+            .onAppear { if model.preview { summary = true } }
     }
 }

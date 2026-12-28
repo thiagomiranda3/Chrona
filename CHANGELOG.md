@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preview selected journal notes as Markdown for Obsidian and open date-specific views with Raycast Script Commands.
 - Grant extensions scoped access through the bundled CLI, review usage and export grouped activity as JSON or CSV.
 - Ask Siri for spoken totals, start a focus session and select individual pages or application names for Spotlight.
 - Choose an encrypted iCloud Drive folder, preserve conflicting copies and withdraw this Mac’s shared file.

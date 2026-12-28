@@ -68,6 +68,12 @@ Choose individual dashboard pages or application names in Searchable links. [Spo
 
 See the [local API and extension guide](LOCAL-API.md) for per-mode grants, filters, history limits, output fields and examples. Each extension invokes the bundled helper over standard input with an expiring key. Select the smallest set of permissions in Settings → Integrations. Review access or revoke an extension from the same screen.
 
+## Journal exports and launcher queries
+
+In Personal → Journal → Day, choose Obsidian and select the notes to include. Totals and detailed time blocks are optional. Inspect the exact Markdown before choosing an [Obsidian vault](https://help.obsidian.md/Files+and+folders/Manage+vaults) or another folder. Each export creates a separate plain text file. Existing notes are untouched. Sealed capsules are excluded. A destination folder can have independent sync or plugin access.
+
+To enable [Raycast Script Commands](https://github.com/raycast/script-commands), add [Integrations/Raycast](../Integrations/Raycast) as a script directory. Select today's overview, yesterday's overview, today's apps or timeline, yesterday's categories or focus controls. The selected menu mode opens in Chrona with its normal dashboard protection. The launcher receives no data and needs no key. Remove the script directory to disable these commands.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

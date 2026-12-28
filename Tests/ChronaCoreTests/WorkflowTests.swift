@@ -1522,3 +1522,23 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(throws: HistoryError.self) { try home.dataset(basic, key: full, now: now) }
     }
 }
+
+@Test func journalMarkdownRequiresExplicitSelectionAndPreservesExistingFiles() throws {
+    let fence = String(repeating: "\u{60}", count: 4)
+    let note = JournalEntry(.note, start: origin, end: stamp(10), text: "A\n" + fence + "\n![[embed]]")
+    let capsule = JournalEntry(.capsule, start: origin, end: stamp(10000), text: "secret")
+    let other = JournalEntry(.note, start: origin, end: stamp(15), text: "omitted")
+    let all = [note, capsule, other]
+    let none = JournalMarkdown.document(date: "Today", summary: nil, entries: all, selected: [], now: stamp(15)) { $0.rawValue }
+    #expect(none.isEmpty)
+    let markdown = JournalMarkdown.document(date: "Today", summary: nil, entries: all, selected: [note.id, capsule.id], now: stamp(15)) { $0.rawValue }
+    #expect(markdown.contains(fence + "\u{60}\nA"))
+    #expect(!markdown.contains("secret") && !markdown.contains("omitted"))
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let first = try JournalMarkdown.write(markdown, to: folder, day: origin)
+    let second = try JournalMarkdown.write(markdown, to: folder, day: origin)
+    #expect(first != second && first.pathExtension == "md")
+    #expect(try String(contentsOf: first, encoding: .utf8) == markdown)
+}

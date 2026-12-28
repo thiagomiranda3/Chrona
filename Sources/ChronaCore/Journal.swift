@@ -158,13 +158,15 @@ extension Store {
     public func journalForDay(_ range: DateInterval) throws -> [JournalEntry] {
         guard mode == .personal else { throw ModeError.wrongHistory }
         return try db.read { db in
-            try JournalEntry.fetchAll(db, sql: """
-                SELECT * FROM journal WHERE
-                    (kind IN ('daily','milestone') AND start >= ? AND start < ?)
-                    OR (kind = 'capsule' AND end >= ? AND end < ?)
-                    OR (kind = 'note' AND start < ? AND end > ?)
-                ORDER BY kind = 'daily' DESC, start DESC LIMIT 100
-                """, arguments: [range.start, range.end, range.start, range.end, range.end, range.start])
+            try JournalEntry.fetchAll(
+                db,
+                sql: """
+                    SELECT * FROM journal WHERE
+                        (kind IN ('daily','milestone') AND start >= ? AND start < ?)
+                        OR (kind = 'capsule' AND end >= ? AND end < ?)
+                        OR (kind = 'note' AND start < ? AND end > ?)
+                    ORDER BY kind = 'daily' DESC, start DESC LIMIT 100
+                    """, arguments: [range.start, range.end, range.start, range.end, range.end, range.start])
         }
     }
 
@@ -269,5 +271,41 @@ public struct PhaseSummary: Sendable {
         top = report.categories.keys.sorted().max {
             report.categories[$0, default: 0] < report.categories[$1, default: 0]
         }
+    }
+}
+
+public enum JournalMarkdown {
+    /// Fence literal note text so even embedded Markdown and plugin blocks stay inert.
+    public static func document(
+        date: String, summary: String?, entries: [JournalEntry], selected: Set<String>,
+        now: Date = .now, label: (JournalEntry.Kind) -> String
+    ) -> String {
+        func literal(_ text: String) -> String {
+            var count = 0
+            var longest = 2
+            for char in text.utf8 {
+                count = char == 96 ? count + 1 : 0
+                longest = max(longest, count)
+            }
+            let fence = String(repeating: "\u{60}", count: longest + 1)
+            return fence + "\n" + text + "\n" + fence
+        }
+        var sections: [String] = []
+        if let summary, !summary.isEmpty { sections.append(literal(summary)) }
+        for entry in entries where selected.contains(entry.id) && !entry.sealed(at: now) {
+            sections.append("## " + label(entry.kind) + "\n\n" + literal(entry.text))
+        }
+        if sections.isEmpty { return "" }
+        return "# Chrona · " + date + "\n\n" + sections.joined(separator: "\n\n") + "\n"
+    }
+    public static func write(_ markdown: String, to folder: URL, day: Date, calendar: Calendar = .current) throws
+        -> URL
+    {
+        guard !markdown.isEmpty, folder.isFileURL else { throw HistoryError.invalid }
+        let parts = calendar.dateComponents([.year, .month, .day], from: day)
+        let date = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+        let file = folder.appending(path: "Chrona " + date + " " + UUID().uuidString.prefix(8) + ".md")
+        try Data(markdown.utf8).write(to: file, options: .withoutOverwriting)
+        return file
     }
 }

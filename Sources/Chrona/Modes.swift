@@ -369,6 +369,11 @@ extension ModeChoice {
                         audio: nil, simulated: app)
                 }
             }
+            guard DesktopLink(URL(string: "chrona://applications/yesterday")!, now: afterDST, calendar: dstCalendar)?.day?.duration == 23 * 3600,
+                  DesktopLink(URL(string: "chrona://timeline/today")!)?.page == .timeline,
+                  DesktopLink(URL(string: "chrona://focus")!)?.page == .focus,
+                  DesktopLink(URL(string: "chrona://settings")!) == nil,
+                  DesktopLink(URL(string: "chrona://overview?mode=personal")!) == nil else { throw HistoryError.invalid }
             home.defaults.set(11, forKey: "idleMinutes")
             guard work.idleMinutes == 3 else { throw HistoryError.invalid }
             home.beginWork("Hidden", project: "", at: now)

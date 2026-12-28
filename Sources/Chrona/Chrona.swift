@@ -4,6 +4,25 @@ import Charts
 import ChronaCore
 import SwiftUI
 
+struct DesktopLink {
+    let page: Page
+    let day: DateInterval?
+    init?(_ url: URL, now: Date = .now, calendar: Calendar = .current) {
+        guard url.scheme == "chrona", let host = url.host, url.user == nil, url.password == nil,
+            url.port == nil, url.fragment == nil, url.query == nil, let target = Page(rawValue: host),
+            [.overview, .applications, .timeline, .categories, .focus].contains(target) else { return nil }
+        page = target
+        switch url.path {
+        case "", "/": day = nil
+        case "/today", "/yesterday":
+            guard target != .focus, let date = calendar.date(byAdding: .day, value: url.path == "/today" ? 0 : -1, to: now),
+                  let interval = calendar.dateInterval(of: .day, for: date) else { return nil }
+            day = interval
+        default: return nil
+        }
+    }
+}
+
 final class LaunchDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let hub = ModeHub.shared
@@ -49,11 +68,12 @@ final class LaunchDelegate: NSObject, NSApplicationDelegate {
         return true
     }
     func application(_ application: NSApplication, open urls: [URL]) {
-        guard let url = urls.first, url.scheme == "chrona", let host = url.host,
-            ["overview", "timeline", "focus"].contains(host)
-        else { return }
-        guard let page = Page(rawValue: host) else { return }
-        ModeHub.shared.open(page)
+        let hub = ModeHub.shared
+        guard !hub.locked, let url = urls.first, let link = DesktopLink(url) else { return }
+        if let day = link.day, let model = hub.current {
+            model.request(link.page, time: day)
+            model.show()
+        } else { hub.open(link.page) }
     }
 }
 @main
