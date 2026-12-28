@@ -14,6 +14,7 @@ struct ForecastView: View {
     @State private var result: UsageScenario?
     @State private var failed = false
     @State private var reviewingDays = false
+    @State private var reviewingLimit = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -40,12 +41,21 @@ struct ForecastView: View {
                                         ProcessInfo.processInfo.environment["CHRONA_DAY_REVIEW"] != nil
                                     {
                                         reviewingDays = true
+                                    } else if model.preview,
+                                        ProcessInfo.processInfo.environment["CHRONA_LIMIT"] != nil
+                                    {
+                                        reviewingLimit = true
                                     }
                                 #endif
                             } catch { if !Task.isCancelled { failed = true } }
                         }
                     if let result {
                         VStack(alignment: .leading, spacing: 16) { comparison(result) }
+                            .sheet(isPresented: $reviewingLimit) {
+                                ScenarioLimitView(
+                                    model: model, selection: GoalSelection(scope: scope, subject: target),
+                                    result: result, minutes: minutes)
+                            }
                             .sheet(isPresented: $reviewingDays) {
                                 ScenarioDays(
                                     model: model, study: study, result: result, target: target,
@@ -145,7 +155,11 @@ struct ForecastView: View {
                     "Separate scenarios based on \(p.samples) active days. The limit only removes time above the cap each day. No settings change.",
                     "Cenários independentes com base em \(p.samples) dias ativos. O limite desconta apenas o excedente de cada dia. Nenhum ajuste é alterado."
                 ))
-            Button(l("Review days and apps…", "Ver dias e apps…")) { reviewingDays = true }
+            HStack {
+                Button(l("Review days and apps…", "Ver dias e apps…")) { reviewingDays = true }
+                Spacer()
+                Button(l("Set a daily limit…", "Definir limite diário…")) { reviewingLimit = true }
+            }
         }
         history(result)
     }

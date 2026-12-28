@@ -208,6 +208,7 @@ public struct Goal: Codable, Sendable, Identifiable {
     public var period: String
     public var isLimit: Bool
     public var restDayMinutes: Int?
+    public internal(set) var selection: GoalSelection?
     public func targetMinutes(on day: Date, workdays: Set<Int>, calendar: Calendar = .current) -> Int {
         guard period == "day", !workdays.contains(calendar.component(.weekday, from: day)) else { return minutes }
         return restDayMinutes ?? minutes

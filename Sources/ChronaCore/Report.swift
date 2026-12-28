@@ -355,7 +355,7 @@ extension DateInterval {
 }
 
 /// Namespaces prevent a tag from accidentally selecting an app or category of the same name.
-public enum UsageFilter: Hashable, Sendable {
+public enum UsageFilter: Hashable, Sendable, Codable {
     case app(String)
     case category(String)
     case tag(String)

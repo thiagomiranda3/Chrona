@@ -148,19 +148,14 @@ extension RuleThreshold {
             routine.breaks = off
             let report = Report(
                 routine.eligible(data, in: range, calendar: cal), in: range, calendar: cal, focusMinutes: focus)
-            if goal.target == "Total" {
-                time = report.total
-            } else if goal.target == "Focus" {
-                time = report.focusSeconds
-            } else {
-                time = report.apps[goal.target] ?? report.categories[goal.target] ?? 0
-            }
+            time = goal.seconds(in: report, apps: Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0) }))
         } else {
             let values = try store.comparison(in: range, visibleOnly: true).apps
             time = apps.reduce(0.0) { total, app in
                 let selected =
-                    goal.target == "Total"
-                    || (allowed.contains(goal.target) ? app.id == goal.target : app.category == goal.target)
+                    goal.selection?.includes(app)
+                    ?? (goal.target == "Total"
+                        || (allowed.contains(goal.target) ? app.id == goal.target : app.category == goal.target))
                 return total + (selected ? values[app.id, default: 0] : 0)
             }
         }

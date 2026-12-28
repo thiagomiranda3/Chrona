@@ -183,14 +183,8 @@ struct DailyReviewView: View {
         if !daily.isEmpty {
             panel(l("Daily goals and limits", "Metas e limites do dia")) {
                 ForEach(daily) { goal in
-                    let time =
-                        goal.target == "Focus"
-                        ? report.focusSeconds
-                        : goal.target == "Total"
-                            ? report.total : report.apps[goal.target] ?? report.categories[goal.target] ?? 0
-                    let label =
-                        model.apps[goal.target]?.name
-                        ?? (goal.target == "Focus" ? Page.focus.title : categoryName(goal.target))
+                    let time = goal.seconds(in: report, apps: model.apps)
+                    let label = goal.displayName(model.apps)
                     let target = Double(goal.targetMinutes(on: day, workdays: model.workdays)) * 60
                     let status =
                         goal.isLimit

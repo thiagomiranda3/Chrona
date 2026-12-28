@@ -336,7 +336,7 @@ public final class Store: Sendable {
             }),
             Set(archive.goals.map(\.id)).count == archive.goals.count,
             archive.goals.allSatisfy({
-                (1...44640).contains($0.minutes) && ["day", "week", "month"].contains($0.period)
+                $0.validSelection && (1...44640).contains($0.minutes) && ["day", "week", "month"].contains($0.period)
                     && ($0.restDayMinutes == nil
                         || ($0.period == "day" && (1...1440).contains($0.restDayMinutes ?? 0)))
             }),

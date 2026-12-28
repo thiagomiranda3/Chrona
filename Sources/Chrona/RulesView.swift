@@ -21,12 +21,14 @@ struct RulesView: View {
     private var boards: [String] { model.savedBoards.map(\.id) }
     private var goals: [Goal] {
         let options = Set(visible.map(\.id) + categories + ["Total", "Focus"])
-        return model.goals.filter { options.contains($0.target) }
+        let apps = visible
+        return model.goals.filter { goal in
+            if let selection = goal.selection { return apps.contains(where: selection.includes) }
+            return options.contains(goal.target)
+        }
     }
     private func title(_ goal: Goal) -> String {
-        let target =
-            model.apps[goal.target]?.name
-            ?? (goal.target == "Focus" ? Page.focus.title : categoryName(goal.target))
+        let target = goal.displayName(model.apps)
         return target + " · \(goal.minutes) min · " + (Period(rawValue: goal.period)?.title ?? "")
     }
     private var selectedGoal: Goal? { goals.first { $0.id == draft.goalID } }

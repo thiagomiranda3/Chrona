@@ -35,6 +35,16 @@ public struct UsageScenario: Sendable {
         days = observed.keys.sorted(by: >).map { Day(id: $0, seconds: target[$0, default: 0]) }
     }
 
+    /// Goal alerts fire at equality, unlike the excess time shown in the simulation.
+    public func reached(minutes: Int, rest: Int?, workdays: Set<Int>, calendar: Calendar = .current) -> Int {
+        var goal = Goal("Total", minutes: minutes, period: "day", isLimit: true)
+        goal.restDayMinutes = rest
+        return days.reduce(0) { count, day in
+            let target = goal.targetMinutes(on: day.id, workdays: workdays, calendar: calendar)
+            return count + (day.seconds >= Double(target) * 60 ? 1 : 0)
+        }
+    }
+
     public struct Savings: Sendable {
         public let reduced: Double
         public let capped: Double

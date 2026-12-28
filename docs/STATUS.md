@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Turn a simulation into a daily limit
+
+Added a reviewed daily limit with optional off-day minutes for both histories. Optional typed filters preserve intersecting scopes without colliding with category names or app IDs. Restore, personal rule checks and notification totals use the same selection. Tested exact thresholds, repeated tags, hidden and private apps, invalid and duplicate limits, mode mismatch and independent stores. All 315 local tests passed with APFS and TLS, public read and benchmarks skipped. Verified PT-BR and English previews, twelve keyboard and AX checks, smoke, mode isolation, universal build and arm64 runtime. No real notifications or Shortcuts were fired. GitHub 52313539847 expired without acquiring an arm64 runner.
+
 ## Unreleased · Review observed days behind a forecast
 
 Daily rows are split at local midnight and include zero-use days in the selected sample. Selecting a row resolves its visible contributing apps without another query. Added 23- and 25-hour day, threshold, cancellation and privacy checks. Local 313-test suite passed with APFS and TLS, benchmarks and public read skipped. Narrow bilingual previews, eight focus and accessibility combinations, modes, smoke, universal build and arm64 runtime passed.

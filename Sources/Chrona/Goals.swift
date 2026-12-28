@@ -5,6 +5,7 @@ import UserNotifications
 extension Monitor {
     func goalValues() async throws -> [UUID: Double] {
         let tasks = goals
+        let metadata = apps
         let db = store
         let minutes = focus
         return try await Task.detached(priority: .utility) {
@@ -23,11 +24,7 @@ extension Monitor {
                     report = try db.comparison(in: interval)
                 }
                 for goal in tasks where goal.period == period {
-                    switch goal.target {
-                    case "Total": values[goal.id] = report.total
-                    case "Focus": values[goal.id] = report.focusSeconds
-                    default: values[goal.id] = report.apps[goal.target] ?? report.categories[goal.target] ?? 0
-                    }
+                    values[goal.id] = goal.seconds(in: report, apps: metadata)
                 }
             }
             return values
@@ -63,7 +60,7 @@ extension Monitor {
                     content.body =
                         needsAuth
                         ? l("Open Chrona for details.", "Abra o Chrona para ver os detalhes.")
-                        : (apps[goal.target]?.name ?? goal.target)
+                        : goal.displayName(apps)
                             + " · \(goal.targetMinutes(on: .now, workdays: workdays)) min"
                     guard canNotify else { return }
                     try await UNUserNotificationCenter.current().add(
@@ -141,7 +138,7 @@ struct GoalsView: View {
                 }
                 HStack {
                     Text(
-                        (model.apps[goal.target]?.name ?? goal.target) + " · "
+                        goal.displayName(model.apps) + " · "
                             + (Period(rawValue: goal.period)?.title ?? ""))
                     Spacer()
                     Text(values[goal.id, default: 0].elapsed + " / \(current) min")

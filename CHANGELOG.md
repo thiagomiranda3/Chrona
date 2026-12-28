@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Review a simulated daily limit with optional separate minutes on days off and preserve combined app, category and tag filters.
 - Inspect individual dates and app contributions behind usage simulations and isolate days above a cap.
 - Optionally remember one public GitHub repository for hourly, credential-free checks while Professional is open and tracking.
 - Review a GitHub repository and its visibility before creating an issue from an unlinked task.

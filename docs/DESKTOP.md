@@ -563,6 +563,12 @@ Automatic checks are at least an hour apart, including after a network failure. 
 
 In Intelligence → Simulations, choose Review days and apps. Select a date to see the actual time, excess over the daily limit, savings from a proportional reduction and contribution by app. The two savings estimates are independent. Above limit only hides days at or below the chosen cap. A zero is an observed day without matching activity. The list omits days with no eligible observation.
 
+## Save a simulated daily limit
+
+Choose Set a daily limit in Intelligence → Simulations. Review the mode, filters, minutes and optional separate amount on days off. The count includes days reaching the exact threshold. Simulations show excess only above that threshold. Save limit adds the reminder to Goals in this mode only. Alerts follow your notification and time-off settings. No apps are blocked.
+
+A saved selection follows current app categories and tags. An app must match both the dashboard filter and the chosen target. Private and ignored apps are excluded. The same criteria apply when interpreting past activity. Revisit Goals if your categories change. Existing goals keep their previous meanings.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
