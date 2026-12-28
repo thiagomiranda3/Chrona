@@ -1,47 +1,126 @@
 import Foundation
+import GRDB
 
 /// Resolve a bounded set of questions without sending queries or history to a service.
 public struct HistoryQuestion: Sendable {
     public enum Subject: Equatable, Sendable {
         case total, applications, categories
         case app(String)
+        case category(String)
+
+        public var filter: UsageFilter? {
+            switch self {
+            case .app(let id): .app(id)
+            case .category(let key): .category(key)
+            default: nil
+            }
+        }
     }
     public let range: DateInterval
     public let subject: Subject
-    public init?(_ text: String, apps: [AppInfo], now: Date = .now, calendar: Calendar = .current) {
+    public init(range: DateInterval, filter: UsageFilter?) {
+        self.range = range
+        switch filter {
+        case .app(let id): subject = .app(id)
+        case .category(let key): subject = .category(key)
+        default: subject = .total
+        }
+    }
+
+    public init?(
+        _ text: String, apps: [AppInfo], now: Date = .now, calendar: Calendar = .current,
+        previous: HistoryQuestion? = nil, aliases: [String: String] = [:]
+    ) {
         func words(_ value: String) -> String {
             value.folding(
                 options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX")
             )
             .split(whereSeparator: { !$0.isLetter && !$0.isNumber }).joined(separator: " ")
         }
-        let query = words(text)
+        var query = words(text)
+        guard !query.isEmpty else { return nil }
+        if previous != nil {
+            for prefix in ["and ", "e "] where query.hasPrefix(prefix) {
+                query.removeFirst(prefix.count)
+                break
+            }
+        }
+        let eligible = apps.filter { !$0.ignored && $0.id != Confidential.id }
         let dates: [(Calendar.Component, Int, [String])] = [
             (.day, 0, ["today", "hoje"]), (.day, -1, ["yesterday", "ontem"]),
             (.weekOfYear, 0, ["this week", "esta semana", "essa semana", "nesta semana"]),
             (.weekOfYear, -1, ["last week", "semana passada", "ultima semana"]),
             (.month, 0, ["this month", "este mes", "esse mes", "neste mes"]),
             (.month, -1, ["last month", "mes passado", "ultimo mes"]),
+            (.year, 0, ["this year", "este ano", "neste ano", "esse ano"]),
+            (.year, -1, ["last year", "ano passado", "ultimo ano"]),
         ]
         var candidates = [(DateInterval, String)]()
+        func match(_ phrase: String, _ interval: DateInterval) {
+            var rest: String
+            if query == phrase {
+                rest = ""
+            } else if query.hasPrefix(phrase + " ") {
+                rest = String(query.dropFirst(phrase.count + 1))
+            } else if query.hasSuffix(" " + phrase) {
+                rest = String(query.dropLast(phrase.count + 1))
+            } else {
+                return
+            }
+            for suffix in [" na", " no", " da", " do", " of", " em", " in", " on", " nos", " for"]
+            where rest.hasSuffix(suffix) {
+                rest.removeLast(suffix.count)
+                break
+            }
+            if ["em", "in", "on", "na", "no", "nos"].contains(rest) { rest = "" }
+            candidates.append((interval, rest))
+        }
         for (unit, offset, phrases) in dates {
-            for phrase in phrases where query.hasSuffix(" " + phrase) || query.hasPrefix(phrase + " ") {
-                guard let current = calendar.dateInterval(of: unit, for: now),
-                    let anchor = calendar.date(byAdding: unit, value: offset, to: current.start),
-                    let interval = calendar.dateInterval(of: unit, for: anchor)
-                else { continue }
-                var rest =
-                    query.hasPrefix(phrase + " ")
-                    ? String(query.dropFirst(phrase.count + 1)) : String(query.dropLast(phrase.count + 1))
-                for suffix in [" na", " no", " da", " do", " of"] where rest.hasSuffix(suffix) {
-                    rest.removeLast(suffix.count)
-                    break
-                }
-                candidates.append((interval, rest))
+            guard let current = calendar.dateInterval(of: unit, for: now),
+                let anchor = calendar.date(byAdding: unit, value: offset, to: current.start),
+                let interval = calendar.dateInterval(of: unit, for: anchor)
+            else { continue }
+            for phrase in phrases { match(phrase, interval) }
+        }
+        let start = calendar.startOfDay(for: now)
+        for count in [7, 30, 90] {
+            guard let first = calendar.date(byAdding: .day, value: 1 - count, to: start),
+                let end = calendar.date(byAdding: .day, value: 1, to: start)
+            else { continue }
+            for phrase in ["last \(count) days", "ultimos \(count) dias"] {
+                match(phrase, DateInterval(start: first, end: end))
             }
         }
+        for phrase in ["all time", "todo o historico", "desde o inicio"] where now.timeIntervalSince1970 >= 0 {
+            match(phrase, DateInterval(start: Date(timeIntervalSince1970: 0), end: now))
+        }
+        // Parse explicit dates before looking for years, so an invalid date never falls back to a whole year.
+        let fields = query.split(separator: " ")
+        for (i, field) in fields.enumerated() where field.count == 4 {
+            guard let year = Int(field), year >= 1970, year <= calendar.component(.year, from: now) else {
+                continue
+            }
+            if i + 2 < fields.count, let month = Int(fields[i + 1]), let day = Int(fields[i + 2]) {
+                let components = DateComponents(year: year, month: month, day: day)
+                guard let date = calendar.date(from: components),
+                    calendar.date(date, matchesComponents: components),
+                    let interval = calendar.dateInterval(of: .day, for: date), date <= now
+                else { return nil }
+                match(fields[i...i + 2].joined(separator: " "), interval)
+            } else if let date = calendar.date(from: DateComponents(year: year, month: 1, day: 1)),
+                let interval = calendar.dateInterval(of: .year, for: date)
+            {
+                match(String(field), interval)
+            }
+        }
+        if candidates.isEmpty, let previous { candidates.append((previous.range, query)) }
         guard candidates.count == 1, let (interval, question) = candidates.first else { return nil }
         range = interval
+        if question.isEmpty, let previous {
+            if let filter = previous.subject.filter, !eligible.contains(where: filter.matches) { return nil }
+            subject = previous.subject
+            return
+        }
         switch question {
         case "total", "tempo total", "quanto tempo", "quanto tempo usei o mac", "quanto tempo no mac",
             "how much time", "how long did i use my mac", "total time", "screen time", "tempo de tela":
@@ -53,7 +132,8 @@ public struct HistoryQuestion: Sendable {
             subject = .categories
         default:
             let prefixes = [
-                "quanto tempo passei no ", "quanto tempo passei na ", "quanto tempo usei o ",
+                "no ", "na ", "in ", "tempo em ", "quanto tempo em ", "quanto tempo passei no ",
+                "quanto tempo passei na ", "quanto tempo usei o ",
                 "quanto tempo usei a ",
                 "quanto tempo usei ", "quanto tempo no ", "quanto tempo na ", "tempo no ", "tempo na ",
                 "how long did i use ", "how much time did i spend in ", "how much time in ", "time in ",
@@ -61,9 +141,21 @@ public struct HistoryQuestion: Sendable {
             let name =
                 prefixes.first(where: { question.hasPrefix($0) }).map { String(question.dropFirst($0.count)) }
                 ?? question
-            let matches = apps.filter { !$0.ignored && $0.id != Confidential.id && words($0.name) == name }
-            guard !name.isEmpty, matches.count == 1, let app = matches.first else { return nil }
-            subject = .app(app.id)
+            let prefix = ["category ", "categoria "].first(where: name.hasPrefix)
+            let key = String(name.dropFirst(prefix?.count ?? 0))
+            let matches = prefix == nil ? eligible.filter { words($0.name) == key } : []
+            let categories = Set(eligible.map(\.category)).filter { category in
+                words(category) == key || aliases[category].map(words) == key
+                    || (category == "Social Networking" && ["social media", "redes sociais"].contains(key))
+            }
+            guard !key.isEmpty, matches.count + categories.count == 1 else { return nil }
+            if let app = matches.first {
+                subject = .app(app.id)
+            } else if let category = categories.first {
+                subject = .category(category)
+            } else {
+                return nil
+            }
         }
     }
 }
@@ -149,7 +241,7 @@ public struct HistoryComparison: Sendable {
 
     public func totals(_ db: Store) throws -> (Double?, Double?) {
         func measured(_ period: DateInterval) throws -> Double? {
-            let report = try db.comparison(in: period)
+            let report = try db.comparison(in: period, visibleOnly: true)
             guard report.total > 0 else { return nil }
             switch filter {
             case .app(let id): return report.apps[id, default: 0]
@@ -158,5 +250,46 @@ public struct HistoryComparison: Sendable {
             }
         }
         return try (measured(current), measured(prior))
+    }
+}
+
+/// A source record without project names, domains or captured context.
+public struct HistoryEvidence: Identifiable, Sendable {
+    public let id: String
+    public let name: String
+    public let start: Date
+    public let end: Date
+}
+
+extension Store {
+    public func evidence(in range: DateInterval, filter: UsageFilter?, before: Date? = nil) throws
+        -> [HistoryEvidence]
+    {
+        let ceiling = min(before ?? range.end, range.end)
+        guard ceiling > range.start else { return [] }
+        return try db.read { db in
+            let apps = try AppInfo.fetchAll(db).filter {
+                !$0.ignored && $0.id != Confidential.id && (filter?.matches($0) ?? true)
+            }
+            guard !apps.isEmpty else { return [] }
+            let names = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0.name) })
+            let cursor = try Row.fetchCursor(
+                db,
+                sql: """
+                    SELECT id, app, start, end FROM sessions
+                    WHERE start < ? AND end > ? AND end > start ORDER BY end DESC
+                    """, arguments: [ceiling, range.start])
+            var rows = [HistoryEvidence]()
+            while let row = try cursor.next() {
+                try Task.checkCancellation()
+                guard let app = names[row["app"] as String] else { continue }
+                rows.append(
+                    .init(
+                        id: row["id"], name: app, start: max(range.start, row["start"] as Date),
+                        end: min(ceiling, row["end"] as Date)))
+                if rows.count == 25 { break }
+            }
+            return rows
+        }
     }
 }

@@ -237,10 +237,14 @@ public final class Store: Sendable {
     /// Sum clipped intervals in SQLite, reading one result per app instead of decoding every session.
     /// GRDB stores these dates to milliseconds. Round each difference before addition to avoid
     /// accumulating Julian-day floating point errors over long periods.
-    public func comparison(in interval: DateInterval, filter: UsageFilter? = nil) throws -> Report {
+    public func comparison(in interval: DateInterval, filter: UsageFilter? = nil, visibleOnly: Bool = false) throws
+        -> Report
+    {
         try db.read { db in
             var result = Report(Archive(apps: [], sessions: []))
-            let apps = try AppInfo.fetchAll(db).filter { filter?.matches($0) ?? true }
+            let apps = try AppInfo.fetchAll(db).filter {
+                (!visibleOnly || (!$0.ignored && $0.id != Confidential.id)) && (filter?.matches($0) ?? true)
+            }
             let categories = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0.category) })
             guard !categories.isEmpty else { return result }
             try Task.checkCancellation()

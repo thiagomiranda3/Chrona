@@ -2,6 +2,10 @@
 
 The current scope is macOS. Keep the [Personal roadmap](PLAN.md#personal-after-240) and [implementation ledger](STATUS.md) in sync. Skip work requiring iPhone, iPad, Watch, TV or Vision Pro. Desktop widgets, Siri, Spotlight, Shortcuts and optional Mac integrations are in scope. Work through remaining items, then revisit measured reliability, accessibility, resource use and new workflow improvements.
 
+## Local questions
+
+In Ask Chrona, ask “Top apps last week”, then “And yesterday?”, “And Safari?” or “All time”. Try an exact category name, a year, YYYY-MM-DD, or last 7, 30 or 90 days including today. Explicit subjects or dates replace just that part of the previous question. A comparison supplies its current period. This local grammar does not require a model. Up to five replies remain until you leave, clear, lock or change the app list. Recorded time excludes ignored and anonymous apps. Expand source records for clipped times, 25 visits per page.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

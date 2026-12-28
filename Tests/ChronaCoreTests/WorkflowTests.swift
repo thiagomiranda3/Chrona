@@ -1030,3 +1030,60 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(!target.valid)
     }
 }
+
+@Test func followUpsResolveDatesAndSubjectsWithoutRetainingExcludedApps() throws {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+    let safari = AppInfo("s", "Safari", category: "Browser")
+    let chat = AppInfo("c", "Chat", category: "Social Networking")
+    func question(_ input: String, _ previous: HistoryQuestion? = nil) -> HistoryQuestion? {
+        HistoryQuestion(
+            input, apps: [safari, chat], now: stamp(300), calendar: cal,
+            previous: previous, aliases: ["Browser": "Navegador"])
+    }
+    let initial = try #require(question("Quanto tempo no Safari hoje?"))
+    let yesterday = try #require(question("E ontem?", initial))
+    #expect(yesterday.subject.filter == .app("s") && yesterday.range.end == origin)
+    let other = try #require(question("And Chat?", yesterday))
+    #expect(other.subject == .app("c") && other.range == yesterday.range)
+    #expect(question("E em 2024?", other)?.range.start == stamp(-366 * 86400))
+    #expect(question("E em 2024-02-29?", other)?.range.start == stamp(-307 * 86400))
+    #expect(question("Total em 2024-02-30", other) == nil)
+    let ninety = try #require(question("Top apps last 90 days"))
+    #expect(ninety.range.duration == 7776000.0)
+    let thirty = try #require(question("Categorias nos últimos 30 dias"))
+    #expect(thirty.range.duration == 2592000.0)
+    #expect(question("All time", initial)?.range.end == stamp(300))
+    #expect(question("Categoria navegador", other)?.subject == .category("Browser"))
+    #expect(question("Redes sociais este ano")?.subject == .category("Social Networking"))
+    #expect(question("E ontem?") == nil)
+    #expect(question("E nada disso?", initial) == nil)
+    var hidden = safari
+    hidden.ignored = true
+    #expect(HistoryQuestion("And yesterday?", apps: [hidden], previous: initial) == nil)
+}
+
+@Test func questionEvidencePagesClipTimeAndOmitIgnoredAndPrivateApps() throws {
+    try stores { home, _ in
+        var hidden = AppInfo("h", "Hidden", category: "Social Networking")
+        hidden.ignored = true
+        try home.save(hidden)
+        try home.save(AppInfo(Confidential.id, "Private"))
+        try home.save(AppInfo("a", "App", category: "Social Networking"))
+        for i in 0..<30 {
+            let s = Double(i) * 60
+            try home.save(Session("a", stamp(s), stamp(s + 40)))
+            try home.save(Session(i % 2 == 0 ? "h" : Confidential.id, stamp(s + 40), stamp(s + 60)))
+        }
+        let range = DateInterval(start: stamp(15), end: stamp(1760))
+        let report = try home.comparison(in: range, visibleOnly: true)
+        #expect(report.apps == ["a": 1165] && report.total == 1165)
+        let first = try home.evidence(in: range, filter: .category("Social Networking"))
+        let second = try home.evidence(in: range, filter: .app("a"), before: first.last?.start)
+        #expect(first.count == 25 && second.count == 5)
+        #expect(first.first?.end == range.end && second.last?.start == range.start)
+        #expect((first + second).allSatisfy { $0.name == "App" })
+        #expect((first + second).reduce(0.0) { $0 + $1.end.timeIntervalSince($1.start) } == report.total)
+        #expect(try home.evidence(in: range, filter: .app("h")).isEmpty)
+    }
+}

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Ask follow-ups
+
+148 regular tests passed locally, two optional benchmarks skipped. Verified PT-BR and English rankings at 848 × 650, context changes, leap dates, privacy filters, calendar intervals and clipped evidence pagination. Practice passed universal compilation and arm64 menu, dashboard and MCP checks. GitHub completed the journal and weekly plan jobs.
+
 ## Unreleased · Practice
 
 Implemented quarterly and yearly targets, cumulative steps, learning and hobby lists, scheduling, manual and app credits and pace estimates. Verified 146 regular tests including calendar resets, overlapping and additive practice, ignored apps, forecasts that skip scheduled rest, privacy and backup coverage. Reviewed narrow PT-BR and English cards. The previous local build passed universal compilation and arm64 runtime checks. GitHub's journal and weekly builds passed the test steps and entered packaging.
