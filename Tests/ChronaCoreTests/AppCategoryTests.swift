@@ -202,6 +202,53 @@ import Testing
     #expect(try lookup("Google Chrome", [], web: true) == nil)
 }
 
+@Test func categoryFollowsOnlyEditedTypeDeclarations() throws {
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    func lookup(
+        _ types: [String], parent: Any = "public.source-code", ext: Any = ["fixture"],
+        role: String = "Editor", declared: String? = nil
+    ) throws -> CategorySuggestion? {
+        let id = "test.chrona." + UUID().uuidString
+        let url = root.appending(path: id + ".app")
+        try FileManager.default.createDirectory(at: url.appending(path: "Contents"), withIntermediateDirectories: true)
+        let doc: [String: Any] = ["CFBundleTypeRole": role, "LSItemContentTypes": types]
+        let format: [String: Any] = [
+            "UTTypeIdentifier": "org.example.format", "UTTypeConformsTo": parent,
+            "UTTypeTagSpecification": ["public.filename-extension": ext],
+        ]
+        var info: [String: Any] = [
+            "CFBundleIdentifier": id, "CFBundlePackageType": "APPL", "CFBundleName": "Fiction",
+            "CFBundleDocumentTypes": [doc],
+            "UTExportedTypeDeclarations": [
+                ["UTTypeIdentifier": "org.example.child", "UTTypeConformsTo": ["org.example.FORMAT", "public.data"]]
+            ],
+            "UTImportedTypeDeclarations": [
+                format, ["UTTypeIdentifier": "org.example.unrelated", "UTTypeConformsTo": "public.movie"],
+                ["UTTypeIdentifier": "public.data", "UTTypeConformsTo": "public.audio"],
+            ],
+        ]
+        info["LSApplicationCategoryType"] = declared
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: url.appending(path: "Contents/Info.plist"))
+        return CategorySuggestion.lookup(id, "Fiction", url: url)
+    }
+    let child = ["org.example.child"]
+    let result = try lookup(child)
+    #expect(result?.category == "Development")
+    #expect(result?.source == .capabilities)
+    #expect(try lookup(child, parent: "org.example.child") == nil)
+    #expect(try lookup(child, parent: ["org.example.child", "public.image"])?.category == "Design")
+    #expect(try lookup(child, parent: "public.data", ext: "DuckDB")?.category == "Databases")
+    #expect(try lookup(child, parent: "public.data", ext: ["fixture", "logicx"])?.category == "Music")
+    #expect(try lookup(child, ext: "fcpxml") == nil)
+    #expect(try lookup(child, ext: Array(repeating: "py", count: 8193)) == nil)
+    #expect(try lookup(child, role: "Viewer") == nil)
+    #expect(try lookup(["public.data", "public.text"]) == nil)
+    #expect(try lookup(["org.example.child", "public.movie"]) == nil)
+    #expect(try lookup(child, declared: "public.app-category.finance")?.category == "Finance")
+}
+
 @Test func mixedCategoryReviewPersistsManualChoicesInOneMode() throws {
     let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }

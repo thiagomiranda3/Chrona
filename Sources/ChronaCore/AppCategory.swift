@@ -51,16 +51,54 @@ public struct CategorySuggestion: Sendable, Equatable {
             return Self(category: "Browsing", source: .capabilities)
         }
         let docs = bundle.object(forInfoDictionaryKey: "CFBundleDocumentTypes") as? [[String: Any]] ?? []
+        let editors = docs.filter { $0["CFBundleTypeRole"] as? String == "Editor" }
+        guard !editors.isEmpty, !Task.isCancelled else { return nil }
+        let declarations = ["UTExportedTypeDeclarations", "UTImportedTypeDeclarations"].flatMap {
+            bundle.object(forInfoDictionaryKey: $0) as? [[String: Any]] ?? []
+        }
+        return editorSuggestion(editors, declarations: declarations)
+    }
+
+    // Follow only types this app explicitly edits. No Launch Services registration or
+    // user file lookups. Count duplicate definitions together to detect conflicts.
+    private static func editorSuggestion(_ editors: [[String: Any]], declarations: [[String: Any]]) -> Self? {
+        var remaining = 8192
+        func strings(_ value: Any?) -> [String] {
+            let values = (value as? String).map { [$0] } ?? (value as? [String] ?? [])
+            remaining -= values.count
+            return remaining >= 0 ? values : []
+        }
+        guard declarations.count <= 2048, editors.count <= 2048 else { return nil }
+        let definitions = Dictionary(grouping: declarations) {
+            ($0["UTTypeIdentifier"] as? String)?.lowercased() ?? ""
+        }
+        var pending = Set<String>()
+        var visited = Set<String>()
         var groups = Set<String>()
-        for doc in docs where doc["CFBundleTypeRole"] as? String == "Editor" {
-            for type in doc["LSItemContentTypes"] as? [String] ?? [] {
-                if let label = editorCategory(type.lowercased()) { groups.insert(label) }
-            }
-            for ext in doc["CFBundleTypeExtensions"] as? [String] ?? [] {
+        func extensions(_ values: Any?) {
+            for ext in strings(values) {
                 if let label = editorCategory("." + ext.lowercased()) { groups.insert(label) }
             }
         }
-        guard groups.count == 1, let match = groups.first else { return nil }
+        for editor in editors {
+            pending.formUnion(strings(editor["LSItemContentTypes"]).map { $0.lowercased() })
+            extensions(editor["CFBundleTypeExtensions"])
+        }
+        while let type = pending.popFirst() {
+            guard remaining >= 0, visited.count < 2048, !Task.isCancelled, groups.count <= 1 else { return nil }
+            guard !type.isEmpty, visited.insert(type).inserted else { continue }
+            if let label = editorCategory(type) { groups.insert(label) }
+            // Apps may import shared base types. Their own tags cannot redefine those formats.
+            guard !type.hasPrefix("public.") else { continue }
+            for definition in definitions[type] ?? [] {
+                let tags = definition["UTTypeTagSpecification"] as? [String: Any]
+                extensions(tags?["public.filename-extension"])
+                for parent in strings(definition["UTTypeConformsTo"]) where !visited.contains(parent.lowercased()) {
+                    pending.insert(parent.lowercased())
+                }
+            }
+        }
+        guard remaining >= 0, groups.count == 1, let match = groups.first else { return nil }
         return Self(category: match, source: .capabilities)
     }
 
@@ -69,15 +107,19 @@ public struct CategorySuggestion: Sendable, Equatable {
         switch type {
         case "public.source-code", "public.swift-source", "public.c-source", "public.python-script",
             "public.c-plus-plus-source", "public.objective-c-source", "com.apple.xcode.project",
-            ".swift", ".xcodeproj", ".py", ".cpp", ".java", ".rs", ".go", ".kt":
+            "public.java-source", "public.ruby-script", "public.php-script", "com.apple.xcode.workspace",
+            ".swift", ".xcodeproj", ".xcworkspace", ".playground", ".py", ".cpp", ".java", ".rs", ".go", ".kt",
+            ".tsx", ".jsx", ".csproj", ".dart", ".rb", ".php":
             "Development"
-        case "public.image", "public.svg-image", "com.adobe.photoshop-image", ".svg", ".psd", ".sketch": "Design"
-        case "public.audio", "public.midi-audio", ".mid", ".midi", ".flac", ".wav": "Music"
-        case "public.movie", "public.video", ".mov", ".mp4", ".mkv": "Video"
+        case "public.image", "public.svg-image", "com.adobe.photoshop-image", ".svg", ".psd", ".sketch",
+            ".ai", ".afdesign", ".xcf": "Design"
+        case "public.audio", "public.midi-audio", ".mid", ".midi", ".flac", ".wav", ".aiff", ".band",
+            ".logicx", ".als": "Music"
+        case "public.movie", "public.video", ".mov", ".mp4", ".mkv", ".fcpxml", ".prproj": "Video"
         case "public.spreadsheet", "public.presentation", "com.adobe.pdf", ".docx", ".xlsx", ".pptx",
-            ".odt", ".ods", ".odp":
+            ".odt", ".ods", ".odp", ".pages", ".numbers", ".ppt", ".xls":
             "Productivity"
-        case "public.database", "public.sqlite3", ".sqlite", ".sqlite3", ".sql": "Databases"
+        case "public.database", "public.sqlite3", ".sqlite", ".sqlite3", ".sql", ".duckdb": "Databases"
         default: nil
         }
     }

@@ -627,6 +627,10 @@ Copy metrics puts the visible comparison on the clipboard as tab-separated text.
 
 In Professional → Planner, select the longer read for a one-time review of up to ten pages of 50 tasks or projects. GitHub, Notion, Asana, Linear and Todoist start with five pages. ClickUp already requests up to five pages of 100. Switching the limit does not increase the frequency or size of background checks. Review the proposed changes before saving.
 
+## Identify editors by Mac document formats
+
+When an app lacks a known category, Chrona can now follow the [document types declared in its bundle](https://developer.apple.com/documentation/bundleresources/information-property-list/utexportedtypedeclarations/uttypetagspecification) to recognize formats for development, databases, music, design, video and productivity. Only formats declared for editing count. Conflicting categories remain available for manual review. This reads the app’s metadata without opening your documents or replacing your choices.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

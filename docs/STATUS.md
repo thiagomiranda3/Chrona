@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Editor declarations and resource baseline
+
+Added temporary Mac bundle tests for inherited formats, cyclic declarations, conflicting categories, oversized lists and Viewer-only associations. 330 Swift tests with three benchmarks skipped, encrypted image, public GET, proxy, mode isolation, smoke, universal build and native startup passed. On the preceding diagnostics build, six isolated 65-second samples (four switches each) measured 0–0.015% mean process CPU at the menu and 0.215–0.292% with the dashboard open. Final physical footprints were 21.0–21.5 MiB and 66.6–71.8 MiB respectively. These are short AC samples, not battery results. Intel 52322547576 is still building.
+
 ## Unreleased · Optional longer Planner reads
 
 GitHub, Notion, Asana, Linear and Todoist can retrieve ten pages on demand. Tested page counts, early stop and continuation failure, with 329 Swift tests passing including disposable encrypted disk, public issue read and loopback proxy. Three performance cases gated separately. Checked narrow PT/EN layouts, six focus loops and six accessibility scans, mode isolation, smoke, universal build and native runtime. No live account writes. Intel run 52322547576 for 27cb193 still building and ARM 52325191516 queued.
