@@ -32,13 +32,20 @@ const maxFavorites = 8;
 let favorites = [];
 let favoriteBusy = false;
 let pairingRevision = 0;
+function validSite(site) {
+    if (typeof site !== "string" || site.length > 253 || !site.includes(".")) return false;
+    const labels = site.split(".");
+    return /^[a-z]/.test(labels.at(-1)) &&
+        labels.every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label));
+}
 function validFavorite(item) {
     return typeof item?.task === "string" && !!item.task.trim() && typeof item.project === "string" &&
+        (item.site === undefined || validSite(item.site)) &&
         [item.task,item.project].every(value => value.length <= 200 && !/[\u0000-\u001f\u007f]/.test(value));
 }
 function readFavorites(value) {
     if (!Array.isArray(value)) return [];
-    return value.slice(0,maxFavorites).filter(validFavorite).map(({task,project})=>({task,project}));
+    return value.slice(0,maxFavorites).filter(validFavorite).map(({task,project,site})=>site ? {task,project,site} : {task,project});
 }
 function showFavorites(value) {
     favorites = readFavorites(value);
@@ -46,7 +53,7 @@ function showFavorites(value) {
     select.textContent = "";
     for (const [index,item] of favorites.entries()) {
         const option = document.createElement("option");
-        option.textContent = [item.task,item.project].filter(Boolean).join(" · ");
+        option.textContent = [item.task,item.project,item.site].filter(Boolean).join(" · ");
         option.value = String(index);
         select.appendChild(option);
     }
@@ -56,6 +63,7 @@ function showFavorites(value) {
 function clearTimerFields() {
     field("task").value = "";
     field("project").value = "";
+    field("favoriteSite").value = "";
     field("favorites").open = false;
     showFavorites([]);
 }
@@ -65,6 +73,7 @@ async function favoriteAction(action) {
     const revision = pairingRevision;
     const index = field("favorite").selectedIndex;
     const selected = favorites[index];
+    const site = field("favoriteSite").value.trim().toLowerCase();
     const task = field("task").value.trim();
     const project = field("project").value.trim();
     try {
@@ -77,12 +86,16 @@ async function favoriteAction(action) {
         const latest = readFavorites(saved.timerFavorites);
         if (action === "save") {
             if (!validFavorite({task,project})) return say("Enter a task first.", "Digite uma tarefa primeiro.");
-            if (latest.some(item => item.task === task && item.project === project))
+            if (site && !validSite(site))
+                return say("Use a hostname like studio.example.com.", "Use um domínio como studio.example.com.");
+            if (site && latest.some(item => item.site === site))
+                return say("Remove this site’s favorite first.", "Remova primeiro o favorito deste site.");
+            if (latest.some(item => item.task === task && item.project === project && (item.site || "") === site))
                 return say("Already saved.", "Já está nos favoritos.");
             if (latest.length >= maxFavorites) return say("Remove a favorite first.", "Remova um favorito primeiro.");
-            latest.unshift({task,project});
+            latest.unshift(site ? {task,project,site} : {task,project});
         } else {
-            if (!selected || selected.task !== latest[index]?.task || selected.project !== latest[index]?.project) {
+            if (!selected || selected.task !== latest[index]?.task || selected.project !== latest[index]?.project || selected.site !== latest[index]?.site) {
                 showFavorites(latest);
                 return say("Favorites changed. Choose again.", "Os favoritos mudaram. Escolha novamente.");
             }
@@ -103,6 +116,7 @@ async function favoriteAction(action) {
             if (!current.timerKey || JSON.stringify(current.timerFavorites) === JSON.stringify(latest)) await pairStore.remove("timerFavorites");
             return await refreshPanel();
         }
+        if (action === "save") field("favoriteSite").value = "";
         showFavorites(current.timerFavorites);
         if (action === "save") say("Saved in this browser.", "Salvo neste navegador.");
         else say("Favorite removed.", "Favorito removido.");
@@ -236,25 +250,46 @@ function taskReference(raw) {
     return "";
 }
 
-async function timerTab() {
+// Only a user-requested draft can match a custom site. Never collect domains into favorites.
+function siteFavorite(raw, saved) {
+    if (!saved || client.extension?.inIncognitoContext) return;
+    let url;
+    try { url = new URL(raw); } catch { return; }
+    if (url.protocol !== "https:" || url.username || url.password || url.port) return;
+    const matches = readFavorites(saved).filter(item => item.site === url.hostname);
+    if (matches.length === 1) return matches[0];
+}
+
+async function timerTab(withSites = false) {
     if (!await authorized("websiteActivity")) {
         say("Pair the timer again in Firefox.", "Pareie o cronômetro novamente no Firefox.");
         return;
     }
-    const {timerKey} = await pairStore.get("timerKey");
+    const revision = pairingRevision;
+    const {timerKey,timerFavorites} = await pairStore.get(withSites ? ["timerKey","timerFavorites"] : "timerKey");
     const win = await client.windows.getLastFocused({populate:true}).catch(() => null);
     const tab = win?.tabs?.find(item => item.active === true);
-    if (timerKey && win?.focused === true && win.incognito === false && tab?.incognito === false &&
-        tab.windowId === win.id && /^https?:\/\//i.test(tab.url || "")) return {tab,timerKey};
+    if (revision === pairingRevision && timerKey && win?.focused === true && win.incognito === false && tab?.incognito === false &&
+        tab.windowId === win.id && /^https?:\/\//i.test(tab.url || "")) return {tab,timerKey,sites:withSites ? timerFavorites : undefined};
     say("Use a regular web tab with the timer paired.", "Use uma aba comum da web com o cronômetro pareado.");
 }
 
 async function suggest(expectedTab) {
     try {
-        const context = await timerTab();
+        const context = await timerTab(true);
         if (!context || (expectedTab !== undefined && expectedTab !== context.tab.id)) return;
         if (expectedTab !== undefined && field("task").value) return;
         const reference = taskReference(context.tab.url);
+        if (!reference) {
+            const match = siteFavorite(context.tab.url,context.sites);
+            if (match) {
+                if (field("task").value || field("project").value)
+                    return say("Clear the draft to use this site’s favorite.", "Limpe o rascunho para usar o favorito deste site.");
+                field("task").value = match.task;
+                field("project").value = match.project;
+                return say("Review the site favorite before starting.", "Revise o favorito do site antes de iniciar.");
+            }
+        }
         if (!reference) return say("No supported work page on this tab.", "Nenhuma página de trabalho reconhecida nesta aba.");
         const input = field("task");
         const current = input.value.trim();

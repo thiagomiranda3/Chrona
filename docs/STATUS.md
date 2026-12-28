@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Browser favorites by exact site
+
+Optional manually typed hostname for a task and project. Preserved legacy favorites, private-tab exclusions and the built-in references. Synthetic tests cover different hosts and subdomains, HTTPS, draft protection, invalid names, duplicate associations, precedence and removal. Verified ten Chromium popup and inline combinations with intercepted fixtures, two simulated Firefox inline runs, browser packaging, smoke, mode isolation, 334 Swift tests with three benchmarks gated, universal build and native runtime. No browser profile installed or live site accessed by the tests.
+
 ## Unreleased · Review order and group labels
 
 Removed repeated group labels from the import and Atlas pickers. The accessibility script now checks the progression through 12 more previews in two languages, including protected sources, public checks, import scopes, Zapier consent, category comparisons and chart values. All 24 ordered checks passed. Also passed 334 tests with three benchmarks gated, mode isolation, smoke, four affected focus cycles, universal build and arm64 runtime. Full keyboard and AX traversals running separately. Manual VoiceOver and unplugged checks remain open.

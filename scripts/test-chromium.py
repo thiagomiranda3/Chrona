@@ -44,6 +44,10 @@ with TemporaryDirectory() as temp:
         assert 'id="domains"' not in (ff / "options.html").read_text()
         expected = {"activeTab", "storage", "nativeMessaging"}
         assert ('id="pin"' in (ff / "options.html").read_text()) == (variant == "inline")
+        html = (ff / "options.html").read_text()
+        assert 'id="favoriteSite"' in html
+        assert ("optional site stay in memory until Firefox closes." in html) == (variant == "inline")
+        assert ("site opcional ficam na memória até fechar o Firefox." in html) == (variant == "inline")
         if variant == "inline":
             expected.add("scripting")
             assert 'Pair again after restarting Firefox.' in (ff / "options.html").read_text()

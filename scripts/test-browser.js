@@ -103,6 +103,61 @@ vm.runInNewContext(fs.readFileSync("Browser/background.js","utf8"),env);
     const suggest = () => element("reference").onclick();
     tab.title="Private title";
     tab.incognito=false;
+    {
+        const site = element("favoriteSite");
+        for(const bad of ["http://work.example","work.example:444","work.example/path","user@work.example","*.example",
+            "work..example","127.0.0.1","team.example?x=1","-bad.example","bad-.example","a".repeat(64)+".example"]){
+            site.value=bad;
+            await element("saveFavorite").onclick();
+            assert.equal(settings.timerFavorites,undefined);
+        }
+        site.value="  WORK.Example ";
+        await element("saveFavorite").onclick();
+        assert.equal(site.value,"");
+        assert.deepEqual(JSON.parse(JSON.stringify(settings.timerFavorites)),[{task:"Desenho",project:"Design",site:"work.example"}]);
+        site.value="work.example";
+        draft.value="Other";
+        await element("saveFavorite").onclick();
+        assert.equal(settings.timerFavorites.length,1);
+        tab.url="https://work.example/private?code=secret";
+        await suggest();
+        assert.equal(draft.value,"Other");
+        draft.value="";
+        await suggest();
+        assert.equal(draft.value,"");
+        element("project").value="";
+        for(const url of ["https://sub.work.example","https://work.example.test","http://work.example/",
+            "https://user@work.example/","https://work.example:444/"]) {
+            tab.url=url;
+            await suggest();
+            assert.equal(draft.value,"");
+        }
+        tab.url="https://work.example/private?code=secret";
+        tab.incognito=true;
+        await suggest();
+        assert.equal(draft.value,"");
+        tab.incognito=false;
+        await suggest();
+        assert.equal(draft.value,"Desenho");
+        assert.equal(element("project").value,"Design");
+        assert.equal(relay.length,0);
+        await element("removeFavorite").onclick();
+        assert.equal(settings.timerFavorites,undefined);
+        site.value="github.com";
+        await element("saveFavorite").onclick();
+        draft.value="";
+        element("project").value="";
+        tab.url="https://github.com/org/repo/issues/25";
+        await suggest();
+        assert.equal(draft.value,"GitHub #25");
+        assert.equal(element("project").value,"");
+        await element("forgetTimer").onclick();
+        assert.equal(settings.timerFavorites,undefined);
+        assert.equal(site.value,"");
+        element("timerKey").value=timerKey.toString("base64");
+        await element("pairTimer").onclick();
+        element("project").value="Design";
+    }
     for (const [hostAndPath,id] of [
         ["github.com/org/app/issues/42","GitHub #42"], ["github.com/org/app/pull/28/files","GitHub PR #28"],
         ["gitlab.com/team/group/app/-/issues/7","GitLab #7"], ["gitlab.com/a/b/-/merge_requests/39","GitLab !39"],

@@ -33,6 +33,10 @@ The encrypted packet contains the command, browser app ID, timestamp, reviewed t
 
 In the paired Professional popup, type a task and optional project and save up to eight favorites. Selecting a favorite and filling the fields only updates the draft. Review it before starting a timer. Saving or filling a favorite needs no page read. No favorites are collected automatically.
 
+For a site without a built-in suggestion, enter its exact hostname (for example, `studio.example.com`) in Favorites before saving a task. Enter the ASCII hostname only, without a URL, wildcard, port or path. A hostname can have one favorite. On a matching HTTPS tab with both draft fields empty, choose Suggest task or use the optional review menu. Chrona fills the saved task and project for review. A subdomain does not match. Built-in suggestions take priority, and filling a site favorite never starts a timer.
+
+The hostname is stored with the favorite. It is not added to the timer request. To stop a site match, remove that favorite. No visited sites are collected to create these entries.
+
 Favorites contain plain text in the local browser profile alongside the pairing. In the Firefox inline package they use session storage and disappear when the browser closes. You can remove individual entries. Forgetting or replacing the timer pairing in the extension clears the list, as does withdrawing Firefox website activity consent. Revoking access from the Mac alone cannot erase browser data. Forget the pairing in each browser profile too.
 
 ## Firefox consent and timer-only build

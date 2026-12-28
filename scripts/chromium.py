@@ -54,8 +54,8 @@ def build(browser, target, menu=False, inline=False):
         worker = (source / "chromium-menu.js").read_text()
         if inline:
             if firefox:
-                popup = popup.replace("Task and project are saved as plain text in this browser.", "Task and project stay in memory until Firefox closes.")
-                popup = popup.replace("A tarefa e o projeto ficam em texto simples neste navegador.", "A tarefa e o projeto ficam na memória até fechar o Firefox.")
+                popup = popup.replace("Task, project and optional site are saved as plain text in this browser.", "Task, project and optional site stay in memory until Firefox closes.")
+                popup = popup.replace("Tarefa, projeto e site opcional ficam em texto simples neste navegador.", "Tarefa, projeto e site opcional ficam na memória até fechar o Firefox.")
                 js = "globalThis.chronaSessionPairing = true;\n" + js
                 marker = '<p id="consent"'
                 note = '<p data-pt="O pareamento dura até fechar o Firefox.">Pair again after restarting Firefox.</p>'

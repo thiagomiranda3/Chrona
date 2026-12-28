@@ -7,10 +7,10 @@ const os = require("node:os");
 const path = require("node:path");
 const {randomBytes} = require("node:crypto");
 
-async function exercise(locale, inline = false, documentPage = false, messagePage = false) {
+async function exercise(locale, inline = false, documentPage = false, messagePage = false, sitePage = false) {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "chrona-browser-"));
     const extension = path.join(home, "extension");
-    const origin = messagePage ? "https://chrona-fixture.slack.com" : "https://chrona-fixture.atlassian.net";
+    const origin = sitePage ? "https://studio.example.test" : messagePage ? "https://chrona-fixture.slack.com" : "https://chrona-fixture.atlassian.net";
     let context;
     try {
         execFileSync("python3", ["scripts/chromium.py","build","chrome",extension,inline ? "--inline" : "--menu"]);
@@ -71,7 +71,14 @@ async function exercise(locale, inline = false, documentPage = false, messagePag
         await panel.locator("#savedTasks").waitFor({state:"hidden"});
         assert.equal((await worker.evaluate(()=>chrome.storage.local.get(null))).timerFavorites,undefined);
         await panel.fill("#task","Another favorite");
+        await panel.fill("#project","Design");
         await panel.click("#favorites summary");
+        if (sitePage) {
+            await panel.fill("#favoriteSite","https://studio.example.test/path");
+            await panel.click("#saveFavorite");
+            assert.equal(await panel.isVisible("#savedTasks"),false);
+            await panel.fill("#favoriteSite","studio.example.test");
+        }
         await panel.click("#saveFavorite");
         await panel.locator("#savedTasks").waitFor();
         await panel.reload();
@@ -89,7 +96,7 @@ async function exercise(locale, inline = false, documentPage = false, messagePag
         if (inline) {
             await site.route(origin+"/**",
                 route=>route.fulfill({contentType:"text/html",body:"<title>Hidden</title><p>Sample</p>"}));
-            const fixturePath = messagePage ? "/archives/C12345678/p1234567890123456" : documentPage ? "/wiki/spaces/Hidden/pages/4242/Private+name" : "/browse/TEST-25";
+            const fixturePath = sitePage ? "/private" : messagePage ? "/archives/C12345678/p1234567890123456" : documentPage ? "/wiki/spaces/Hidden/pages/4242/Private+name" : "/browse/TEST-25";
             await site.goto(origin + fixturePath + "?hidden=1#private");
             await panel.evaluate(()=>document.querySelector("#pin").onclick());
             const pin = site.locator("html > div");
@@ -109,7 +116,10 @@ async function exercise(locale, inline = false, documentPage = false, messagePag
         if (inline) {
             await panel.waitForFunction(expected =>
                 chrome.extension.getViews({type:"popup"})[0]?.document.getElementById("task")?.value === expected,
-                messagePage ? "Slack" : documentPage ? "Confluence" : "Jira TEST-25");
+                sitePage ? "Another favorite" : messagePage ? "Slack" : documentPage ? "Confluence" : "Jira TEST-25");
+            if (sitePage) {
+                assert.equal(await panel.evaluate(()=>chrome.extension.getViews({type:"popup"})[0].document.getElementById("project").value),"Design");
+            }
             await site.bringToFront();
             await site.reload();
             assert.equal(await site.locator("html > div").count(),0);
@@ -121,11 +131,11 @@ async function exercise(locale, inline = false, documentPage = false, messagePag
         await panel.click("#forgetTimer");
         await panel.locator("#controls").waitFor({state:"hidden"});
         assert.deepEqual(await worker.evaluate(()=>chrome.storage.local.get(null)),{});
-        console.log("Chromium",locale,messagePage ? "message fixture" : documentPage ? "document fixture" : inline ? "inline fixture" : "original package","verified menu worker, popup, activeTab isolation, local pairing and removal");
+        console.log("Chromium",locale,sitePage ? "site favorite" : messagePage ? "message fixture" : documentPage ? "document fixture" : inline ? "inline fixture" : "original package","verified menu worker, popup, activeTab isolation, local pairing and removal");
     } finally {
         await context?.close();
         fs.rmSync(home,{recursive:true,force:true});
     }
 }
-(async()=>{for(const locale of ["pt-BR","en-US"]) {await exercise(locale);await exercise(locale,true);await exercise(locale,true,true);await exercise(locale,true,false,true)}})()
+(async()=>{for(const locale of ["pt-BR","en-US"]) {await exercise(locale);await exercise(locale,true);await exercise(locale,true,true);await exercise(locale,true,false,true);await exercise(locale,true,false,false,true)}})()
     .catch(error=>{ console.error(error);process.exitCode=1; });

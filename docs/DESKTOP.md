@@ -657,6 +657,10 @@ Open the Professional browser timer on a supported page and choose Suggest task.
 
 The local accessibility script checks that destination, controls and confirmation appear in the expected order in selected previews. Use the Mac’s VoiceOver to verify spoken output and navigation preferences separately. The ordered checks include connection passwords, Planner searches, Zapier exports and Atlas comparison values.
 
+## Timer drafts for internal sites
+
+In the optional browser timer, save an exact site with a task in [Favorites](BROWSERS.md#favorite-tasks). This works with regular HTTPS tabs on sites without a built-in suggestion. Click Suggest task to fill an empty draft. The browser holds the hostname with your favorite. The timer receives only the reviewed task and project alongside its normal command metadata.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

@@ -20,12 +20,14 @@ p{margin:7px 0}#status{font-size:12px;line-height:1.35;margin:-8px 0 10px;overfl
 <div><button id="start" data-pt="Iniciar">Start</button> <button id="stop" data-pt="Parar e salvar">Stop and save</button></div>
 <details id="favorites">
 <summary><span data-pt="Favoritos">Favorites</span> <small id="favoriteCount"></small></summary>
-<p id="retention" data-pt="A tarefa e o projeto ficam em texto simples neste navegador. Esquecer ou trocar a chave apaga os favoritos.">Task and project are saved as plain text in this browser. Forgetting or replacing the key clears favorites.</p>
+<p id="retention" data-pt="Tarefa, projeto e site opcional ficam em texto simples neste navegador. Esquecer ou trocar a chave apaga os favoritos.">Task, project and optional site are saved as plain text in this browser. Forgetting or replacing the key clears favorites.</p>
 <div id="savedTasks" hidden>
 <label><span data-pt="Tarefas salvas">Saved tasks</span><select id="favorite"></select></label>
 <button id="useFavorite" data-pt="Preencher">Fill in</button>
 <button id="removeFavorite" data-pt="Remover">Remove</button>
 </div>
+<label><span data-pt="Site exato (opcional)">Exact site (optional)</span><input id="favoriteSite" maxlength="253" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="studio.example.com" aria-describedby="siteHelp"></label>
+<p id="siteHelp" data-pt="Digite apenas o domínio. Em sites HTTPS sem sugestão própria, use Sugerir tarefa com os campos vazios.">Enter a hostname only. On HTTPS sites without a built-in suggestion, use Suggest task with empty fields.</p>
 <button id="saveFavorite" data-pt="Salvar tarefa atual">Save current task</button>
 </details>
 </section>

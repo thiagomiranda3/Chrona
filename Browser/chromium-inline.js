@@ -46,10 +46,10 @@ function mountChrona(pt) {
 field("pin").onclick = async () => {
     try {
         if (!await permit("browsingActivity")) return;
-        const context = await timerTab();
+        const context = await timerTab(true);
         if (!context) return;
         const {tab} = context;
-        if (!taskReference(tab.url)) return say("Open a supported task first.", "Abra uma tarefa compatível primeiro.");
+        if (!taskReference(tab.url) && !siteFavorite(tab.url,context.sites)) return say("Open a supported task first.", "Abra uma tarefa compatível primeiro.");
         if (!gecko) await client.storage.local.setAccessLevel({accessLevel:"TRUSTED_CONTEXTS"});
         const [frame] = await client.scripting.executeScript({
             target:{tabId:tab.id}, world:"ISOLATED", func:mountChrona, args:[pt]
