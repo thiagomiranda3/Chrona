@@ -499,6 +499,10 @@ In Professional → Planner → Capacity → Add person choose From Linear. Use 
 
 Review the workspace and search the list. Selection persists across searches. Repeated names and existing people are disabled. Add selected stores only the chosen display names and hashed identity keys alongside local staffing defaults. Each new person starts with eight hours per weekday. Edit availability and costs on the capacity page. The 100-person limit includes this Mac. Importing people never invites them, grants access or changes reported hours. Existing local edits survive a new check. This covers the people setup in [Rize’s Linear integration](https://docs.rize.io/integrations/linear). Tested with simulated responses.
 
+## Inspect saved task time
+
+Professional → Tasks shows the newest saved entries first. Each duration is limited to the selected period. Editing opens the full original entry. Combined time subtracts overlap with recorded app use. The current timer enters the list after it stops. Switching periods cancels the old calculation. Refreshes in the same period keep the number of rows you have expanded.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

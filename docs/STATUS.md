@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Cancel stale task summaries
+
+The Professional task list now reads plans and saved entries together using a cancellable database read. It skips the active timer in SQL and checks cancellation while clipping, skipping and overlapping sessions. Separate sheets keep the original saved entry even when the period refreshes. All 291 local tests passed with benchmarks and the public fixture skipped. Verified isolated histories, accurate cross-boundary totals, cancellation during both scans, APFS, HTTPS, smoke, bilingual narrow layouts and focus cycles, universal build and arm64 launch.
+
 ## Unreleased · Import selected Linear workspace members
 
 Added a read-only directory sheet to Professional capacity planning. No access is granted by adding a name. Reviewed PT-BR and English forms and conflicts in narrow previews and checked keyboard loops. Local 289-test suite passed with public fixture and benchmarks skipped. Covered pagination, duplicate identities, name conflicts, renamed people, cancellation, stale edits, capacity and history separation. Mode checks, smoke, APFS, TLS, universal build and arm64 launch passed. Provider data was simulated. Live account and VoiceOver verification remain open.

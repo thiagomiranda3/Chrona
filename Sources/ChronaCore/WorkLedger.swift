@@ -86,6 +86,24 @@ extension Store {
         }
     }
 
+    /// Load the saved rows and available plans together. Keep the original dates for editing.
+    public func taskSnapshot(report: Report, range: DateInterval?, running: String?) async throws
+        -> (entries: [WorkEntry], summary: WorkSummary, plans: [WorkPlan])
+    {
+        guard mode == .professional else { throw ModeError.wrongHistory }
+        try Task.checkCancellation()
+        let (plans, rows) = try await db.read { db in
+            let plans = try Self.value(db, "business", BusinessBook()).plans
+            try Task.checkCancellation()
+            return (plans, try Self.workRows(in: range, excluding: running).fetchAll(db))
+        }
+        try Task.checkCancellation()
+        let summary = try WorkSummary(entries: rows, report: report, range: range) { try Task.checkCancellation() }
+        let newestFirst = Array(rows.reversed())
+        try Task.checkCancellation()
+        return (newestFirst, summary, plans)
+    }
+
     /// Read invoices, expenses and entries in one snapshot, then release the database before grouping.
     public func timesheetSnapshot(
         projects: [Project], range: DateInterval?, running: String?, workspace: String? = nil,
@@ -156,14 +174,23 @@ public struct WorkSummary: Sendable {
     public var combined: Double { appSeconds + taskSeconds - overlap }
 
     public init(entries: [WorkEntry], report: Report, range: DateInterval?) {
+        self.init(entries: entries, report: report, range: range, check: {})
+    }
+
+    init(entries: [WorkEntry], report: Report, range: DateInterval?, check: () throws -> Void) rethrows {
         appSeconds = report.total
         var index = 0
-        for entry in entries {
+        for (offset, entry) in entries.enumerated() {
+            if offset.isMultiple(of: 256) { try check() }
             guard let row = entry.clipped(to: range) else { continue }
             taskSeconds += row.seconds
-            while index < report.sessions.count, report.sessions[index].end <= row.start { index += 1 }
+            while index < report.sessions.count, report.sessions[index].end <= row.start {
+                if index.isMultiple(of: 512) { try check() }
+                index += 1
+            }
             var n = index
             while n < report.sessions.count, report.sessions[n].start < row.end {
+                if n.isMultiple(of: 512) { try check() }
                 let app = report.sessions[n]
                 overlap += max(0, min(app.end, row.end).timeIntervalSince(max(app.start, row.start)))
                 n += 1

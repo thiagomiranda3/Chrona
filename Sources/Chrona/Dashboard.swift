@@ -678,7 +678,9 @@ struct Dashboard: View {
         case .ask: AskStudio(model: model)
         case .tasks:
             if model.professional {
-                TasksView(model: model, report: data, range: range, revision: loadedRevision)
+                TasksView(
+                    model: model, report: data, range: range,
+                    revision: loadedRange == range && loadedRevision != 0 ? loadedRevision : nil)
             }
         case .intelligence: IntelligenceView(model: model, data: data, revision: loadedRevision)
         case .journal:

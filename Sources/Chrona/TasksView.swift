@@ -21,7 +21,22 @@ struct TasksView: View {
     @ObservedObject var model: Monitor
     let report: Report
     let range: DateInterval?
-    let revision: Int
+    let revision: Int?
+    private struct Scope: Equatable {
+        let range: DateInterval?
+        let running: String?
+    }
+    private struct Request: Equatable {
+        let revision: Int?
+        let scope: Scope
+    }
+    private var request: Request {
+        Request(revision: revision, scope: Scope(range: range, running: model.workTimer?.id))
+    }
+    @State private var loaded: Scope?
+    @State private var savedDraft: WorkEntry?
+    @State private var failed = false
+    private var ready: Bool { revision != nil && loaded == request.scope }
     @State private var title = ""
     @State private var tags = ""
     @State private var team = ""
@@ -31,7 +46,8 @@ struct TasksView: View {
     @State private var project = ""
     @State private var editing: WorkEntry?
     @State private var sending: WorkEntry?
-    @State private var entries = [WorkEntry]()
+    @State private var rows = [WorkEntry]()
+    private var entries: [WorkEntry] { ready ? rows : [] }
     @State private var summary: WorkSummary?
     @State private var limit = 40
 
@@ -98,7 +114,7 @@ struct TasksView: View {
             ForEach(model.idleReviews) { review in
                 IdleDecision(model: model, review: review)
             }
-            if let summary {
+            if ready, let summary {
                 HStack {
                     stat(l("Saved tasks", "Tarefas salvas"), summary.taskSeconds.elapsed, "checkmark.circle")
                     stat(l("Also in apps", "Também em apps"), summary.overlap.elapsed, "square.on.square")
@@ -124,7 +140,11 @@ struct TasksView: View {
                     "Combined time counts recorded app activity and saved tasks once, even when they overlap. Running tasks appear after you stop them.",
                     "O total conta a atividade dos apps e as tarefas salvas uma só vez, mesmo quando coincidem. Tarefas em andamento entram ao parar."
                 ))
-            if entries.isEmpty {
+            if failed {
+                hint(l("Could not load saved tasks.", "Não foi possível carregar as tarefas salvas."))
+            } else if !ready {
+                ProgressView(l("Loading saved tasks…", "Carregando tarefas salvas…")).controlSize(.small)
+            } else if entries.isEmpty {
                 ContentUnavailableView(
                     l("No saved tasks in this period", "Nenhuma tarefa salva no período"),
                     systemImage: "checklist"
@@ -133,7 +153,7 @@ struct TasksView: View {
             ForEach(entries.prefix(limit)) { entry in
                 HStack {
                     Button {
-                        editing = entry
+                        savedDraft = entry
                     } label: {
                         HStack(spacing: 13) {
                             Image(systemName: entry.timed ? "timer" : "square.and.pencil").foregroundStyle(
@@ -181,35 +201,40 @@ struct TasksView: View {
             }
         }
         .onAppear { project = model.selectedProject }
-        .task(id: revision) {
-            let db = model.store
-            let running = model.workTimer?.id
-            do {
-                let result = try await Task.detached {
-                    let rows = try db.workEntries(in: range).filter { $0.id != running }
-                    return (
-                        Array(rows.reversed()), WorkSummary(entries: rows, report: report, range: range),
-                        try db.business().plans
-                    )
-                }.value
-                guard !Task.isCancelled else { return }
-                entries = result.0
-                summary = result.1
-                plans = result.2
-                limit = 40
-                #if DEBUG
-                    if model.preview, ProcessInfo.processInfo.environment["CHRONA_SEND_TIME"] != nil {
-                        sending = entries.first
-                    }
-                #endif
-            } catch { model.errorMessage = error.localizedDescription }
-        }
+        .task(id: request) { await load(request) }
         .sheet(item: $sending) { row in ClickUpTimeView(model: model, entry: row) }
         .sheet(item: $runningDraft) { row in RunningTaskEditor(model: model, row: row) }
         .sheet(item: $editing) { row in
-            WorkForm(
-                model: model, original: entries.contains(where: { $0.id == row.id }) ? row : nil, plans: plans,
-                row: row)
+            WorkForm(model: model, original: nil, plans: plans, row: row)
+        }
+        .sheet(item: $savedDraft) { row in
+            WorkForm(model: model, original: row, plans: plans, row: row)
+        }
+    }
+
+    private func load(_ key: Request) async {
+        guard !Task.isCancelled else { return }
+        failed = false
+        guard key.revision != nil else { return }
+        do {
+            let result = try await model.store.taskSnapshot(
+                report: report, range: key.scope.range, running: key.scope.running)
+            guard !Task.isCancelled, key == request else { return }
+            if loaded != key.scope { limit = 40 }
+            loaded = key.scope
+            rows = result.entries
+            summary = result.summary
+            plans = result.plans
+            #if DEBUG
+                if model.preview, ProcessInfo.processInfo.environment["CHRONA_SEND_TIME"] != nil {
+                    sending = rows.first
+                }
+            #endif
+        } catch {
+            guard !Task.isCancelled, key == request else { return }
+            loaded = nil
+            failed = true
+            model.errorMessage = error.localizedDescription
         }
     }
 }
