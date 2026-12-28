@@ -44,6 +44,7 @@ struct PlanningView: View {
     @State private var loadedRevision: Int?
     @State private var editing: WorkPlan?
     @State private var issue: WorkPlan?
+    @State private var gitHubIssue: WorkPlan?
     @State private var section = 0
     @State private var query = ""
     @State private var estimates = false
@@ -162,6 +163,9 @@ struct PlanningView: View {
                     if model.preview, ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "intake" {
                         importing = true
                     }
+                    if model.preview, ProcessInfo.processInfo.environment["CHRONA_GH_ISSUE"] != nil {
+                        gitHubIssue = book.plans.first
+                    }
                     if model.preview, ProcessInfo.processInfo.environment["CHRONA_NEW_ISSUE"] != nil {
                         issue = book.plans.first
                     }
@@ -181,6 +185,7 @@ struct PlanningView: View {
             PlanEstimateView(plans: plans, projects: model.projects, seconds: actual, completed: completed)
         }
         .sheet(isPresented: $importing) { PlanImportView(model: model, book: book) }
+        .sheet(item: $gitHubIssue) { plan in GitHubIssueView(model: model, plan: plan) }
         .sheet(item: $issue) { plan in LinearIssueView(model: model, plan: plan) }
         .sheet(item: $editing) { plan in
             PlanEditor(model: model, book: book, draft: plan)
@@ -276,8 +281,10 @@ struct PlanningView: View {
                         .accessibilityHint(plan.title)
                     if plan.sourceKey == nil {
                         Spacer()
-                        Button(l("Create Linear issue…", "Criar tarefa no Linear…")) { issue = plan }
-                            .accessibilityHint(plan.title)
+                        Menu(l("Create issue", "Criar issue")) {
+                            Button("GitHub…") { gitHubIssue = plan }
+                            Button("Linear…") { issue = plan }
+                        }.fixedSize().accessibilityHint(plan.title)
                     }
                 }
             }

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Create and link a reviewed GitHub issue
+
+Added repository metadata and visibility review, acknowledgment, an editable title, a second repository check, local task checks and a shared in-flight guard across GitHub and Linear. Tests covered changed and mismatched destinations, public visibility changes, duplicate submissions, cancellation, malformed confirmations, personal rejection and linking. Local 310-test suite passed with APFS, TLS and unauthenticated public issue read enabled, benchmarks skipped. Smoke, modes, narrow bilingual previews, keyboard traversal, secure field and accessibility order checks, universal build and arm64 launch passed. All issue creation tests used simulated responses. No token or real issue creation.
+
 ## Unreleased · Review long distraction sequences
 
 Added a bounded list with adjacent app context, duration by app and arrow-key navigation. Active time excludes subsecond gaps. Ignored and private visits separate sequences. Cancellation reaches the session and focus scans. Local 306-test suite passed with benchmarks and public fixture skipped. Verified APFS, TLS, smoke, modes, keyboard traversal, AX names, narrow PT-BR and English previews, universal build and arm64 runtime. On the preceding universal build an isolated 40-second check measured transient dashboard physical footprints near 280 MB, dropping to 68.7 MB by 3 seconds in Personal and 66.1 MB by 6 seconds with both modes. The menu measured about 21–22 MB. These observations do not measure unplugged energy.

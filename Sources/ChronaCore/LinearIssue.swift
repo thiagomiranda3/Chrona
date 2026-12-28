@@ -13,7 +13,7 @@ public struct LinearIssue: Sendable {
         public let identifier: String
         public let linked: Bool
     }
-    public enum Failure: Error { case invalid, changed, uncertain }
+    public typealias Failure = IssueCreationFailure
 
     public let plan: WorkPlan
     public let team: Team
@@ -86,7 +86,7 @@ public struct LinearIssue: Sendable {
             try Task.checkCancellation()
             let request = try Self.request(
                 token: token, query: query, variables: cursor.map { ["after": $0] } ?? [:])
-            try store.validateLinear(plan, writing: false)
+            try store.validateIssue(plan, source: .linear, writing: false)
             guard let list = try Response.read(await send(request)).teams, list.nodes.count <= 50 else {
                 throw Failure.invalid
             }
@@ -106,27 +106,18 @@ public struct LinearIssue: Sendable {
         throw Failure.invalid
     }
 
-    private actor Pending {
-        var plans = Set<String>()
-        func reserve(_ id: String) throws {
-            guard plans.insert(id).inserted else { throw Failure.changed }
-        }
-        func release(_ id: String) { plans.remove(id) }
-    }
-    private static let pending = Pending()
-
     public func create(in store: Store, token: String) async throws -> Receipt {
         try await create(in: store, token: token) { try await PlanConnection.readOnce($0) }
     }
 
     func create(in store: Store, token: String, send: (URLRequest) async throws -> Data) async throws -> Receipt {
-        try await Self.pending.reserve(plan.id)
+        try await IssueCreation.pending.reserve(plan.id)
         do {
             let receipt = try await submit(in: store, token: token, send: send)
-            await Self.pending.release(plan.id)
+            await IssueCreation.pending.release(plan.id)
             return receipt
         } catch {
-            await Self.pending.release(plan.id)
+            await IssueCreation.pending.release(plan.id)
             throw error
         }
     }
@@ -146,10 +137,10 @@ public struct LinearIssue: Sendable {
         let post = try Self.request(
             token: token, query: query,
             variables: ["input": ["teamId": team.id.uuidString.lowercased(), "title": title]])
-        try store.validateLinear(plan, writing: false)
+        try store.validateIssue(plan, source: .linear, writing: false)
         guard try Response.read(await send(check)).team == team else { throw Failure.changed }
         try Task.checkCancellation()
-        try store.validateLinear(plan, writing: true)
+        try store.validateIssue(plan, source: .linear, writing: true)
         try Task.checkCancellation()
         let issue: Response.Result.Creation.Issue
         do {
@@ -162,31 +153,49 @@ public struct LinearIssue: Sendable {
         // A successful provider mutation cannot be rolled back if the local history changed.
         var linked = false
         if !Task.isCancelled {
-            linked = (try? store.linkLinear(plan, id: issue.id)) == true
+            linked = (try? store.linkIssue(plan, digest: PlanImport.key(.linear, issue.id.uuidString))) == true
         }
         return Receipt(identifier: issue.identifier, linked: linked)
     }
 }
 
+public enum IssueCreationFailure: Error { case invalid, changed, uncertain }
+
+/// An open local task may have just one issue creation in flight across all providers.
+actor IssueCreation {
+    static let pending = IssueCreation()
+    private var plans = Set<String>()
+    func reserve(_ id: String) throws {
+        guard plans.insert(id).inserted else { throw IssueCreationFailure.changed }
+    }
+    func release(_ id: String) { plans.remove(id) }
+}
+
 extension Store {
-    fileprivate func validateLinear(_ plan: WorkPlan, writing: Bool) throws {
+    func validateIssue(_ plan: WorkPlan, source: PlanImport.Source, writing: Bool) throws {
         guard mode == .professional else { throw ModeError.wrongHistory }
         try db.write { db in
             let book = try Self.value(db, "business", BusinessBook())
             guard plan.sourceKey == nil, !plan.done, book.plans.contains(plan) else {
-                throw LinearIssue.Failure.changed
+                throw IssueCreationFailure.changed
+            }
+            let client: String
+            let read: String
+            switch source {
+            case .linear: (client, read) = ("Linear", "teams")
+            case .github: (client, read) = ("GitHub", "metadata")
+            default: throw IssueCreationFailure.invalid
             }
             try Self.recordAccess(
-                db, client: "Linear", operation: writing ? "issue.create" : "teams.check",
-                permissions: writing ? ["issues.create"] : ["teams.read"], now: Date())
+                db, client: client, operation: writing ? "issue.create" : read + ".check",
+                permissions: writing ? ["issues.create"] : [read + ".read"], now: Date())
         }
     }
 
-    fileprivate func linkLinear(_ plan: WorkPlan, id: UUID) throws -> Bool {
+    func linkIssue(_ plan: WorkPlan, digest: String) throws -> Bool {
         guard mode == .professional else { throw ModeError.wrongHistory }
         return try db.write { db in
             var book = try Self.value(db, "business", BusinessBook())
-            let digest = PlanImport.key(.linear, id.uuidString)
             guard let index = book.plans.firstIndex(of: plan), plan.sourceKey == nil,
                 !book.plans.contains(where: { $0.sourceKey == digest })
             else { return false }

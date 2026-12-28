@@ -18,6 +18,8 @@ sheets = {
     "work.booksReview": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_ACCOUNT": "booksReview"}),
     "work.watchTasks": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_WATCH_TASKS": "1", "CHRONA_CONNECT": "github"}),
     "work.watchActive": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_WATCH_ACTIVE": "1"}),
+    "work.ghIssue": ("planning", {"CHRONA_GH_ISSUE": "setup"}),
+    "work.ghReview": ("planning", {"CHRONA_GH_ISSUE": "review"}),
     "work.issue": ("planning", {"CHRONA_NEW_ISSUE": "team"}),
     "work.issueTeam": ("planning", {"CHRONA_NEW_ISSUE": "choose"}),
     "work.issueReview": ("planning", {"CHRONA_NEW_ISSUE": "review"}),

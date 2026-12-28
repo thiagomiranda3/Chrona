@@ -48,6 +48,7 @@
 		B5B1F68FCFFF2A5DDA377171 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19116D452B55A389FFCC204 /* Studio.swift */; };
 		B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */; };
 		F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */; };
+		9D3C394A094D8DD038289E4C /* GitHubIssueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97F4D11805BC70687DF07B2E /* GitHubIssueView.swift */; };
 		42A531234DE861ABE25F951D /* ForecastView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97183787CB7340C92FA2DD76 /* ForecastView.swift */; };
 		275D122CC9663DE9AB1799CC /* PlanEstimateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57E9274684D59C1C7F86BC20 /* PlanEstimateView.swift */; };
 		EEFC80C928BC4D98C522D080 /* LinearDirectoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A128EA11CC3DEA5678FF35A3 /* LinearDirectoryView.swift */; };
@@ -126,6 +127,7 @@
 		00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */; };
 		0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5ED777FD5F8B686879FEA /* WorkLedger.swift */; };
 		E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8802553068A9648D8279DE3 /* DailyReview.swift */; };
+		E9831EC3A6F55911A67B2284 /* GitHubIssueDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = B884C4168B7C6A095C2F0652 /* GitHubIssueDraft.swift */; };
 		C249919471AB596D77008629 /* UsageScenario.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7108ED584B85C15E74C9CD8A /* UsageScenario.swift */; };
 		DACC6BE8E1A458B26131B0DE /* MemorySnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6020A9D2D4F566313E2F0A4B /* MemorySnapshot.swift */; };
 		BC957FC010E0D561AB601F20 /* LinearDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71F9AE48ECB282A128A48015 /* LinearDirectory.swift */; };
@@ -270,6 +272,7 @@
 		8BCC679EC7A23711A66754FE /* Lab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lab.swift; sourceTree = "<group>"; };
 		7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewView.swift; sourceTree = "<group>"; };
+		97F4D11805BC70687DF07B2E /* GitHubIssueView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubIssueView.swift; sourceTree = "<group>"; };
 		97183787CB7340C92FA2DD76 /* ForecastView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForecastView.swift; sourceTree = "<group>"; };
 		57E9274684D59C1C7F86BC20 /* PlanEstimateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanEstimateView.swift; sourceTree = "<group>"; };
 		A128EA11CC3DEA5678FF35A3 /* LinearDirectoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinearDirectoryView.swift; sourceTree = "<group>"; };
@@ -345,6 +348,7 @@
 		6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSnapshot.swift; sourceTree = "<group>"; };
 		30E5ED777FD5F8B686879FEA /* WorkLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkLedger.swift; sourceTree = "<group>"; };
 		D8802553068A9648D8279DE3 /* DailyReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReview.swift; sourceTree = "<group>"; };
+		B884C4168B7C6A095C2F0652 /* GitHubIssueDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubIssueDraft.swift; sourceTree = "<group>"; };
 		7108ED584B85C15E74C9CD8A /* UsageScenario.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageScenario.swift; sourceTree = "<group>"; };
 		6020A9D2D4F566313E2F0A4B /* MemorySnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemorySnapshot.swift; sourceTree = "<group>"; };
 		71F9AE48ECB282A128A48015 /* LinearDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinearDirectory.swift; sourceTree = "<group>"; };
@@ -469,6 +473,7 @@
 				2E619E8E009DAC0AC2D1B08E /* Discover.swift */,
 				7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */,
 				8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */,
+				97F4D11805BC70687DF07B2E /* GitHubIssueView.swift */,
 				97183787CB7340C92FA2DD76 /* ForecastView.swift */,
 				57E9274684D59C1C7F86BC20 /* PlanEstimateView.swift */,
 				A128EA11CC3DEA5678FF35A3 /* LinearDirectoryView.swift */,
@@ -570,6 +575,7 @@
 				6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */,
 				30E5ED777FD5F8B686879FEA /* WorkLedger.swift */,
 				D8802553068A9648D8279DE3 /* DailyReview.swift */,
+				B884C4168B7C6A095C2F0652 /* GitHubIssueDraft.swift */,
 				7108ED584B85C15E74C9CD8A /* UsageScenario.swift */,
 				6020A9D2D4F566313E2F0A4B /* MemorySnapshot.swift */,
 				71F9AE48ECB282A128A48015 /* LinearDirectory.swift */,
@@ -888,6 +894,7 @@
 				00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */,
 				0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */,
 				E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */,
+				E9831EC3A6F55911A67B2284 /* GitHubIssueDraft.swift in Sources */,
 				C249919471AB596D77008629 /* UsageScenario.swift in Sources */,
 				DACC6BE8E1A458B26131B0DE /* MemorySnapshot.swift in Sources */,
 				BC957FC010E0D561AB601F20 /* LinearDirectory.swift in Sources */,
@@ -998,6 +1005,7 @@
 				56D7F92B1DAC8C66D8EA21AF /* Discover.swift in Sources */,
 				B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */,
 				F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */,
+				9D3C394A094D8DD038289E4C /* GitHubIssueView.swift in Sources */,
 				42A531234DE861ABE25F951D /* ForecastView.swift in Sources */,
 				275D122CC9663DE9AB1799CC /* PlanEstimateView.swift in Sources */,
 				EEFC80C928BC4D98C522D080 /* LinearDirectoryView.swift in Sources */,

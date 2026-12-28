@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Review a GitHub repository and its visibility before creating an issue from an unlinked task.
 - Inspect the longest distraction sequences by app, with private activity and gaps separating the results.
 - Compare daily limits with percentage reductions for apps, categories and tags without reloading history for each scenario.
 - Inspect monthly and weekly staffing forecasts with per-day capacity warnings, recorded time and upcoming work.

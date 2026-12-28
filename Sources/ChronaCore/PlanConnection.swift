@@ -14,7 +14,7 @@ extension PlanImport.Source {
     }
 }
 
-/// A single user-requested read. Endpoints and HTTP methods are fixed here.
+/// Direct, short-lived requests for planner integrations. Redirects are rejected.
 public enum PlanConnection {
     public enum Issue: Error { case invalid, denied, limited, unavailable, response }
 
@@ -188,13 +188,22 @@ public enum PlanConnection {
         return try await readOnce(request, session: session)
     }
 
-    private static func readOnce(_ request: URLRequest, session: URLSession) async throws -> Data {
+    static func createGitHubIssue(_ request: URLRequest) async throws -> Data {
+        guard request.httpMethod == "POST", request.url?.host == PlanImport.Source.github.connectionHost,
+              request.url?.scheme == "https", request.url?.path.hasSuffix("/issues") == true
+        else { throw Issue.invalid }
+        let session = ephemeralSession()
+        defer { session.invalidateAndCancel() }
+        return try await readOnce(request, session: session, expected: 201)
+    }
+
+    private static func readOnce(_ request: URLRequest, session: URLSession, expected: Int = 200) async throws -> Data {
         try Task.checkCancellation()
         let (bytes, response) = try await session.bytes(for: request)
         guard let http = response as? HTTPURLResponse, response.url == request.url else {
             throw Issue.response
         }
-        try check(status: http.statusCode)
+        try check(status: http.statusCode, expected: expected)
         guard response.expectedContentLength <= PlanImport.limit else { throw PlanImport.Issue.large }
         var data = Data()
         for try await byte in bytes {
@@ -204,9 +213,9 @@ public enum PlanConnection {
         return data
     }
 
-    static func check(status: Int) throws {
+    static func check(status: Int, expected: Int = 200) throws {
+        guard status != expected else { return }
         switch status {
-        case 200: break
         case 401, 403, 404: throw Issue.denied
         case 429: throw Issue.limited
         default: throw Issue.unavailable
