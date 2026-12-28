@@ -16,6 +16,8 @@ standard = ["overview", "applications", "settings", "work.planning", "work.times
 sheets = {
     "work.booksPost": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_ACCOUNT": "booksPost"}),
     "work.booksReview": ("timesheet", {"CHRONA_SHEET": "2", "CHRONA_ACCOUNT": "booksReview"}),
+    "work.publicTrack": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "github", "CHRONA_PUBLIC_TRACK": "enable"}),
+    "work.publicSaved": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_PUBLIC_TRACK": "saved"}),
     "work.watchTasks": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_WATCH_TASKS": "1", "CHRONA_CONNECT": "github"}),
     "work.watchActive": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_WATCH_ACTIVE": "1"}),
     "work.ghIssue": ("planning", {"CHRONA_GH_ISSUE": "setup"}),

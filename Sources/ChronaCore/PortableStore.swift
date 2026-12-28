@@ -196,7 +196,7 @@ extension Store {
         let copy = try Store(url: file, mode: mode)
         try db.backup(to: copy.db, pagesPerStep: 512)
         try copy.db.write { db in
-            try db.execute(sql: "DELETE FROM settings WHERE key IN ('mcp','clients.v1')")
+            try db.execute(sql: "DELETE FROM settings WHERE key IN ('mcp','clients.v1','publicRepository.v1')")
             try db.execute(
                 sql: "CREATE TABLE IF NOT EXISTS chronaLocation(id TEXT PRIMARY KEY); DELETE FROM chronaLocation")
             try db.execute(sql: "INSERT INTO chronaLocation VALUES (?)", arguments: [id.uuidString])

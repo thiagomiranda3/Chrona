@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Optionally remember one public GitHub repository for hourly, credential-free checks while Professional is open and tracking.
 - Review a GitHub repository and its visibility before creating an issue from an unlinked task.
 - Inspect the longest distraction sequences by app, with private activity and gaps separating the results.
 - Compare daily limits with percentage reductions for apps, categories and tags without reloading history for each scenario.

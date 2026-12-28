@@ -1,10 +1,12 @@
 import Foundation
 
-/// A temporary read grant. Neither the key nor the responses are part of a portable history.
+/// A live review session. Credentials and results never enter the saved grant.
 @MainActor
 public final class PlanWatch {
     public let id = UUID()
     public let source: PlanImport.Source
+    public let repository: PublicRepository?
+    private var closed = false
     public let started: Date
     public let expires: Date
     public private(set) var checked: Date
@@ -21,6 +23,7 @@ public final class PlanWatch {
         guard store.mode == .professional, first.source != .tasks else { throw HistoryError.disabled }
         _ = try PlanConnection.request(first.source, token: token, database: database, cursor: nil)
         self.store = store
+        repository = nil
         self.token = token
         self.database = database
         source = first.source
@@ -31,7 +34,27 @@ public final class PlanWatch {
         next = now.addingTimeInterval(900)
     }
 
+    public init(
+        store: Store, repository: PublicRepository, device: UUID, first: PlanImport? = nil, now: Date = .now
+    ) throws {
+        guard store.mode == .professional, repository.device == device, try store.publicRepository() == repository,
+            first == nil || first?.source == .github
+        else { throw HistoryError.disabled }
+        _ = try PlanConnection.request(.github, token: "", database: repository.path, cursor: nil)
+        self.store = store
+        self.repository = repository
+        self.token = ""
+        self.database = repository.path
+        source = .github
+        latest = first
+        started = now
+        checked = now
+        expires = .distantFuture
+        next = repository.next
+    }
+
     public func close() {
+        closed = true
         job?.cancel()
         job = nil
         latest = nil
@@ -42,7 +65,7 @@ public final class PlanWatch {
     }
 
     public func available(at now: Date) -> Bool {
-        latest != nil && now >= started && now < expires
+        !closed && (repository != nil || latest != nil) && now >= started && now < expires
     }
 
     public func due(at now: Date) -> Bool {
@@ -71,9 +94,18 @@ public final class PlanWatch {
             throw HistoryError.disabled
         }
         guard due(at: start) else { return }
-        try store.auditPlanRead(source, at: start)
+        if let repository {
+            let claimed = try store.claimRepository(repository.id, device: repository.device, at: start)
+            guard claimed.path == database else {
+                close()
+                throw HistoryError.disabled
+            }
+            next = claimed.next
+        } else {
+            try store.auditPlanRead(source, at: start)
+            next = start.addingTimeInterval(900)
+        }
         fetching = true
-        next = start.addingTimeInterval(900)
         let request = Task { [source, token, database] in
             try Task.checkCancellation()
             return try await read(source, token, database)
@@ -93,6 +125,7 @@ public final class PlanWatch {
             let end = clock()
             guard !request.isCancelled, available(at: end), end >= start, value.source == source
             else { throw HistoryError.disabled }
+            if let repository, try store.publicRepository()?.id != repository.id { throw HistoryError.disabled }
             changed = changed || latest != value
             latest = value
             checked = end

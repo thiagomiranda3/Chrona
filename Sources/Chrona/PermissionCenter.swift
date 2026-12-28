@@ -91,7 +91,7 @@ struct PermissionCenter: View {
     @State private var error = ""
     private var grantCount: Int {
         let extra = model.foregroundRules.count + model.timerAutomations.count + model.deliveries.count
-            + (model.planWatch == nil ? 0 : 1)
+            + (model.planWatch == nil && model.savedRepository == nil ? 0 : 1)
         return active.count + grants.count + reviewers.count + extra + (model.planFeed == nil ? 0 : 1)
     }
     private var matches: [AccessEvent] {
@@ -195,7 +195,14 @@ struct PermissionCenter: View {
                 }.disabled(model.preview || model.changingHistory)
             }
         }
-        if let watch = model.planWatch {
+        if let repo = model.savedRepository {
+            HStack {
+                Text(verbatim: "GitHub · " + repo.path).lineLimit(1).help(repo.path)
+                Spacer()
+                Button(l("Revoke", "Revogar")) { change { try model.revokePublicIssues(repo) } }
+                    .disabled(model.preview || model.changingHistory)
+            }
+        } else if let watch = model.planWatch {
             HStack {
                 Text(l("Temporary checks", "Consultas temporárias") + " · " + watch.source.name)
                 Spacer()

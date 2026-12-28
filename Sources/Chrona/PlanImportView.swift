@@ -32,6 +32,7 @@ struct PlanImportView: View {
     @State private var reading = false
     @State private var watchedID: UUID?
     @State private var connecting = false
+    @State private var choosingSource = false
     @State private var project = ""
     @State private var overrides = [String: String]()
     @State private var useNames = false
@@ -53,9 +54,30 @@ struct PlanImportView: View {
                     Spacer()
                     Button(l("Change source", "Trocar origem"), action: clear).disabled(reading)
                 } else {
-                    Picker(l("Source", "Origem"), selection: $source) {
-                        ForEach(PlanImport.Source.allCases, id: \.self) { item in Text(item.name).tag(item) }
-                    }.disabled(reading).onChange(of: source) { if batch?.source != source { clear() } }
+                    Text(l("Source", "Origem") + " · " + source.name).font(.headline).lineLimit(1)
+                    Spacer()
+                    Button(l("Change source", "Trocar origem")) { choosingSource = true }
+                        .disabled(reading).accessibilityValue(source.name)
+                        .popover(isPresented: $choosingSource) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                ForEach(PlanImport.Source.allCases, id: \.self) { item in
+                                    Button {
+                                        choosingSource = false
+                                        if source != item {
+                                            source = item
+                                            clear()
+                                        }
+                                    } label: {
+                                        HStack {
+                                            Text(item.name)
+                                            Spacer()
+                                            if source == item { Image(systemName: "checkmark") }
+                                        }.padding(4).contentShape(Rectangle())
+                                    }.buttonStyle(.plain)
+                                        .accessibilityAddTraits(source == item ? .isSelected : [])
+                                }
+                            }.padding(12).frame(width: 220)
+                        }
                 }
                 Button(l("Choose JSON…", "Escolher JSON…"), action: choose).disabled(!allowed || reading)
                 if source != .tasks && batch == nil {
@@ -72,6 +94,21 @@ struct PlanImportView: View {
                     watch.reviewed(incoming)
                     model.objectWillChange.send()
                 }
+            } else if let saved = model.savedRepository {
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(verbatim: "GitHub · " + saved.path).font(.headline).lineLimit(1).help(saved.path)
+                        if saved.device == model.storage.device {
+                            hint(l("Next eligible check from ", "Próxima consulta a partir de ") +
+                                 saved.next.formatted(.dateTime.day().month().hour().minute().locale(uiLocale)))
+                        } else {
+                            hint(l("Inactive on this Mac", "Inativo neste Mac"))
+                        }
+                    }
+                    Spacer()
+                    Button(l("Disconnect", "Desconectar")) { model.attempt { try model.revokePublicIssues(saved) } }
+                        .disabled(!allowed)
+                }.padding(10).surface()
             }
             if let batch {
                 if let updates, !updates.rows.isEmpty {
@@ -139,7 +176,10 @@ struct PlanImportView: View {
         }
         #if DEBUG
             .onAppear {
-                if model.preview, ProcessInfo.processInfo.environment["CHRONA_WATCH_ACTIVE"] != nil {
+                if model.preview, ProcessInfo.processInfo.environment["CHRONA_PUBLIC_TRACK"] == "saved" {
+                    source = .github
+                    model.savedRepository = try? PublicRepository(path: "sample/repository", device: model.storage.device)
+                } else if model.preview, ProcessInfo.processInfo.environment["CHRONA_WATCH_ACTIVE"] != nil {
                     source = .github
                     let data = Data(#"[{"id":1,"number":2,"state":"open","title":"Review"}]"#.utf8)
                     if let initial = try? PlanImport(data: data, source: .github) {

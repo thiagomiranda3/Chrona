@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Resume public issue checks on one Mac
+
+Professional can now remember one public repository path after a successful read with an empty token. A transactional deadline limits automatic requests across relaunch, network errors and competing readers. Revocation and copying history invalidate the saved permission. Tests exercised these cases using simulated refreshes. No authenticated account or live recurring access was configured. Local 312-test suite passed with APFS and TLS enabled, public read and benchmarks skipped. Verified narrow bilingual previews, ten keyboard and AX checks, smoke, mode isolation, universal build and arm64 runtime. GitHub 52310747585 and 52309083490 expired waiting for runners.
+
 ## Unreleased · Create and link a reviewed GitHub issue
 
 Added repository metadata and visibility review, acknowledgment, an editable title, a second repository check, local task checks and a shared in-flight guard across GitHub and Linear. Tests covered changed and mismatched destinations, public visibility changes, duplicate submissions, cancellation, malformed confirmations, personal rejection and linking. Local 310-test suite passed with APFS, TLS and unauthenticated public issue read enabled, benchmarks skipped. Smoke, modes, narrow bilingual previews, keyboard traversal, secure field and accessibility order checks, universal build and arm64 launch passed. All issue creation tests used simulated responses. No token or real issue creation.

@@ -11,6 +11,7 @@ struct PlanConnectionView: View {
     @State private var pending: Task<Void, Never>?
     @State private var message = ""
     @State private var watching = false
+    @State private var remember = false
 
     private var allowed: Bool {
         model.enabled && model.professional && !model.preview && model.unlocked && !model.hub.locked
@@ -92,14 +93,28 @@ struct PlanConnectionView: View {
                 Text(field).font(.headline).accessibilityHidden(true)
                 SecureField("", text: $token)
                     .accessibilityLabel(field)
-                    .disabled(pending != nil)
+                    .disabled(pending != nil || remember)
             }
-            if model.planWatch == nil {
+            if model.planWatch == nil && model.savedRepository == nil {
                 Toggle(
                     l("Check every 15 minutes for two hours", "Consultar a cada 15 minutos por duas horas"),
                     isOn: $watching
                 )
-                .disabled(!model.canRegister || pending != nil)
+                .disabled(!model.canRegister || pending != nil || remember)
+                if source == .github && !watching {
+                    Toggle(
+                        l("Remember public repository on this Mac", "Lembrar repositório público neste Mac"),
+                        isOn: $remember
+                    )
+                    .disabled(!model.canRegister || pending != nil || !token.isEmpty)
+                    if remember {
+                        hint(
+                            l(
+                                "Save the repository path. Check hourly without credentials while this dashboard is open and tracking is active, even after restart. Review before saving tasks. Disconnect in Planner or Permissions.",
+                                "Salve o caminho do repositório. Consulte a cada hora sem credenciais com o painel aberto e o registro ativo, mesmo após reiniciar. Revise antes de salvar tarefas. Desconecte no planejamento ou em Permissões."
+                            ))
+                    }
+                }
                 if watching {
                     hint(
                         l(
@@ -119,10 +134,12 @@ struct PlanConnectionView: View {
                 Button(
                     watching
                         ? l("Connect for two hours", "Conectar por duas horas")
-                        : l("Fetch for review", "Consultar para revisão"), action: fetch
+                        : remember
+                            ? l("Save and check hourly", "Salvar e consultar a cada hora")
+                            : l("Fetch for review", "Consultar para revisão"), action: fetch
                 )
                 .disabled(
-                    !allowed || pending != nil || (watching && !model.canRegister)
+                    !allowed || pending != nil || ((watching || remember) && !model.canRegister)
                         || (source != .github && token.isEmpty)
                         || ((source == .notion || source == .asana || source == .clickup || source == .github)
                             && database.isEmpty)
@@ -136,6 +153,10 @@ struct PlanConnectionView: View {
             .onAppear {
                 if model.preview && ProcessInfo.processInfo.environment["CHRONA_WATCH_TASKS"] != nil {
                     watching = true
+                }
+                if model.preview && ProcessInfo.processInfo.environment["CHRONA_PUBLIC_TRACK"] != nil {
+                    database = "sample/repository"
+                    remember = true
                 }
             }
         #endif
@@ -165,7 +186,11 @@ struct PlanConnectionView: View {
     }
 
     private func fetch() {
-        guard pending == nil, allowed, !watching || (model.planWatch == nil && model.canRegister) else { return }
+        guard pending == nil, allowed,
+            !remember || (!watching && source == .github && token.isEmpty),
+            !(watching || remember)
+                || (model.planWatch == nil && model.savedRepository == nil && model.canRegister)
+        else { return }
         message = ""
         let credential = token
         token = ""
@@ -180,11 +205,15 @@ struct PlanConnectionView: View {
                     guard model.canRegister, model.planWatch == nil else { throw HistoryError.disabled }
                     try model.beginPlanWatch(first: result, token: credential, database: database)
                 }
-                guard !result.items.isEmpty || watching else {
+                if remember {
+                    guard credential.isEmpty else { throw HistoryError.disabled }
+                    try model.followPublicIssues(first: result, path: database)
+                }
+                guard !result.items.isEmpty || watching || remember else {
                     message = l("No eligible items in these results.", "Nenhum item compatível nos resultados.")
                     return
                 }
-                receive(result, watching ? model.planWatch?.id : nil)
+                receive(result, (watching || remember) ? model.planWatch?.id : nil)
                 dismiss()
             } catch {
                 guard !Task.isCancelled, allowed else { return }
