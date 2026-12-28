@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Wrapped and Memories
+
+Wrapped compares weeks, months, quarters and years. The preview card only contains aggregates and dates. Memories adds a year-by-year timeline. 124 regular tests passed with two benchmarks skipped. Verified calendar boundaries, leap years, partial periods, habit rest days, changes in recorded apps and missing historical data. The universal build with Day map passed all five menu and dashboard runtime previews plus MCP on arm64.
+
 ## Unreleased · Day map
 
 Daily review adds a clock, category radar, hourly transition detail and a 28-day focus calendar. Verified 123 regular tests, including both repeated hours, 23-hour days, hidden apps, shared groups and empty maps. The universal build before this map passed with Personal, Professional and both menus, both dashboard previews and MCP on arm64. Dual menu physical footprint was 21.9M after three seconds in preview.

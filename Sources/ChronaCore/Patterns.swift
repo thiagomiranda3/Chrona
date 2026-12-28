@@ -123,3 +123,105 @@ public struct Recap: Sendable {
         longestStreak = best
     }
 }
+
+public enum RecapPeriod: Int, Sendable, CaseIterable {
+    case week, month, quarter, year
+
+    public func window(containing date: Date, calendar cal: Calendar = .current) -> DateInterval {
+        switch self {
+        case .week: return cal.dateInterval(of: .weekOfYear, for: date)!
+        case .month: return cal.dateInterval(of: .month, for: date)!
+        case .quarter:
+            let year = cal.dateInterval(of: .year, for: date)!.start
+            let offset = ((cal.component(.month, from: date) - 1) / 3) * 3
+            let start = cal.date(byAdding: .month, value: offset, to: year)!
+            let end = min(
+                cal.date(byAdding: .month, value: 3, to: start)!, cal.dateInterval(of: .year, for: date)!.end)
+            return DateInterval(start: start, end: end)
+        case .year: return cal.dateInterval(of: .year, for: date)!
+        }
+    }
+
+    public func priorYear(_ selected: DateInterval, now: Date, calendar cal: Calendar = .current) -> DateInterval?
+    {
+        let base =
+            self == .week
+            ? cal.date(byAdding: .weekOfYear, value: -52, to: selected.start)
+            : cal.date(byAdding: .year, value: -1, to: selected.start)
+        guard let base, selected.start < now else { return nil }
+        let prior = window(containing: base, calendar: cal)
+        if selected.end <= now { return prior }
+        let end =
+            self == .week
+            ? cal.date(byAdding: .weekOfYear, value: -52, to: now) : cal.date(byAdding: .year, value: -1, to: now)
+        guard let cutoff = end, cutoff > prior.start else { return nil }
+        return DateInterval(start: prior.start, end: min(prior.end, cutoff))
+    }
+}
+
+public struct Retrospective: Sendable {
+    public struct HabitChange: Identifiable, Sendable {
+        public let id: UUID
+        public let name: String
+        public let current, previous: Int?
+    }
+    public let entered, left: [String]
+    public let shifts: [String: Double]
+    public let habits: [HabitChange]
+    public let currentDays, priorDays: Int
+    public let longest: DateInterval?
+
+    public init(
+        current: Report, prior: Report, range: DateInterval, comparison: DateInterval?, plan: Routine?,
+        now: Date, calendar cal: Calendar = .current
+    ) {
+        func covered(_ period: DateInterval?) -> Int {
+            guard let period, period.start < now else { return 0 }
+            let final = min(period.end, now).addingTimeInterval(-0.001)
+            return 1 + (cal.dateComponents([.day], from: period.start, to: cal.startOfDay(for: final)).day ?? 0)
+        }
+        currentDays = covered(range)
+        priorDays = covered(comparison)
+        longest = current.focus.max { $0.duration < $1.duration }
+        func only(_ a: Report, _ b: Report) -> [String] {
+            guard a.total > 0 && b.total > 0 else { return [] }
+            return a.apps.keys.filter { b.apps[$0] == nil }.sorted {
+                let lhs = a.apps[$0] ?? 0
+                let rhs = a.apps[$1] ?? 0
+                return lhs == rhs ? $0 < $1 : lhs > rhs
+            }
+        }
+        entered = only(current, prior)
+        left = only(prior, current)
+        var shifts = [String: Double]()
+        if current.total > 0 && prior.total > 0 {
+            for key in Set(current.categories.keys).union(prior.categories.keys) {
+                shifts[key] =
+                    current.categories[key, default: 0] / current.total - prior.categories[key, default: 0]
+                    / prior.total
+            }
+        }
+        self.shifts = shifts
+        func rate(_ habit: Habit, _ interval: DateInterval?) -> Int? {
+            guard let interval else { return nil }
+            var count = 0
+            var done = 0
+            var date = interval.start
+            let end = cal.startOfDay(for: min(interval.end, now))
+            while date < end {
+                let state = habit.mark(on: date, now: now, calendar: cal)
+                if state == .done { done += 1 }
+                if state != .inactive && state != .rest { count += 1 }
+                guard let next = cal.date(byAdding: .day, value: 1, to: date), next > date else { break }
+                date = next
+            }
+            return count == 0 ? nil : (done * 100 + count / 2) / count
+        }
+        habits = (plan?.habits ?? []).compactMap { habit in
+            let a = rate(habit, range)
+            let b = rate(habit, comparison)
+            guard a != nil || b != nil else { return nil }
+            return HabitChange(id: habit.id, name: habit.name, current: a, previous: b)
+        }
+    }
+}

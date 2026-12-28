@@ -382,3 +382,51 @@ private func calendarForPlan() -> Calendar {
     let work = try Store(url: root.appending(path: "work.sqlite"), mode: .professional)
     #expect(throws: ModeError.self) { try DayMap(store: work, date: day, focus: 25, calendar: cal) }
 }
+
+@Test func wrappedWindowsMatchCalendarCutoffsAndSeparateHabitTime() throws {
+    let cal = calendarForPlan()
+    func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        cal.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
+    }
+    let now = date(2025, 3, 4)
+    let yearly = RecapPeriod.year.window(containing: now, calendar: cal)
+    let prior = try #require(RecapPeriod.year.priorYear(yearly, now: now, calendar: cal))
+    #expect(prior.end == date(2024, 3, 4))
+    let week = RecapPeriod.week.window(containing: now, calendar: cal)
+    let lastWeek = try #require(RecapPeriod.week.priorYear(week, now: now, calendar: cal))
+    #expect(cal.component(.weekday, from: lastWeek.end) == cal.component(.weekday, from: now))
+    let q = RecapPeriod.quarter.window(containing: date(2025, 12, 29), calendar: cal)
+    #expect(q.start == cal.startOfDay(for: date(2025, 10, 1)))
+    #expect(q.end == cal.startOfDay(for: date(2026, 1, 1)))
+    let feb = RecapPeriod.month.window(containing: date(2024, 2, 29), calendar: cal)
+    let before = try #require(RecapPeriod.month.priorYear(feb, now: now, calendar: cal))
+    #expect(cal.dateComponents([.day], from: before.start, to: before.end).day == 28)
+    let apps = [AppInfo("a", "A", category: "Design"), AppInfo("b", "B", category: "Music")]
+    let old = date(2024, 3, 2)
+    let new = date(2025, 3, 2)
+    let raw = Archive(
+        apps: apps,
+        sessions: [
+            Session("a", old, old.addingTimeInterval(300)), Session("b", new, new.addingTimeInterval(1800)),
+        ])
+    let current = Report(raw, in: yearly, calendar: cal)
+    let previous = Report(raw, in: prior, calendar: cal)
+    var plan = Routine()
+    var habit = Habit("Reading", start: new, calendar: cal)
+    habit.rest.insert(Habit.key(date(2025, 3, 3), cal))
+    habit.minutes[Habit.key(new, cal)] = 30
+    plan.habits = [habit]
+    let result = Retrospective(
+        current: current, prior: previous, range: yearly, comparison: prior, plan: plan, now: now, calendar: cal)
+    #expect(result.habits.first?.current == 100 && result.habits.first?.previous == nil)
+    #expect(result.entered == ["b"] && result.left == ["a"])
+    #expect(result.shifts["Design"] == -1.0 && result.shifts["Music"] == 1.0)
+    #expect(result.currentDays == 63 && result.priorDays == 64)
+    let sparse = Retrospective(
+        current: current, prior: Report(Archive(apps: [], sessions: [])), range: yearly, comparison: nil,
+        plan: nil, now: now, calendar: cal)
+    #expect(sparse.shifts.isEmpty && sparse.entered.isEmpty && sparse.left.isEmpty)
+    let years = MemoryBook(Report(raw, calendar: cal), now: now, calendar: cal, plan: plan).years
+    #expect(years.map(\.id) == [2025, 2024])
+    #expect(years.first?.habits["Reading"] == 30 && years.first?.seconds == 1800)
+}

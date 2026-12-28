@@ -273,6 +273,7 @@ struct Memories: View {
                         }
                     }
                 }
+                if !book.years.isEmpty { yearTimeline(book.years) }
                 panel(l("Digital eras", "Fases digitais")) {
                     hint(
                         l(
@@ -404,12 +405,43 @@ struct Memories: View {
             let focus = model.focus
             do {
                 let result = try await Task.detached {
-                    let r = Report(try db.history(), focusMinutes: focus)
-                    return (r, MemoryBook(r))
+                    let raw = try db.history()
+                    let apps = raw.apps.filter { !$0.ignored && $0.id != Confidential.id }
+                    let r = Report(Archive(apps: apps, sessions: raw.sessions), focusMinutes: focus)
+                    return (r, MemoryBook(r, plan: raw.routine))
                 }.value
                 guard !Task.isCancelled else { return }
                 (report, book) = result
             } catch { model.errorMessage = error.localizedDescription }
+        }
+    }
+    private func yearTimeline(_ years: [MemoryBook.Year]) -> some View {
+        panel(l("Through the years", "Ao longo dos anos")) {
+            ForEach(years) { year in
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text(String(year.id)).font(.title2.bold())
+                        Spacer()
+                        Text("\(year.days) " + l("active days", "dias ativos") + " · " + year.seconds.elapsed)
+                            .foregroundStyle(Color.quiet)
+                    }
+                    ForEach(Array(ranking(year.categories).prefix(3)), id: \.key) { row in
+                        HStack {
+                            Text(categoryName(row.key)).frame(width: 148, alignment: .leading)
+                            Track(ratio: row.value / max(year.seconds, 1), color: shade(row.key))
+                            Text(row.value.elapsed).monospacedDigit().frame(width: 90, alignment: .trailing)
+                        }
+                    }
+                    ForEach(year.habits.keys.sorted(), id: \.self) { name in
+                        studioValue(name, Double((year.habits[name] ?? 0) * 60).elapsed, "leaf", .sea)
+                    }
+                }
+                if year.id != years.last?.id { Divider() }
+            }
+            hint(
+                l(
+                    "Top categories by recorded Mac time. Habit minutes are separate.",
+                    "Principais categorias por uso do Mac. Minutos dos hábitos são contabilizados à parte."))
         }
     }
     var award: some View {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Compare Wrapped periods with last year and preview a summary PNG. Review category and habit changes across years.
 - Explore hours on a dial, compare categories and review transitions and focus days.
 - Review short visits, record time quality, mood and energy, and opt into wind-down reminders.
 - Ask about changes over time, check a range for today, compare routines and choose weekly focus suggestions.

@@ -103,6 +103,14 @@ public struct MemoryBook: Sendable {
         public var category: String
         public var seconds: Double
     }
+    public struct Year: Identifiable, Sendable {
+        public let id: Int
+        public var categories = [String: Double]()
+        public var habits = [String: Int]()
+        public var days = 0
+        public var seconds: Double { categories.values.reduce(0, +) }
+    }
+    public private(set) var years = [Year]()
     public var eras = [Era]()
     public var anniversaries = [Date: [String: Double]]()
     public var dormant = [String]()
@@ -116,7 +124,7 @@ public struct MemoryBook: Sendable {
     public var currentStreak = 0
     public var longestFocus: DateInterval?
     public var topDay: Date?
-    public init(_ report: Report, now: Date = .now, calendar cal: Calendar = .current) {
+    public init(_ report: Report, now: Date = .now, calendar cal: Calendar = .current, plan: Routine? = nil) {
         var prior = [String: Date]()
         var totals = [String: Double]()
         var seen = [String: Date]()
@@ -124,6 +132,16 @@ public struct MemoryBook: Sendable {
         var months = [Date: [String: Double]]()
         let today = cal.startOfDay(for: now)
         let anniversary = cal.dateComponents([.day, .month], from: today)
+        var yearly = [Int: Year]()
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = cal.timeZone
+        for habit in plan?.habits ?? [] {
+            for (key, minutes) in habit.minutes where key <= Habit.key(now, cal) {
+                let year = key / 10000
+                yearly[year, default: Year(id: year)].habits[habit.name, default: 0] += minutes
+            }
+        }
+        defer { years = yearly.values.sorted { $0.id > $1.id } }
         for row in report.sessions {
             let category = report.appCategories[row.app] ?? "Other"
             let accumulated = totals[category, default: 0]
@@ -154,6 +172,9 @@ public struct MemoryBook: Sendable {
                 if day < today && cal.dateComponents([.day, .month], from: day) == anniversary {
                     anniversaries[day, default: [:]][row.app, default: 0] += seconds
                 }
+                let year = gregorian.component(.year, from: day)
+                if dailyCategory[day] == nil { yearly[year, default: Year(id: year)].days += 1 }
+                yearly[year, default: Year(id: year)].categories[category, default: 0] += seconds
                 dailyCategory[day, default: [:]][category, default: 0] += seconds
                 if let month = cal.dateInterval(of: .month, for: day)?.start {
                     months[month, default: [:]][category, default: 0] += seconds

@@ -16,6 +16,10 @@ Open Patterns in My routine for today's estimate. It adds the range of remaining
 
 Only free slots are proposed for the current weekday. Acceptance adds the weekly block. Dismissal hides this hour for 14 days. Leaving a suggestion viewed for ten seconds unanswered reduces its weight and hides the hour for three days. Decisions are local and resettable. No suggestion notifications. Ask Chrona compares app, category or total use with the previous day, week, month or three months ago. The cutoffs match the shorter period.
 
+## Wrapped and Memories
+
+Open Explore → Chrona Wrapped to compare the selected calendar week, month, quarter or year to the previous year. Weeks use a 52-week shift for the same weekdays. The earlier period stops at a comparable time for unfinished periods. The app lists show differences in the histories, including possible gaps. Category shifts use percentage points. Choose a work category and a leisure category for a comparison. Habit success excludes open days and rest. The preview shows the dates and aggregate totals before a local PNG export. There is no automatic sharing. Memories compares the top three categories for each recorded year and lists manual habits separately.
+
 ## Day map
 
 In Daily review, open [Day map](day-map.png) to select an hour using the ring, the bar chart or the keyboard-accessible picker. The dial scales to the actual day length. The radar compares the six largest categories using the largest one as the scale. Selection also filters the list of app transitions. The focus calendar shows the longest portion of a qualifying block on each of the last 28 days through the selected date. All these calculations run when you open this view.

@@ -13,6 +13,7 @@ struct Discover: View {
     @State private var failure = ""
     @State private var hovered: Int?
     @State private var story = 0
+    @State private var period: RecapPeriod = .year
     @Environment(\.accessibilityReduceMotion) private var reduced
     private var cal: Calendar { .current }
     private struct Request: Equatable, Sendable {
@@ -21,6 +22,7 @@ struct Discover: View {
         var previous: DateInterval?
         var revision: Int
         var focus: Int
+        var period: RecapPeriod
     }
     private struct Snapshot: Sendable {
         let request: Request
@@ -30,6 +32,8 @@ struct Discover: View {
         let patterns: Patterns
         let routine: RoutineBaseline?
         let bars: [TimeBin]
+        let summary: Retrospective?
+        let comparison: DateInterval?
     }
     private func days(_ start: Date, _ count: Int) -> DateInterval {
         let day = cal.startOfDay(for: start)
@@ -49,14 +53,16 @@ struct Discover: View {
             range = days(to, length)
             previous = days(from, length)
         case 3:
-            range = cal.dateInterval(of: .year, for: anchor)!
+            range = period.window(containing: anchor)
             previous = nil
         default:
             let end = cal.startOfDay(for: anchor)
             range = days(cal.date(byAdding: .day, value: -28, to: end)!, 28)
             previous = days(cal.date(byAdding: .day, value: -28, to: range.start)!, 28)
         }
-        return Request(tab: tab, range: range, previous: previous, revision: model.revision, focus: model.focus)
+        return Request(
+            tab: tab, range: range, previous: previous, revision: model.revision, focus: model.focus,
+            period: period)
     }
     private func load(_ key: Request) async {
         let db = model.store
@@ -65,18 +71,37 @@ struct Discover: View {
         hovered = nil
         story = 0
         let work = Task.detached(priority: .userInitiated) {
-            let data = Report(try db.history(key.range), in: key.range, focusMinutes: key.focus)
+            let now = Date()
+            func report(_ range: DateInterval) throws -> Report {
+                let raw = try db.history(range)
+                if key.tab != 3 { return Report(raw, in: range, focusMinutes: key.focus) }
+                let allowed = raw.apps.filter { !$0.ignored && $0.id != Confidential.id }
+                return Report(Archive(apps: allowed, sessions: raw.sessions), in: range, focusMinutes: key.focus)
+            }
+            let data = try report(key.range)
             try Task.checkCancellation()
             var previous = Report(Archive(apps: [], sessions: []))
             var routine: RoutineBaseline?
-            if let prior = key.previous {
+            var comparison: DateInterval?
+            var summary: Retrospective?
+            if key.tab == 3 {
+                comparison = key.period.priorYear(key.range, now: now)
+                if let prior = comparison {
+                    previous = try report(prior)
+                    previous.sessions = []
+                }
+                let plan = db.mode == .personal ? try db.routine() : nil
+                summary = Retrospective(
+                    current: data, prior: previous, range: key.range, comparison: comparison, plan: plan, now: now)
+            } else if let prior = key.previous {
                 previous = Report(try db.history(prior), in: prior, focusMinutes: key.focus)
                 routine = RoutineBaseline(current: data, history: previous, dates: prior)
             }
             try Task.checkCancellation()
             return Snapshot(
                 request: key, current: data, previous: previous, recap: Recap(data), patterns: Patterns(data),
-                routine: routine, bars: TimeBin.series(data, interval: key.range, isDay: false))
+                routine: routine, bars: TimeBin.series(data, interval: key.range, isDay: false), summary: summary,
+                comparison: comparison)
         }
         do {
             let snapshot = try await withTaskCancellationHandler {
@@ -101,6 +126,14 @@ struct Discover: View {
                 Text("Time Machine").tag(2)
                 Text("Chrona Wrapped").tag(3)
             }.labelsHidden().pickerStyle(.segmented)
+            if tab == 3 {
+                Picker(l("Period", "Período"), selection: $period) {
+                    Text(Period.week.title).tag(RecapPeriod.week)
+                    Text(Period.month.title).tag(RecapPeriod.month)
+                    Text(l("Quarter", "Trimestre")).tag(RecapPeriod.quarter)
+                    Text(Period.year.title).tag(RecapPeriod.year)
+                }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 420)
+            }
             if tab == 2 {
                 HStack {
                     DatePicker("A", selection: $from, in: ...Date.now, displayedComponents: .date)
@@ -119,19 +152,25 @@ struct Discover: View {
             } else {
                 HStack {
                     let range = request.range
-                    let component: Calendar.Component = tab == 3 ? .year : .day
+                    let component: Calendar.Component = .day
                     let amount = tab == 1 ? 7 : tab == 3 ? 1 : 28
                     Button {
-                        anchor = cal.date(
-                            byAdding: component, value: -amount, to: tab == 1 ? range.start : anchor)!
+                        anchor =
+                            tab == 3
+                            ? range.start.addingTimeInterval(-1)
+                            : cal.date(
+                                byAdding: component, value: -amount, to: tab == 1 ? range.start : anchor)!
                     } label: {
                         Image(systemName: "chevron.left")
                     }.accessibilityLabel(l("Earlier", "Anterior"))
-                    Text(tab == 3 ? String(cal.component(.year, from: anchor)) : label(range)).font(.headline)
+                    Text(label(range)).font(.headline)
                     Button {
-                        anchor = min(
-                            .now,
-                            cal.date(byAdding: component, value: amount, to: tab == 1 ? range.start : anchor)!)
+                        anchor =
+                            tab == 3
+                            ? range.end
+                            : min(
+                                .now,
+                                cal.date(byAdding: component, value: amount, to: tab == 1 ? range.start : anchor)!)
                     } label: {
                         Image(systemName: "chevron.right")
                     }.disabled(
@@ -412,7 +451,7 @@ struct Discover: View {
         let detail = [
             String(s.recap.activeDays) + l(" active days · ", " dias ativos · ") + String(s.recap.distinctApps)
                 + " apps", s.current.apps[app ?? "", default: 0].elapsed,
-            s.recap.focus.elapsed + l(" in focus blocks this year", " em blocos de foco no ano"),
+            s.recap.focus.elapsed + l(" in focus blocks", " em blocos de foco"),
             String(s.current.journeys[app ?? ""]?.days ?? 0) + l(" active days", " dias ativos"),
         ][story]
         let hue = palette[story]
@@ -428,10 +467,10 @@ struct Discover: View {
             }
             HStack {
                 Brand(size: 26)
-                Text("Chrona Wrapped  ·  " + String(cal.component(.year, from: anchor))).font(.headline)
+                Text("Chrona Wrapped  ·  " + label(s.request.range)).font(.headline)
                 Spacer()
                 if s.request.range.end > .now {
-                    Text(l("Year to date", "Ano até agora")).foregroundStyle(Color.quiet)
+                    Text(l("In progress", "Em andamento")).foregroundStyle(Color.quiet)
                 }
             }
             Text(title).font(.title3).padding(.top, 12)
@@ -453,9 +492,194 @@ struct Discover: View {
             in: RoundedRectangle(cornerRadius: 18)
         )
         .animation(reduced ? nil : .easeInOut(duration: 0.25), value: story)
-        panel(l("Months of activity", "Meses de atividade")) {
+        panel(l("Recorded activity", "Atividade registrada")) {
             UsagePlot(bins: s.bars, stacked: true).frame(height: 145)
         }
+        if let summary = s.summary {
+            RecapDetail(
+                model: model, summary: summary, current: s.current, previous: s.previous,
+                range: label(DateInterval(start: s.request.range.start, end: min(Date(), s.request.range.end))),
+                earlier: s.comparison.map(label)
+            ).id(s.request.range.start)
+        }
         leaders(s)
+    }
+}
+
+private struct RecapDetail: View {
+    @ObservedObject var model: Monitor
+    let summary: Retrospective
+    let current: Report
+    let previous: Report
+    let range: String
+    let earlier: String?
+    @State private var work = ""
+    @State private var leisure = ""
+    @State private var showingCard = false
+    @State private var failure = ""
+
+    private var categories: [String] {
+        Set(current.categories.keys).union(previous.categories.keys).sorted {
+            categoryName($0).localizedStandardCompare(categoryName($1)) == .orderedAscending
+        }
+    }
+    private func percent(_ score: Int?) -> String { score.map { "\($0)%" } ?? "—" }
+    private var periodChanges: some View {
+        panel(l("Compared with last year", "Em relação ao ano anterior")) {
+            studioValue(
+                range, "\(current.daily.count)/\(summary.currentDays) " + l("active days", "dias ativos"),
+                "calendar")
+            if let earlier, previous.total > 0 {
+                studioValue(
+                    earlier, "\(previous.daily.count)/\(summary.priorDays) " + l("active days", "dias ativos"),
+                    "calendar", .sky)
+                studioValue(
+                    l("Recorded time", "Tempo registrado"), previous.total.elapsed + " → " + current.total.elapsed,
+                    "clock")
+                studioValue(
+                    l("Focus", "Foco"), previous.focusSeconds.elapsed + " → " + current.focusSeconds.elapsed,
+                    "scope")
+                hint(
+                    l(
+                        "Gaps can change the comparison. Only dates with records count as active.",
+                        "Lacunas podem afetar a comparação. Somente datas com registros contam como ativas."))
+            } else {
+                hint(l("No records in the earlier period.", "Sem registros no período anterior."))
+            }
+            if let block = summary.longest {
+                studioValue(
+                    l("Longest focus", "Maior foco") + " · " + studioDate(block.start), block.duration.elapsed,
+                    "timer", .lilac)
+            }
+            if let day = current.daily.keys.sorted().max(by: {
+                current.daily[$0, default: 0] < current.daily[$1, default: 0]
+            }) {
+                studioValue(
+                    l("Busiest day", "Dia mais ativo") + " · " + studioDate(day),
+                    current.daily[day, default: 0].elapsed, "sun.max", .apricot)
+            }
+        }
+    }
+    private func list(_ ids: [String], _ title: String, _ data: Report, _ icon: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.headline)
+            if ids.isEmpty { hint(l("No differences", "Sem diferenças")) }
+            ForEach(Array(ids.prefix(5)), id: \.self) { id in
+                studioValue(model.apps[id]?.name ?? id, data.apps[id, default: 0].elapsed, icon)
+            }
+        }
+    }
+    private var interests: some View {
+        let keys = summary.shifts.keys.sorted {
+            let a = abs(summary.shifts[$0] ?? 0)
+            let b = abs(summary.shifts[$1] ?? 0)
+            return a == b ? $0 < $1 : a > b
+        }
+        return panel(l("Changes in your routine", "Mudanças na sua rotina")) {
+            list(summary.entered, l("Only this period", "Só neste período"), current, "plus.circle")
+            list(summary.left, l("Only last year", "Só no ano anterior"), previous, "minus.circle")
+            Divider()
+            Text(l("Share of recorded time", "Parcela do tempo registrado")).font(.headline)
+            ForEach(Array(keys.prefix(5)), id: \.self) { key in
+                let delta = (summary.shifts[key] ?? 0) * 100
+                let amount = delta.formatted(.number.precision(.fractionLength(1)).locale(uiLocale))
+                studioValue(
+                    categoryName(key), (delta > 0 ? "+" : "") + amount + " p.p.", "circle.fill", shade(key))
+            }
+            hint(
+                l(
+                    "The two app lists show up to five by usage. They do not establish install or removal dates.",
+                    "As listas mostram até cinco apps por tempo de uso. Não indicam instalação ou remoção."))
+        }
+    }
+    private func compareCategory(_ name: String) -> some View {
+        let a = previous.categories[name, default: 0].elapsed
+        let b = current.categories[name, default: 0].elapsed
+        return studioValue(categoryName(name), a + " → " + b, "circle.fill", shade(name))
+    }
+    private var balance: some View {
+        panel(l("Work and leisure", "Trabalho e lazer")) {
+            hint(
+                l(
+                    "Select one category for each side to compare last year with this period.",
+                    "Escolha uma categoria de cada lado para comparar o ano anterior com este período."))
+            HStack {
+                Picker(l("Work", "Trabalho"), selection: $work) {
+                    Text("—").tag("")
+                    ForEach(categories.filter { $0 != leisure }, id: \.self) { name in
+                        Text(categoryName(name)).tag(name)
+                    }
+                }
+                Picker(l("Leisure", "Lazer"), selection: $leisure) {
+                    Text("—").tag("")
+                    ForEach(categories.filter { $0 != work }, id: \.self) { name in
+                        Text(categoryName(name)).tag(name)
+                    }
+                }
+            }
+            if !work.isEmpty { compareCategory(work) }
+            if !leisure.isEmpty { compareCategory(leisure) }
+        }
+    }
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Brand(size: 28)
+                Text("Chrona Wrapped").font(.title2.bold())
+                Spacer()
+                Text(range).font(.headline)
+            }
+            Text(current.total.elapsed).font(.system(size: 44, weight: .bold, design: .rounded)).foregroundStyle(
+                Color.sea)
+            Text(l("Recorded on", "Registrado em") + " \(current.daily.count) " + l("active days", "dias ativos"))
+            Text(l("Sustained focus", "Foco contínuo") + " · " + current.focusSeconds.elapsed).font(.title3.bold())
+        }.padding(24).surface()
+    }
+    var body: some View {
+        periodChanges
+        if previous.total > 0 {
+            interests
+            if categories.count >= 2 { balance }
+        }
+        if !summary.habits.isEmpty {
+            panel(l("Habit goals", "Metas de hábitos")) {
+                ForEach(summary.habits) { item in
+                    studioValue(item.name, percent(item.previous) + " → " + percent(item.current), "leaf")
+                }
+                hint(
+                    l(
+                        "Last year → current. Share of completed days meeting the goal, excluding planned rest. A dash means no eligible days.",
+                        "Ano anterior → atual. Percentual de dias encerrados com meta cumprida, sem as folgas. O traço indica ausência de dias elegíveis."
+                    ))
+            }
+        }
+        Button(l("Preview summary card", "Prévia do cartão de resumo")) { showingCard = true }
+            #if DEBUG
+                .task {
+                    if model.preview, let path = ProcessInfo.processInfo.environment["CHRONA_WRAPPED_CARD"] {
+                        model.attempt {
+                            try cardData(card).write(to: URL(fileURLWithPath: path), options: .atomic)
+                        }
+                    }
+                }
+            #endif
+            .sheet(isPresented: $showingCard) {
+                VStack(alignment: .leading, spacing: 18) {
+                    card
+                    hint(
+                        l(
+                            "Only the dates and aggregate times above are exported. No app, client or habit names.",
+                            "A imagem inclui as datas e os totais acima. Nomes de apps, clientes e hábitos ficam ocultos."
+                        ))
+                    if !failure.isEmpty { Text(failure).foregroundStyle(Color.rose) }
+                    HStack {
+                        Button(l("Close", "Fechar")) { showingCard = false }.keyboardShortcut(.cancelAction)
+                        Spacer()
+                        Button(l("Save PNG", "Salvar PNG")) {
+                            do { try saveCard(card, "Wrapped") } catch { failure = error.localizedDescription }
+                        }.buttonStyle(.borderedProminent)
+                    }
+                }.padding(24).frame(width: 650)
+            }
     }
 }

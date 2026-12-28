@@ -78,19 +78,19 @@ Keep every feature free, open source and useful offline. Use only the selected P
 - [x] **24-hour clock.** Show daily activity on a circular timeline.
 - [x] **Habit calendar.** Show daily consistency, missed check-ins and planned rest days.
 - [x] **Balance radar.** Compare time allocated to different areas of life.
-- [ ] **Digital life timeline.** Expand Memories to trace changes in interests and habits across years.
+- [x] **Digital life timeline.** Expand Memories to trace changes in interests and habits across years.
 - [x] **Ideal versus actual.** Turn the daily plan comparison into an aligned visual timeline.
 - [x] **Distraction map.** Show hours, apps and transition sequences associated with interruptions.
 - [x] **Focus calendar.** Identify days and hours with the longest sustained sessions.
 
 **Chrona Wrapped**
 
-- [ ] Offer weekly, monthly, quarterly and annual retrospectives.
-- [ ] Highlight apps entering or leaving the routine and changes in interests.
-- [ ] Include personal records and progress or setbacks against chosen habits.
-- [ ] Compare with the same period a year earlier, noting gaps in coverage.
-- [ ] Show changes in the balance between work and leisure using Personal categories.
-- [ ] Extend share cards to retrospectives with private details hidden by default and a preview before export.
+- [x] Offer weekly, monthly, quarterly and annual retrospectives.
+- [x] Highlight apps entering or leaving the routine and changes in interests.
+- [x] Include personal records and progress or setbacks against chosen habits.
+- [x] Compare with the same period a year earlier, noting gaps in coverage.
+- [x] Show changes in the balance between work and leisure using Personal categories.
+- [x] Extend share cards to retrospectives with private details hidden by default and a preview before export.
 
 #### 2.9.0 · Categorization, integrations and widgets
 
