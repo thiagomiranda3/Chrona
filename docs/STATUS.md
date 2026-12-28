@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Portable databases and encrypted images
+
+166 regular tests and one opt-in encrypted image test passed locally with two optional benchmarks skipped. Created an actual temporary APFS sparse bundle on this Mac, migrated synthetic data, ejected it, refused the missing volume and a wrong password, unlocked and verified the file, ejected again and recovered the previous store. Covered both modes, mismatched databases and occupied paths. Mode checks and CLI, browser and MCP smoke tests passed. Reviewed Storage in Portuguese and English. No installed data moved. The previous retention build passed universal compilation and arm64 preview checks (20.5–21.8 MB menu and 55.7–56.2 MB dashboard).
+
 ## Unreleased · Fine-grained retention
 
 164 regular tests passed on the Mac. Verified preview against committed cleanup across both modes, partial intervals, category and app precedence, field-only removal, rejected malformed rules and transactional rollback. Reviewed Portuguese and English Data panels and corrected light-mode menu contrast. No cleanup ran against installed data.

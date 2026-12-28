@@ -276,6 +276,7 @@ struct SettingsView: View {
                     }
                 }
                 if tab == 6 {
+                    PortableSettings(model: model)
                     VaultView(model: model)
                     ForEach(StorageJob.allCases, id: \.self) { job in
                         JobView(job: job, model: model, controller: model.storage)
@@ -424,8 +425,8 @@ struct SettingsView: View {
             }
             Text(
                 l(
-                    "Hides menu details. This does not encrypt the database or restrict authorized MCP clients.",
-                    "Oculta detalhes no menu. O banco não é criptografado e o MCP autorizado continua acessível.")
+                    "Hides menu details. Authorized API and MCP access continues. Configure database encryption in Storage.",
+                    "Oculta detalhes do menu. Acesso autorizado à API e ao MCP continua. Configure a criptografia em Arquivos.")
             ).font(.caption)
             Toggle(
                 l("Allow local MCP queries", "Permitir consultas MCP locais"),

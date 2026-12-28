@@ -68,7 +68,8 @@ struct ModeChooser: View {
                 ), systemImage: "lock.shield"
             ).font(.callout).lineSpacing(2).foregroundStyle(Color.quiet).fixedSize(
                 horizontal: false, vertical: true)
-            if !hub.failure.isEmpty { Text(hub.failure).foregroundStyle(Color.rose) }
+            if !hub.failure.isEmpty { Text(hub.failure).foregroundStyle(Color.rose).fixedSize(horizontal: false, vertical: true) }
+            if let mode = hub.unavailable { StorageRecovery(hub: hub, mode: mode, selected: $selection) }
             HStack {
                 if hub.choice != nil {
                     Button(l("Cancel", "Cancelar")) { hub.cancelChoice() }.keyboardShortcut(.cancelAction)
@@ -84,7 +85,9 @@ struct ModeChooser: View {
                 }.buttonStyle(.plain).keyboardShortcut(.defaultAction)
             }
         }.padding(34).padding(.top, 8).frame(width: 626).background(Color.page).foregroundStyle(Color.ink)
-            .onAppear { selection = hub.choice ?? .personal }
+            .onAppear {
+                selection = hub.choice ?? (hub.preview ? nil : UserDefaults.standard.string(forKey: "enabledModes").flatMap(ModeChoice.init(rawValue:))) ?? .personal
+            }
     }
 }
 struct ModeLink: View {

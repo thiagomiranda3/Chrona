@@ -9,4 +9,4 @@ xcuserdata/
 *.p12
 *.mobileprovision
 .env*
-*.xcuserstate
+*.xcuserstate\n*.sparsebundle/\nstorage-route.json\n

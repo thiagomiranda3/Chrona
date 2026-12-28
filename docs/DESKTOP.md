@@ -84,6 +84,14 @@ Settings → Data supports previewing changes before explicit confirmation. The 
 
 Set separate limits for web domains, activity context, purposes and access logs. Completed intervals can lose selected fields sooner and always lose them when deleted. Personal adds separate journal, habit, ratings and feedback, inventory event and weekly recap settings. Journal cleanup uses creation dates even for sealed capsules. Professional separates work entries. Plans, prices, financial documents and stored rules are retained. The preview counts deleted and clipped intervals and estimates hours removed at the displayed time. Backups and external exports retain their own copies.
 
+## Local and encrypted database locations
+
+Settings → Storage → Move this mode prepares a local folder or a native [encrypted disk image](https://support.apple.com/en-gb/guide/disk-utility/dskutl11888/mac). The AES-256 APFS sparse bundle grows up to 16 GB. Keep the password separately. Chrona does not save it. Choose a local volume outside cloud sync and keep both locations mounted through the next launch. The app takes a fresh SQLite snapshot before starting collection, checks integrity, foreign keys, counts and identity and switches this mode only. MCP and local API grants reset.
+
+The complete active database is inside the new volume. Preferences, the local routing file, earlier databases and separate exports remain in their original locations. Older plaintext copies stay readable. Verify the new history and your recovery arrangements before retiring an older copy. While the image is mounted, normal macOS file permissions apply. Quit the app and its clients before ejecting. Unlock the image in Finder before relaunching.
+
+If the volume is missing, mount it and retry from the mode picker. A prepared move can be cancelled. If the active copy cannot be opened, authenticate to return to the previous verified database. Later records remain in the other file. Never use an active SQLite database as a multi-Mac sync folder.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

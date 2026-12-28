@@ -48,6 +48,7 @@ extension ModeChoice {
     @Published private(set) var selected: TrackingMode = .personal
     @Published private(set) var monitors: [TrackingMode: Monitor] = [:]
     @Published var failure = ""
+    @Published var unavailable: TrackingMode?
     var current: Monitor? { monitors[selected] }
     var dual: Bool { choice == .both }
     var all: [Monitor] { TrackingMode.allCases.compactMap { monitors[$0] } }
@@ -128,6 +129,7 @@ extension ModeChoice {
             failure = l("Wait for the current data transfer to finish.", "Aguarde a transferência em andamento.")
             return
         }
+        unavailable = nil
         do {
             var ready = [TrackingMode: Monitor]()
             for mode in next.modes {
@@ -135,10 +137,16 @@ extension ModeChoice {
                     ready[mode] = existing
                     continue
                 }
-                let url = mode.location(relativeTo: preview ? previewRoot : Store.location)
-                let fresh = !FileManager.default.fileExists(atPath: url.path)
-                let db = try Store(url: url, mode: mode)
-                if preview && fresh { try Demo.seed(db) }
+                let db: Store
+                if preview {
+                    let url = mode.location(relativeTo: previewRoot)
+                    let fresh = !FileManager.default.fileExists(atPath: url.path)
+                    db = try Store(url: url, mode: mode)
+                    if fresh { try Demo.seed(db) }
+                } else {
+                    do { db = try StorageRoute(mode: mode).open() }
+                    catch { unavailable = mode; throw error }
+                }
                 let preferences: UserDefaults
                 if preview {
                     preferences = UserDefaults(
@@ -171,7 +179,11 @@ extension ModeChoice {
             failure = ""
             for monitor in all where !monitor.enabled { monitor.start() }
             sample()
-        } catch { failure = error.localizedDescription }
+        } catch {
+            if let mode = unavailable {
+                failure = mode.title + " · " + l("Cannot open the database. Mount the drive or image and retry.", "Não foi possível abrir o banco. Monte o volume ou imagem e tente de novo.")
+            } else { failure = error.localizedDescription }
+        }
     }
     func select(_ mode: TrackingMode, open: Bool = false) {
         guard let monitor = monitors[mode], !locked else { return }

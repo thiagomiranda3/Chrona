@@ -42,7 +42,7 @@ func call(_ name: String, _ args: Object) throws -> Object {
     #else
         let file = Store.location
     #endif
-    let store = try Store(url: mode.location(relativeTo: file), readOnly: true, mode: mode)
+    let store = try Store(url: StorageRoute(mode: mode, root: file).active(), readOnly: true, mode: mode)
     let cal = Calendar.current
     let now = Date()
     let days = args["days"] as? Int ?? 30
@@ -125,7 +125,7 @@ func runCLI(_ arguments: [String]) throws {
     #else
         let base = Store.location
     #endif
-    let store = try Store.forClient(url: mode.location(relativeTo: base), mode: mode)
+    let store = try Store.forClient(url: StorageRoute(mode: mode, root: base).active(), mode: mode)
     let dataset = try store.dataset(query, key: key)
     switch format {
     case "csv": print(dataset.csv, terminator: "")
