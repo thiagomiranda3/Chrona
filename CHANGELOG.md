@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Category break reminders now count apps beyond the first five in the menu. Menu refreshes skip unnecessary hourly calculations.
 - Improve accessible names, grouped summary values, hourly and daily chart details, and automated checks for nested sleep and lock events.
 - Personal coaching can silence prompts during calendar events and ask about next steps afterward.
 - Connect manually started and saved Professional timers to optional Mac shortcuts with separate, reviewable data permissions.

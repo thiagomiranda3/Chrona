@@ -7,6 +7,17 @@ public struct MenuSnapshot: Sendable {
     public private(set) var focusSeconds = 0.0
     public private(set) var hourly = [Int: Double]()
     public private(set) var apps = [String: Double]()
+    // The presentation list is capped. A category rule may need every app in the day.
+    private var ruleTotals: [String: Double]?
+    public func categorySeconds(
+        _ category: String, apps info: [String: AppInfo], excluding: Set<String>
+    ) -> Double? {
+        ruleTotals?.reduce(0.0) { total, item in
+            guard !excluding.contains(item.key), item.key != Confidential.id,
+                let app = info[item.key], !app.ignored, app.category == category else { return total }
+            return total + item.value
+        }
+    }
     public private(set) var bins = [TimeBin]()
     public private(set) var runSeconds = 0.0
 
@@ -36,7 +47,8 @@ public struct MenuSnapshot: Sendable {
 
     init(
         db: Database, sql: String, arguments: StatementArguments, interval: DateInterval, current: Session?,
-        apps info: [String: AppInfo], focus: Int, idle: Int, chart: Bool, calendar: Calendar
+        apps info: [String: AppInfo], focus: Int, idle: Int, chart: Bool, calendar: Calendar,
+        includeHourly: Bool, categoryRule: Bool
     ) throws {
         var blockStart: Date?
         var group = ""
@@ -69,6 +81,8 @@ public struct MenuSnapshot: Sendable {
             }
             end = b
             liveID = id
+            if chart { points.append((a, b, app.category)) }
+            guard includeHourly else { return }
             var cursor = a
             while cursor < b {
                 if cursor >= hourEnd {
@@ -80,7 +94,6 @@ public struct MenuSnapshot: Sendable {
                 hourly[hour, default: 0] += next.timeIntervalSince(cursor)
                 cursor = next
             }
-            if chart { points.append((a, b, app.category)) }
         }
         let rows = try Row.fetchCursor(db, sql: sql, arguments: arguments)
         while let row = try rows.next() {
@@ -90,6 +103,7 @@ public struct MenuSnapshot: Sendable {
         if let current { append(current.id, current.app, current.start, interval.end) }
         finishBlock()
         if chart { bins = TimeBin.series(points, interval: nil, isDay: true, calendar: calendar) { $0 } }
+        if categoryRule { ruleTotals = apps }
         if apps.count > 5 {
             let leaders = apps.keys.sorted { apps[$0]! == apps[$1]! ? $0 < $1 : apps[$0]! > apps[$1]! }
             let keep = Set(leaders.prefix(5))

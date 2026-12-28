@@ -77,7 +77,7 @@ struct SettingsView: View {
                             Text(l("Six-hour sparkline", "Gráfico das últimas seis horas")).tag(4)
                             Text(l("Session", "Sessão")).tag(2)
                             Text(l("Focus share", "Foco (%)")).tag(3)
-                        }
+                        }.onChange(of: label) { model.refreshToday() }
                         Button(l("Customize menu and floating panel", "Personalizar menu e painel flutuante")) {
                             menuOptions = true
                         }

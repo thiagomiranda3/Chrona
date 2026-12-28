@@ -108,10 +108,7 @@ extension Monitor {
         guard !excluded.contains(current) else { return }
         let now = Date()
         let key = "ruleBreak." + rules.category
-        let seconds = today.apps.reduce(0.0) { total, item in
-            total + (apps[item.key]?.category == rules.category && !excluded.contains(item.key) ? item.value : 0)
-        }
-        guard
+        guard let seconds = today.categorySeconds(rules.category, apps: apps, excluding: excluded),
             rules.dueForBreak(
                 seconds: seconds, current: apps[current]?.category, now: now,
                 last: defaults.object(forKey: key) as? Date)

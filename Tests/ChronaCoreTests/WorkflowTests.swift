@@ -144,6 +144,24 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
             result.bins.map(\.total)
                 == TimeBin.series(expected, interval: nil, isDay: true, calendar: cal).map(\.total))
         #expect(result.apps.count <= 6)
+        let reduced = try db.menu(
+            at: active.end, current: active, apps: apps, focus: 5, idle: 3, chart: true, calendar: cal,
+            includeHourly: false, categoryRule: true)
+        #expect(reduced.hourly.isEmpty && reduced.total == result.total && reduced.apps == result.apps)
+        #expect(reduced.runSeconds == result.runSeconds && reduced.focusSeconds == result.focusSeconds)
+        #expect(reduced.bins.map(\.values) == result.bins.map(\.values))
+        #expect(result.categorySeconds("Item", apps: apps, excluding: []) == nil)
+        #expect(reduced.categorySeconds("Item", apps: apps, excluding: []) == 1050)
+        var corrected = apps
+        corrected["demo.1"]?.ignored = true
+        corrected["demo.3"]?.category = "Other"
+        let visible = try #require(reduced.categorySeconds("Item", apps: corrected, excluding: ["demo.5"]))
+        #expect(visible == 750)
+        var rule = PersonalRules()
+        rule.suggestBreak = true
+        rule.category = "Item"
+        rule.breakMinutes = 10
+        #expect(rule.dueForBreak(seconds: visible, current: "Item", now: active.end, last: nil))
         #expect(result.liveTotal(at: stamp(4060), active: active, calendar: cal) == 1060)
         #expect(result.liveTotal(at: stamp(4060), active: nil, calendar: cal) == 1050)
         let closed = try db.menu(

@@ -81,6 +81,7 @@ func menuBenchmark() throws {
     var reference = [Duration]()
     var compact = [Duration]()
     var plotted = [Duration]()
+    var plain = [Duration]()
     for _ in 0..<9 {
         var full = Report(Archive(apps: [], sessions: []))
         var small = MenuSnapshot()
@@ -91,6 +92,12 @@ func menuBenchmark() throws {
             })
         #expect(
             small.total == full.total && small.focusSeconds == full.focusSeconds && small.hourly == full.hourly)
+        plain.append(
+            try clock.measure {
+                small = try store.menu(
+                    at: range.end, current: nil, apps: info, focus: 25, idle: 3, chart: false, includeHourly: false)
+            })
+        #expect(small.total == full.total && small.hourly.isEmpty && small.bins.isEmpty)
         plotted.append(
             try clock.measure {
                 small = try store.menu(at: range.end, current: nil, apps: info, focus: 25, idle: 3, chart: true)
@@ -98,6 +105,6 @@ func menuBenchmark() throws {
         #expect(small.bins.map(\.values) == TimeBin.series(full, interval: nil, isDay: true).map(\.values))
     }
     print(
-        "5000 sessions, median full=\(reference.sorted()[4]) compact=\(compact.sorted()[4]) chart=\(plotted.sorted()[4])"
+        "5000 sessions, median full=\(reference.sorted()[4]) compact=\(compact.sorted()[4]) chart=\(plotted.sorted()[4]) plain=\(plain.sorted()[4])"
     )
 }

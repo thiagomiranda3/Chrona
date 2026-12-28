@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Category reminders and menu work
+
+182 regular tests plus the encrypted image test passed locally. Mode isolation, smoke, universal build and native runtime passed. A release benchmark on 5,000 synthetic sessions measured medians of 17.19 ms for a full report, 5.94 ms for the compact chart and 5.46 ms without hourly buckets. These are local timings, not battery measurements. Covered exclusions, manual changes and a live checkpoint beyond the first five rows.
+
 ## Unreleased · Stability, accessible controls and chart alternatives
 
 Ran all 185 tests together in Release with a temporary encrypted APFS image and both optional benchmarks on 5843437. The million-session comparison matched the reference, with a 635 ms median versus 2.67 s. A one-app dashboard filter took 194 ms versus 2.65 s loading everything. Single-day comparisons of 500 rows took 0.33–0.35 ms. The compact menu took 5.91 ms on 5,000 synthetic sessions and 6.20 ms with a plot. Upgrade fixtures and recovery tests passed. Mode checks now exercise twelve simulated eight-hour sleep cycles, reordered lock, screen and user events, power-saving and normal sampling, foreground re-entry after input and timer closure. Both histories matched exactly. A physical sleep and wake cycle on other OS versions remains a device check.

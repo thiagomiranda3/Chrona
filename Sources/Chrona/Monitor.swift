@@ -648,6 +648,8 @@ final class Monitor: NSObject, ObservableObject {
         let db = store
         let info = apps
         let idle = idleMinutes
+        let includeHourly = !needsAuth && defaults.integer(forKey: "label") == 4
+        let categoryRule = !professional && rules.suggestBreak && defaults.bool(forKey: "notifications")
         let chart = menuOpen && !needsAuth && defaults.object(forKey: "quickChart") as? Bool != false
         let minutes = focus
         let now = Date()
@@ -662,7 +664,9 @@ final class Monitor: NSObject, ObservableObject {
             }
             do {
                 let refreshed = try await Task.detached(priority: .utility) {
-                    try db.menu(at: now, current: current, apps: info, focus: minutes, idle: idle, chart: chart)
+                    try db.menu(
+                        at: now, current: current, apps: info, focus: minutes, idle: idle, chart: chart,
+                        includeHourly: includeHourly, categoryRule: categoryRule)
                 }.value
                 guard enabled, !changingHistory, !wantsRefresh else { return }
                 today = refreshed

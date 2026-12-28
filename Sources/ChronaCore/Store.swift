@@ -164,14 +164,15 @@ public final class Store: Sendable {
 
     public func menu(
         at now: Date, current: Session?, apps: [String: AppInfo], focus: Int, idle: Int,
-        chart: Bool, calendar: Calendar = .current
+        chart: Bool, calendar: Calendar = .current, includeHourly: Bool = true, categoryRule: Bool = false
     ) throws -> MenuSnapshot {
         let interval = DateInterval(start: calendar.startOfDay(for: now), end: now)
         return try db.read { db in
             try MenuSnapshot(
                 db: db, sql: "SELECT id, app, start, end FROM (\(Self.overlapping)) ORDER BY start",
                 arguments: Self.bounds(interval), interval: interval, current: current, apps: apps,
-                focus: focus, idle: idle, chart: chart, calendar: calendar)
+                focus: focus, idle: idle, chart: chart, calendar: calendar,
+                includeHourly: includeHourly, categoryRule: categoryRule)
         }
     }
 
