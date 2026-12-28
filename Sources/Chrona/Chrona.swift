@@ -1,3 +1,4 @@
+import CoreSpotlight
 import AppKit
 import Charts
 import ChronaCore
@@ -26,6 +27,17 @@ final class LaunchDelegate: NSObject, NSApplicationDelegate {
         restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void
     ) -> Bool {
         let hub = ModeHub.shared
+        if activity.activityType == CSSearchableItemActionType, !hub.preview,
+            let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String {
+            for model in hub.all {
+                guard let (page, app) = model.searchRoute(id) else { continue }
+                hub.select(model.mode)
+                model.request(page, app: app)
+                model.show()
+                return true
+            }
+            return false
+        }
         guard !hub.locked, !hub.preview, activity.activityType == TimerHandoff.activity,
             let incoming = TimerHandoff(payload: activity.userInfo),
             let mode = TrackingMode(rawValue: incoming.mode),

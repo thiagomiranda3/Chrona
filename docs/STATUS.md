@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Mac voice and search
+
+160 regular tests and isolated mode checks passed. Tested the selected search routes, cross-mode denial, revocation on privacy changes and disabling a mode, and a 23-hour yesterday. Reviewed narrow Privacy settings in Portuguese and English. The universal app contains seven shortcut templates and Portuguese phrase translations. The arm64 preview passed for both modes. Live Siri invocation and system Spotlight delivery remain unverified.
+
 ## Unreleased · Encrypted Mac folder sync
 
 The 160 regular tests passed on temporary stores including wrong-password preservation and device-specific removal. Reviewed Storage in both languages. The preceding technology build passed universal compilation and arm64 synthetic runtime checks (20.6–21.2 MB menu and 55.4–57.0 MB dashboard physical footprint). A real iCloud Drive account, download conflicts and propagation between two Macs remain untested.

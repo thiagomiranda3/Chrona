@@ -213,6 +213,7 @@ struct SettingsView: View {
                     }
                 }
                 if tab == 2 {
+                    SearchControls(model: model)
                     privacy
                     PrecisionSettings(model: model)
                     PrivacyControls(model: model)
@@ -417,6 +418,7 @@ struct SettingsView: View {
                 l("Require Touch ID or password for dashboard", "Exigir Touch ID ou senha para o painel"),
                 isOn: $protect
             ).onChange(of: protect) {
+                if protect { model.refreshSearch(clear: true) }
                 if protect && model.widgetEnabled { model.setWidget(false) }
             }
             Text(

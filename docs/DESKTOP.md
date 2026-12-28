@@ -58,6 +58,12 @@ Each mode can select iCloud Drive in Settings → Storage. Use a private, downlo
 
 Chrona requests unavailable downloads and skips unreadable or conflicted peers. Local conflicts or a failed password check stop replacement. Resolve versions in Finder, then run again. Disable stops future jobs and removes the password. Disable and delete also attempts to remove only this mode’s verified file for this Mac. Check the folder if removal fails. Other Macs and provider recovery copies may retain data. Revoke on each Mac.
 
+## Siri and Spotlight
+
+Settings → Privacy has separate grants for spoken totals and starting a 25-minute focus timer in the selected menu mode. Ask “How much time today in Chrona”, “How much time yesterday in Chrona”, “How much time this week in Chrona” or “Start focus in Chrona”. The new [spoken shortcuts](https://developer.apple.com/documentation/appintents/providesdialog) include private time in totals, require unprotected dashboards and leave existing timers intact. The earlier Shortcuts total keeps its separate grant.
+
+Choose individual dashboard pages or application names in Searchable links. [Spotlight](https://developer.apple.com/documentation/corespotlight/cssearchableindex) receives the mode, selected titles and opaque links. Durations, document names and notes stay out. Removing a choice invalidates its link immediately. Changes to the system index can take longer. Mode removal, replacing history and dashboard protection clear the selections.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

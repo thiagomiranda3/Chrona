@@ -30,6 +30,7 @@
 		81384747A18BB3C3F41DFE53 /* ChronaDomains.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C2D324984B14799B738E0B24 /* ChronaDomains.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		86870D05513307CBF1083B12 /* Report.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCB61C1FAA71C4EC87FD191D /* Report.swift */; };
 		87BA7624094F3CA9EED6317A /* Chrona.icns in Resources */ = {isa = PBXBuildFile; fileRef = 5FF08ED3BAC6DF83AD2C9382 /* Chrona.icns */; };
+		88041AA3248CA64C03339D20 /* AppShortcuts.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 85CD798DE11EE9513C5120B1 /* AppShortcuts.xcstrings */; };
 		90B771060E9C2266F61B1F47 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = DAA933717C398B47C2647FC3 /* GRDB */; };
 		962968E4A5FAF488529E1B14 /* TrackingPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5927B3B67D0F5069B62DE8B /* TrackingPolicy.swift */; };
 		987402E22E2FF1250F7833BC /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A05F8AC69B0B2C48805503A /* main.swift */; };
@@ -46,6 +47,7 @@
 		B5B1F68FCFFF2A5DDA377171 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19116D452B55A389FFCC204 /* Studio.swift */; };
 		B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */; };
 		F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */; };
+		FC99BA6FF2F430874C88D850 /* SearchControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76184B4834766FE4CDBAA7BB /* SearchControls.swift */; };
 		094C01F19C7E5D83A0EA2BF2 /* TechnologyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46761F2AE8D0F8ABEF5C0D6 /* TechnologyView.swift */; };
 		342B4C85A0424E7A61892454 /* StyleLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D8D2789F6A45B372F2487C8 /* StyleLibrary.swift */; };
 		EC4B08884210A475C724CFFC /* CanvasEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2723928206044756A59FEFA2 /* CanvasEditor.swift */; };
@@ -176,6 +178,7 @@
 		5391DF8236B49870B513D324 /* Monitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Monitor.swift; sourceTree = "<group>"; };
 		5E8E0393DE1CA482ED791838 /* libChronaCore.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libChronaCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		5FF08ED3BAC6DF83AD2C9382 /* Chrona.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = Chrona.icns; sourceTree = "<group>"; };
+		85CD798DE11EE9513C5120B1 /* AppShortcuts.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = AppShortcuts.xcstrings; sourceTree = "<group>"; };
 		61DBF7FEF07C116F3B3213FE /* FocusTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusTools.swift; sourceTree = "<group>"; };
 		660B620EDE8E82BC541AE4C8 /* ChronaWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ChronaWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		6B717F79BFB3FEE7F6176316 /* Chrona.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Chrona.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -185,6 +188,7 @@
 		8BCC679EC7A23711A66754FE /* Lab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lab.swift; sourceTree = "<group>"; };
 		7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewView.swift; sourceTree = "<group>"; };
+		76184B4834766FE4CDBAA7BB /* SearchControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchControls.swift; sourceTree = "<group>"; };
 		D46761F2AE8D0F8ABEF5C0D6 /* TechnologyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TechnologyView.swift; sourceTree = "<group>"; };
 		8D8D2789F6A45B372F2487C8 /* StyleLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StyleLibrary.swift; sourceTree = "<group>"; };
 		2723928206044756A59FEFA2 /* CanvasEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasEditor.swift; sourceTree = "<group>"; };
@@ -303,6 +307,7 @@
 				2E619E8E009DAC0AC2D1B08E /* Discover.swift */,
 				7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */,
 				8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */,
+				76184B4834766FE4CDBAA7BB /* SearchControls.swift */,
 				D46761F2AE8D0F8ABEF5C0D6 /* TechnologyView.swift */,
 				8D8D2789F6A45B372F2487C8 /* StyleLibrary.swift */,
 				2723928206044756A59FEFA2 /* CanvasEditor.swift */,
@@ -448,6 +453,7 @@
 			isa = PBXGroup;
 			children = (
 				5FF08ED3BAC6DF83AD2C9382 /* Chrona.icns */,
+				85CD798DE11EE9513C5120B1 /* AppShortcuts.xcstrings */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -584,6 +590,7 @@
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				"pt-BR",
 				Base,
 				en,
 			);
@@ -612,6 +619,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				87BA7624094F3CA9EED6317A /* Chrona.icns in Resources */,
+				88041AA3248CA64C03339D20 /* AppShortcuts.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -707,6 +715,7 @@
 				56D7F92B1DAC8C66D8EA21AF /* Discover.swift in Sources */,
 				B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */,
 				F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */,
+				FC99BA6FF2F430874C88D850 /* SearchControls.swift in Sources */,
 				094C01F19C7E5D83A0EA2BF2 /* TechnologyView.swift in Sources */,
 				342B4C85A0424E7A61892454 /* StyleLibrary.swift in Sources */,
 				EC4B08884210A475C724CFFC /* CanvasEditor.swift in Sources */,

@@ -170,6 +170,14 @@ struct PauseIntent: AppIntent {
 struct ChronaShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
+            intent: SpokenToday(), phrases: ["How much time today in \(.applicationName)"], shortTitle: "Read today", systemImageName: "sun.max")
+        AppShortcut(
+            intent: SpokenYesterday(), phrases: ["How much time yesterday in \(.applicationName)"], shortTitle: "Read yesterday", systemImageName: "clock.arrow.circlepath")
+        AppShortcut(
+            intent: SpokenWeek(), phrases: ["How much time this week in \(.applicationName)"], shortTitle: "Read week", systemImageName: "calendar")
+        AppShortcut(
+            intent: SpokenFocus(), phrases: ["Start focus in \(.applicationName)"], shortTitle: "Start focus", systemImageName: "scope")
+        AppShortcut(
             intent: UsageIntent(), phrases: ["Today's time in \(.applicationName)"], shortTitle: "Time today",
             systemImageName: "timer")
         AppShortcut(

@@ -204,6 +204,7 @@ final class Monitor: NSObject, ObservableObject {
     }
     func start() {
         enabled = true
+        refreshSearch()
         refreshCategories()
         if needsAuth && widgetEnabled { setWidget(false) }
         if preview {
@@ -227,6 +228,7 @@ final class Monitor: NSObject, ObservableObject {
     }
     func disable() {
         enabled = false
+        refreshSearch(clear: true)
         if widgetEnabled { setWidget(false) }
         categoryScan?.cancel()
         clock.stop()
@@ -348,6 +350,7 @@ final class Monitor: NSObject, ObservableObject {
         attempt {
             try store.save(app)
             apps[app.id] = app
+            if searchChoices["app/" + app.id] != nil { refreshSearch() }
             if inventoryEnabled && inventoryExclusions.contains(app.id) {
                 _ = try store.observeVersions([:], excluding: inventoryExclusions)
             }
@@ -389,6 +392,7 @@ final class Monitor: NSObject, ObservableObject {
     func replaceHistory(with archive: Archive?) async {
         guard !changingHistory else { return }
         changingHistory = true
+        refreshSearch(clear: true)
         if widgetEnabled { setWidget(false) }
         categoryScan?.cancel()
         storage.suspend()

@@ -336,6 +336,29 @@ extension ModeChoice {
             let app = AppInfo("fiction.app", "Sample")
             try home.store.save(app)
             try work.store.save(app)
+            home.reload()
+            home.setSearch("app/" + app.id, enabled: true)
+            guard let token = home.searchChoices["app/" + app.id] else { throw HistoryError.invalid }
+            let route = home.searchDomain + "." + token
+            guard home.searchRoute(route)?.1 == app.id, work.searchRoute(route) == nil,
+                !home.spokenAllowed else { throw HistoryError.invalid }
+            home.defaults.set([app.id], forKey: "privateApps")
+            home.refreshSearch()
+            guard home.searchChoices.isEmpty, home.searchRoute(route) == nil else { throw HistoryError.invalid }
+            home.defaults.set([], forKey: "privateApps")
+            home.setSearch("overview", enabled: true)
+            home.defaults.set(true, forKey: "protect")
+            home.refreshSearch()
+            guard home.searchChoices.isEmpty else { throw HistoryError.invalid }
+            home.defaults.set(false, forKey: "protect")
+            work.setSearch("timesheet", enabled: true)
+            var dstCalendar = Calendar(identifier: .gregorian)
+            dstCalendar.timeZone = TimeZone(identifier: "America/New_York")!
+            let afterDST = dstCalendar.date(from: DateComponents(year: 2025, month: 3, day: 10, hour: 12))!
+            guard SpokenRange.yesterday.interval(at: afterDST, calendar: dstCalendar).duration == 23 * 3600,
+                SpokenRange.today.interval(at: afterDST, calendar: dstCalendar).duration == 12 * 3600 else {
+                throw HistoryError.invalid
+            }
             let now = Date().addingTimeInterval(-600)
             func emit(_ delta: Double) {
                 for monitor in all {
@@ -456,6 +479,7 @@ extension ModeChoice {
             work.mcp = true
             try work.store.set("mcp", true)
             configure(.personal)
+            guard work.searchChoices.isEmpty else { throw HistoryError.invalid }
             guard !work.enabled, monitors[.professional] == nil, current === home,
                 try !work.store.get("mcp", false)
             else { throw HistoryError.invalid }

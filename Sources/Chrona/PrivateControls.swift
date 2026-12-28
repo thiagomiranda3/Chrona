@@ -109,6 +109,7 @@ extension ModeHub {
         for item in all {
             item.defaults.set(true, forKey: "protect")
             if item.widgetEnabled { item.setWidget(false) }
+            item.refreshSearch(clear: true)
             item.hideHistory()
         }
     }

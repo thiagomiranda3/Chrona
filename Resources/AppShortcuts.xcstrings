@@ -1,0 +1,76 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Today's time in ${applicationName}": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tempo de hoje no ${applicationName}"
+          }
+        }
+      }
+    },
+    "Open ${applicationName} dashboard": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir painel do ${applicationName}"
+          }
+        }
+      }
+    },
+    "Pause ${applicationName}": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausar o ${applicationName}"
+          }
+        }
+      }
+    },
+    "How much time today in ${applicationName}": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quanto tempo hoje no ${applicationName}"
+          }
+        }
+      }
+    },
+    "How much time yesterday in ${applicationName}": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quanto tempo ontem no ${applicationName}"
+          }
+        }
+      }
+    },
+    "How much time this week in ${applicationName}": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quanto tempo nesta semana no ${applicationName}"
+          }
+        }
+      }
+    },
+    "Start focus in ${applicationName}": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciar foco no ${applicationName}"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

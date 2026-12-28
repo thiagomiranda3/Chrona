@@ -202,8 +202,8 @@ Let people enable, test and disable individual rules. Respect pauses, exclusions
 - [ ] Add Apple Watch habit check-ins, breaks and quick controls.
 - [ ] Offer private retrospectives and dashboards on Apple TV with user-controlled visibility.
 - [ ] Explore spatial history visualizations on Vision Pro.
-- [ ] Extend Siri support to spoken queries and commands.
-- [ ] Let users choose which Chrona information is searchable in Spotlight.
+- [x] Extend Siri support to spoken queries and commands.
+- [x] Let users choose which Chrona information is searchable in Spotlight.
 - [x] Offer optional encrypted iCloud synchronization with clear conflict handling and consent withdrawal.
 
 #### 3.9 · Extensibility and integrations
