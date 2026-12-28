@@ -479,3 +479,95 @@ public struct RoutineInsights: Sendable {
         habits = associations
     }
 }
+
+/// Compare a civil day with its disjoint routine blocks in one pass over ordered foreground intervals.
+public struct RoutineTimeline: Sendable {
+    public struct Interval: Identifiable, Sendable {
+        public let span: DateInterval
+        public let block: IdealBlock?
+        public let categories: [String: TimeInterval]
+        public let recorded: TimeInterval
+        public let matched: TimeInterval
+        public let remaining: TimeInterval
+        public var id: Date { span.start }
+        public var gap: TimeInterval { max(0, span.duration - remaining - recorded) }
+        public var other: TimeInterval { max(0, recorded - matched) }
+    }
+
+    public let day: DateInterval
+    public let periods: [Interval]
+    public let planned: TimeInterval
+    public let matched: TimeInterval
+    public let outside: TimeInterval
+    public let byBlock: [UUID: Interval]
+    public let blocks: [IdealBlock]
+
+    public init(
+        plan: Routine, report: Report, day: Date, now: Date = .now, calendar: Calendar = .current
+    ) throws {
+        try Task.checkCancellation()
+        guard let span = calendar.dateInterval(of: .day, for: day) else { throw HistoryError.invalid }
+        self.day = span
+        let weekday = calendar.component(.weekday, from: span.start)
+        let rest = plan.isResting(on: day, calendar: calendar)
+        let choices = rest ? [] : plan.blocks.filter { $0.weekdays.contains(weekday) }.sorted { $0.start < $1.start }
+        blocks = choices
+        var result = [Interval]()
+        var index = 0
+        var cursor = span.start
+        func add(through end: Date, block: IdealBlock?) throws {
+            try Task.checkCancellation()
+            guard cursor < end else { return }
+            let slice = DateInterval(start: cursor, end: end)
+            let cutoff = min(end, max(now, cursor))
+            var categories = [String: TimeInterval]()
+            var recorded = 0.0
+            while index < report.sessions.count {
+                if index.isMultiple(of: 256) { try Task.checkCancellation() }
+                let row = report.sessions[index]
+                if row.start >= cutoff { break }
+                let seconds = min(cutoff, row.end).timeIntervalSince(max(cursor, row.start))
+                if seconds > 0, row.app != Confidential.id, let category = report.appCategories[row.app] {
+                    categories[category, default: 0] += seconds
+                    recorded += seconds
+                }
+                if row.end > cutoff { break }
+                index += 1
+            }
+            let matched: Double
+            if let block {
+                matched = block.category.map { categories[$0, default: 0] } ?? recorded
+            } else {
+                matched = 0
+            }
+            result.append(Interval(span: slice, block: block, categories: categories,
+                recorded: recorded, matched: matched, remaining: end.timeIntervalSince(cutoff)))
+            cursor = end
+        }
+        for block in choices {
+            guard let range = block.window(on: span.start, calendar: calendar) else { continue }
+            guard range.start >= cursor else { throw HistoryError.invalid }
+            try add(through: range.start, block: nil)
+            try add(through: range.end, block: block)
+        }
+        try add(through: span.end, block: nil)
+        periods = result
+        var lookup = [UUID: Interval]()
+        var planned = 0.0
+        var matched = 0.0
+        var outside = 0.0
+        for row in result {
+            if let block = row.block {
+                guard lookup.updateValue(row, forKey: block.id) == nil else { throw HistoryError.invalid }
+                planned += row.span.duration
+                matched += row.matched
+            } else {
+                outside += row.recorded
+            }
+        }
+        self.planned = planned
+        self.matched = matched
+        self.outside = outside
+        byBlock = lookup
+    }
+}

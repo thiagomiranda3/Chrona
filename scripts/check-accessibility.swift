@@ -19,7 +19,7 @@ let common = [
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
 let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "weekend", "rules"]
-let complete = common + personal + ["work.draft", "work.staff", "work.xero", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "values", "smart", "commits", "experiments", "work.event", "work.notion", "work.todoist", "work.github", "work.asana", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
+let complete = common + personal + ["planValues", "work.draft", "work.staff", "work.xero", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "values", "smart", "commits", "experiments", "work.event", "work.notion", "work.todoist", "work.github", "work.asana", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
     "work.tasks", "work.planning", "work.timesheet", "work.settings",
@@ -84,6 +84,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
     if page == "experiments" {
         env["CHRONA_PAGE"] = "lab"
         env["CHRONA_LAB"] = "1"
+    }
+    if page == "planValues" {
+        env["CHRONA_PAGE"] = "routine"
+        env["CHRONA_PLAN_VALUES"] = "1"
     }
     if page == "work.draft" {
         env["CHRONA_PAGE"] = "projects"
@@ -200,7 +204,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
         }
         if role == "AXButton", label.contains(language == "en" ? "Daily activity" : "Atividade diária"),
            value.contains(" · ") { yearSelections += 1 }
-        if role == "AXRow" && page == "values" { valueRows += 1 }
+        if role == "AXRow" && ["values", "planValues"].contains(page) { valueRows += 1 }
         if role == "AXStaticText", value.hasPrefix(language == "en" ? "Active time, " : "Tempo ativo, ") {
             activeSummary = true
         }
@@ -232,8 +236,8 @@ func check(_ page: String, _ language: String) throws -> Bool {
         print("Expected a single accessible day selector")
         return false
     }
-    if page == "values" && valueRows < 2 {
-        print("Missing Atlas values")
+    if ["values", "planValues"].contains(page) && valueRows < 2 {
+        print("Missing chart values")
         return false
     }
     if page == "overview" && !activeSummary {

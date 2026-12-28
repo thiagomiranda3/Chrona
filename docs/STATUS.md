@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Personal routine intervals
+
+Added a keyboard-selectable list of civil-day segments as a text alternative to the ideal and actual activity tracks. A cancellable load now prepares one ordered pass over the foreground intervals. Upcoming time is separate from elapsed gaps. Tests cover cross-block sessions, categories, confidential rows, rest days, future dates and both daylight-saving transitions. Reviewed narrow Portuguese and English layouts. Both languages passed forward and reverse focus cycles and real arrow selection within the preview window, along with dashboard, timesheet and Atlas keyboard regressions. Rerun AX and VoiceOver while unlocked. 246 tests reported with four optional checks skipped. Mode isolation, smoke, universal packaging and arm64 runtime passed.
+
 ## Unreleased · Firefox timer and optional page menu
 
 Added timer-only Firefox packages with temporary activeTab access and an optional page gesture. Firefox now requests data permissions at pairing or when suggesting task codes. A legacy domain key cannot be activated by granting access for task suggestions. Re-pair domains explicitly after updating. The host installer refuses unrelated registrations and symlinks. Tested simulated consent, denial, revocation, private tabs, expired and one-use drafts, native framing and temporary registration. Mozilla web-ext lint found no issues in either timer build and one Android version warning for the combined add-on. Live Firefox delivery remains open. Chromium passed all four isolated Playwright runs. Smoke, modes, universal package, bundled Safari resources and arm64 runtime passed. All 244 optimized tests ran, including TLS, image, public issues and benchmarks. For one million synthetic sessions the filtered dashboard median was 185 ms against 2.56 s for the reference path. The aggregate comparison median was 627 ms against 2.62 s. GitHub verified d436ffa on both architectures.

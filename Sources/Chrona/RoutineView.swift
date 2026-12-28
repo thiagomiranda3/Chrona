@@ -28,12 +28,8 @@ struct RoutineView: View {
     @State private var error = ""
     private let cal = Calendar.current
     private var span: DateInterval { cal.dateInterval(of: .day, for: day)! }
-    private var blocks: [IdealBlock] {
-        if plan.isResting(on: day) { return [] }
-        return plan.blocks.filter { $0.weekdays.contains(cal.component(.weekday, from: day)) }.sorted {
-            $0.start < $1.start
-        }
-    }
+    @State private var timeline: RoutineTimeline?
+    @State private var comparisonOpen = false
     private var categories: [String] {
         Set(model.apps.values.filter { $0.id != Confidential.id && !$0.ignored }.map(\.category))
             .union(CategorySuggestion.standardCategories).union(plan.budgets.keys).union(
@@ -80,13 +76,18 @@ struct RoutineView: View {
                             editor = RoutineEdit(block: block)
                         }, edit: { editor = RoutineEdit(block: $0) }, update: persist)
                 case 3: RoutinePatterns(model: model, plan: plan, change: change)
-                default: schedule(report)
+                default:
+                    if let timeline, timeline.day == span { schedule(report, timeline) }
+                    else { ProgressView() }
                 }
             } else if error.isEmpty {
                 ProgressView()
             }
         }
         .task(id: "\(span.start)-\(model.revision)") { await load() }
+        .sheet(isPresented: $comparisonOpen) {
+            if let timeline { RoutineTimelineView(timeline: timeline) }
+        }
         .sheet(item: $editor) { item in
             RoutineEditor(edit: item, original: plan, options: categories, day: day) { next in
                 try persist(next)
@@ -128,17 +129,35 @@ struct RoutineView: View {
         guard !model.professional, model.unlocked else { return }
         let store = model.store
         let range = span
+        let key = model.revision
+        let work = Task.detached(priority: .userInitiated) {
+            try Task.checkCancellation()
+            let plan = try store.routine()
+            let archive = try store.dashboard(range)
+            let apps = archive.apps.filter { !$0.ignored && $0.id != Confidential.id }
+            let report = Report(Archive(apps: apps, sessions: archive.sessions), in: range)
+            let timeline = try RoutineTimeline(plan: plan, report: report, day: range.start)
+            return (plan, report, timeline)
+        }
         do {
-            let data = try await Task.detached(priority: .userInitiated) {
-                let plan = try store.routine()
-                let archive = try store.dashboard(range)
-                let apps = archive.apps.filter { !$0.ignored && $0.id != Confidential.id }
-                return (plan, Report(Archive(apps: apps, sessions: archive.sessions), in: range))
-            }.value
-            guard !Task.isCancelled, model.unlocked else { return }
-            (plan, report) = data
+            let data = try await withTaskCancellationHandler {
+                try await work.value
+            } onCancel: {
+                work.cancel()
+            }
+            guard !Task.isCancelled, model.unlocked, key == model.revision, range == span else { return }
+            (plan, report, timeline) = data
             error = ""
-        } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+            #if DEBUG
+                if model.preview, ProcessInfo.processInfo.environment["CHRONA_PLAN_VALUES"] == "1" {
+                    comparisonOpen = true
+                }
+            #endif
+        } catch {
+            if !Task.isCancelled, range == span, key == model.revision {
+                self.error = error.localizedDescription
+            }
+        }
     }
     private func persist(_ next: Routine) throws {
         guard model.unlocked, model.enabled, !model.changingHistory else { throw HistoryError.disabled }
@@ -153,26 +172,24 @@ struct RoutineView: View {
         do { try persist(copy) } catch { self.error = error.localizedDescription }
     }
 
-    @ViewBuilder private func schedule(_ report: Report) -> some View {
-        let planned: Double = blocks.compactMap { $0.window(on: day)?.duration }.reduce(0.0, +)
-        let matched: Double = blocks.compactMap { $0.usage(in: report, on: day)?.matched }.reduce(0.0, +)
+    @ViewBuilder private func schedule(_ report: Report, _ timeline: RoutineTimeline) -> some View {
         HStack {
-            stat(l("Planned", "Planejado"), planned.elapsed, "calendar")
-            stat(l("Within plan", "Dentro do plano"), matched.elapsed, "checkmark.circle")
+            stat(l("Planned", "Planejado"), timeline.planned.elapsed, "calendar")
+            stat(l("Within plan", "Dentro do plano"), timeline.matched.elapsed, "checkmark.circle")
             stat(l("Recorded", "Registrado"), report.total.elapsed, "desktopcomputer")
         }
         if plan.isResting(on: day) {
             hint(l("Rest day. Manage time off under Week.", "Dia de descanso. Gerencie os períodos em Semana."))
         }
-        activityPanel(report)
-        ForEach(blocks) { block in
-            planRow(block, report)
+        activityPanel(report, timeline)
+        ForEach(timeline.blocks) { block in
+            planRow(block, timeline.byBlock[block.id])
         }
     }
 
-    private func activityPanel(_ report: Report) -> some View {
+    private func activityPanel(_ report: Report, _ timeline: RoutineTimeline) -> some View {
         panel(l("Plan and activity", "Plano e atividade")) {
-            DayTracks(day: span, blocks: blocks, report: report)
+            DayTracks(day: span, blocks: timeline.blocks, report: report)
             HStack {
                 Text(
                     l(
@@ -181,6 +198,8 @@ struct RoutineView: View {
                 )
                 .font(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
                 Spacer()
+                Button(l("By time", "Por horário")) { comparisonOpen = true }
+                    .accessibilityLabel(l("Compare plan and activity by time", "Comparar plano e atividade por horário"))
                 Button(l("Add block", "Adicionar bloco")) {
                     editor = RoutineEdit(
                         block: IdealBlock("", start: 540, end: 600, weekdays: [cal.component(.weekday, from: day)])
@@ -190,7 +209,7 @@ struct RoutineView: View {
         }
     }
 
-    private func planRow(_ block: IdealBlock, _ report: Report) -> some View {
+    private func planRow(_ block: IdealBlock, _ usage: RoutineTimeline.Interval?) -> some View {
         let category: String = block.category.map { categoryName($0) } ?? l("Any app", "Qualquer app")
         let times = clockLabel(block.start) + " – " + clockLabel(block.end)
         return HStack(spacing: 14) {
@@ -200,20 +219,24 @@ struct RoutineView: View {
                 Text(times + " · " + category).font(.callout).foregroundStyle(Color.quiet)
             }
             Spacer()
-            if let usage = block.usage(in: report, on: day) {
+            if let usage {
                 VStack(alignment: .trailing, spacing: 6) {
                     Text(usage.matched.elapsed + " · " + l("on plan", "no plano")).fontWeight(.semibold)
                         .foregroundStyle(Color.sea)
-                    Text(
-                        usage.other.elapsed + l(" other · ", " outros · ") + usage.gap.elapsed
-                            + l(" unrecorded", " sem registro")
-                    )
-                    .font(.caption).foregroundStyle(Color.quiet)
+                    if usage.gap > 0 || usage.other > 0 {
+                        Text(usage.other.elapsed + l(" other · ", " outros · ") + usage.gap.elapsed
+                             + l(" unrecorded", " sem registro"))
+                            .font(.caption).foregroundStyle(Color.quiet)
+                    }
+                    if usage.remaining > 0 {
+                        Text(usage.remaining.elapsed + l(" ahead", " por vir")).font(.caption).foregroundStyle(Color.quiet)
+                    }
                 }
             } else {
                 Text(l("Clock change", "Mudança de horário"))
             }
             Button(l("Edit", "Editar")) { editor = RoutineEdit(block: block) }
+                .accessibilityLabel(l("Edit ", "Editar ") + block.title)
         }.padding(15).surface()
     }
 
@@ -327,6 +350,112 @@ struct RoutineView: View {
     }
 }
 
+private struct RoutineTimelineView: View {
+    let timeline: RoutineTimeline
+    @Environment(\.dismiss) private var dismiss
+    @State private var filter = 0
+    @State private var selected: Date?
+    private var periods: [RoutineTimeline.Interval] {
+        switch filter {
+        case 1: timeline.periods.filter { $0.block != nil }
+        case 2: timeline.periods.filter { $0.block == nil && $0.recorded > 0 }
+        case 3: timeline.periods.filter { $0.block != nil && $0.other > 0 }
+        default: timeline.periods
+        }
+    }
+    private var emptyMessage: String {
+        switch filter {
+        case 1: l("No blocks planned.", "Nenhum bloco planejado.")
+        case 2: l("No recorded activity between blocks.", "Nenhum registro fora dos blocos.")
+        default: l("No other categories within planned blocks.", "Nenhuma outra categoria nos blocos planejados.")
+        }
+    }
+    private func time(_ date: Date) -> String {
+        if date == timeline.day.end { return "24:00" }
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return clockLabel((parts.hour ?? 0) * 60 + (parts.minute ?? 0))
+    }
+    private func details(_ item: RoutineTimeline.Interval) -> String {
+        var parts = [String]()
+        if item.block != nil {
+            parts.append(item.matched.elapsed + l(" on plan", " no plano"))
+            if item.other > 0 { parts.append(item.other.elapsed + l(" other", " em outras categorias")) }
+        }
+        if item.gap > 0 { parts.append(item.gap.elapsed + l(" unrecorded", " sem registro")) }
+        if item.remaining > 0 { parts.append(item.remaining.elapsed + l(" ahead", " por vir")) }
+        return parts.joined(separator: "  ·  ")
+    }
+    private func row(_ item: RoutineTimeline.Interval) -> some View {
+        let keys = item.categories.keys.sorted {
+            let left = item.categories[$0, default: 0], right = item.categories[$1, default: 0]
+            return left == right ? $0 < $1 : left > right
+        }
+        let detail = details(item)
+        return VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(time(item.span.start) + " – " + time(item.span.end)).font(.callout.monospacedDigit())
+                    .foregroundStyle(Color.quiet).fixedSize()
+                Text(item.block?.title ?? l("No planned block", "Sem bloco planejado"))
+                    .font(.headline).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                Text(item.recorded.elapsed).font(.headline.monospacedDigit()).fixedSize()
+                    .accessibilityLabel(l("Recorded", "Registrado") + " " + item.recorded.elapsed)
+            }
+            if let block = item.block {
+                Text(l("Plan", "Plano") + " · " + (block.category.map(categoryName) ?? l("Any app", "Qualquer app")))
+                    .font(.callout).foregroundStyle(Color.lilac)
+            }
+            ForEach(keys, id: \.self) { key in
+                HStack(spacing: 8) {
+                    Circle().fill(shade(key)).frame(width: 8, height: 8).accessibilityHidden(true)
+                    Text(categoryName(key))
+                    Spacer()
+                    Text(item.categories[key, default: 0].elapsed).monospacedDigit()
+                }
+            }
+            if !detail.isEmpty {
+                Text(detail).font(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
+            }
+        }.padding(14).surface().accessibilityElement(children: .combine)
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text(l("Plan by time", "Plano por horário")).sectionTitle()
+                Spacer()
+                Text(timeline.day.start.formatted(.dateTime.locale(uiLocale).weekday().day().month().year()))
+                    .foregroundStyle(Color.quiet)
+            }
+            Picker(l("Show intervals", "Mostrar intervalos"), selection: $filter) {
+                Text(l("Full day", "Dia completo")).tag(0)
+                Text(l("Planned", "Planejado")).tag(1)
+                Text(l("Unplanned", "Sem bloco")).tag(2)
+                Text(l("Other categories", "Outras categorias")).tag(3)
+            }.labelsHidden().pickerStyle(.segmented).onChange(of: filter) { selected = nil }
+            if periods.isEmpty {
+                Text(emptyMessage).foregroundStyle(Color.quiet)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                List(periods, selection: $selected) { item in
+                    row(item).tag(item.id)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 3, leading: 4, bottom: 3, trailing: 4))
+                }
+                .accessibilityLabel(l("Activity by interval", "Atividade por intervalo"))
+                .listStyle(.plain).scrollContentBackground(.hidden)
+                .id(filter)
+            }
+            Divider()
+            HStack {
+                Text(l("Recorded outside planned blocks", "Registro fora dos blocos") + " · " + timeline.outside.elapsed)
+                    .font(.callout).foregroundStyle(Color.quiet)
+                Spacer()
+                Button(l("Done", "Concluir")) { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+        }.padding(22).frame(width: 564, height: 512).background(Color.page)
+    }
+}
+
 private struct DayTracks: View {
     let day: DateInterval
     let blocks: [IdealBlock]
@@ -379,6 +508,7 @@ private struct DayTracks: View {
                 ideal ? l("Planned blocks", "Blocos planejados") : l("Recorded time", "Tempo registrado")
             )
             .accessibilityValue(ideal ? "\(blocks.count)" : report.total.elapsed)
+            .accessibilityHint(l("Choose By time to read the intervals.", "Use Por horário para ler os intervalos."))
     }
 }
 

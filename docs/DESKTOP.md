@@ -405,6 +405,10 @@ Verify the account, recipient, invoice, currency, amount, any refunds and existi
 
 The optional [Firefox timer-only build](BROWSERS.md#firefox-consent-and-timer-only-build) can add a page menu to the task review popup. It leaves domain collection out. Pair the timer to allow website activity and select Suggest task once to authorize references. Re-pair any existing domain bridge in the combined Firefox extension after updating. The Professional timer still requires a manual Start.
 
+## Compare the plan by time
+
+In Personal → My routine → Ideal day choose By time. The list places planned blocks and the intervals between them in order. Use the arrow keys to move through the rows. Planned shows scheduled blocks. Unplanned shows recorded time outside them. Other categories highlights blocks with activity in a different category. Each row lists the category totals, time matching the plan and elapsed time without a visible record. Upcoming time appears separately. The view excludes ignored and private apps and respects rest days and local clock changes.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

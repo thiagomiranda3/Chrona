@@ -39,3 +39,15 @@ for mode in ["calendar", "pixels"]:
             if moves != ["year move -7", "year move 1", "year move 7", "year move -1", "year select 30"]:
                 raise SystemExit(f"{mode} {language} unexpected grid movement {moves}")
             print(mode, language, "year navigation and selection passed")
+
+for language in ["en", "pt-BR"]:
+    with TemporaryDirectory() as folder:
+        env = {key: value for key, value in os.environ.items() if not key.startswith("CHRONA_")}
+        env.update(HOME=folder, TMPDIR=folder + "/", CFFIXED_USER_HOME=folder,
+                   CHRONA_PAGE="routine", CHRONA_SMALL="narrow", CHRONA_KEYS="1", CHRONA_PLAN_VALUES="1")
+        result = subprocess.run([binary, "--preview", "--check-runtime", "-language", language],
+                                env=env, capture_output=True, check=True, text=True, timeout=25)
+        rows = [line for line in result.stdout.splitlines() if line.startswith("interval row ")]
+        if rows != ["interval row 1", "interval row 0"]:
+            raise SystemExit(f"routine {language} missing arrow navigation\n{result.stdout}")
+        print("routine", language, "interval keyboard selection passed")

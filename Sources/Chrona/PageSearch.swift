@@ -217,6 +217,29 @@ struct PageSearch: View {
             await checkKeyLoop(front)
             return
         }
+        if ProcessInfo.processInfo.environment["CHRONA_PLAN_VALUES"] == "1" {
+            guard let sheet = window.attachedSheet else { return }
+            for _ in 0..<8 {
+                if let list = sheet.firstResponder as? NSTableView, list.numberOfRows > 1 {
+                    list.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+                    for (text, code) in [("\u{f701}", UInt16(125)), ("\u{f700}", UInt16(126))] {
+                        guard let key = NSEvent.keyEvent(
+                            with: .keyDown, location: .zero, modifierFlags: [.numericPad, .function],
+                            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: sheet.windowNumber,
+                            context: nil, characters: text, charactersIgnoringModifiers: text, isARepeat: false,
+                            keyCode: code)
+                        else { return }
+                        sheet.sendEvent(key)
+                        try? await Task.sleep(for: .milliseconds(80))
+                        print("interval row", list.selectedRow)
+                    }
+                    return
+                }
+                sheet.selectNextKeyView(nil)
+                try? await Task.sleep(for: .milliseconds(60))
+            }
+            return
+        }
         if ProcessInfo.processInfo.environment["CHRONA_YEAR_KEYS"] == "1" {
             let keys: [(String, UInt16)] = [
                 ("\u{f702}", 123), ("\u{f701}", 125), ("\u{f703}", 124), ("\u{f700}", 126), ("\r", 36),
