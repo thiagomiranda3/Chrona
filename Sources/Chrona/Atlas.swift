@@ -2,7 +2,7 @@ import Charts
 import ChronaCore
 import SwiftUI
 
-enum AtlasMode: String, CaseIterable, Identifiable {
+enum AtlasMode: String, CaseIterable, Identifiable, Sendable {
     case galaxy, network, sankey, calendar, replay, river, race, dial, pixels, compare
     var id: Self { self }
     var title: String {
@@ -93,6 +93,7 @@ struct AtlasView: View {
     @State private var kind = AtlasMode.galaxy
     @State private var frame = 0.0
     @State private var selected = ""
+    @State private var snapshot: AtlasSnapshot?
     @State private var playing = false
     @State private var prepared: AtlasData?
     @State private var other = Date().addingTimeInterval(-30 * 86400)
@@ -118,6 +119,11 @@ struct AtlasView: View {
         }
         return a.start.addingTimeInterval(a.span * frame / 180)
     }
+    private func readValues(_ chart: AtlasData) {
+        playing = false
+        snapshot = AtlasSnapshot(kind: kind, report: data, chart: chart, apps: model.apps,
+            frame: Int(frame), center: selected, reference: comparison)
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
@@ -133,6 +139,11 @@ struct AtlasView: View {
                     Label(kind.title, systemImage: kind.icon)
                 }.frame(width: 210)
                 Spacer()
+                Button {
+                    if let prepared { readValues(prepared) }
+                } label: {
+                    Label(l("Values", "Valores"), systemImage: "list.bullet.rectangle")
+                }.disabled(prepared?.ids.isEmpty != false || data.sessions.isEmpty || (kind == .compare && comparison == nil))
                 Button {
                     if let a = prepared {
                         model.attempt {
@@ -208,6 +219,7 @@ struct AtlasView: View {
                 ProgressView()
             }
         }.padding(20).surface()
+            .sheet(item: $snapshot) { AtlasValues(snapshot: $0) }
             .onChange(of: kind) { setPeriod() }
             .onChange(of: period) {
                 if (kind == .replay || kind == .dial) && period != .day { kind = .galaxy }
@@ -232,6 +244,13 @@ struct AtlasView: View {
                 if !Task.isCancelled {
                     prepared = values
                     frame = kind == .race ? 180 : 0
+                    #if DEBUG
+                        if model.preview, !values.ids.isEmpty, snapshot == nil,
+                           ProcessInfo.processInfo.environment["CHRONA_VALUES"] == "1",
+                           ProcessInfo.processInfo.environment["CHRONA_ATLAS"] == kind.rawValue {
+                            readValues(values)
+                        }
+                    #endif
                 }
             }
             .task(id: playing) {
@@ -459,7 +478,7 @@ struct AtlasView: View {
     }
     func pixel(_ date: Date, _ a: AtlasData, _ d: CGFloat, _ top: Double) -> some View {
         let activity = data.daily[date, default: 0]
-        let cat = a.daily[date]?.max { $0.value < $1.value }?.key ?? ""
+        let cat = a.leadingCategory(date)
         let hue = kind == .calendar ? Color.sea.opacity(0.18 + 0.82 * activity / top) : shade(cat)
         let label = studioDate(date) + " · " + activity.elapsed + " " + categoryName(cat)
         return Button {
@@ -489,7 +508,7 @@ struct AtlasView: View {
                 studioValue(
                     studioDate(day),
                     data.daily[day, default: 0].elapsed + " · "
-                        + categoryName(a.daily[day]?.max { $0.value < $1.value }?.key ?? ""), "calendar")
+                        + categoryName(a.leadingCategory(day)), "calendar")
             }
             if kind == .pixels {
                 legend(a)
@@ -509,17 +528,16 @@ struct AtlasView: View {
         }
     }
     func river(_ a: AtlasData) -> some View {
-        let cal = Calendar.current
-        let dates = Dictionary(grouping: a.daily.keys) { day in
-            a.month ? cal.dateInterval(of: .month, for: day)!.start : day
-        }
+        let dates = a.riverDates
+        let axis = dates.keys.sorted()
         return VStack(alignment: .leading) {
             Chart {
                 ForEach(a.categories, id: \.self) { key in
-                    ForEach(dates.keys.sorted(), id: \.self) { date in
-                        let seconds = dates[date]!.reduce(0) { $0 + (a.daily[$1]?[key] ?? 0) }
+                    ForEach(axis, id: \.self) { date in
+                        let seconds = a.riverSeconds(key, days: dates[date] ?? [])
                         AreaMark(
-                            x: .value("Date", date), y: .value("h", seconds / 3600), series: .value("Group", key)
+                            x: .value(l("Date", "Data"), date), y: .value("h", seconds / 3600),
+                            series: .value(l("Group", "Grupo"), categoryName(key))
                         ).foregroundStyle(shade(key).opacity(0.85)).interpolationMethod(.monotone)
                     }
                 }

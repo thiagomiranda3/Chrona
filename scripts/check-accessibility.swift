@@ -13,7 +13,7 @@ let common = [
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
 let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "weekend", "rules"]
-let complete = common + personal + ["smart", "commits", "experiments", "work.event", "work.notion", "work.todoist", "work.feed", "work.intake", "work.appTimer", "work.temporary", "work.checkout", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
+let complete = common + personal + ["values", "smart", "commits", "experiments", "work.event", "work.notion", "work.todoist", "work.feed", "work.intake", "work.appTimer", "work.temporary", "work.checkout", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
     "work.tasks", "work.planning", "work.timesheet", "work.settings",
@@ -47,6 +47,11 @@ func check(_ page: String, _ language: String) throws -> Bool {
     if ["work.planFields", "work.planDetails", "work.planFiles"].contains(page) {
         env["CHRONA_PAGE"] = "planning"
         env["CHRONA_PLANNER"] = String(page.dropFirst("work.plan".count)).lowercased()
+    }
+    if page == "values" {
+        env["CHRONA_PAGE"] = "atlas"
+        env["CHRONA_ATLAS"] = "river"
+        env["CHRONA_VALUES"] = "1"
     }
     if page == "smart" {
         env["CHRONA_PAGE"] = "rules"
@@ -133,6 +138,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
     var count = 0
     var unnamed = 0
     var total = 0
+    var valueRows = 0
     var activeSummary = false
     func walk(_ node: AXUIElement, _ depth: Int) {
         guard depth < 50, total < 2500, app.isRunning else { return }
@@ -149,6 +155,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
             label.append(linked)
         }
         let value = text("AXValue")
+        if role == "AXRow" && page == "values" { valueRows += 1 }
         if role == "AXStaticText", value.hasPrefix(language == "en" ? "Active time, " : "Tempo ativo, ") {
             activeSummary = true
         }
@@ -168,6 +175,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
     }
     walk(window, 0)
     print("\(page) \(language) · \(total) nodes · \(count) controls · \(unnamed) unnamed")
+    if page == "values" && valueRows < 2 {
+        print("Missing Atlas values")
+        return false
+    }
     if page == "overview" && !activeSummary {
         print("Missing combined activity summary")
         return false

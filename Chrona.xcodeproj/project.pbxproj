@@ -47,6 +47,7 @@
 		B5B1F68FCFFF2A5DDA377171 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19116D452B55A389FFCC204 /* Studio.swift */; };
 		B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */; };
 		F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */; };
+		4A717B7C7AD0F8AE89D4D031 /* AtlasValues.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81C60BC76130C7BB4F87F0E /* AtlasValues.swift */; };
 		EC8D1216FBBCFE869B213A79 /* PlanFeedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFEB983974515F9E328144BE /* PlanFeedView.swift */; };
 		6A4441B8FA99775FACD206FE /* SmartReminderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B4C2A0C5F003BCAA9E7C5D4 /* SmartReminderView.swift */; };
 		7D7C643FB6EB5C3E27614FB9 /* GitActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE237D8872302F779ABFEBE6 /* GitActivityView.swift */; };
@@ -246,6 +247,7 @@
 		8BCC679EC7A23711A66754FE /* Lab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lab.swift; sourceTree = "<group>"; };
 		7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewView.swift; sourceTree = "<group>"; };
+		E81C60BC76130C7BB4F87F0E /* AtlasValues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AtlasValues.swift; sourceTree = "<group>"; };
 		DFEB983974515F9E328144BE /* PlanFeedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanFeedView.swift; sourceTree = "<group>"; };
 		3B4C2A0C5F003BCAA9E7C5D4 /* SmartReminderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartReminderView.swift; sourceTree = "<group>"; };
 		EE237D8872302F779ABFEBE6 /* GitActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitActivityView.swift; sourceTree = "<group>"; };
@@ -423,6 +425,7 @@
 				2E619E8E009DAC0AC2D1B08E /* Discover.swift */,
 				7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */,
 				8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */,
+				E81C60BC76130C7BB4F87F0E /* AtlasValues.swift */,
 				DFEB983974515F9E328144BE /* PlanFeedView.swift */,
 				3B4C2A0C5F003BCAA9E7C5D4 /* SmartReminderView.swift */,
 				EE237D8872302F779ABFEBE6 /* GitActivityView.swift */,
@@ -918,6 +921,7 @@
 				56D7F92B1DAC8C66D8EA21AF /* Discover.swift in Sources */,
 				B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */,
 				F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */,
+				4A717B7C7AD0F8AE89D4D031 /* AtlasValues.swift in Sources */,
 				EC8D1216FBBCFE869B213A79 /* PlanFeedView.swift in Sources */,
 				6A4441B8FA99775FACD206FE /* SmartReminderView.swift in Sources */,
 				7D7C643FB6EB5C3E27614FB9 /* GitActivityView.swift in Sources */,

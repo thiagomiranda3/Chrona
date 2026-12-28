@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read and search values from all ten Atlas charts in a keyboard-accessible list.
 - Add opt-in, revocable import of new Professional tasks or projects from one local JSON file.
 - Create local smart reminders by weekday, time, session length, app or category, with private previews and snooze controls.
 - Compare local Git commit timing with recorded workspace intervals in an accessible daily chart.

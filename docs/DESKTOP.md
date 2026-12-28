@@ -341,6 +341,10 @@ The first read remembers current eligible IDs without importing their contents. 
 
 Revoke in Import or the permissions center. Imported items stay in the planner. The filename, grant and baseline are excluded from portable history. After revocation or a directory replacement, choose the file again to start with a new baseline.
 
+## Read Atlas charts as lists
+
+Choose Values next to the chart selector. Search by date, category, app, time or duration, according to the current chart. Navigate the native list with the arrow keys. The list shows the same active-day or month buckets as Time river, all directed links between the ten leading apps for Transition flow and the center and its switch counts for the network views. App race stops at the selected moment. Day replay lists the day and marks the current session. No extra recording or export is involved.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

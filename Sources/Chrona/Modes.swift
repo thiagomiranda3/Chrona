@@ -541,6 +541,7 @@ extension ModeChoice {
             let app = AppInfo("fiction.app", "Sample")
             try home.store.save(app)
             try work.store.save(app)
+            try AtlasSnapshot.checkValues()
             try checkWake(home, work, app: app)
             home.reload()
             home.setSearch("app/" + app.id, enabled: true)
