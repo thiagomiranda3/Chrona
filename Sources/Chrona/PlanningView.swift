@@ -40,6 +40,7 @@ struct PlanningView: View {
     @State private var book = BusinessBook()
     @State private var actual = [String: Double]()
     @State private var workspace: String?
+    @State private var importing = false
     @State private var editing: WorkPlan?
     @State private var section = 0
     @State private var query = ""
@@ -103,7 +104,13 @@ struct PlanningView: View {
                 BudgetOutlookView(model: model, projects: model.projects.filter {
                     workspace == nil || workspace == ($0.workspace ?? "")
                 }, warningsOnly: true)
-                Toggle(l("Start timers as billable", "Iniciar cronômetros como faturáveis"), isOn: $billable)
+                HStack {
+                    Toggle(l("Start timers as billable", "Iniciar cronômetros como faturáveis"), isOn: $billable)
+                    Spacer()
+                    Button { importing = true } label: {
+                        Label(l("Import…", "Importar…"), systemImage: "tray.and.arrow.down")
+                    }
+                }
                 if let active = model.workTimer {
                     Button(l("Open timer · ", "Abrir cronômetro · ") + active.title, action: showTimer)
                 }
@@ -126,6 +133,7 @@ struct PlanningView: View {
             #if DEBUG
                 if model.preview {
                     let value = ProcessInfo.processInfo.environment["CHRONA_PLANNER"]
+                    importing = value == "intake"
                     section = value == "capacity" ? 3 : value == "calendar" ? 2 : 0
                 }
             #endif
@@ -149,6 +157,7 @@ struct PlanningView: View {
                 #endif
             } catch { model.errorMessage = workMessage(error) }
         }
+        .sheet(isPresented: $importing) { PlanImportView(model: model, book: book) }
         .sheet(item: $editing) { plan in
             PlanEditor(model: model, book: book, draft: plan)
         }

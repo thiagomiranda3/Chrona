@@ -15,6 +15,7 @@ public struct WorkPlan: Identifiable, Codable, Sendable, Equatable {
     public var done = false
     public var blocks: [PlannedBlock]?
     public var fields: [PlanField]?
+    public internal(set) var sourceKey: String?
     public var notes: String?
     public var tags: String?
     public var team: String?

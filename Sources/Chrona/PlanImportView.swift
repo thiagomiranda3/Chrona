@@ -1,0 +1,196 @@
+import ChronaCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+extension PlanImport.Source {
+    fileprivate var name: String {
+        switch self {
+        case .notion: "Notion"
+        case .todoist: l("Todoist tasks", "Tarefas do Todoist")
+        case .projects: l("Todoist projects", "Projetos do Todoist")
+        case .tasks: l("Other apps", "Outros apps")
+        }
+    }
+}
+
+struct PlanImportView: View {
+    @ObservedObject var model: Monitor
+    let book: BusinessBook
+    @Environment(\.dismiss) private var dismiss
+    @State private var source = PlanImport.Source.notion
+    @State private var batch: PlanImport?
+    @State private var selected = Set<String>()
+    @State private var message = ""
+    @State private var reading = false
+    @State private var project = ""
+    @State private var date = Date()
+    @State private var minutes = 30
+
+    private var allowed: Bool {
+        model.professional && model.enabled && model.unlocked && !model.changingHistory && !model.hub.locked
+            && !model.preview
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label(l("Import into planning", "Importar para o planejamento"), systemImage: "tray.and.arrow.down")
+                .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            HStack {
+                Picker(l("Source", "Origem"), selection: $source) {
+                    ForEach(PlanImport.Source.allCases, id: \.self) { item in Text(item.name).tag(item) }
+                }.disabled(reading).onChange(of: source) { clear() }
+                Button(l("Choose JSON…", "Escolher JSON…"), action: choose).disabled(!allowed || reading)
+            }
+            if let batch {
+                review(batch)
+            } else {
+                hint(
+                    l(
+                        "Choose one page of API results saved as JSON, up to 2 MB and 500 rows. Review the selection locally. No account connection or uploads.",
+                        "Escolha uma página de resultados da API em JSON, com até 2 MB e 500 itens. A revisão é local, sem conectar contas ou enviar dados."
+                    ))
+                if source == .tasks {
+                    Text(verbatim: #"{"results":[{"id":"123","title":"Review","day":"2027-01-25","minutes":30}]}"#)
+                        .textSelection(.enabled).font(.caption.monospaced())
+                }
+            }
+            if !message.isEmpty { Text(message).foregroundStyle(Color.rose) }
+            Divider()
+            HStack {
+                Button(l("Cancel", "Cancelar")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Spacer()
+                if reading { ProgressView().controlSize(.small) }
+                Button(l("Import selected", "Importar seleção") + " · \(selected.count)", action: save)
+                    .disabled(!allowed || reading || selected.isEmpty)
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(22).frame(width: 584).fixedSize(horizontal: false, vertical: true)
+        #if DEBUG
+            .onAppear {
+                if model.preview, ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "intake" {
+                    let json = """
+                        {"results":[{"object":"page","id":"a","properties":{"Name":{"type":"title","title":[{"plain_text":"Orbit Studio"}]}}},
+                          {"object":"page","id":"b","properties":{"Name":{"type":"title","title":[{"plain_text":"Chrona Desktop"}]}}},
+                          {"object":"page","id":"c","archived":true}]}
+                        """
+                    batch = try? PlanImport(data: Data(json.utf8), source: .notion)
+                    if let first = batch?.items.first { selected = [first.id] }
+                }
+            }
+        #endif
+    }
+
+    @ViewBuilder private func review(_ batch: PlanImport) -> some View {
+        let items = batch.available(book: book, projects: model.projects)
+        if source == .projects {
+            hint(
+                l(
+                    "New projects start without a client and with a zero rate. Existing names are skipped.",
+                    "Novos projetos começam sem cliente e com tarifa zero. Nomes existentes ficam de fora."))
+        } else {
+            Picker(l("Destination project", "Projeto de destino"), selection: $project) {
+                Text(l("No project", "Sem projeto")).tag("")
+                ForEach(model.projects) { Text($0.id).tag($0.id) }
+            }
+            HStack {
+                DatePicker(l("If undated", "Se não houver prazo"), selection: $date, displayedComponents: .date)
+                    .environment(\.locale, uiLocale)
+                Spacer()
+                Stepper(l("Default", "Padrão") + " · \(minutes) min", value: $minutes, in: 5...600, step: 5)
+                    .fixedSize()
+            }
+        }
+        HStack {
+            let skipped = batch.skipped + batch.items.count - items.count
+            Text("\(items.count) " + l("available", items.count == 1 ? "disponível" : "disponíveis")).font(
+                .headline)
+            hint("· \(skipped) " + l("skipped", skipped == 1 ? "ignorado" : "ignorados"))
+            Spacer()
+            Button(l("Select all", "Selecionar tudo")) { selected = Set(items.map(\.id)) }.disabled(items.isEmpty)
+            Button(l("Clear", "Limpar")) { selected.removeAll() }.disabled(selected.isEmpty)
+        }
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 10) {
+                ForEach(items) { item in
+                    HStack {
+                        Toggle(
+                            isOn: Binding(
+                                get: { selected.contains(item.id) },
+                                set: {
+                                    if $0 { selected.insert(item.id) } else { selected.remove(item.id) }
+                                })
+                        ) { Text(verbatim: item.title).lineLimit(2) }
+                        Spacer()
+                        if source != .projects {
+                            Text((item.due ?? date).formatted(.dateTime.day().month().year().locale(uiLocale)))
+                            Text("\(item.minutes ?? minutes) min").monospacedDigit()
+                        }
+                    }
+                }
+            }.padding(10)
+        }.frame(height: 168).background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        if batch.more {
+            hint(
+                l(
+                    "This file is one page. More results are available from the source.",
+                    "Este arquivo contém uma página. A origem tem mais resultados."))
+        }
+        hint(
+            l(
+                "Adds new items only. No timers start and no hours are logged.",
+                "Adiciona apenas itens novos, sem iniciar cronômetros nem registrar horas."))
+    }
+
+    private func clear() {
+        batch = nil
+        selected.removeAll()
+        message = ""
+    }
+
+    private func choose() {
+        guard allowed, !reading else { return }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.resolvesAliases = false
+        guard panel.runModal() == .OK, allowed, let url = panel.url else { return }
+        clear()
+        reading = true
+        Task {
+            defer { reading = false }
+            do {
+                let value = try await Task.detached(priority: .userInitiated) { [source] in
+                    try PlanImport.read(url, source: source)
+                }.value
+                guard allowed else { return }
+                guard !value.items.isEmpty else {
+                    message = l(
+                        "No eligible items. Check the source and the JSON file.",
+                        "Nenhum item compatível. Confira a origem e o arquivo JSON.")
+                    return
+                }
+                batch = value
+            } catch {
+                message = l(
+                    "Check the JSON format, unique IDs, dates and file size.",
+                    "Confira o formato JSON, os IDs únicos, as datas e o tamanho do arquivo.")
+            }
+        }
+    }
+
+    private func save() {
+        guard allowed, !reading, let batch, batch.source == source else { return }
+        do {
+            try model.store.importPlans(
+                batch, selection: selected, project: source == .projects ? "" : project,
+                due: date, minutes: minutes, expectedProjects: model.projects)
+            model.reload()
+            model.revision += 1
+            dismiss()
+        } catch {
+            message = l(
+                "Unable to save. Reopen the import to review the latest changes.",
+                "Não foi possível salvar. Reabra a importação para revisar as alterações.")
+        }
+    }
+}

@@ -13,7 +13,7 @@ let common = [
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
 let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "weekend", "rules"]
-let complete = common + personal + ["work.appTimer", "work.temporary", "work.checkout", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
+let complete = common + personal + ["work.intake", "work.appTimer", "work.temporary", "work.checkout", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
     "work.tasks", "work.planning", "work.timesheet", "work.settings",
@@ -47,6 +47,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
     if ["work.planFields", "work.planDetails", "work.planFiles"].contains(page) {
         env["CHRONA_PAGE"] = "planning"
         env["CHRONA_PLANNER"] = String(page.dropFirst("work.plan".count)).lowercased()
+    }
+    if page == "work.intake" {
+        env["CHRONA_PAGE"] = "planning"
+        env["CHRONA_PLANNER"] = "intake"
     }
     if page == "work.appTimer" {
         env["CHRONA_PAGE"] = "settings"

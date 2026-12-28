@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Reviewed Professional planning imports
+
+Import one local JSON result page at a time from Notion, Todoist or a generic producer. Explicit selection, a stable task reference, bounded file reads and a single Professional transaction protect existing plans. Local checks include synthetic partial imports, duplicates, isolation, stale selections, link rejection and calendar dates. 212 tests reported, two opt-in benchmarks skipped, encrypted APFS, mode, smoke, universal build and local ARM runtime checks passed. PT/EN keyboard loops covered the nine-stop import preview and 39-stop planning page with no unnamed controls. GitHub 52273812165 expired waiting for an ARM runner. Intel 52276350331 started.
+
 ## Unreleased · Professional foreground timers
 
 Implemented explicit local app rules using the existing activity state machine and its confirmed input checkpoints. Manual and browser timers keep ownership. The isolated mode test checks backdated idle stops, recovery between samples, lock, manual suppression, app changes, anonymous activity, disable and transfer. The first keyboard run found a reverse focus mismatch in embedded Settings controls. A dedicated PT/EN sheet passed both four-stop keyboard cycles and all labels. Local results include 209 tests with two opt-in benchmarks skipped, encrypted-image checks, mode isolation, universal build and ARM menu, dashboard and MCP launches. Intel check 52273812117 expired before acquiring a hosted runner. Native runtime validation remains open.
