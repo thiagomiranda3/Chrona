@@ -1,5 +1,6 @@
 import ChronaCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct BoardPreset: Codable, Identifiable {
     var id: String, sections: String, extra: Double, rows: Int, accent: Int, compact: Bool
@@ -98,6 +99,7 @@ struct ReportDesigner: View {
     let data: Report
     let title: String
     let masked: Bool
+    @State private var pending: CardTemplate?
     @State var heading = ""
     @State var includeApps = false
     @State var includeFocus = true
@@ -107,7 +109,25 @@ struct ReportDesigner: View {
     @AppStorage("boardTint") var tint = -1
     var body: some View {
         panel(l("Build a share card", "Montar cartão para compartilhar")) {
-            TextField(l("Optional heading", "Título opcional"), text: $heading).textFieldStyle(.roundedBorder)
+            HStack {
+                TextField(l("Optional heading", "Título opcional"), text: $heading).textFieldStyle(.roundedBorder)
+                Menu(l("Templates", "Modelos")) {
+                    ForEach(CommunityBoard.allCases, id: \.self) { item in
+                        Button(item.title) { pending = item.card }
+                    }
+                    Divider()
+                    Button(l("Import template…", "Importar modelo…")) { readCard() }
+                    Button(l("Export template…", "Exportar modelo…")) { writeCard() }
+                }.fixedSize()
+            }
+            if let pending {
+                HStack {
+                    Text(description(pending)).font(.caption)
+                    Spacer()
+                    Button(l("Cancel", "Cancelar")) { self.pending = nil }
+                    Button(l("Apply", "Aplicar")) { apply(pending) }
+                }
+            }
             HStack {
                 Toggle(Page.focus.title, isOn: $includeFocus)
                 Toggle(l("Hours", "Horas"), isOn: $includeHours)
@@ -118,6 +138,47 @@ struct ReportDesigner: View {
             }
             card
             Button(l("Export 3× PNG", "Exportar PNG 3×")) { model.attempt { try saveCard(card, "Report") } }
+        }
+    }
+    private func description(_ file: CardTemplate) -> String {
+        var labels = [l("Total", "Total")]
+        if file.focus { labels.append(Page.focus.title) }
+        if file.hours { labels.append(l("Hours", "Horas")) }
+        if file.apps {
+            labels.append(masked ? l("Anonymous apps", "Apps anônimos") : l("App names", "Nomes dos apps"))
+        }
+        if file.categories && !masked { labels.append(Page.categories.title) }
+        if file.apps || file.categories { labels.append(String(file.rows) + l(" rows", " linhas")) }
+        return labels.joined(separator: " · ")
+    }
+    private func apply(_ file: CardTemplate) {
+        includeFocus = file.focus
+        includeHours = file.hours
+        includeApps = file.apps
+        includeCategories = file.categories && !masked
+        count = file.rows
+        pending = nil
+    }
+    private func readCard() {
+        let dialog = NSOpenPanel()
+        dialog.allowedContentTypes = [.json]
+        guard dialog.runModal() == .OK, let url = dialog.url else { return }
+        model.attempt {
+            let reader = try FileHandle(forReadingFrom: url)
+            defer { try? reader.close() }
+            pending = try CardTemplate.read(reader.read(upToCount: 1025) ?? Data())
+        }
+    }
+    private func writeCard() {
+        let dialog = NSSavePanel()
+        dialog.allowedContentTypes = [.json]
+        dialog.nameFieldStringValue = "Chrona-card.json"
+        guard dialog.runModal() == .OK, let url = dialog.url else { return }
+        model.attempt {
+            let template = CardTemplate(
+                focus: includeFocus, hours: includeHours, apps: includeApps,
+                categories: includeCategories && !masked, rows: count)
+            try template.export().write(to: url, options: .atomic)
         }
     }
     var card: some View {

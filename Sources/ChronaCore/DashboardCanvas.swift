@@ -205,3 +205,72 @@ extension TimeBin {
         return series(spans, interval: interval, isDay: isDay, calendar: cal) { $0 }
     }
 }
+
+public struct CardTemplate: Codable, Equatable, Sendable {
+    public let schema: Int
+    public let focus: Bool
+    public let hours: Bool
+    public let apps: Bool
+    public let categories: Bool
+    public let rows: Int
+    public init(focus: Bool, hours: Bool, apps: Bool, categories: Bool, rows: Int) {
+        self.schema = 1
+        self.focus = focus
+        self.hours = hours
+        self.apps = apps
+        self.categories = categories
+        self.rows = rows
+    }
+    private var valid: Bool { schema == 1 && (1...15).contains(rows) }
+    public static func read(_ data: Data) throws -> Self {
+        guard data.count <= 1024, let value = try? JSONDecoder().decode(Self.self, from: data), value.valid,
+            let fields = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+            fields.count == 6
+        else { throw HistoryError.invalid }
+        return value
+    }
+    public func export() throws -> Data {
+        guard valid else { throw HistoryError.invalid }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return try encoder.encode(self)
+    }
+}
+
+public enum CommunityBoard: String, CaseIterable, Sendable {
+    case concentration, balance, rhythm
+    public var layout: LayoutFile {
+        var canvas = DashboardCanvas()
+        canvas.enabled = true
+        var style = BoardStyle()
+        switch self {
+        case .concentration:
+            style.measure = .focus
+            style.theme = .forest
+            style.plot = .line
+            canvas.tiles = [
+                .init(.summary, y: 0), .init(.activity, y: 3, height: 6), .init(.sessions, y: 9),
+                .init(.timer, y: 12),
+            ]
+        case .balance:
+            style.theme = .orchid
+            canvas.tiles = [
+                .init(.summary, y: 0), .init(.apps, y: 3, width: 6), .init(.categories, x: 6, y: 3, width: 6),
+                .init(.comparison, y: 10, height: 8),
+            ]
+        case .rhythm:
+            style.theme = .tide
+            style.measure = .short
+            style.plot = .solid
+            canvas.tiles = [.init(.rhythm, y: 0), .init(.activity, y: 3), .init(.hours, y: 8)]
+        }
+        return LayoutFile(
+            canvas: canvas, sections: ["activity", "breakdown", "sessions"], compact: false,
+            accent: -1, extra: 0, rows: 0, stacked: true, style: style)
+    }
+    public var card: CardTemplate {
+        CardTemplate(
+            focus: self != .rhythm, hours: self == .rhythm, apps: self == .balance,
+            categories: self == .balance, rows: 4)
+    }
+}

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Community template library
+
+163 regular tests passed. File checks compare six published templates with the app’s export, reject extra card fields and oversized row counts, and verify narrow placement. Reviewed Presets and Reports in Portuguese and English. Corrected the Community menu contrast in light mode and clarified masking on share cards.
+
 ## Unreleased · Markdown notes and Raycast
 
 162 regular tests passed locally, including selected notes, sealed capsules, embedded Markdown fences and two successive exports in a temporary folder. Reviewed the Portuguese and English previews and corrected contrast. Mode checks validated date navigation across a clock change and rejected unsupported paths and mode overrides. All six shell scripts passed syntax checks. Live Raycast and Obsidian installations were not used. The previous CLI build passed universal compilation and arm64 preview checks (21.0–21.5 MB menu and 54.8–55.9 MB dashboard).

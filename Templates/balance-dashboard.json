@@ -1,0 +1,55 @@
+{
+  "accent" : -1,
+  "canvas" : {
+    "enabled" : true,
+    "tiles" : [
+      {
+        "height" : 3,
+        "id" : "summary",
+        "width" : 12,
+        "x" : 0,
+        "y" : 0
+      },
+      {
+        "height" : 7,
+        "id" : "apps",
+        "width" : 6,
+        "x" : 0,
+        "y" : 3
+      },
+      {
+        "height" : 7,
+        "id" : "categories",
+        "width" : 6,
+        "x" : 6,
+        "y" : 3
+      },
+      {
+        "height" : 8,
+        "id" : "comparison",
+        "width" : 12,
+        "x" : 0,
+        "y" : 10
+      }
+    ]
+  },
+  "compact" : false,
+  "extra" : 0,
+  "rows" : 0,
+  "schema" : 1,
+  "sections" : [
+    "activity",
+    "breakdown",
+    "sessions"
+  ],
+  "stacked" : true,
+  "style" : {
+    "end" : 19,
+    "measure" : "activity",
+    "plot" : "gradient",
+    "scheduled" : false,
+    "second" : "slate",
+    "start" : 7,
+    "theme" : "orchid"
+  }
+}

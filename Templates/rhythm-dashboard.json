@@ -1,0 +1,48 @@
+{
+  "accent" : -1,
+  "canvas" : {
+    "enabled" : true,
+    "tiles" : [
+      {
+        "height" : 3,
+        "id" : "rhythm",
+        "width" : 12,
+        "x" : 0,
+        "y" : 0
+      },
+      {
+        "height" : 5,
+        "id" : "activity",
+        "width" : 12,
+        "x" : 0,
+        "y" : 3
+      },
+      {
+        "height" : 7,
+        "id" : "hours",
+        "width" : 12,
+        "x" : 0,
+        "y" : 8
+      }
+    ]
+  },
+  "compact" : false,
+  "extra" : 0,
+  "rows" : 0,
+  "schema" : 1,
+  "sections" : [
+    "activity",
+    "breakdown",
+    "sessions"
+  ],
+  "stacked" : true,
+  "style" : {
+    "end" : 19,
+    "measure" : "short",
+    "plot" : "solid",
+    "scheduled" : false,
+    "second" : "slate",
+    "start" : 7,
+    "theme" : "tide"
+  }
+}

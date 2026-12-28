@@ -74,6 +74,10 @@ In Personal → Journal → Day, choose Obsidian and select the notes to include
 
 To enable [Raycast Script Commands](https://github.com/raycast/script-commands), add [Integrations/Raycast](../Integrations/Raycast) as a script directory. Select today's overview, yesterday's overview, today's apps or timeline, yesterday's categories or focus controls. The selected menu mode opens in Chrona with its normal dashboard protection. The launcher receives no data and needs no key. Remove the script directory to disable these commands.
 
+## Community templates
+
+See the [community library](../Templates/README.md) for three dashboard and report pairs and contribution instructions. Choose a dashboard in Presets and undo it before leaving the panel. Reports → Templates supports individual card imports and exports. Imported templates preview the fields before applying them and keep local titles and masking preferences outside the file.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

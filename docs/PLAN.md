@@ -215,7 +215,7 @@ Let people enable, test and disable individual rules. Respect pauses, exclusions
 - [x] Offer optional export of selected notes and summaries to Obsidian.
 - [x] Integrate selected queries and actions with Raycast.
 - [x] Export structured datasets with documented fields for analysis tools.
-- [ ] Create a community library of reusable dashboard and report templates with no personal history attached.
+- [x] Create a community library of reusable dashboard and report templates with no personal history attached.
 
 #### 4.0 · Privacy, data ownership and consolidation
 

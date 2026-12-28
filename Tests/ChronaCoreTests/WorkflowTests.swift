@@ -1542,3 +1542,24 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
     #expect(first != second && first.pathExtension == "md")
     #expect(try String(contentsOf: first, encoding: .utf8) == markdown)
 }
+
+@Test func communityTemplatesMatchPublishedFilesAndCannotCarryNotes() throws {
+    let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().appending(path: "Templates")
+    for item in CommunityBoard.allCases {
+        let board = try Data(contentsOf: directory.appending(path: item.rawValue + "-dashboard.json"))
+        let card = try Data(contentsOf: directory.appending(path: item.rawValue + "-card.json"))
+        #expect(try LayoutFile.read(board) == item.layout)
+        #expect(try item.layout.export() == board)
+        #expect(try CardTemplate.read(card) == item.card)
+        #expect(try item.card.export() == card)
+        let canvas = item.layout.canvas
+        #expect(canvas.placement(width: 662).count == canvas.tiles.count)
+        var invalid = try #require(JSONSerialization.jsonObject(with: card) as? [String: Any])
+        invalid["title"] = "Private heading"
+        let extra = try JSONSerialization.data(withJSONObject: invalid)
+        #expect(throws: HistoryError.self) { try CardTemplate.read(extra) }
+    }
+    let large = CardTemplate(focus: false, hours: false, apps: true, categories: true, rows: 999)
+    #expect(throws: HistoryError.self) { try large.export() }
+}

@@ -546,8 +546,8 @@ struct ReportsView: View {
                 if hideExport {
                     hint(
                         l(
-                            "Session times remain visible. Applies to these three exports only.",
-                            "Os horários continuam visíveis. Vale apenas para estas três exportações."))
+                            "Session times remain visible. Share cards also hide app names, categories and the period title.",
+                            "Os horários continuam visíveis. Os cartões também ocultam nomes de apps, categorias e o título do período."))
                 } else {
                     Label(
                         l(

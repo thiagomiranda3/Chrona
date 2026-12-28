@@ -151,6 +151,16 @@ struct CanvasEditor: View {
     }
 }
 
+extension CommunityBoard {
+    var title: String {
+        switch self {
+        case .concentration: l("Concentration", "Concentração")
+        case .balance: l("App balance", "Equilíbrio entre apps")
+        case .rhythm: l("Daily rhythm", "Ritmo diário")
+        }
+    }
+}
+
 struct LayoutTransfer: View {
     @Binding var sections: String
     @AppStorage("boardCanvas") private var data = Data()
@@ -161,8 +171,42 @@ struct LayoutTransfer: View {
     @AppStorage("boardTint") private var accent = -1
     @AppStorage("boardCompact") private var compact = false
     @State private var feedback = ""
+    @State private var previous: LayoutFile?
+    private var current: LayoutFile {
+        LayoutFile(
+            canvas: .read(data), sections: OverviewSection.visible(sections).map(\.rawValue),
+            compact: compact, accent: accent, extra: extra, rows: rows, stacked: stacked, style: .read(style))
+    }
+    private func apply(_ config: LayoutFile) {
+        previous = current
+        sections = config.sections.joined(separator: ",")
+        stacked = config.stacked
+        style = (config.style ?? BoardStyle()).encoded()
+        extra = config.extra
+        rows = config.rows
+        compact = config.compact
+        accent = config.accent
+        data = config.canvas.encoded()
+    }
     var body: some View {
         HStack {
+            Menu {
+                ForEach(CommunityBoard.allCases, id: \.self) { item in
+                    Button(item.title) {
+                        apply(item.layout)
+                        feedback = item.title
+                    }
+                }
+            } label: {
+                Label(l("Community", "Comunidade"), systemImage: "square.grid.2x2").foregroundStyle(Color.ink)
+            }.menuStyle(.borderlessButton).fixedSize()
+            if let previous {
+                Button(l("Undo", "Desfazer")) {
+                    apply(previous)
+                    self.previous = nil
+                    feedback = ""
+                }
+            }
             Button(l("Import…", "Importar…")) { read() }
             Button(l("Export…", "Exportar…")) { write() }
             if !feedback.isEmpty { Text(feedback).font(.caption).lineLimit(2).help(feedback) }
@@ -176,14 +220,7 @@ struct LayoutTransfer: View {
             let handle = try FileHandle(forReadingFrom: file)
             defer { try? handle.close() }
             let config = try LayoutFile.read(handle.read(upToCount: 32769) ?? Data())
-            sections = config.sections.joined(separator: ",")
-            stacked = config.stacked
-            style = (config.style ?? BoardStyle()).encoded()
-            extra = config.extra
-            rows = config.rows
-            compact = config.compact
-            accent = config.accent
-            data = config.canvas.encoded()
+            apply(config)
             feedback = l("Imported", "Importado")
         } catch { feedback = l("Invalid layout", "Layout inválido") }
     }
@@ -193,11 +230,7 @@ struct LayoutTransfer: View {
         panel.nameFieldStringValue = "Chrona-layout.json"
         guard panel.runModal() == .OK, let file = panel.url else { return }
         do {
-            let layout = LayoutFile(
-                canvas: .read(data), sections: OverviewSection.visible(sections).map(\.rawValue),
-                compact: compact, accent: accent, extra: extra, rows: rows, stacked: stacked, style: .read(style))
-            try layout.export().write(to: file, options: .atomic)
-            feedback = l("Exported", "Exportado")
+            try current.export().write(to: file, options: .atomic)
         } catch { feedback = error.localizedDescription }
     }
 }

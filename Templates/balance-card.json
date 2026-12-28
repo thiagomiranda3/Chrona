@@ -1,0 +1,8 @@
+{
+  "apps" : true,
+  "categories" : true,
+  "focus" : true,
+  "hours" : false,
+  "rows" : 4,
+  "schema" : 1
+}

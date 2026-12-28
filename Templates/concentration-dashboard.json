@@ -1,0 +1,55 @@
+{
+  "accent" : -1,
+  "canvas" : {
+    "enabled" : true,
+    "tiles" : [
+      {
+        "height" : 3,
+        "id" : "summary",
+        "width" : 12,
+        "x" : 0,
+        "y" : 0
+      },
+      {
+        "height" : 6,
+        "id" : "activity",
+        "width" : 12,
+        "x" : 0,
+        "y" : 3
+      },
+      {
+        "height" : 3,
+        "id" : "sessions",
+        "width" : 12,
+        "x" : 0,
+        "y" : 9
+      },
+      {
+        "height" : 4,
+        "id" : "timer",
+        "width" : 12,
+        "x" : 0,
+        "y" : 12
+      }
+    ]
+  },
+  "compact" : false,
+  "extra" : 0,
+  "rows" : 0,
+  "schema" : 1,
+  "sections" : [
+    "activity",
+    "breakdown",
+    "sessions"
+  ],
+  "stacked" : true,
+  "style" : {
+    "end" : 19,
+    "measure" : "focus",
+    "plot" : "line",
+    "scheduled" : false,
+    "second" : "slate",
+    "start" : 7,
+    "theme" : "forest"
+  }
+}
