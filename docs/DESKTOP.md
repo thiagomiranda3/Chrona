@@ -40,6 +40,12 @@ Select the sliders next to Overview. Use the standard list or turn on Free place
 
 Presets save the canvas and chart selection. Import and export use bounded, validated JSON with presentation options only. Import replaces the current presentation. Named presets are unchanged.
 
+## Themes, charts and Personal profiles
+
+Choose Appearance in the overview editor. Preview seven themes and optionally schedule the second on local hours. Time windows can cross midnight. Choose gradient bars, solid bars or a line. Switch between activity, focus blocks and visits under one minute while keeping the chart's time axis. Layout files carry the visual settings.
+
+Personal offers study, work, leisure and travel profiles. Apply one, undo the last switch or save the current layout, future timer durations and menu symbol. Profiles do not switch data stores or restart timers. The running app icon is shared. Menu symbols are per mode and retain pause and schedule indicators. Finder keeps the signed application icon.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

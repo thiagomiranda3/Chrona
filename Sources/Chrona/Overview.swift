@@ -5,6 +5,9 @@ struct UsagePlot: View {
     let bins: [TimeBin]
     let stacked: Bool
     var compact = false
+    var plot = BoardStyle.Plot.gradient
+    var plotTint: Color?
+    var metric = BoardStyle.Measure.activity
     var choose: ((DateInterval) -> Void)?
     @GestureState private var drag: ClosedRange<Int>?
     private func brush(pitch: CGFloat) -> some Gesture {
@@ -108,6 +111,23 @@ struct UsagePlot: View {
                             path, with: .color(Color.quiet.opacity(i == ticks ? 0.26 : 0.18)),
                             style: StrokeStyle(lineWidth: 0.75, dash: i == ticks ? [] : [3, 4]))
                     }
+                    if plot == .line {
+                        var path = Path()
+                        let hue = plotTint ?? .sea
+                        for (i, bin) in bins.enumerated() {
+                            let point = CGPoint(x: (CGFloat(i) + 0.5) * pitch, y: h - h * bin.total / maxValue)
+                            if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                            let r: CGFloat = selection == i ? 5 : 2.5
+                            context.fill(
+                                Path(
+                                    ellipseIn: CGRect(x: point.x - r, y: point.y - r, width: 2 * r, height: 2 * r)),
+                                with: .color(hue))
+                        }
+                        context.stroke(
+                            path, with: .color(hue),
+                            style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                        return
+                    }
                     for (i, bin) in bins.enumerated() {
                         let x = (CGFloat(i) + 0.5) * pitch - bar / 2
                         let height = bin.total > 0 ? max(2, h * bin.total / maxValue) : 0
@@ -128,11 +148,13 @@ struct UsagePlot: View {
                         let slices = stacked ? ranking(bin.values) : [(key: "Development", value: bin.total)]
                         for part in slices {
                             let amount = height * part.value / bin.total
-                            let hue = shade(part.key)
+                            let hue = !stacked ? (plotTint ?? shade(part.key)) : shade(part.key)
                             let fill = GraphicsContext.Shading.linearGradient(
                                 Gradient(colors: [hue, hue.opacity(0.76)]), startPoint: .init(x: x, y: y - amount),
                                 endPoint: .init(x: x, y: h))
-                            layer.fill(Path(CGRect(x: x, y: y - amount, width: bar, height: amount)), with: fill)
+                            layer.fill(
+                                Path(CGRect(x: x, y: y - amount, width: bar, height: amount)),
+                                with: plot == .solid ? .color(hue) : fill)
                             y -= amount
                         }
                     }
@@ -200,7 +222,7 @@ struct UsagePlot: View {
                 return .handled
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(l("Activity", "Atividade"))
+            .accessibilityLabel(metric.title)
             .accessibilityValue(accessibleValue)
             .accessibilityHint(
                 compact
@@ -366,30 +388,38 @@ extension Dashboard {
     var chartPanel: some View {
         VStack(spacing: 17) {
             HStack(spacing: 12) {
-                Text(l("Activity", "Atividade")).sectionTitle()
+                Text(boardStyle.measure.title).sectionTitle()
                 if let bin = bins.first, period == .day {
                     let seconds = Int(bin.end.timeIntervalSince(bin.start))
-                    Text((seconds >= 60 ? "\(seconds/60) min" : "\(seconds) s") + l(" intervals", " por barra"))
-                        .font(.system(size: 11)).foregroundStyle(Color.faint)
+                    Text(
+                        (seconds >= 60 ? "\(seconds/60) min" : "\(seconds) s") + l(" intervals", " por intervalo")
+                    )
+                    .font(.system(size: 11)).foregroundStyle(Color.faint)
                 }
                 Spacer()
-                HStack(spacing: 2) {
-                    ForEach([false, true], id: \.self) { mode in
-                        Button {
-                            stack = mode
-                        } label: {
-                            Text(mode ? l("By category", "Por categoria") : "Total").font(
-                                .system(size: 11, weight: .medium)
-                            )
-                            .foregroundStyle(mode == stack ? Color.ink : Color.quiet)
-                            .padding(.horizontal, 10).frame(height: 23)
-                            .background(
-                                mode == stack ? Color.control : .clear, in: RoundedRectangle(cornerRadius: 6))
-                        }.buttonStyle(.plain).accessibilityAddTraits(mode == stack ? .isSelected : [])
-                    }
-                }.padding(2).background(Color.page, in: RoundedRectangle(cornerRadius: 8))
+                if boardStyle.plot != .line && boardStyle.measure != .focus {
+                    HStack(spacing: 2) {
+                        ForEach([false, true], id: \.self) { mode in
+                            Button {
+                                stack = mode
+                            } label: {
+                                Text(mode ? l("By category", "Por categoria") : "Total").font(
+                                    .system(size: 11, weight: .medium)
+                                )
+                                .foregroundStyle(mode == stack ? Color.ink : Color.quiet)
+                                .padding(.horizontal, 10).frame(height: 23)
+                                .background(
+                                    mode == stack ? Color.control : .clear, in: RoundedRectangle(cornerRadius: 6))
+                            }.buttonStyle(.plain).accessibilityAddTraits(mode == stack ? .isSelected : [])
+                        }
+                    }.padding(2).background(Color.page, in: RoundedRectangle(cornerRadius: 8))
+                }
             }
-            UsagePlot(bins: bins, stacked: stack) { span in
+            UsagePlot(
+                bins: bins, stacked: stack && boardStyle.plot != .line && boardStyle.measure != .focus,
+                plot: boardStyle.plot, plotTint: chosenTint < 0 ? nil : Color(hex: chosenTint),
+                metric: boardStyle.measure
+            ) { span in
                 let cal = Calendar.current
                 if period == .day {
                     timelineTarget = span
@@ -408,8 +438,8 @@ extension Dashboard {
             }.frame(height: plotHeight)
                 .help(
                     l(
-                        "Click a bar or drag across the chart to explore a range.",
-                        "Clique em uma barra ou arraste sobre o gráfico para explorar um intervalo."))
+                        "Click or drag across the chart to explore a range.",
+                        "Clique ou arraste sobre o gráfico para explorar um intervalo."))
         }.padding(20).surface()
     }
     var breakdownHeight: CGFloat {
@@ -684,6 +714,7 @@ private struct OverviewEditorContent: View {
 }
 
 struct OverviewEditor: View {
+    let professional: Bool
     @AppStorage("chartExtraHeight") var extra = 0.0
     @AppStorage("breakdownExtraRows") var rows = 0
     @Binding var saved: String
@@ -701,8 +732,14 @@ struct OverviewEditor: View {
                 Text(l("Sections", "Seções")).tag(0)
                 Text(l("Free placement", "Posição livre")).tag(1)
                 Text(l("Presets", "Painéis")).tag(2)
+                Text(l("Appearance", "Aparência")).tag(3)
+                if !professional { Text(l("Profiles", "Perfis")).tag(4) }
             }.pickerStyle(.segmented).labelsHidden()
-            if tab == 1 {
+            if tab == 4 && !professional {
+                PersonalProfiles(sections: $saved)
+            } else if tab == 3 {
+                StyleLibrary()
+            } else if tab == 1 {
                 CanvasEditor(data: $canvas)
             } else if tab == 2 {
                 BoardOptions(sections: $saved)

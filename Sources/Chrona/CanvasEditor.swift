@@ -154,6 +154,7 @@ struct CanvasEditor: View {
 struct LayoutTransfer: View {
     @Binding var sections: String
     @AppStorage("boardCanvas") private var data = Data()
+    @AppStorage("boardStyle") private var style = Data()
     @AppStorage("stack") private var stacked = true
     @AppStorage("chartExtraHeight") private var extra = 0.0
     @AppStorage("breakdownExtraRows") private var rows = 0
@@ -177,6 +178,7 @@ struct LayoutTransfer: View {
             let config = try LayoutFile.read(handle.read(upToCount: 32769) ?? Data())
             sections = config.sections.joined(separator: ",")
             stacked = config.stacked
+            style = (config.style ?? BoardStyle()).encoded()
             extra = config.extra
             rows = config.rows
             compact = config.compact
@@ -193,7 +195,7 @@ struct LayoutTransfer: View {
         do {
             let layout = LayoutFile(
                 canvas: .read(data), sections: OverviewSection.visible(sections).map(\.rawValue),
-                compact: compact, accent: accent, extra: extra, rows: rows, stacked: stacked)
+                compact: compact, accent: accent, extra: extra, rows: rows, stacked: stacked, style: .read(style))
             try layout.export().write(to: file, options: .atomic)
             feedback = l("Exported", "Exportado")
         } catch { feedback = error.localizedDescription }

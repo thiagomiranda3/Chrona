@@ -178,12 +178,12 @@ Let people enable, test and disable individual rules. Respect pauses, exclusions
 
 - [x] Extend the overview editor with free placement of dashboard components.
 - [x] Resize components independently.
-- [ ] Browse and preview a theme library.
+- [x] Browse and preview a theme library.
 - [x] Import and export layouts without including activity history.
-- [ ] Schedule theme changes by time of day.
-- [ ] Create profiles for study, work, leisure and travel within Personal.
-- [ ] Customize chart appearance and displayed measures.
-- [ ] Choose alternative app and menu bar icons.
+- [x] Schedule theme changes by time of day.
+- [x] Create profiles for study, work, leisure and travel within Personal.
+- [x] Customize chart appearance and displayed measures.
+- [x] Choose alternative app and menu bar icons.
 
 #### 3.7 · Personal technology costs
 

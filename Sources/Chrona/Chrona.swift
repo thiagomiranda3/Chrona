@@ -18,6 +18,7 @@ final class LaunchDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         #endif
+        if !hub.preview && UserDefaults.standard.string(forKey:"chronaSymbol") != nil { ChronaSymbols.apply() }
         if hub.choice == nil { hub.presentChoice() }
     }
     func application(
@@ -82,6 +83,7 @@ struct Chrona: App {
 }
 struct MenuStatus: View {
     @ObservedObject var model: Monitor
+    @AppStorage("boardMenuSymbol") private var menuSymbol = ""
     @AppStorage("label") var label = 0
     @AppStorage("protect") var protect = false
     var body: some View {
@@ -89,7 +91,7 @@ struct MenuStatus: View {
             systemName: model.pausedUntil != nil
                 ? "pause.circle"
                 : model.outsideSchedule
-                    ? "clock.badge" : model.professional ? "briefcase" : "clock.badge.checkmark")
+                    ? "clock.badge" : !menuSymbol.isEmpty && ChronaSymbols.choices.contains(menuSymbol) ? menuSymbol : model.professional ? "briefcase" : "clock.badge.checkmark")
         if !protect {
             if label == 4 {
                 let peak = model.today.hourly.values.max() ?? 0

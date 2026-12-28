@@ -196,6 +196,15 @@ struct Dashboard: View {
     @AppStorage("startHour") var startHour = 9
     @AppStorage("endHour") var endHour = 18
     @AppStorage("overviewSections") var overviewSections = OverviewSection.defaults
+    @AppStorage("boardStyle") var styleData = Data()
+    @State private var localHour = Calendar.current.component(.hour,from:.now)
+    var boardStyle:BoardStyle { .read(styleData) }
+    private var chosenTheme:BoardStyle.Theme { boardStyle.active(hour:localHour) }
+    var chosenTint:Int { chosenTheme.accent ?? accent }
+    private var boardScheme: ColorScheme? {
+        if let dark = chosenTheme.dark { return dark ? .dark : .light }
+        return appearance == "auto" ? nil : appearance == "dark" ? .dark : .light
+    }
     @AppStorage("boardCanvas") var canvasBytes = Data()
     @AppStorage("boardCompact") var dense = false
     @AppStorage("boardTint") var accent = -1
@@ -241,7 +250,7 @@ struct Dashboard: View {
                         .animation(reducedMotion ? nil : .easeInOut(duration: 0.18), value: overviewSections)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(
-                boardColor(accent, .clear).opacity(0.065)
+                boardColor(chosenTint, .clear).opacity(0.065)
             ).background(Color.page)
         }.frame(minWidth: 848, minHeight: 650).ignoresSafeArea()
             .disabled(model.changingHistory)
@@ -259,13 +268,27 @@ struct Dashboard: View {
                 narrow = $0.narrow
                 if !narrow { showLabels = false }
             }
-            .foregroundStyle(Color.ink).tint(boardColor(accent, model.mode.color))
+            .foregroundStyle(Color.ink).tint(boardColor(chosenTint, model.mode.color))
             .environment(\.locale, language == "auto" ? Locale.current : Locale(identifier: language))
-            .preferredColorScheme(appearance == "auto" ? nil : appearance == "dark" ? .dark : .light)
+            .preferredColorScheme(boardScheme)
+            .task(id:styleData) {
+                while !Task.isCancelled {
+                    let now = Date()
+                    localHour = Calendar.current.component(.hour,from:now)
+                    guard boardStyle.scheduled,let end = Calendar.current.dateInterval(of:.hour,for:now)?.end else { break }
+                    do { try await Task.sleep(for:.seconds(max(1,end.timeIntervalSince(now)))) } catch { break }
+                }
+            }
             .onAppear {
                 #if DEBUG
                 if model.preview,let raw = ProcessInfo.processInfo.environment["CHRONA_CANVAS"] {
-                    if raw == "live" {
+                    if raw == "line" {
+                        var appearance = BoardStyle()
+                        appearance.plot = .line
+                        appearance.theme = .orchid
+                        appearance.measure = .focus
+                        styleData = appearance.encoded()
+                    } else if raw == "live" {
                         var board = DashboardCanvas()
                         board.enabled = true
                         canvasBytes = board.encoded()
@@ -475,7 +498,7 @@ struct Dashboard: View {
                     .help(l("Customize overview", "Personalizar visão geral"))
                     .accessibilityLabel(l("Customize overview", "Personalizar visão geral"))
                     .sheet(isPresented: $layoutOpen) {
-                        OverviewEditor(saved: $overviewSections)
+                        OverviewEditor(professional:model.professional,saved: $overviewSections)
                     }
             }
             Button {
@@ -526,6 +549,7 @@ struct Dashboard: View {
         let period: Period
         let language: String
         let chart: Bool
+        let measure:BoardStyle.Measure
         let workdays: Set<Int>
         let focus: Int
     }
@@ -533,7 +557,7 @@ struct Dashboard: View {
         ReportRequest(
             enabled: model.unlocked && isDated && page != .timesheet, mode: model.mode,
             revision: model.revision, range: range, filter: filter, period: period, language: language,
-            chart: (page ?? .overview) == .overview, workdays: model.workdays, focus: model.focus)
+            chart: (page ?? .overview) == .overview,measure:boardStyle.measure, workdays: model.workdays, focus: model.focus)
     }
     private func load(_ key: ReportRequest) async {
         guard key.enabled else {
@@ -560,7 +584,7 @@ struct Dashboard: View {
                 try Task.checkCancellation()
                 let report = Report(input, in: current, workdays: days, focusMinutes: minutes)
                 try Task.checkCancellation()
-                return (report, key.chart ? TimeBin.series(report, interval: current, isDay: singleDay) : [])
+                return (report, key.chart ? TimeBin.measured(report, interval: current, isDay: singleDay,measure:key.measure) : [])
             }
             let result = try await withTaskCancellationHandler {
                 try await work.value

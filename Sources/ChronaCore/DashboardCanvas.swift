@@ -101,9 +101,10 @@ public struct LayoutFile: Codable, Equatable, Sendable {
     public let extra: Double
     public let rows: Int
     public let stacked: Bool
+    public let style: BoardStyle?
     public init(
         canvas: DashboardCanvas, sections: [String], compact: Bool, accent: Int, extra: Double, rows: Int,
-        stacked: Bool
+        stacked: Bool, style: BoardStyle? = nil
     ) {
         self.schema = 1
         self.canvas = canvas
@@ -113,10 +114,12 @@ public struct LayoutFile: Codable, Equatable, Sendable {
         self.extra = extra
         self.rows = rows
         self.stacked = stacked
+        self.style = style
     }
     private var valid: Bool {
         let known = Set(["activity", "breakdown", "sessions", "comparison", "rhythm", "timer"])
-        return schema == 1 && canvas.valid && (-1...0xffffff).contains(accent) && (0...5).contains(rows)
+        return schema == 1 && style?.valid != false && canvas.valid && (-1...0xffffff).contains(accent)
+            && (0...5).contains(rows)
             && (-32...240).contains(extra) && Set(sections).isSubset(of: known)
             && Set(sections).count == sections.count
     }
@@ -131,5 +134,74 @@ public struct LayoutFile: Codable, Equatable, Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
         return try encoder.encode(self)
+    }
+}
+
+public struct BoardStyle: Codable, Equatable, Sendable {
+    public enum Theme: String, Codable, CaseIterable, Sendable {
+        case automatic, tide, orchid, amber, forest, sky, slate
+        public var accent: Int? {
+            switch self {
+            case .automatic: nil
+            case .tide: 0x06796c
+            case .orchid: 0xc19aff
+            case .amber: 0xe6a252
+            case .forest: 0x317047
+            case .sky: 0x316ec2
+            case .slate: 0x92bed7
+            }
+        }
+        public var dark: Bool? {
+            switch self {
+            case .automatic: nil
+            case .tide, .forest, .sky: false
+            default: true
+            }
+        }
+    }
+    public enum Plot: String, Codable, CaseIterable, Sendable { case gradient, solid, line }
+    public enum Measure: String, Codable, CaseIterable, Sendable { case activity, focus, short }
+    public var theme = Theme.automatic
+    public var second = Theme.slate
+    public var scheduled = false
+    public var start = 7
+    public var end = 19
+    public var plot = Plot.gradient
+    public var measure = Measure.activity
+    public init() {}
+    public var valid: Bool { (0...23).contains(start) && (0...23).contains(end) && (!scheduled || start != end) }
+    public func active(hour: Int) -> Theme {
+        guard scheduled, valid else { return theme }
+        let inside = start < end ? (start..<end).contains(hour) : (hour >= start || hour < end)
+        return inside ? theme : second
+    }
+    public static func read(_ data: Data) -> Self {
+        guard data.count < 4096, let decoded = try? JSONDecoder().decode(Self.self, from: data), decoded.valid
+        else { return Self() }
+        return decoded
+    }
+    public func encoded() -> Data { (try? JSONEncoder().encode(self)) ?? Data() }
+}
+
+extension TimeBin {
+    /// Preserve the time axis even if the alternate measure has no records.
+    public static func measured(
+        _ report: Report, interval: DateInterval?, isDay: Bool, measure: BoardStyle.Measure,
+        calendar cal: Calendar = .current
+    ) -> [Self] {
+        guard measure != .activity, let first = report.sessions.first, let last = report.sessions.last else {
+            return series(report, interval: interval, isDay: isDay, calendar: cal)
+        }
+        var spans = [(Date, Date, String)]()
+        spans.append((first.start, first.start, ""))
+        if measure == .focus {
+            for block in report.focus { spans.append((block.start, block.end, "Focus")) }
+        } else {
+            for visit in report.sessions where visit.seconds < 60 {
+                spans.append((visit.start, visit.end, report.appCategories[visit.app] ?? AppInfo.otherApps))
+            }
+        }
+        spans.append((last.end, last.end, ""))
+        return series(spans, interval: interval, isDay: isDay, calendar: cal) { $0 }
     }
 }

@@ -5,6 +5,7 @@ struct BoardPreset: Codable, Identifiable {
     var id: String, sections: String, extra: Double, rows: Int, accent: Int, compact: Bool
     var canvas: Data?
     var stacked: Bool?
+    var style: Data?
 }
 func boardColor(_ hex: Int, _ fallback: Color) -> Color {
     guard hex >= 0 else { return fallback }
@@ -17,6 +18,7 @@ struct BoardOptions: View {
     @AppStorage("boardTint") var accent = -1
     @AppStorage("boardCompact") var compact = false
     @AppStorage("boardCanvas") var canvas = Data()
+    @AppStorage("boardStyle") var style = Data()
     @AppStorage("stack") var stacked = true
     @AppStorage("boards") var stored = Data()
     @State private var name = ""
@@ -54,7 +56,7 @@ struct BoardOptions: View {
                     presets.filter { $0.id != name } + [
                         BoardPreset(
                             id: name, sections: sections, extra: extra, rows: rows, accent: accent,
-                            compact: compact, canvas: canvas, stacked: stacked)
+                            compact: compact, canvas: canvas, stacked: stacked, style: style)
                     ]
                 if let encoded = try? JSONEncoder().encode(next) {
                     stored = encoded
@@ -71,6 +73,7 @@ struct BoardOptions: View {
                         compact = preset.compact
                         canvas = preset.canvas ?? Data()
                         stacked = preset.stacked ?? true
+                        style = preset.style ?? Data()
                         name = preset.id
                     }
                 }

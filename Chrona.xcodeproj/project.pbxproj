@@ -46,6 +46,7 @@
 		B5B1F68FCFFF2A5DDA377171 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19116D452B55A389FFCC204 /* Studio.swift */; };
 		B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */; };
 		F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */; };
+		342B4C85A0424E7A61892454 /* StyleLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D8D2789F6A45B372F2487C8 /* StyleLibrary.swift */; };
 		EC4B08884210A475C724CFFC /* CanvasEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2723928206044756A59FEFA2 /* CanvasEditor.swift */; };
 		71362D54763F2A420DB870CB /* RulesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C6D15C513FA78FFE0EB0F46 /* RulesView.swift */; };
 		4083088F3BFD432A156D08E7 /* RuleRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24B90F6D51B77D721D42CD5C /* RuleRunner.swift */; };
@@ -182,6 +183,7 @@
 		8BCC679EC7A23711A66754FE /* Lab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lab.swift; sourceTree = "<group>"; };
 		7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewView.swift; sourceTree = "<group>"; };
+		8D8D2789F6A45B372F2487C8 /* StyleLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StyleLibrary.swift; sourceTree = "<group>"; };
 		2723928206044756A59FEFA2 /* CanvasEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasEditor.swift; sourceTree = "<group>"; };
 		0C6D15C513FA78FFE0EB0F46 /* RulesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulesView.swift; sourceTree = "<group>"; };
 		24B90F6D51B77D721D42CD5C /* RuleRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuleRunner.swift; sourceTree = "<group>"; };
@@ -297,6 +299,7 @@
 				2E619E8E009DAC0AC2D1B08E /* Discover.swift */,
 				7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */,
 				8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */,
+				8D8D2789F6A45B372F2487C8 /* StyleLibrary.swift */,
 				2723928206044756A59FEFA2 /* CanvasEditor.swift */,
 				0C6D15C513FA78FFE0EB0F46 /* RulesView.swift */,
 				24B90F6D51B77D721D42CD5C /* RuleRunner.swift */,
@@ -697,6 +700,7 @@
 				56D7F92B1DAC8C66D8EA21AF /* Discover.swift in Sources */,
 				B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */,
 				F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */,
+				342B4C85A0424E7A61892454 /* StyleLibrary.swift in Sources */,
 				EC4B08884210A475C724CFFC /* CanvasEditor.swift in Sources */,
 				71362D54763F2A420DB870CB /* RulesView.swift in Sources */,
 				4083088F3BFD432A156D08E7 /* RuleRunner.swift in Sources */,

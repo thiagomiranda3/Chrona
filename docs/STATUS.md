@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Themes and profiles
+
+158 regular tests passed with two optional benchmarks skipped. Tested overnight schedules, invalid times, optional style fields and aligned chart bins across measures. Reviewed compact light and dark theme previews, focus line chart and profile settings in PT-BR and English. Alternate app icons affect the running process and in-app mark only. The layout build passed local universal compilation and arm64 runtime scenarios. GitHub completed the inventory job.
+
 ## Unreleased · Free placement
 
 157 regular tests passed with optional benchmarks skipped. Checked normal and free placement, collision handling at five widths, duplicate and out-of-bounds tiles, large input rejection and presentation-only JSON. Reviewed the editor in Portuguese and English and actual narrow and wide canvases. The rules build passed local universal compilation and arm64 runtime checks. Inventory and rules passed the test steps on GitHub and entered packaging.

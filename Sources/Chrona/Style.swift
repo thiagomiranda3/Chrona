@@ -48,7 +48,8 @@ func displayDate(_ value: Date) -> String {
 }
 func categoryName(_ name: String) -> String {
     let names = [
-        "Technology": "Tecnologia", "Tools": "Ferramentas", "Organization": "Organização", "Leisure": "Lazer",
+        "Focus": "Foco", "Technology": "Tecnologia", "Tools": "Ferramentas", "Organization": "Organização",
+        "Leisure": "Lazer",
         "Connections": "Conexões", "Learning": "Aprendizado", "Creation": "Criação",
         "Neutral": "Neutro", "Productive": "Produtivo", "Distracting": "Distração",
         "Private": "Privado", "Development": "Desenvolvimento", "Browsing": "Navegação",
@@ -119,8 +120,17 @@ struct HoverButton: ButtonStyle {
 }
 
 struct Brand: View {
+    @AppStorage("chronaSymbol", store: .standard) private var symbol = ""
     var size: CGFloat = 30
     var body: some View {
+        if !symbol.isEmpty, ChronaSymbols.choices.contains(symbol) {
+            Image(systemName: symbol).resizable().scaledToFit().foregroundStyle(Color.sea)
+                .frame(width: size, height: size).accessibilityHidden(true)
+        } else {
+            original
+        }
+    }
+    private var original: some View {
         ZStack {
             Circle().trim(from: 0.02, to: 0.85).stroke(
                 Color.sea, style: StrokeStyle(lineWidth: size * 0.09, lineCap: .round)

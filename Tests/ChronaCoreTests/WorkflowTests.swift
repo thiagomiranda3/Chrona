@@ -1369,3 +1369,37 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
     #expect(!canvas.valid)
     #expect(DashboardCanvas.read(canvas.encoded()) == DashboardCanvas())
 }
+
+@Test func themeScheduleAndMeasuresPreserveDisplayAndLocalBoundaries() throws {
+    var style = BoardStyle()
+    style.theme = .amber
+    style.scheduled = true
+    style.start = 19
+    style.end = 7
+    style.second = .sky
+    #expect(style.active(hour: 19) == .amber && style.active(hour: 6) == .amber)
+    #expect(style.active(hour: 7) == .sky && style.active(hour: 18) == .sky)
+    style.measure = .short
+    style.plot = .line
+    #expect(BoardStyle.read(style.encoded()) == style)
+    let file = LayoutFile(
+        canvas: DashboardCanvas(), sections: ["sessions", "activity"], compact: true, accent: -1, extra: 32,
+        rows: 4, stacked: false, style: style)
+    #expect(try LayoutFile.read(file.export()).style == style)
+    style.end = style.start
+    #expect(BoardStyle.read(style.encoded()) == BoardStyle())
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+    let visits = [
+        Session("a", origin, stamp(1200)), Session("a", stamp(2400), stamp(2440)),
+        Session("a", stamp(3600), stamp(5400)),
+    ]
+    let data = Report(Archive(apps: [AppInfo("a", "Tool")], sessions: visits), calendar: cal, focusMinutes: 25)
+    let regular = TimeBin.measured(data, interval: nil, isDay: true, measure: .activity, calendar: cal)
+    let short = TimeBin.measured(data, interval: nil, isDay: true, measure: .short, calendar: cal)
+    let focused = TimeBin.measured(data, interval: nil, isDay: true, measure: .focus, calendar: cal)
+    #expect(short.map(\.start) == focused.map(\.start) && short.map(\.start) == regular.map(\.start))
+    #expect(short.reduce(0.0) { $0 + $1.total } == 40)
+    #expect(focused.reduce(0.0) { $0 + $1.total } == data.focusSeconds)
+    #expect(regular.reduce(0.0) { $0 + $1.total } == 3040)
+}
