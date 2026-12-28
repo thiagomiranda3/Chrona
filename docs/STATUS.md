@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Local insights
+
+Patterns in My routine now estimates remaining use from matching weekdays, ranks focus hours, compares paired days, suggests recurring focus blocks and relates habit completion to first use and interruptions. Ask Chrona supports matched periods including three months ago. The 118 regular tests include sparse history, unequal months, habit groups, feedback and scheduling conflicts. Two opt-in benchmarks were skipped. Reviewed narrow previews in both languages.
+
 ## Unreleased · Desktop
 
 See [desktop queue and feature guide](DESKTOP.md). The Personal 2.5 scope covers recurring plans, actual time and gaps, manual habits, rest dates, streaks, weekly completion, long-term hour targets, daily category budgets, flexible goals and challenge lengths. Professional now has untitled and repeat timers, menu actions, post-timer idle review and direct timesheet entry. Application categories include system panels, specific Windows products and confidence labels.

@@ -134,11 +134,83 @@ public struct IdealBlock: Codable, Sendable, Identifiable, Equatable {
 public struct Routine: Codable, Equatable, Sendable {
     public var habits: [Habit] = []
     public var blocks: [IdealBlock] = []
+    public enum Choice: Sendable { case accept, dismiss, skip }
+    public struct Preference: Codable, Sendable, Equatable {
+        public let score: Int
+        public let last: Date
+        public let delay: Int
+    }
+    public private(set) var feedback: [Int: Preference]?
+
+    public func suggestion(_ hours: [RoutineInsights.FocusHour], now: Date = .now, calendar: Calendar = .current)
+        -> Int?
+    {
+        let weekday = calendar.component(.weekday, from: now)
+        let today = calendar.startOfDay(for: now)
+        guard feedback?.values.contains(where: { calendar.isDate($0.last, inSameDayAs: today) }) != true else {
+            return nil
+        }
+        var best: (hour: Int, weight: Double)?
+        for hour in hours {
+            let preference = feedback?[hour.id]
+            if let preference,
+                let after = calendar.date(
+                    byAdding: .day, value: preference.delay,
+                    to: calendar.startOfDay(for: preference.last)), today < after
+            {
+                continue
+            }
+            let start = hour.id * 60
+            guard
+                !blocks.contains(where: {
+                    $0.weekdays.contains(weekday) && $0.start < start + 60 && $0.end > start
+                })
+            else { continue }
+            let weight = hour.mean * (1 + 0.15 * Double(preference?.score ?? 0))
+            if weight > (best?.weight ?? 0) { best = (hour.id, weight) }
+        }
+        return best?.hour
+    }
+
+    public mutating func respond(
+        _ choice: Choice, hour: Int, title: String, now: Date = .now, calendar: Calendar = .current
+    ) {
+        guard (0..<24).contains(hour) else { return }
+        let score = feedback?[hour]?.score ?? 0
+        let delta: Int
+        let delay: Int
+        switch choice {
+        case .accept:
+            let day = calendar.component(.weekday, from: now)
+            let start = hour * 60
+            guard !blocks.contains(where: { $0.weekdays.contains(day) && $0.start < start + 60 && $0.end > start })
+            else { return }
+            blocks.append(IdealBlock(title, start: start, end: start + 60, weekdays: [day]))
+            delta = 2
+            delay = 1
+        case .dismiss:
+            delta = -2
+            delay = 14
+        case .skip:
+            delta = -1
+            delay = 3
+        }
+        if feedback == nil { feedback = [:] }
+        feedback?[hour] = Preference(score: min(4, max(-4, score + delta)), last: now, delay: delay)
+    }
+
+    public mutating func resetFeedback() { feedback = nil }
+
     public var budgets: [String: Int] = [:]
     public init() {}
 
     public var valid: Bool {
-        guard Set(habits.map(\.id)).count == habits.count, habits.allSatisfy(\.valid),
+        guard
+            feedback?.allSatisfy({
+                (0..<24).contains($0.key) && (-4...4).contains($0.value.score)
+                    && [1, 3, 14].contains($0.value.delay)
+            }) != false,
+            Set(habits.map(\.id)).count == habits.count, habits.allSatisfy(\.valid),
             Set(blocks.map(\.id)).count == blocks.count,
             budgets.allSatisfy({ !$0.key.isEmpty && (1...1440).contains($0.value) }),
             budgets.values.reduce(0, +) <= 1440
@@ -158,6 +230,7 @@ public struct Routine: Codable, Equatable, Sendable {
     }
 
     mutating func clearCheckIns() {
+        resetFeedback()
         for i in habits.indices {
             habits[i].minutes.removeAll()
             habits[i].rest.removeAll()
@@ -177,5 +250,153 @@ extension Store {
             guard try Self.value(db, "routine", Routine()) == old else { throw HistoryError.invalid }
             try Self.put(db, "routine", JSONEncoder().encode(next))
         }
+    }
+}
+
+/// Calculated only when the user opens the Patterns tab. Uses complete, recorded days.
+public struct RoutineInsights: Sendable {
+    public struct FocusHour: Identifiable, Sendable {
+        public let id: Int
+        public let mean: Double
+        public let observed: Int
+    }
+    public struct Shift: Identifiable, Sendable {
+        public enum Kind: Sendable { case app, category, firstUse }
+        public let id: String
+        public let kind: Kind
+        public let name: String
+        public let delta: Double
+        public let samples: Int
+    }
+    public struct Association: Identifiable, Sendable {
+        public let id: UUID
+        public let name: String
+        public let complete: Double
+        public let missed: Double
+        public let counts: [Int]
+        public let firstUseMinutes: [Int]
+    }
+    public let hours: [FocusHour]
+    public let shifts: [Shift]
+    public let habits: [Association]
+    public let prediction: ClosedRange<Double>?
+    public let samples: Int
+    public let forecastSamples: Int
+    public let observed: Double
+
+    public init(store: Store, focus: Int, now: Date = .now, calendar cal: Calendar = .current) throws {
+        guard store.mode == .personal else { throw ModeError.wrongHistory }
+        let today = cal.startOfDay(for: now)
+        let plan = try store.routine()
+        struct Summary {
+            let apps, categories: [String: Double]
+            let total: Double
+            let interruptions: Int
+        }
+        var days = [Int: Summary]()
+        var tails = [Double]()
+        var byHour = [Int: [Double]]()
+        var comparable = 0
+        var startTimes = [Int: Double]()
+        var visible = Set<String>()
+        var labels = Set<String>()
+        for index in 1...56 where index <= 28 || index.isMultiple(of: 7) {
+            try Task.checkCancellation()
+            guard let date = cal.date(byAdding: .day, value: -index, to: today),
+                let span = cal.dateInterval(of: .day, for: date)
+            else { continue }
+            let raw = try store.history(span)
+            if raw.sessions.isEmpty { continue }
+            let allowed = raw.apps.filter { !$0.ignored && $0.id != Confidential.id }
+            let filtered = Archive(apps: allowed, sessions: raw.sessions)
+            let report = Report(filtered, in: span, calendar: cal, focusMinutes: focus)
+            guard let first = report.sessions.first else { continue }
+            if index <= 28 {
+                days[index] = Summary(
+                    apps: report.apps, categories: report.categories, total: report.total,
+                    interruptions: report.interruptions)
+                visible.formUnion(report.apps.keys)
+                labels.formUnion(report.categories.keys)
+                startTimes[index] = Double(
+                    cal.component(.hour, from: first.start) * 3600 + cal.component(.minute, from: first.start) * 60
+                )
+            }
+            if index.isMultiple(of: 7) {
+                comparable += 1
+                for (hour, value) in Patterns(report, calendar: cal).focused {
+                    byHour[hour, default: []].append(value)
+                }
+                guard let time = cal.date(byAdding: .day, value: -index, to: now),
+                    cal.component(.hour, from: time) == cal.component(.hour, from: now), time >= span.start,
+                    time < span.end
+                else { continue }
+                let rest = report.sessions.reduce(0.0) {
+                    $0 + max(0, $1.end.timeIntervalSince(max(time, $1.start)))
+                }
+                tails.append(rest)
+            }
+        }
+        var current = 0.0
+        if now > today {
+            let range = DateInterval(start: today, end: now)
+            let raw = try store.history(range)
+            let allowed = raw.apps.filter { !$0.ignored && $0.id != Confidential.id }
+            current = Report(Archive(apps: allowed, sessions: raw.sessions), in: range, calendar: cal).total
+        }
+        observed = current
+        samples = comparable
+        forecastSamples = tails.count
+        let remaining = cal.dateInterval(of: .day, for: now)?.end.timeIntervalSince(now) ?? 0
+        if tails.count >= 3, let low = tails.min(), let high = tails.max() {
+            prediction = (current + min(remaining, low))...(current + min(remaining, high))
+        } else {
+            prediction = nil
+        }
+        hours = byHour.compactMap { hour, values in
+            guard values.count >= 2 else { return nil }
+            return FocusHour(id: hour, mean: values.reduce(0, +) / Double(comparable), observed: values.count)
+        }.sorted { $0.mean == $1.mean ? $0.id < $1.id : $0.mean > $1.mean }
+
+        // Pair like weekdays two weeks apart. A missing day cannot establish a zero.
+        let pairs = (1...14).filter { days[$0] != nil && days[$0 + 14] != nil }
+        var changes = [Shift]()
+        func append(_ kind: Shift.Kind, _ label: String, _ measure: (Int) -> Double) {
+            guard pairs.count >= 4 else { return }
+            var sum = 0.0
+            for d in pairs { sum += measure(d) - measure(d + 14) }
+            let delta = sum / Double(pairs.count)
+            if abs(delta) >= 900 {
+                changes.append(
+                    Shift(id: "\(kind)-\(label)", kind: kind, name: label, delta: delta, samples: pairs.count))
+            }
+        }
+        for id in visible { append(.app, id) { days[$0]?.apps[id] ?? 0 } }
+        for name in labels { append(.category, name) { days[$0]?.categories[name] ?? 0 } }
+        append(.firstUse, "") { startTimes[$0] ?? 0 }
+        shifts = changes.sorted { abs($0.delta) == abs($1.delta) ? $0.id < $1.id : abs($0.delta) > abs($1.delta) }
+
+        var associations = [Association]()
+        for habit in plan.habits {
+            var rates = [[Double](), [Double]()]
+            var starts = [[Int](), [Int]()]
+            for (offset, report) in days where report.total >= 900 {
+                guard let date = cal.date(byAdding: .day, value: -offset, to: today) else { continue }
+                let state = habit.mark(on: date, now: now, calendar: cal)
+                if state == .done || state == .missed || state == .partial {
+                    let index = state == .done ? 0 : 1
+                    if let first = startTimes[offset] { starts[index].append(Int(first / 60)) }
+                    rates[index].append(Double(report.interruptions) * 3600 / report.total)
+                }
+            }
+            if rates.allSatisfy({ $0.count >= 3 }) {
+                let averages = rates.map { $0.reduce(0, +) / Double($0.count) }
+                associations.append(
+                    Association(
+                        id: habit.id, name: habit.name, complete: averages[0], missed: averages[1],
+                        counts: rates.map(\.count), firstUseMinutes: starts.map { $0.sorted()[($0.count - 1) / 2] }
+                    ))
+            }
+        }
+        habits = associations
     }
 }

@@ -48,16 +48,20 @@ struct RoutineView: View {
                     Text(l("Ideal day", "Dia ideal")).tag(0)
                     Text(l("Habits", "Hábitos")).tag(1)
                     Text(l("Budgets", "Orçamentos")).tag(2)
-                }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 330)
+                    Text(l("Patterns", "Padrões")).tag(3)
+                }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 405)
                 Spacer()
-                DatePicker(l("Day", "Dia"), selection: $day, displayedComponents: .date).labelsHidden()
-                Button(l("Today", "Hoje")) { day = .now }.disabled(cal.isDateInToday(day))
+                if section != 3 {
+                    DatePicker(l("Day", "Dia"), selection: $day, displayedComponents: .date).labelsHidden()
+                    Button(l("Today", "Hoje")) { day = .now }.disabled(cal.isDateInToday(day))
+                }
             }
             if !error.isEmpty { Text(error).foregroundStyle(Color.rose) }
             if let report {
                 switch section {
                 case 1: habits
                 case 2: budgets(report)
+                case 3: RoutinePatterns(model: model, plan: plan, change: change)
                 default: schedule(report)
                 }
             } else if error.isEmpty {
@@ -566,6 +570,183 @@ private struct RoutineEditor: View {
                 }
             }
             Button(l("Every day", "Todos os dias")) { weekdays = Set(1...7) }
+        }
+    }
+}
+
+private struct RoutinePatterns: View {
+    @ObservedObject var model: Monitor
+    let plan: Routine
+    let change: ((inout Routine) -> Void) -> Void
+    @State private var insight: RoutineInsights?
+    @State private var failure = ""
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if let insight {
+                panel(l("Today’s outlook", "Previsão para hoje")) {
+                    HStack {
+                        stat(l("Recorded", "Registrado"), insight.observed.elapsed, "desktopcomputer")
+                        if let estimate = insight.prediction {
+                            stat(
+                                l("By end of day", "Até o fim do dia"),
+                                estimate.lowerBound.elapsed + " – " + estimate.upperBound.elapsed, "sunset")
+                        }
+                    }
+                    hint(
+                        l(
+                            "Adds the lowest and highest remaining use on previous matching weekdays. Requires three active days. Samples",
+                            "Soma o menor e o maior uso restante no mesmo dia da semana. Requer três dias ativos. Amostras"
+                        ) + " · \(insight.forecastSamples)")
+                }
+                panel(l("Best focus hours", "Melhores horários de foco")) {
+                    if insight.hours.isEmpty {
+                        hint(l("No recurring focus window yet.", "Ainda não há um horário recorrente de foco."))
+                    }
+                    ForEach(insight.hours.prefix(4)) { hour in
+                        studioValue(
+                            clockLabel(hour.id * 60) + " – " + clockLabel((hour.id + 1) * 60),
+                            hour.mean.elapsed + " · \(hour.observed)/\(insight.samples) " + l("days", "dias"),
+                            "scope")
+                    }
+                    hint(
+                        l(
+                            "Mean focus per active matching weekday over eight weeks. Hours must have focus on at least two days.",
+                            "Foco médio por dia ativo no mesmo dia da semana, em oito semanas. Cada horário exige foco em pelo menos dois dias."
+                        ))
+                }
+                if let hour = plan.suggestion(insight.hours) {
+                    focusOffer(hour)
+                }
+                if plan.feedback != nil {
+                    Button(l("Reset suggestion preferences", "Redefinir preferências de sugestões")) {
+                        change { $0.resetFeedback() }
+                    }.buttonStyle(.link)
+                }
+                panel(l("Routine changes", "Mudanças na rotina")) {
+                    if insight.shifts.isEmpty {
+                        hint(
+                            l("No change meets the threshold yet.", "Nenhuma mudança atingiu o limite até agora."))
+                    }
+                    ForEach(insight.shifts.prefix(6)) { row in
+                        studioValue(
+                            shiftName(row),
+                            (row.delta > 0 ? "+" : "−") + abs(row.delta).elapsed + " · \(row.samples) "
+                                + l("pairs", "pares"),
+                            row.delta > 0 ? "arrow.up.right" : "arrow.down.right", .sky)
+                    }
+                    hint(
+                        l(
+                            "Last 14 complete days versus the previous 14. Shows mean changes of 15 minutes or more across at least four matching weekday pairs.",
+                            "Últimos 14 dias completos ante os 14 anteriores. Exibe variações médias de pelo menos 15 minutos em quatro ou mais pares de dias equivalentes."
+                        ))
+                }
+                panel(l("Habits and interruptions", "Hábitos e interrupções")) {
+                    if insight.habits.isEmpty {
+                        hint(l("More check-ins needed.", "Faltam registros para a comparação."))
+                    }
+                    ForEach(insight.habits) { row in
+                        Text(row.name).font(.headline)
+                        studioValue(
+                            l("Target met", "Meta atingida") + " · \(row.counts[0]) " + l("days", "dias"),
+                            clockLabel(row.firstUseMinutes[0]) + " · " + rate(row.complete), "checkmark.circle")
+                        studioValue(
+                            l("Below target", "Abaixo da meta") + " · \(row.counts[1]) " + l("days", "dias"),
+                            clockLabel(row.firstUseMinutes[1]) + " · " + rate(row.missed), "circle", .apricot)
+                    }
+                    hint(
+                        l(
+                            "Median first use and interruptions per recorded hour over 28 days. Each group requires three days with at least 15 minutes recorded. Rest days are skipped. Associations cannot establish cause.",
+                            "Mediana do primeiro uso e interrupções por hora registrada nos últimos 28 dias. Cada grupo requer três dias com pelo menos 15 minutos de uso. Folgas são excluídas. A relação não indica causa."
+                        ))
+                }
+            } else if failure.isEmpty {
+                ProgressView()
+            } else {
+                Text(failure).foregroundStyle(Color.rose)
+            }
+        }.task(id: model.revision) {
+            let db = model.store
+            let minutes = model.focus
+            let task = Task.detached(priority: .utility) { try RoutineInsights(store: db, focus: minutes) }
+            do {
+                let value = try await withTaskCancellationHandler {
+                    try await task.value
+                } onCancel: {
+                    task.cancel()
+                }
+                guard !Task.isCancelled, model.unlocked else { return }
+                insight = value
+            } catch { if !Task.isCancelled { failure = error.localizedDescription } }
+        }
+    }
+
+    private func focusOffer(_ hour: Int) -> some View {
+        let now = Date()
+        let weekday = now.formatted(.dateTime.locale(uiLocale).weekday(.wide))
+        let title = l("Focus", "Foco")
+        return panel(l("Try a weekly focus block", "Experimente um bloco semanal de foco")) {
+            HStack {
+                Text(
+                    weekday.capitalized(with: uiLocale) + " · " + clockLabel(hour * 60) + " – "
+                        + clockLabel((hour + 1) * 60)
+                )
+                .font(.headline)
+                Spacer()
+                Button(l("Dismiss", "Dispensar")) {
+                    change { $0.respond(.dismiss, hour: hour, title: title, now: now) }
+                }
+                Button(l("Add to ideal day", "Adicionar ao dia ideal")) {
+                    change { $0.respond(.accept, hour: hour, title: title, now: now) }
+                }.buttonStyle(.borderedProminent)
+            }
+            hint(
+                l(
+                    "Based on recurring focus and your choices. Dismiss to hide this hour for two weeks. Leaving it unanswered lowers its priority.",
+                    "Usa seu foco recorrente e suas escolhas. Dispensar oculta o horário por duas semanas. Ignorar reduz a prioridade."
+                ))
+        }
+        .background(
+            OfferExposure(hour: hour) {
+                guard model.enabled, model.unlocked, !model.changingHistory, !model.preview,
+                    plan.suggestion(insight?.hours ?? []) == hour, (try? model.store.routine()) == plan
+                else { return }
+                change { $0.respond(.skip, hour: hour, title: title, now: now) }
+            })
+    }
+
+    private func rate(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(1)).locale(uiLocale)) + " / h"
+    }
+    private func shiftName(_ row: RoutineInsights.Shift) -> String {
+        switch row.kind {
+        case .firstUse: l("First use", "Primeiro uso")
+        case .category: categoryName(row.name)
+        case .app: model.apps[row.name]?.name ?? l("Application", "Aplicativo")
+        }
+    }
+}
+
+// Count only suggestions visible in the scroll viewport for at least ten seconds.
+private struct OfferExposure: View {
+    let hour: Int
+    let skipped: () -> Void
+    @State private var visible = false
+    @State private var eligible = false
+    var body: some View {
+        GeometryReader { proxy in
+            Color.clear.onChange(of: proxy.frame(in: .scrollView), initial: true) { _, frame in
+                guard let bounds = proxy.bounds(of: .scrollView) else { return }
+                let visible = bounds.intersection(CGRect(origin: .zero, size: frame.size))
+                self.visible = frame.height > 0 && visible.height >= frame.height * 0.6
+            }
+        }.task(id: visible) {
+            guard visible else { return }
+            do {
+                try await Task.sleep(for: .seconds(10))
+                if NSApp.isActive && !Task.isCancelled { eligible = true }
+            } catch {}
+        }.onDisappear {
+            if eligible { skipped() }
         }
     }
 }

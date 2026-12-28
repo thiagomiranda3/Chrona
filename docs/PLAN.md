@@ -56,12 +56,12 @@ Keep every feature free, open source and useful offline. Use only the selected P
 
 #### 2.6.0 · Personalized insights and local questions
 
-- [ ] **Best focus hours.** Rank time windows by sustained focus blocks on comparable days. Show the number of days behind each estimate.
-- [ ] **Routine changes.** Highlight meaningful shifts in app use, categories and daily schedules across several weeks.
-- [ ] **End-of-day forecast.** Estimate total Mac time by the end of today from elapsed use and similar days. Show uncertainty when data is sparse.
-- [ ] **Adaptive suggestions.** Use local feedback on accepted, dismissed and ignored suggestions to adjust their relevance and frequency.
-- [ ] **Ask Chrona.** Support comparisons across periods and categories, including “Am I using social media more than three months ago?”
-- [ ] **Habit patterns.** Explore associations between habits, time of day and interruptions. Explain the evidence and avoid causal claims.
+- [x] **Best focus hours.** Rank time windows by sustained focus blocks on comparable days. Show the number of days behind each estimate.
+- [x] **Routine changes.** Highlight meaningful shifts in app use, categories and daily schedules across several weeks.
+- [x] **End-of-day forecast.** Estimate total Mac time by the end of today from elapsed use and similar days. Show uncertainty when data is sparse.
+- [x] **Adaptive suggestions.** Use local feedback on accepted, dismissed and ignored suggestions to adjust their relevance and frequency.
+- [x] **Ask Chrona.** Support comparisons across periods and categories, including “Am I using social media more than three months ago?”
+- [x] **Habit patterns.** Explore associations between habits, time of day and interruptions. Explain the evidence and avoid causal claims.
 
 #### 2.7.0 · Digital well-being and balance
 

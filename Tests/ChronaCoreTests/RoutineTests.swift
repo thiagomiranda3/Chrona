@@ -167,3 +167,94 @@ private func calendarForPlan() -> Calendar {
     let locked = try #require(IdleReview(kept[1], gaps: [gap(420, 500)]))
     #expect(throws: BillingError.locked) { try work.excludeIdle(locked) }
 }
+
+@Test func compareCategoryAcrossShortMonthsAndMissingPeriods() throws {
+    let cal = calendarForPlan()
+    let now = cal.date(from: DateComponents(year: 2025, month: 5, day: 31, hour: 10))!
+    let app = AppInfo("example", "Chat", category: "Social Networking")
+    let query = try #require(
+        HistoryComparison(
+            "Estou usando redes sociais mais do que há três meses?", apps: [app], now: now, calendar: cal))
+    #expect(query.filter == .category("Social Networking"))
+    #expect(cal.component(.month, from: query.prior.start) == 2)
+    #expect(cal.component(.day, from: query.current.end) == 29)
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let db = try Store(url: root.appending(path: "local.sqlite"))
+    try db.save(app)
+    try db.save(Session(app.id, query.current.start, query.current.start.addingTimeInterval(100)))
+    let before = try query.totals(db)
+    #expect(before.0 == 100 && before.1 == nil)
+    try db.save(Session(app.id, query.prior.start, query.prior.start.addingTimeInterval(20)))
+    let after = try query.totals(db)
+    #expect(after.0 == 100 && after.1 == 20)
+    #expect(
+        HistoryComparison("Am I using social media more than three months ago?", apps: [app])?.filter
+            == .category(app.category))
+    #expect(HistoryComparison("Compare esta semana vs semana passada", apps: []) != nil)
+    #expect(HistoryComparison("Chat today vs yesterday", apps: [app])?.filter == .app(app.id))
+    #expect(HistoryComparison("Chat today vs yesterday", apps: [app, app]) == nil)
+}
+
+@Test func routineInsightsUseComparableDatesAndKeepMissingHistoryDistinct() throws {
+    let cal = calendarForPlan()
+    let now = cal.date(from: DateComponents(year: 2025, month: 11, day: 26, hour: 12))!
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = try Store(url: root.appending(path: "plan.sqlite"))
+    let work = try Store(url: root.appending(path: "work.sqlite"), mode: .professional)
+    #expect(throws: ModeError.self) { try RoutineInsights(store: work, focus: 15) }
+    let sparse = try RoutineInsights(store: store, focus: 15, now: now, calendar: cal)
+    #expect(sparse.prediction == nil && sparse.hours.isEmpty && sparse.shifts.isEmpty)
+    let app = AppInfo("editor", "Editor", category: "Design")
+    try store.save(app)
+    func day(_ i: Int) -> Date { cal.date(byAdding: .day, value: -i, to: now)! }
+    var habit = Habit("Reading", start: day(30), target: 30, calendar: cal)
+    for i in 1...28 {
+        let morning = day(i).addingTimeInterval(-10800)
+        let evening = day(i).addingTimeInterval(10800)
+        try store.save(Session(app.id, morning, morning.addingTimeInterval(i <= 14 ? 3600 : 1800)))
+        if i.isMultiple(of: 7) {
+            try store.save(Session(app.id, evening, evening.addingTimeInterval(1800)))
+        }
+        if i.isMultiple(of: 2) { habit.minutes[Habit.key(day(i), cal)] = 30 }
+    }
+    var plan = Routine()
+    plan.habits = [habit]
+    try store.saveRoutine(plan, replacing: Routine())
+    let result = try RoutineInsights(store: store, focus: 15, now: now, calendar: cal)
+    #expect(result.samples == 4 && result.forecastSamples == 4)
+    #expect(result.prediction == 1800.0...1800.0)
+    #expect(result.hours.first?.id == 9)
+    #expect(result.shifts.count == 2)
+    #expect(result.shifts.allSatisfy { $0.delta == 1800 && $0.samples == 14 })
+    #expect(result.habits.first?.counts == [14, 14])
+    #expect(result.habits.first?.firstUseMinutes == [540, 540])
+}
+
+@Test func routineSuggestionsRespectChoicesConflictsAndCooldowns() throws {
+    let cal = calendarForPlan()
+    let now = cal.date(from: DateComponents(year: 2025, month: 11, day: 26, hour: 12))!
+    var plan = Routine()
+    let hours = [
+        RoutineInsights.FocusHour(id: 9, mean: 1200, observed: 3), .init(id: 16, mean: 1100, observed: 3),
+    ]
+    func offer(_ offset: Int) -> Int? {
+        plan.suggestion(hours, now: cal.date(byAdding: .day, value: offset, to: now)!, calendar: cal)
+    }
+    #expect(offer(0) == 9)
+    plan.respond(.dismiss, hour: 9, title: "", now: now, calendar: cal)
+    #expect(offer(0) == nil)
+    #expect(offer(7) == 16)
+    #expect(offer(14) == 16)
+    plan.resetFeedback()
+    plan.respond(.skip, hour: 9, title: "", now: now, calendar: cal)
+    #expect(offer(1) == 16)
+    plan.resetFeedback()
+    plan.respond(.accept, hour: 16, title: "Focus", now: now, calendar: cal)
+    #expect(offer(1) == 16)
+    #expect(offer(7) == 9)
+    #expect(plan.blocks.count == 1 && plan.valid)
+    plan.clearCheckIns()
+    #expect(plan.feedback == nil && plan.blocks.count == 1)
+}

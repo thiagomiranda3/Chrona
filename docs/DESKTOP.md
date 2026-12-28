@@ -10,6 +10,12 @@ The current scope is macOS. Keep the [Personal roadmap](PLAN.md#personal-after-2
 
 Personal plans and check-ins appear in full backups. They are excluded from MCP, period history queries and Mac session sync. Clearing history removes habit logs and rest dates while keeping habit definitions and plans.
 
+## Local insights
+
+Open Patterns in My routine for today's estimate. It adds the range of remaining usage over the last eight matching weekdays to today's recorded use. Missing days are excluded. Three samples are required. Focus ranks divide sustained time by the number of active matching weekdays. Changes compare paired active days two weeks apart. The habit comparison shows the middle first-use time (earlier middle for even counts) and average interruptions per recorded hour. This is a comparison of days, not a guess about when a habit happened.
+
+Only free slots are proposed for the current weekday. Acceptance adds the weekly block. Dismissal hides this hour for 14 days. Leaving a suggestion viewed for ten seconds unanswered reduces its weight and hides the hour for three days. Decisions are local and resettable. No suggestion notifications. Ask Chrona compares app, category or total use with the previous day, week, month or three months ago. The cutoffs match the shorter period.
+
 ## Professional timers
 
 Use the play button in the Professional menu or start without a title in Tasks. A new task is non-billable by default. The play button on a saved entry starts a new timer with its title, project, billing flag and linked plan. Use Add time directly from Timesheet to record past work. Completed timers include idle time by default. Tasks offers a review of detected idle intervals for the last 20 affected timers in the current app session. Removing these intervals requires confirmation and may split the task. Invoiced entries are locked. Closing the app keeps the original time and drops pending review prompts.

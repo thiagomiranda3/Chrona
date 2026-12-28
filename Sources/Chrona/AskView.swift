@@ -13,6 +13,10 @@ struct AskView: View {
             l("How long did I use my Mac today?", "Quanto tempo usei o Mac hoje?"),
             l("Top apps last week", "Quais apps mais usei na semana passada?"),
             l("Top categories this month", "Categorias mais usadas neste mês"),
+            l("Compare this week vs last week", "Compare esta semana vs semana passada"),
+            l(
+                "Am I using social media more than three months ago?",
+                "Estou usando redes sociais mais do que há três meses?"),
         ]
     }
     var body: some View {
@@ -50,6 +54,13 @@ struct AskView: View {
             result = []
             guard let request else { return }
             let db = model.store
+            let apps = Array(model.apps.values)
+            let aliases = Dictionary(
+                uniqueKeysWithValues: Set(apps.map(\.category)).map { ($0, categoryName($0)) })
+            if let comparison = HistoryComparison(request, apps: apps, aliases: aliases) {
+                await compare(comparison, db: db)
+                return
+            }
             guard let question = HistoryQuestion(request, apps: Array(model.apps.values)) else {
                 message = l(
                     "Try an example or use one exact app name and one period.",
@@ -82,5 +93,41 @@ struct AskView: View {
                 }
             } catch { if !Task.isCancelled { message = error.localizedDescription } }
         }
+    }
+
+    private func compare(_ comparison: HistoryComparison, db: Store) async {
+        message = ""
+        do {
+            let (a, b) = try await Task.detached { try comparison.totals(db) }.value
+            guard !Task.isCancelled, model.unlocked else { return }
+            func label(_ range: DateInterval) -> String {
+                let style = Date.FormatStyle.dateTime.locale(uiLocale).day().month(.abbreviated).year()
+                let last = range.end.addingTimeInterval(-0.001)
+                if Calendar.current.isDate(range.start, inSameDayAs: last) { return range.start.formatted(style) }
+                return range.start.formatted(style) + " – " + last.formatted(style)
+            }
+            let absent = l("No records", "Sem registros")
+            result = [
+                (label(comparison.current), a?.elapsed ?? absent), (label(comparison.prior), b?.elapsed ?? absent),
+            ]
+            guard let a, let b else {
+                message = l(
+                    "A period has no recorded activity. A trend cannot be determined.",
+                    "Um dos períodos ficou sem atividade registrada. Não há dados para comparar.")
+                return
+            }
+            let delta = a - b
+            let sign = delta < 0 ? "−" : delta > 0 ? "+" : ""
+            var difference = sign + abs(delta).elapsed
+            if b > 0 {
+                difference +=
+                    " (" + sign
+                    + (abs(delta) / b).formatted(.percent.precision(.fractionLength(0...1)).locale(uiLocale)) + ")"
+            }
+            result.append((l("Change", "Variação"), difference))
+            message = l(
+                "Matched calendar periods through the same local cutoff. Only recorded use counts.",
+                "Períodos comparados até o mesmo horário local. Só conta o uso registrado.")
+        } catch { if !Task.isCancelled { message = error.localizedDescription } }
     }
 }
