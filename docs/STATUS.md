@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Document and meeting suggestions in the browser
+
+Added ten service-only labels, including seven for documents and boards and three for meetings. The headless Chromium check exercised the popup with an intercepted Confluence document and verified the exact draft in PT-BR and English. Firefox tested the removable control with simulated extension APIs. Checked malformed, private and unrelated URLs, isolated packages, smoke, modes, APFS, TLS, universal build and arm64 launch. Local 293-test suite passed with benchmarks and public fixture skipped. No website grants or real profiles changed. Real toolbar and account checks remain open. GitHub 52302055075 expired before acquiring a hosted arm64 runner.
+
 ## Unreleased · Ask about an app, tag or category in a project
 
 Added explicit project qualifiers to the bilingual local question parser and both sides of comparisons. Periods use the same database snapshot. Tests confirmed matching charts and records, ignored apps, recorded assignments, zero matches, missing periods and ambiguous names. Local 293-test suite passed with public fixture and benchmarks skipped. Verified APFS, TLS, smoke, modes, narrow PT-BR and English layouts, keyboard checks, focus cycles, universal build and arm64 launch. Accessibility inspection found a missing search label in Linear staffing. Added explicit labels for both fields, rebuilt the debug app and verified 32 targeted language and screen combinations plus both project tag charts with no unnamed controls. Full inspection and spoken VoiceOver review are separate.

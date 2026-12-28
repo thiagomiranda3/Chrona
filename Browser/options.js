@@ -74,9 +74,22 @@ function taskReference(raw) {
     const path = url.pathname;
     // A shared document URL can grant access. Leave identifiers and slugs in the browser.
     if (host === "docs.google.com") {
-        const type = path.match(/^\/(document|spreadsheets|presentation|forms)\/(?:u\/\d+\/)?d\/(?:e\/)?[\w-]+(?:\/|$)/)?.[1];
-        if (type) return {document:"Google Docs", spreadsheets:"Google Sheets", presentation:"Google Slides", forms:"Google Forms"}[type];
+        const type = path.match(/^\/(document|spreadsheets|presentation|forms|drawings)\/(?:u\/\d+\/)?d\/(?:e\/)?[\w-]+(?:\/|$)/)?.[1];
+        if (type) return {document:"Google Docs", spreadsheets:"Google Sheets", presentation:"Google Slides", forms:"Google Forms", drawings:"Google Drawings"}[type];
     }
+    if (host === "drive.google.com" && /^\/file\/d\/[\w-]+\/(?:view|preview)\/?$/.test(path)) return "Google Drive";
+    if (host === "www.figma.com" || host === "figma.com") {
+        const type = path.match(/^\/(design|file|proto|board)\/[\w-]{6,128}(?:\/[^/]*)?\/?$/)?.[1];
+        if (type) return type === "board" ? "FigJam" : "Figma";
+    }
+    if (host === "miro.com" && /^\/app\/board\/[\w-]{6,128}={0,2}\/?$/.test(path)) return "Miro";
+    if (host === "www.canva.com" && /^\/design\/[\w-]{6,128}\/(?:[\w-]+\/)?(?:edit|view)\/?$/.test(path)) return "Canva";
+    if (/^[a-z0-9-]+\.atlassian\.net$/.test(host) &&
+        /^\/wiki\/spaces\/[^/]+\/pages\/\d+(?:\/[^/]*)?\/?$/.test(path)) return "Confluence";
+    // Meeting links may include invitations. Never copy a meeting code, tenant or passcode.
+    if (host === "meet.google.com" && /^\/[a-z]{3}-[a-z]{4}-[a-z]{3}\/?$/.test(path)) return "Google Meet";
+    if (/^(?:[a-z0-9-]+\.)?zoom\.us$/.test(host) && /^\/j\/\d{9,11}\/?$/.test(path)) return "Zoom";
+    if (host === "teams.microsoft.com" && /^\/l\/meetup-join\/[^/]+\/\d+\/?$/.test(path)) return "Microsoft Teams";
     if (host === "airtable.com" && /^\/app[a-zA-Z0-9]{14}(?:\/|$)/.test(path)) return "Airtable";
     if ((host === "notion.so" || host === "www.notion.so" || /^[a-z0-9-]+\.notion\.site$/.test(host)) &&
         /^\/(?:[\w-]+\/)?(?:[^/]+-)?[a-f0-9]{32}\/?$/i.test(path)) return "Notion";
@@ -130,7 +143,7 @@ async function suggest(expectedTab) {
         if (!context || (expectedTab !== undefined && expectedTab !== context.tab.id)) return;
         if (expectedTab !== undefined && field("task").value) return;
         const reference = taskReference(context.tab.url);
-        if (!reference) return say("No supported task or document on this tab.", "Nenhuma tarefa ou documento reconhecido nesta aba.");
+        if (!reference) return say("No supported task, file or meeting on this tab.", "Nenhuma tarefa, reunião ou arquivo reconhecido nesta aba.");
         const input = field("task");
         const current = input.value.trim();
         const next = current === reference || current.startsWith(reference + " ") ? current :
