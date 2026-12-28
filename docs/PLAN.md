@@ -108,7 +108,7 @@ Keep every feature free, open source and useful offline. Use only the selected P
 
 - [x] **Menu bar.** Let users choose visible metrics and quick actions.
 - [x] **Floating panel.** Make the compact panel’s contents and layout configurable.
-- [ ] **Responsive layouts.** Refine compact windows and make better use of large displays.
+- [x] **Responsive layouts.** Refine compact windows and make better use of large displays.
 - [ ] **Resource use.** Dashboard queries now skip unrelated data and prefilter sessions. Compare sustained CPU and memory with targets in the menu and dashboard.
 - [ ] **Battery saver.** Adaptive polling now responds to battery, thermal and power conditions. Verify collection accuracy and unplugged energy use on hardware.
 - [x] **Storage diagnostics.** Show database size, growth over time and the effect of retention settings.

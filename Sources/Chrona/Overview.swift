@@ -202,6 +202,13 @@ struct UsagePlot: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(l("Activity", "Atividade"))
             .accessibilityValue(accessibleValue)
+            .accessibilityHint(
+                compact
+                    ? ""
+                    : l(
+                        "Use arrow keys to inspect intervals and Return to open one.",
+                        "Use as setas para percorrer os intervalos e Return para abrir um deles.")
+            )
             .accessibilityAdjustableAction { direction in
                 switch direction {
                 case .increment: moveCursor(1)
@@ -214,7 +221,13 @@ struct UsagePlot: View {
     private var accessibleValue: String {
         guard let i = selection ?? firstActive else { return l("No activity", "Sem atividade") }
         let bin = bins[i]
-        return date(bin.start, bin: bin, detail: true) + ", " + bin.total.elapsed
+        var parts = [date(bin.start, bin: bin, detail: true), bin.total.elapsed]
+        if stacked {
+            for pair in ranking(bin.values) where pair.value > 0 {
+                parts.append(categoryName(pair.key) + " " + pair.value.elapsed)
+            }
+        }
+        return parts.joined(separator: ", ")
     }
     func tooltip(_ bin: TimeBin) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -371,7 +384,7 @@ extension Dashboard {
                             .padding(.horizontal, 10).frame(height: 23)
                             .background(
                                 mode == stack ? Color.control : .clear, in: RoundedRectangle(cornerRadius: 6))
-                        }.buttonStyle(.plain)
+                        }.buttonStyle(.plain).accessibilityAddTraits(mode == stack ? .isSelected : [])
                     }
                 }.padding(2).background(Color.page, in: RoundedRectangle(cornerRadius: 8))
             }
@@ -435,6 +448,30 @@ extension Dashboard {
             }
             Spacer(minLength: 0)
         }.padding(20).frame(height: breakdownHeight).surface()
+    }
+    private var busiestHours: some View {
+        let hours = data.hourly.keys.sorted { a, b in
+            let first = data.hourly[a, default: 0]
+            let second = data.hourly[b, default: 0]
+            return first == second ? a < b : first > second
+        }
+        let peak = max(1, data.hourly.values.max() ?? 0)
+        let limit = 5 + min(5, max(0, breakdownExtraRows))
+        return VStack(alignment: .leading, spacing: compact ? 6 : 12) {
+            Text(l("Busiest hours", "Horários de maior uso")).sectionTitle()
+            ForEach(Array(hours.prefix(limit)), id: \.self) { hour in
+                let value = data.hourly[hour, default: 0]
+                let label = String(format: "%02d:00 – %02d:00", hour, (hour + 1) % 24)
+                HStack(spacing: 10) {
+                    Text(label).font(.system(size: 12, weight: .medium))
+                    Track(ratio: value / peak, color: .lilac)
+                    Text(value.elapsed).font(.system(size: 12, weight: .medium))
+                        .frame(minWidth: 68, alignment: .trailing)
+                }.monospacedDigit().frame(height: 28)
+                    .accessibilityElement(children: .combine)
+            }
+            Spacer(minLength: 0)
+        }.padding(20).frame(maxWidth: .infinity).frame(height: breakdownHeight).surface()
     }
     private var emptyOverview: some View {
         let filtered = filter != nil
@@ -502,6 +539,7 @@ extension Dashboard {
                             }
                             CategoryRing(report: data, filter: $filter).frame(maxHeight: .infinity)
                         }.padding(20).frame(height: breakdownHeight).surface()
+                        if wide { busiestHours }
                     }
                 case .sessions:
                     HStack {

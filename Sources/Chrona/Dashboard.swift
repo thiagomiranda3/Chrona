@@ -144,6 +144,28 @@ struct Dashboard: View {
     @State var showAllChanges = false
     @State var reportDate = Date()
     @State var compact = false
+    @State var wide = false
+    @State private var narrow = false
+    @AppStorage("sidebarIcons") private var sidebarIcons = false
+    @State private var showLabels = false
+    private var rail: Bool { narrow || sidebarIcons }
+    private struct WindowSize: Equatable {
+        var compact, narrow, wide: Bool
+    }
+    @ViewBuilder private var navigation: some View {
+        if rail {
+            NavigationRail(model: model, page: $page, jump: $jump) {
+                if narrow { showLabels.toggle() } else { sidebarIcons = false }
+            }.popover(isPresented: $showLabels, arrowEdge: .trailing) {
+                Sidebar(model: model, page: $page, jump: $jump) { showLabels = false }
+                    .frame(height: 565)
+            }
+            .onChange(of: page) { showLabels = false }
+            .onChange(of: jump) { showLabels = false }
+        } else {
+            Sidebar(model: model, page: $page, jump: $jump) { sidebarIcons = true }
+        }
+    }
     var range: DateInterval? { period.range(anchor, first, last) }
     var title: String {
         guard let r = range else { return Period.all.title }
@@ -178,7 +200,7 @@ struct Dashboard: View {
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     var body: some View {
         HStack(spacing: 0) {
-            if !presenting { Sidebar(model: model, page: $page, jump: $jump) }
+            if !presenting { navigation }
             VStack(alignment: .leading, spacing: 0) {
                 header
                 if !model.errorMessage.isEmpty {
@@ -206,7 +228,7 @@ struct Dashboard: View {
                                 }.buttonStyle(.plain)
                             }
                             content
-                        }.padding(.horizontal, dense ? 14 : 26).padding(.bottom, 26)
+                        }.padding(.horizontal, dense || narrow ? 14 : 26).padding(.bottom, 26)
                     }.id(page).scrollIndicators(.automatic)
                         .transition(.opacity)
                         .animation(reducedMotion ? nil : .easeInOut(duration: 0.18), value: overviewSections)
@@ -214,7 +236,7 @@ struct Dashboard: View {
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(
                 boardColor(accent, .clear).opacity(0.065)
             ).background(Color.page)
-        }.frame(minWidth: 960, minHeight: 650).ignoresSafeArea()
+        }.frame(minWidth: 848, minHeight: 650).ignoresSafeArea()
             .disabled(model.changingHistory)
             .overlay {
                 if model.changingHistory {
@@ -222,10 +244,13 @@ struct Dashboard: View {
                         .regularMaterial, in: RoundedRectangle(cornerRadius: 14))
                 }
             }
-            .onGeometryChange(for: Bool.self) {
-                $0.size.height < 750
+            .onGeometryChange(for: WindowSize.self) {
+                WindowSize(compact: $0.size.height < 750, narrow: $0.size.width < 960, wide: $0.size.width >= 1390)
             } action: {
-                compact = $0
+                compact = $0.compact
+                wide = $0.wide
+                narrow = $0.narrow
+                if !narrow { showLabels = false }
             }
             .foregroundStyle(Color.ink).tint(boardColor(accent, model.mode.color))
             .environment(\.locale, language == "auto" ? Locale.current : Locale(identifier: language))
@@ -464,7 +489,7 @@ struct Dashboard: View {
                 }.keyboardShortcut("r").buttonStyle(HoverButton()).help(l("Refresh", "Atualizar"))
                     .accessibilityLabel(l("Refresh", "Atualizar"))
             }
-        }.frame(height: 37).padding(.horizontal, 26).padding(.top, compact ? 24 : 36).padding(
+        }.frame(height: 37).padding(.horizontal, narrow ? 14 : 26).padding(.top, compact ? 24 : 36).padding(
             .bottom, compact ? 13 : 20)
     }
     func shift(_ n: Int) {

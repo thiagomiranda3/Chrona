@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Window layout
+
+The dashboard adapts down to 848 × 650 and shows the busiest hours alongside apps and categories at 1,390 points and above. Reviewed compact PT-BR settings, daily review, overview and Professional tasks and wide English overview using synthetic data. The activity chart exposes per-category values. Full VoiceOver traversal remains a manual check. The preceding battery and query build passed universal compilation, arm64 MCP and five runtime scenarios. Synthetic physical footprints at three seconds were 21.1–21.8M for menus and 49.2–49.5M for dashboards.
+
 ## Unreleased · Query cost and power
 
 Dashboard filter selection now runs before decoding, checks cancellation during the read and skips unrelated settings and business data. Standalone pages avoid building an unused report. A local debug benchmark on a synthetic million-session history measured the median filtered read at 346 ms versus 5,114 ms for the old path, with identical sessions. For 5,000 visits the menu snapshot measured 15.3 ms versus 41.4 ms for a full report. These are component timings, not end-to-end UI latency. The power policy reuses the monitor cycle and preserves immediate foreground events. 136 regular tests and the mode checks passed. The two optional benchmarks ran separately. Measurements on a real unplugged Mac and extended idle profiling remain open.

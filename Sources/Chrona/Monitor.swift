@@ -562,8 +562,13 @@ final class Monitor: NSObject, ObservableObject {
                 panel.isReleasedWhenClosed = false
                 if !preview { panel.setFrameAutosaveName("ChronaWorkspace" + mode.namespace) }
                 #if DEBUG
-                    if preview && ProcessInfo.processInfo.environment["CHRONA_SMALL"] == "1" {
-                        panel.setContentSize(NSSize(width: 960, height: 678))
+                    if preview {
+                        switch ProcessInfo.processInfo.environment["CHRONA_SMALL"] {
+                        case "1": panel.setContentSize(NSSize(width: 960, height: 678))
+                        case "narrow": panel.setContentSize(NSSize(width: 848, height: 650))
+                        case "wide": panel.setContentSize(NSSize(width: 1520, height: 930))
+                        default: break
+                        }
                     }
                 #endif
                 window = panel

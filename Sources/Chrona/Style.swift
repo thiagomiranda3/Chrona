@@ -194,6 +194,7 @@ struct Sidebar: View {
     @ObservedObject var model: Monitor
     @Binding var page: Page?
     @Binding var jump: Bool
+    let collapse: () -> Void
     @AppStorage("boardCompact") var dense = false
     @AppStorage("boardTint") var accent = -1
     @State private var compact = false
@@ -231,7 +232,11 @@ struct Sidebar: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 11) {
-                Brand(size: 27)
+                Button(action: collapse) { Brand(size: 27) }
+                    .buttonStyle(HoverButton())
+                    .keyboardShortcut("s", modifiers: [.command, .option])
+                    .accessibilityLabel(l("Collapse sidebar", "Recolher barra lateral"))
+                    .help(l("Collapse sidebar", "Recolher barra lateral") + " (⌥⌘S)")
                 Text("Chrona").font(.system(size: 21, weight: .bold, design: .rounded)).tracking(-0.6)
                 Spacer()
                 Button {
@@ -288,6 +293,80 @@ struct Sidebar: View {
             } action: {
                 compact = $0
             }
+            .overlay(alignment: .trailing) { Color.rule.frame(width: 1) }
+    }
+}
+
+struct NavigationRail: View {
+    @ObservedObject var model: Monitor
+    @Binding var page: Page?
+    @Binding var jump: Bool
+    let expand: () -> Void
+    @AppStorage("boardTint") var accent = -1
+
+    private func destination(_ item: Page) -> some View {
+        let selected = page == item
+        let active = item == .tasks && model.workTimer != nil
+        let label = active ? item.title + l(", timer running", ", cronômetro ativo") : item.title
+        let color = boardColor(accent, model.mode.color)
+        return Button {
+            page = item
+        } label: {
+            Image(systemName: item.icon).font(.system(size: 15, weight: .medium))
+                .symbolVariant(selected ? .fill : .none)
+                .foregroundStyle(selected ? color : Color.quiet)
+                .frame(width: 48, height: 32)
+                .background(selected ? color.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 9))
+                .overlay(alignment: .leading) { if selected { Capsule().fill(color).frame(width: 3, height: 14) } }
+                .overlay(alignment: .topTrailing) { if active { Image(systemName: "timer").font(.caption) } }
+        }.buttonStyle(HoverButton()).help(label).accessibilityLabel(label)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var pause: some View {
+        let paused = model.pausedUntil != nil || model.outsideSchedule
+        let label = paused ? l("Resume tracking", "Retomar registro") : l("Pause tracking", "Pausar registro")
+        return Button {
+            model.pause(paused ? nil : .distantFuture)
+        } label: {
+            Image(systemName: paused ? "play.circle" : "pause.circle").font(.title2)
+                .foregroundStyle(paused ? Color.apricot : Color.sea).frame(width: 48, height: 33)
+        }.buttonStyle(HoverButton()).help(label).accessibilityLabel(label)
+            .disabled(model.preview || (model.outsideSchedule && model.pausedUntil == nil))
+    }
+
+    var body: some View {
+        VStack(spacing: 7) {
+            Button(action: expand) {
+                Image(systemName: "sidebar.left").font(.title3).frame(width: 48, height: 28)
+            }.buttonStyle(HoverButton()).keyboardShortcut("s", modifiers: [.option, .command])
+                .help(l("Show sidebar", "Mostrar barra lateral") + " (⌥⌘S)")
+                .accessibilityLabel(l("Show sidebar", "Mostrar barra lateral"))
+            Button {
+                jump = true
+            } label: {
+                Image(systemName: "magnifyingglass").frame(width: 48, height: 28)
+            }.buttonStyle(HoverButton()).keyboardShortcut("k")
+                .help(l("Find a page", "Buscar uma página") + " (⌘K)")
+                .accessibilityLabel(l("Find a page", "Buscar uma página"))
+            ModeLink(hub: model.hub, model: model, rail: true).help(model.mode.title)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 3) {
+                        ForEach(Page.groups(professional: model.professional), id: \.title) { group in
+                            Divider().padding(.vertical, 4)
+                            ForEach(group.pages) { item in destination(item).id(item) }
+                        }
+                    }.frame(width: 48).frame(maxWidth: .infinity)
+                }.onChange(of: page, initial: true) {
+                    if let page, page != .settings { proxy.scrollTo(page) }
+                }
+            }
+            Divider().frame(width: 48)
+            destination(.settings)
+            pause
+        }.padding(.top, 32).padding(.bottom, 8)
+            .frame(width: 88).background(Color.rail)
             .overlay(alignment: .trailing) { Color.rule.frame(width: 1) }
     }
 }

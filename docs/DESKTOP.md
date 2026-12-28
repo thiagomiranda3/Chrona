@@ -2,6 +2,10 @@
 
 The current scope is macOS. Keep the [Personal roadmap](PLAN.md#personal-after-240) and [implementation ledger](STATUS.md) in sync. Skip work requiring iPhone, iPad, Watch, TV or Vision Pro. Desktop widgets, Siri, Spotlight, Shortcuts and optional Mac integrations are in scope. Work through remaining items, then revisit measured reliability, accessibility, resource use and new workflow improvements.
 
+## Window layout
+
+Click the Chrona symbol or press Option-Command-S for an icon sidebar. Press the same keys to reveal names again. Below 960 points, names open in a popover. Command-K searches all pages in the current mode. At wide widths, the overview ranks hours by recorded time across the current selection. On the activity plot use Left and Right, then Return to open an interval.
+
 ## Power
 
 Battery adaptation is on by default and optional in each mode. It reduces periodic idle, context and media checks. App switches still arrive through the workspace observer. Low Power Mode or thermal pressure always use the slower cadence. Power source checks reuse the existing tracker cycle.

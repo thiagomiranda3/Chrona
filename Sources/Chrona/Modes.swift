@@ -4,7 +4,7 @@ import IOKit.ps
 import SwiftUI
 
 extension TrackingMode {
-    var title: String { self == .personal ? "Personal" : "Professional" }
+    var title: String { self == .personal ? l("Personal", "Pessoal") : l("Professional", "Profissional") }
     var symbol: String { self == .personal ? "leaf.fill" : "briefcase.fill" }
     var color: Color { self == .personal ? .sea : .lilac }
 }

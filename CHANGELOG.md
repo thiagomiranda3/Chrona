@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Collapse the sidebar, use smaller windows and see peak hours on wide dashboards.
 - Load filtered dashboards more efficiently and adapt periodic checks to battery power.
 - Preview retention changes, review database growth and apply cleanup atomically.
 - Customize the menu, pinned shortcuts and floating panel separately in each mode.

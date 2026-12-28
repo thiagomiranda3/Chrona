@@ -90,6 +90,7 @@ struct ModeChooser: View {
 struct ModeLink: View {
     @ObservedObject var hub: ModeHub
     @ObservedObject var model: Monitor
+    var rail = false
     var body: some View {
         if hub.dual {
             Menu {
@@ -103,13 +104,21 @@ struct ModeLink: View {
                 Divider()
                 Button(l("Manage modes…", "Gerenciar modos…")) { hub.presentChoice() }
             } label: {
-                Label(model.mode.title, systemImage: model.mode.symbol).fontWeight(.medium).foregroundStyle(
-                    model.mode.color
-                ).frame(maxWidth: .infinity, alignment: .leading)
+                if rail {
+                    Image(systemName: model.mode.symbol).foregroundStyle(model.mode.color)
+                        .accessibilityLabel(model.mode.title)
+                } else {
+                    Label(model.mode.title, systemImage: model.mode.symbol).fontWeight(.medium).foregroundStyle(
+                        model.mode.color
+                    ).frame(maxWidth: .infinity, alignment: .leading)
+                }
             }.menuStyle(.borderlessButton).padding(9).background(
                 model.mode.color.opacity(0.1), in: RoundedRectangle(cornerRadius: 10)
             )
             .padding(.horizontal, 16).padding(.bottom, 15)
+        } else if model.professional && rail {
+            Image(systemName: model.mode.symbol).foregroundStyle(model.mode.color)
+                .accessibilityLabel(model.mode.title)
         } else if model.professional {
             Label(model.mode.title, systemImage: model.mode.symbol).foregroundStyle(model.mode.color).frame(
                 maxWidth: .infinity, alignment: .leading
