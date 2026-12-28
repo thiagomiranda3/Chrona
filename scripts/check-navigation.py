@@ -83,6 +83,8 @@ sheets = {
     "work.planZapReview": ("planning", {"CHRONA_ZAP": "review"}),
     "work.zap": ("tasks", {"CHRONA_ZAP": "edit"}),
     "work.zapReview": ("tasks", {"CHRONA_ZAP": "review"}),
+    "work.glTime": ("tasks", {"CHRONA_GL_TIME": "edit"}),
+    "work.glTimeReview": ("tasks", {"CHRONA_GL_TIME": "review"}),
     "work.sendTime": ("tasks", {"CHRONA_SEND_TIME": "edit"}),
     "work.confirmTime": ("tasks", {"CHRONA_SEND_TIME": "review"}),
     "work.dayEntries": ("timesheet", {"CHRONA_ENTRIES": "day"}),

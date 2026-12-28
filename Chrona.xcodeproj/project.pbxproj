@@ -62,6 +62,7 @@
 		CE3A9DB80C1221ACB5AAB950 /* PlanWatchStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6108080493F2A378E4A038BF /* PlanWatchStatus.swift */; };
 		08DEFE59BE0045CD54637223 /* LinearIssueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0B78960AE33249590F1A63 /* LinearIssueView.swift */; };
 		EC20A97A8A69883B92F23747 /* ClickUpTimeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0183DB1E9F06B7050D915179 /* ClickUpTimeView.swift */; };
+		8E3A35790659E4059AA9CF51 /* GitLabTimeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC9F72CC86A7D36B5892B243 /* GitLabTimeView.swift */; };
 		C275A65AEECCC1EDD3DD245B /* TimesheetEntriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6BD0A532879FD6DEBE16179 /* TimesheetEntriesView.swift */; };
 		4D247C50A698E73B617B48FC /* StaffReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58F9FE269A26302F04A5B8D1 /* StaffReviewView.swift */; };
 		F3B85D5E42958DD3DE03A251 /* InvoiceComparisonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D69E166F36F20116426E1F56 /* InvoiceComparisonView.swift */; };
@@ -149,6 +150,7 @@
 		749EC05B592658C929C07F2E /* LinearIssue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52EC21BCF59D56B8576979B6 /* LinearIssue.swift */; };
 		B5A2168933E94F5B57D558A9 /* PlanUpdates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 241BBE3ECFD691583F3CB4B6 /* PlanUpdates.swift */; };
 		6583545EF74E5861231F348E /* ClickUpTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AD846DC5D002276D67163CA /* ClickUpTime.swift */; };
+		7B27D5F54210A72328EB845F /* GitLabTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05539FAFC03721E53298AE05 /* GitLabTime.swift */; };
 		640B393427F2ACC935C9DD79 /* InvoiceComparison.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDA24F42783D0B33D7CB1BC9 /* InvoiceComparison.swift */; };
 		5BAE83A1C9649C7D43EF0018 /* XeroDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5128CBC6FCF6A7323B4EECDC /* XeroDraft.swift */; };
 		3EBF16484BBC1A933794AECB /* PlanFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 664792C731E83F707E5D5523 /* PlanFeed.swift */; };
@@ -299,6 +301,7 @@
 		6108080493F2A378E4A038BF /* PlanWatchStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanWatchStatus.swift; sourceTree = "<group>"; };
 		DE0B78960AE33249590F1A63 /* LinearIssueView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinearIssueView.swift; sourceTree = "<group>"; };
 		0183DB1E9F06B7050D915179 /* ClickUpTimeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClickUpTimeView.swift; sourceTree = "<group>"; };
+		FC9F72CC86A7D36B5892B243 /* GitLabTimeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitLabTimeView.swift; sourceTree = "<group>"; };
 		C6BD0A532879FD6DEBE16179 /* TimesheetEntriesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimesheetEntriesView.swift; sourceTree = "<group>"; };
 		58F9FE269A26302F04A5B8D1 /* StaffReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StaffReviewView.swift; sourceTree = "<group>"; };
 		D69E166F36F20116426E1F56 /* InvoiceComparisonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvoiceComparisonView.swift; sourceTree = "<group>"; };
@@ -383,6 +386,7 @@
 		52EC21BCF59D56B8576979B6 /* LinearIssue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinearIssue.swift; sourceTree = "<group>"; };
 		241BBE3ECFD691583F3CB4B6 /* PlanUpdates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanUpdates.swift; sourceTree = "<group>"; };
 		2AD846DC5D002276D67163CA /* ClickUpTime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClickUpTime.swift; sourceTree = "<group>"; };
+		05539FAFC03721E53298AE05 /* GitLabTime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitLabTime.swift; sourceTree = "<group>"; };
 		CDA24F42783D0B33D7CB1BC9 /* InvoiceComparison.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvoiceComparison.swift; sourceTree = "<group>"; };
 		5128CBC6FCF6A7323B4EECDC /* XeroDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XeroDraft.swift; sourceTree = "<group>"; };
 		664792C731E83F707E5D5523 /* PlanFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanFeed.swift; sourceTree = "<group>"; };
@@ -513,6 +517,7 @@
 				6108080493F2A378E4A038BF /* PlanWatchStatus.swift */,
 				DE0B78960AE33249590F1A63 /* LinearIssueView.swift */,
 				0183DB1E9F06B7050D915179 /* ClickUpTimeView.swift */,
+				FC9F72CC86A7D36B5892B243 /* GitLabTimeView.swift */,
 				C6BD0A532879FD6DEBE16179 /* TimesheetEntriesView.swift */,
 				58F9FE269A26302F04A5B8D1 /* StaffReviewView.swift */,
 				D69E166F36F20116426E1F56 /* InvoiceComparisonView.swift */,
@@ -623,6 +628,7 @@
 				52EC21BCF59D56B8576979B6 /* LinearIssue.swift */,
 				241BBE3ECFD691583F3CB4B6 /* PlanUpdates.swift */,
 				2AD846DC5D002276D67163CA /* ClickUpTime.swift */,
+				05539FAFC03721E53298AE05 /* GitLabTime.swift */,
 				CDA24F42783D0B33D7CB1BC9 /* InvoiceComparison.swift */,
 				5128CBC6FCF6A7323B4EECDC /* XeroDraft.swift */,
 				664792C731E83F707E5D5523 /* PlanFeed.swift */,
@@ -949,6 +955,7 @@
 				749EC05B592658C929C07F2E /* LinearIssue.swift in Sources */,
 				B5A2168933E94F5B57D558A9 /* PlanUpdates.swift in Sources */,
 				6583545EF74E5861231F348E /* ClickUpTime.swift in Sources */,
+				7B27D5F54210A72328EB845F /* GitLabTime.swift in Sources */,
 				640B393427F2ACC935C9DD79 /* InvoiceComparison.swift in Sources */,
 				5BAE83A1C9649C7D43EF0018 /* XeroDraft.swift in Sources */,
 				3EBF16484BBC1A933794AECB /* PlanFeed.swift in Sources */,
@@ -1065,6 +1072,7 @@
 				CE3A9DB80C1221ACB5AAB950 /* PlanWatchStatus.swift in Sources */,
 				08DEFE59BE0045CD54637223 /* LinearIssueView.swift in Sources */,
 				EC20A97A8A69883B92F23747 /* ClickUpTimeView.swift in Sources */,
+				8E3A35790659E4059AA9CF51 /* GitLabTimeView.swift in Sources */,
 				C275A65AEECCC1EDD3DD245B /* TimesheetEntriesView.swift in Sources */,
 				4D247C50A698E73B617B48FC /* StaffReviewView.swift in Sources */,
 				F3B85D5E42958DD3DE03A251 /* InvoiceComparisonView.swift in Sources */,

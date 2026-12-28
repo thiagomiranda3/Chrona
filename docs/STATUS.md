@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Reviewed time logs for GitLab.com
+
+Added single-entry Professional review using GitLab’s [time log mutation](https://docs.gitlab.com/api/graphql/reference/mutations/#timelogcreate). Tests simulate a changed account, destination, task or entry, missing permissions, mismatched source, invalid tokens, overlapping requests, cancellation, timeout, malformed receipts and a second submission after reopening the database. Verified privacy of the request, the local submission marker and removal on clearing history. Passed 371 tests with three benchmarks gated, modes, smoke, 14 focus cycles, 14 accessibility checks and narrow previews in both languages. GitLab writes and authenticated reads still require a provider account test. Intel job 52339019821 passed at a40f4ab. The hosted arm64 job 52342767071 expired without a runner. Intel job 52345787300 is checking 16a7848.
+
 ## Unreleased · Explore weekly and Wrapped intervals
 
 Passed 365 tests with three gated benchmarks, smoke and mode isolation. Covered January 1, category sums, absent categories, 23-hour and 25-hour days, reverse selection and cancellation. Fixed the invisible light-mode picker after narrow PT-BR and English previews. Passed 14 keyboard focus cycles, 14 accessibility checks including the selected category and 22 targeted keyboard scenarios. Universal build and native startup passed. Hosted arm64 job 52340825647 expired without a runner.

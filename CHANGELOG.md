@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Send one saved Professional entry to a reviewed GitLab.com issue with local protection against repeated submissions.
 - Open a full range from the weekly review and Chrona Wrapped, or inspect and open individual intervals by category with the keyboard.
 - Search, filter and categorize matching apps together, confirm all pending changes and recognize more editor formats.
 - Create and link a GitLab issue after reviewing one Professional task title and the project’s visibility.

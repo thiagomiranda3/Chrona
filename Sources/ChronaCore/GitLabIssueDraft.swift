@@ -40,7 +40,7 @@ public struct GitLabIssueDraft: Sendable {
         self.title = clean
     }
 
-    private static func request(_ id: String, token: String, title: String? = nil) throws -> URLRequest {
+    static func request(_ id: String, token: String, title: String? = nil) throws -> URLRequest {
         guard let number = Int64(id), number > 0, String(number) == id,
             token.hasPrefix("glpat-"), (7...4096).contains(token.utf8.count),
             token.utf8.allSatisfy({ (33...126).contains($0) }),

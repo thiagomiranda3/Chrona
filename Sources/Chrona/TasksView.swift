@@ -47,6 +47,7 @@ struct TasksView: View {
     @State private var editing: WorkEntry?
     @State private var sharing: WorkEntry?
     @State private var sending: WorkEntry?
+    @State private var loggingIssue: WorkEntry?
     @State private var rows = [WorkEntry]()
     private var entries: [WorkEntry] { ready ? rows : [] }
     @State private var summary: WorkSummary?
@@ -191,6 +192,7 @@ struct TasksView: View {
                     .help(l("Resume as a new entry", "Retomar em novo lançamento"))
                     Menu {
                         Button(l("Review for ClickUp…", "Revisar para o ClickUp…")) { sending = entry }
+                        Button(l("Review for GitLab…", "Revisar para o GitLab…")) { loggingIssue = entry }
                         Button(l("Review for Zapier…", "Revisar para o Zapier…")) { sharing = entry }
                     } label: {
                         Image(systemName: "square.and.arrow.up")
@@ -207,6 +209,7 @@ struct TasksView: View {
         .onAppear { project = model.selectedProject }
         .task(id: request) { await load(request) }
         .sheet(item: $sharing) { row in ZapierEntryView(model: model, item: .time(row)) }
+        .sheet(item: $loggingIssue) { row in GitLabTimeView(model: model, entry: row) }
         .sheet(item: $sending) { row in ClickUpTimeView(model: model, entry: row) }
         .sheet(item: $runningDraft) { row in RunningTaskEditor(model: model, row: row) }
         .sheet(item: $editing) { row in
@@ -235,6 +238,8 @@ struct TasksView: View {
                     sharing = rows.first
                 } else if model.preview, ProcessInfo.processInfo.environment["CHRONA_SEND_TIME"] != nil {
                     sending = rows.first
+                } else if model.preview, ProcessInfo.processInfo.environment["CHRONA_GL_TIME"] != nil {
+                    loggingIssue = rows.first
                 }
             #endif
         } catch {
