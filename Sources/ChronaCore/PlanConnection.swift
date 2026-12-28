@@ -10,7 +10,7 @@ extension PlanImport.Source {
         case .asana: "app.asana.com"
         case .notion: "api.notion.com"
         case .projects, .todoist: "api.todoist.com"
-        case .tasks: nil
+        case .tasks, .jira: nil
         }
     }
 }
@@ -166,7 +166,7 @@ public enum PlanConnection {
             if let cursor { components.queryItems?.append(URLQueryItem(name: "cursor", value: cursor)) }
             guard let url = components.url else { throw Issue.invalid }
             request = URLRequest(url: url)
-        case .tasks: throw Issue.invalid
+        case .tasks, .jira: throw Issue.invalid
         }
         if !token.isEmpty {
             request.setValue(
@@ -266,6 +266,10 @@ public enum PlanConnection {
             let next_cursor: String?
             let has_more: Bool?
         }
+        if source == .jira {
+            guard token.isEmpty, !extended else { throw Issue.invalid }
+            return try await JiraIssues.read(database, page: page)
+        }
         // ClickUp pages contain up to 100 records. All reviews are bounded to 500 records.
         let maximum = extended && source != .clickup ? 10 : 5
         if source == .gitlab {
@@ -357,6 +361,7 @@ extension PlanImport.Source {
         case .clickup: (client, permission) = ("ClickUp", "tasks.read")
         case .linear: (client, permission) = ("Linear", "issues.read")
         case .linearProjects: (client, permission) = ("Linear", "projects.read")
+        case .jira: (client, permission) = ("Jira Cloud", "issues.read")
         case .gitlab: (client, permission) = ("GitLab", "issues.read")
         case .github: (client, permission) = ("GitHub", "issues.read")
         case .tasks: throw HistoryError.disabled

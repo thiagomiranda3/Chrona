@@ -137,6 +137,8 @@ sheets = {
     "work.clickup": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "clickup"}),
     "work.linear": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "linear"}),
     "work.linearProjects": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "linearProjects"}),
+    "work.jira": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "jira"}),
+    "work.jiraReview": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_JIRA_REVIEW": "1"}),
     "work.gitlabReview": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_GITLAB_REVIEW": "1"}),
     "work.gitlab": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "gitlab"}),
     "work.github": ("planning", {"CHRONA_PLANNER": "intake", "CHRONA_CONNECT": "github"}),

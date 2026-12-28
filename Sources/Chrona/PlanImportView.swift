@@ -10,6 +10,7 @@ extension PlanImport.Source {
         case .clickup: "ClickUp"
         case .github: "GitHub Issues"
         case .gitlab: "GitLab Issues"
+        case .jira: "Jira Cloud"
         case .linear: l("Linear issues", "Tarefas do Linear")
         case .linearProjects: l("Linear projects", "Projetos do Linear")
         case .todoist: l("Todoist tasks", "Tarefas do Todoist")
@@ -242,6 +243,21 @@ struct PlanImportView: View {
                         selected = Set(batch?.items.map(\.id) ?? [])
                         useNames = true
                         query = ProcessInfo.processInfo.environment["CHRONA_IMPORT_QUERY"] ?? ""
+                    }
+                } else if model.preview, ProcessInfo.processInfo.environment["CHRONA_JIRA_REVIEW"] != nil {
+                    source = .jira
+                    Task { @MainActor in
+                        await Task.yield()
+                        let json = """
+                            {"issues":[
+                              {"id":"12","key":"APP-12","self":"https://example.atlassian.net/rest/api/3/issue/12",
+                               "fields":{"summary":"Calendar export","project":{"key":"APP"},"timeoriginalestimate":5400,
+                               "duedate":"2027-02-03","status":{"statusCategory":{"key":"new"}}}},
+                              {"id":"38","key":"APP-38","self":"https://example.atlassian.net/rest/api/3/issue/38",
+                               "fields":{"summary":"Accessibility review","project":{"key":"APP"},
+                               "status":{"statusCategory":{"key":"indeterminate"}}}}]}
+                            """
+                        if let incoming = try? PlanImport(data: Data(json.utf8), source: .jira) { receive(incoming) }
                     }
                 } else if model.preview, ProcessInfo.processInfo.environment["CHRONA_GITLAB_REVIEW"] != nil {
                     source = .gitlab

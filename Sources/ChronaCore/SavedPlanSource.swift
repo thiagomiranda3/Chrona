@@ -80,7 +80,7 @@ public struct SavedPlanSource: Codable, Sendable, Equatable, Identifiable {
     }
     fileprivate func validate() throws {
         if needsUnlock {
-            guard service != nil, service != .tasks, service != .gitlab, path.isEmpty, let sealed,
+            guard service != nil, service != .tasks, service != .gitlab, service != .jira, path.isEmpty, let sealed,
                 sealed.starts(with: Backup.magic), sealed.count <= 16384
             else { throw HistoryError.disabled }
         } else {

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Jira Cloud issue review
+
+One-time public issue reads accept up to ten distinct keys at a single Jira Cloud site, with a bounded response total and no credentials, cookies, redirects, stored connection or scheduled access. Offline import supports one issue or a page of v3 issues. Synthetic checks cover cross-site and moved-key mismatches, cancellation, identity, status, estimates, deadlines, duplicates and reviewed revisions. Passed 389 tests with three gated benchmarks, mode isolation, smoke and twelve focus cycles. Checked narrow PT and EN setup and review layouts. The accessibility check needed the source project in each label. Twelve AX checks passed after updating the two review fixtures. ARM run 52351600822 had no runner. No live Jira request was made. Local universal packaging and isolated arm64 MCP, menu and dashboard startup passed.
+
 ## Unreleased · Personal outcome history
 
 Added a seven, thirty or ninety day view of saved outcomes before the reviewed date, open filter and text-only reuse into an empty draft. Uses existing personal retention. Covered both daylight saving changes and the new year. Passed 386 tests with three gated benchmarks, smoke, modes and ten navigation cycles. The first AX run found an unnamed input on Coach. Added its label and repeated all ten AX checks successfully. Checked synthetic windows in both languages, including empty and already populated days. Pressing Reuse on each open-only preview populated the editor. The prior day and saved outcomes are unchanged until explicit editing. Universal verification for this increment pending.

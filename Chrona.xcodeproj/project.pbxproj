@@ -135,6 +135,7 @@
 		00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */; };
 		0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5ED777FD5F8B686879FEA /* WorkLedger.swift */; };
 		E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8802553068A9648D8279DE3 /* DailyReview.swift */; };
+		FF583CA027E572459DF89524 /* JiraIssues.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB42A9309C2371AD4EF20CA0 /* JiraIssues.swift */; };
 		4AD0BB748CBAB268DE731072 /* JourneyHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52490AD0A8E2D5F1FF3E6CAD /* JourneyHistory.swift */; };
 		766CF90E1C24A66A15D21E1B /* ZapierEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 581EB7F2060F46D54457D97A /* ZapierEntry.swift */; };
 		7893556945F1E521523A7A2A /* GoalHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44310A78716B317CC18C3745 /* GoalHistory.swift */; };
@@ -373,6 +374,7 @@
 		6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSnapshot.swift; sourceTree = "<group>"; };
 		30E5ED777FD5F8B686879FEA /* WorkLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkLedger.swift; sourceTree = "<group>"; };
 		D8802553068A9648D8279DE3 /* DailyReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReview.swift; sourceTree = "<group>"; };
+		CB42A9309C2371AD4EF20CA0 /* JiraIssues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JiraIssues.swift; sourceTree = "<group>"; };
 		52490AD0A8E2D5F1FF3E6CAD /* JourneyHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JourneyHistory.swift; sourceTree = "<group>"; };
 		581EB7F2060F46D54457D97A /* ZapierEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZapierEntry.swift; sourceTree = "<group>"; };
 		44310A78716B317CC18C3745 /* GoalHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalHistory.swift; sourceTree = "<group>"; };
@@ -617,6 +619,7 @@
 				6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */,
 				30E5ED777FD5F8B686879FEA /* WorkLedger.swift */,
 				D8802553068A9648D8279DE3 /* DailyReview.swift */,
+				CB42A9309C2371AD4EF20CA0 /* JiraIssues.swift */,
 				52490AD0A8E2D5F1FF3E6CAD /* JourneyHistory.swift */,
 				581EB7F2060F46D54457D97A /* ZapierEntry.swift */,
 				44310A78716B317CC18C3745 /* GoalHistory.swift */,
@@ -945,6 +948,7 @@
 				00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */,
 				0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */,
 				E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */,
+				FF583CA027E572459DF89524 /* JiraIssues.swift in Sources */,
 				4AD0BB748CBAB268DE731072 /* JourneyHistory.swift in Sources */,
 				766CF90E1C24A66A15D21E1B /* ZapierEntry.swift in Sources */,
 				7893556945F1E521523A7A2A /* GoalHistory.swift in Sources */,

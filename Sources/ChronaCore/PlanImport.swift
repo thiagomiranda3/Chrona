@@ -4,7 +4,7 @@ import GRDB
 
 public struct PlanImport: Sendable, Equatable {
     public enum Source: String, CaseIterable, Sendable, Codable {
-        case notion, todoist, projects, asana, clickup, github, gitlab, linear, linearProjects, tasks
+        case notion, todoist, projects, asana, clickup, github, gitlab, jira, linear, linearProjects, tasks
 
         public var supportsPublicIssues: Bool { self == .github || self == .gitlab }
         public var importsProjects: Bool { self == .projects || self == .linearProjects }
@@ -320,7 +320,7 @@ public struct PlanImport: Sendable, Equatable {
         let projectName: String?
     }
 
-    private static func localDate(_ raw: String, calendar: Calendar) throws -> Date {
+    static func localDate(_ raw: String, calendar: Calendar) throws -> Date {
         let key = String(raw.prefix(10))
         let parts = key.split(separator: "-").compactMap { Int($0) }
         var cal = Calendar(identifier: .gregorian)
@@ -345,6 +345,19 @@ public struct PlanImport: Sendable, Equatable {
         }
         if source.isLinear {
             self = try Self(linear: pages, source: source, calendar: calendar)
+            return
+        }
+        if source == .jira {
+            guard pages.count == 1, let data = pages.first, data.count <= Self.limit else { throw Issue.large }
+            let decoder = JSONDecoder()
+            if let page = try? decoder.decode(JiraIssues.Page.self, from: data) {
+                self = try Self(
+                    jira: page.issues, more: page.isLast == false || page.nextPageToken?.isEmpty == false,
+                    calendar: calendar)
+            } else {
+                let issue = try decoder.decode(JiraIssues.Issue.self, from: data)
+                self = try Self(jira: [issue], more: false, calendar: calendar)
+            }
             return
         }
         if source == .gitlab {
@@ -393,7 +406,7 @@ public struct PlanImport: Sendable, Equatable {
             var minutes: Int?
             let name: String?
             switch source {
-            case .clickup, .github, .gitlab, .linear, .linearProjects: throw Issue.malformed
+            case .clickup, .github, .gitlab, .jira, .linear, .linearProjects: throw Issue.malformed
             case .notion:
                 if record.object != "page" { continue }
                 guard let properties = record.properties,

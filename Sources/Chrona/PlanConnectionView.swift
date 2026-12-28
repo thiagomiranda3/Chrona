@@ -8,6 +8,7 @@ struct PlanConnectionView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var token = ""
     @State private var database = ""
+    @State private var issueKeys = ""
     @State private var pending: Task<Void, Never>?
     @State private var message = ""
     @State private var extended = false
@@ -21,6 +22,32 @@ struct PlanConnectionView: View {
             && !model.changingHistory && source != .tasks
     }
 
+    private var jira: JiraIssues? {
+        guard source == .jira else { return nil }
+        return try? JiraIssues(site: database, issues: issueKeys)
+    }
+
+    private var jiraFields: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            entry(l("Jira Cloud site", "Site do Jira Cloud"), example: "example.atlassian.net")
+            let label = l("Issue keys", "Chaves das tarefas")
+            VStack(alignment: .leading, spacing: 5) {
+                Text(label).font(.headline).accessibilityHidden(true)
+                TextField("APP-12, APP-38", text: $issueKeys).accessibilityLabel(label)
+                    .disabled(pending != nil)
+            }
+            if let jira {
+                Text(l("Requests", "Consultas") + " · " + String(jira.keys.count))
+                    .font(.callout.weight(.semibold)).foregroundStyle(Color.sea)
+            } else {
+                hint(l("Enter a site name and up to 10 distinct keys separated by commas.",
+                    "Informe o nome do site e até 10 chaves diferentes separadas por vírgulas."))
+            }
+            hint(l("Review open issues, due dates and original estimates. Comments and descriptions stay in Jira.",
+                "Revise tarefas abertas, prazos e estimativas originais. Comentários e descrições ficam no Jira."))
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
@@ -28,11 +55,14 @@ struct PlanConnectionView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(source.name).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                    Text(verbatim: source.connectionHost ?? "").font(.callout.monospaced()).foregroundStyle(
+                    Text(verbatim: source.connectionHost ?? jira?.host ?? "*.atlassian.net").font(.callout.monospaced()).foregroundStyle(
                         Color.quiet)
                 }
             }
-            if source == .gitlab {
+            if source == .jira {
+                hint(l("Read public issues once. Only the keys and requested fields go to the site below. No sign-in or background checks.",
+                    "Consulta única de tarefas públicas. Só as chaves e os campos solicitados vão para o site abaixo. Sem login ou consultas em segundo plano."))
+            } else if source == .gitlab {
                 hint(l(
                     "Review open issues from a public GitLab.com project. Only the numeric project ID and filters go to GitLab. No token is needed.",
                     "Revise issues abertas de um projeto público do GitLab.com. Só o ID numérico e os filtros vão para o GitLab. Não é preciso usar token."
@@ -45,7 +75,9 @@ struct PlanConnectionView: View {
                     ))
             }
             Divider()
-            if source == .gitlab {
+            if source == .jira {
+                jiraFields
+            } else if source == .gitlab {
                 entry(l("GitLab project ID", "ID do projeto no GitLab"), example: "12345678")
                 hint(l(
                     "Review issue numbers, titles, due dates and estimates. Confidential issues, comments and descriptions are excluded.",
@@ -100,7 +132,7 @@ struct PlanConnectionView: View {
                     source == .projects
                         ? l("Active projects", "Projetos ativos") : l("Active tasks", "Tarefas ativas"))
             }
-            if source != .gitlab {
+            if source != .gitlab && source != .jira {
                 let field =
                     source.isLinear
                     ? l("Personal API key", "Chave pessoal da API")
@@ -113,13 +145,13 @@ struct PlanConnectionView: View {
                         .disabled(pending != nil || remember)
                 }
             }
-            if source != .clickup && !watching && !remember && !encrypting {
+            if source != .jira && source != .clickup && !watching && !remember && !encrypting {
                 Picker(l("Page limit", "Limite de páginas"), selection: $extended) {
                     Text(l("5 pages", "5 páginas")).tag(false)
                     Text(l("10 pages", "10 páginas")).tag(true)
                 }.pickerStyle(.segmented).disabled(pending != nil)
             }
-            if model.planWatch == nil && model.savedPlanGrant == nil && !extended {
+            if source != .jira && model.planWatch == nil && model.savedPlanGrant == nil && !extended {
                 Toggle(
                     l("Check every 15 minutes for two hours", "Consultar a cada 15 minutos por duas horas"),
                     isOn: $watching
@@ -182,7 +214,7 @@ struct PlanConnectionView: View {
                 }
                 .disabled(
                     !allowed || pending != nil || ((watching || remember || encrypting) && !model.canRegister)
-                        || (source != .gitlab && (source != .github || encrypting) && token.isEmpty)
+                        || (source == .jira ? jira == nil : (source != .gitlab && (source != .github || encrypting) && token.isEmpty))
                         || ([.notion, .asana, .clickup, .github, .gitlab].contains(source)
                             && database.isEmpty)
                 )
@@ -198,6 +230,10 @@ struct PlanConnectionView: View {
         }
         #if DEBUG
             .onAppear {
+                if model.preview && source == .jira {
+                    database = "example.atlassian.net"
+                    issueKeys = "APP-12, APP-38"
+                }
                 if model.preview && ProcessInfo.processInfo.environment["CHRONA_EXTENDED"] != nil {
                     extended = true
                 }
@@ -237,6 +273,7 @@ struct PlanConnectionView: View {
         pending = nil
         token = ""
         database = ""
+        issueKeys = ""
     }
 
     private var actionTitle: String {
@@ -248,6 +285,7 @@ struct PlanConnectionView: View {
 
     private func fetch(password: String? = nil) {
         guard pending == nil, allowed,
+            source != .jira || (jira != nil && token.isEmpty && !watching && !extended && !remember && !encrypting),
             !remember || (!watching && source.supportsPublicIssues && token.isEmpty),
             !extended || (source != .clickup && !watching && !remember && !encrypting),
             encrypting == (password != nil), !encrypting || (!token.isEmpty && !watching && !remember),
@@ -261,6 +299,7 @@ struct PlanConnectionView: View {
         message = ""
         let current = model.store
         let credential = token
+        let destination = jira?.destination ?? database
         token = ""
         pending = Task {
             defer { pending = nil }
@@ -268,7 +307,7 @@ struct PlanConnectionView: View {
                 guard !Task.isCancelled, allowed else { return }
                 try model.store.auditPlanRead(source)
                 let result = try await PlanConnection.read(
-                    source, token: credential, database: database, extended: extended)
+                    source, token: credential, database: destination, extended: extended)
                 guard !Task.isCancelled, allowed else { return }
                 guard model.store === current else { throw HistoryError.disabled }
                 if let password {
@@ -294,6 +333,11 @@ struct PlanConnectionView: View {
                 guard !Task.isCancelled, allowed else { return }
                 switch error {
                 case PlanConnection.Issue.denied, PlanConnection.Issue.invalid:
+                    if source == .jira {
+                        message = l("Check the site, keys and public access for every issue.",
+                            "Confira o site, as chaves e o acesso público a cada tarefa.")
+                        return
+                    }
                     if source == .gitlab {
                         message = l("Check the public project ID and Issues access.",
                             "Confira o ID do projeto público e o acesso a Issues.")
