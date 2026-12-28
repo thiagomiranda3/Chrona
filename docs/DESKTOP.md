@@ -114,6 +114,12 @@ Professional → Timesheet → Drafts shows up to seven days at a time within th
 
 Review opens the normal entry editor. Bulk selection covers up to 200 displayed rows with a project. Confirmation checks for changes again and saves the whole selection as non-billable. Suggested titles use the task or project. App names remain visible only as evidence. The foreground timeline stays unchanged. See [Rize’s project attribution workflow](https://rize.io/).
 
+## Capacity and staffing
+
+Professional → Planner → Capacity covers all workspaces. Edit This Mac for your weekly schedule or add people and assign tasks in the planner. The initial schedule is eight hours on weekdays. Choose minutes per workday, working days and specific days off. The calendar checks conflicts per assignee. Only this Mac's blocks can supply suggestions for your own activity. Scheduled time can include other people while logged calendar hours come from this Mac.
+
+Capacity compares weekly availability with saved hours plus future portions of open scheduled blocks. Billable utilization divides reported billable hours by weekly capacity. An overage is visible even with zero capacity. This Mac uses the Professional ledger. To include another person's totals, load an approved review JSON in their editor, check the range and save. This replaces the person's existing reported totals. These files do not verify identity. Only daily totals enter the forecast, with missing days excluded. No external hours enter your ledger or invoices. Task retention includes reported days and clear history removes those totals.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.
@@ -224,7 +230,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities, notes, labels, drag scheduling, recurring calendar blocks, month and day comparisons, editable work drafts | Browser actions |
 | [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements and partial payment ledger | Opt-in client portal and accounting integrations |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins, editable daily activity drafts and precise pauses | Task and tag suggestions, coaching and review before sharing |
-| [Rize](https://rize.io/) | App and optional domain summaries, dashboards reviewable project suggestions, draft timesheets and file-based review | Capacity, utilization and staffing forecasts, role-based approvals and client-level reporting |
+| [Rize](https://rize.io/) | App and optional domain summaries, dashboards, reviewable project suggestions, draft timesheets, file-based review, capacity, utilization and staffing forecasts | Role-based approvals and client-level reporting |
 
 ## Delivery rules
 

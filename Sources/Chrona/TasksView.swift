@@ -241,7 +241,7 @@ struct WorkForm: View {
             }
             Picker(l("Plan", "Plano"), selection: $row.planID) {
                 Text(l("None", "Nenhum")).tag(String?.none)
-                ForEach(plans.filter { !$0.done || $0.id == row.planID }) { plan in
+                ForEach(plans.filter { (!$0.done && $0.member == nil) || $0.id == row.planID }) { plan in
                     Text(plan.title + " · " + plan.project).tag(Optional(plan.id))
                 }
                 if let id = row.planID, !plans.contains(where: { $0.id == id }) {

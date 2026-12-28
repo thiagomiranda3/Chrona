@@ -1747,3 +1747,59 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(try work.suggestions(in:range, calendar:cal).rows.count == 4)
     }
 }
+
+@Test func staffingBalancesConcurrentPlansTimeOffAndIndependentReportedHours() throws {
+    try stores { home, work in
+        var cal = Calendar(identifier:.gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT:0)!
+        cal.firstWeekday = 2
+        var book = BusinessBook()
+        var partner = StaffMember(name:"Editor", role:"Design",minutes:60)
+        partner.daysOff = ["2025-01-01"]
+        try book.configure(partner)
+        let plan = WorkPlan("Testing",project:"A",due:origin,minutes:120)
+        var remote = WorkPlan("Production",project:"B",due:origin,minutes:240)
+        remote.member = partner.id
+        book.plans = [plan,remote]
+        try book.schedule(plan.id,at:origin,minutes:120)
+        try book.schedule(remote.id,at:origin,minutes:360)
+        let entries = [WorkEntry(title:"Review",project:"A",start:origin,end:stamp(3600),billable:true)]
+        let timesheet = Timesheet(entries:entries,projects:[],book:book,range:nil,calendar:cal)
+        var review = try SheetReview(timesheet,title:"Wednesday",zone:cal.timeZone)
+        #expect(throws: WorkError.invalid) { try partner.replaceTotals(with:review) }
+        review.decision = .approved
+        var local = book.roster[0]
+        #expect(throws: WorkError.invalid) { try local.replaceTotals(with:review) }
+        try partner.replaceTotals(with:review)
+        try book.configure(partner)
+        let report = StaffForecast(book:book,entries:entries,weekOf:origin,now:stamp(3600),calendar:cal)
+        #expect(report.loads.map(\.capacity) == [40*3600,4*3600])
+        #expect(report.loads.map(\.logged) == [3600,3600])
+        #expect(report.loads.map(\.remaining) == [3600,5*3600])
+        #expect(report.loads.last?.utilization == 0.25 && report.loads.last?.free == -7200)
+        #expect(throws: WorkError.stale) { try book.configure(partner,removing:true) }
+        try work.saveBusiness(book,replacing:BusinessBook())
+        try work.restore(work.history())
+        #expect(try work.business() == book)
+        #expect(try home.history().business == nil)
+        #expect(try work.workEntries().isEmpty)
+        var policy = RetentionPolicy()
+        policy.periods["tasks"] = 1
+        let preview = try work.retention(policy,at:stamp(172800),calendar:cal)
+        #expect(preview.other["reported"] == 1)
+        #expect(try work.business() == book)
+        _ = try work.retention(policy,at:stamp(172800),calendar:cal,apply:true)
+        #expect(try work.business().roster.last?.reported.isEmpty == true)
+        try work.saveBusiness(book,replacing:work.business())
+        try work.clearHistory()
+        #expect(try work.business().roster.last?.reported.isEmpty == true)
+        #expect(try work.business().plans == book.plans)
+        var broken = partner
+        broken.daysOff = ["2025-02-29"]
+        #expect(throws: WorkError.invalid) { try book.configure(broken) }
+        try partner.replaceTotals(with:nil)
+        try book.configure(partner)
+        let open = StaffForecast(book:book,entries:[],weekOf:origin,now:stamp(3600),calendar:cal)
+        #expect(open.loads.last?.reportedDays == 0 && open.loads.last?.logged == 0)
+    }
+}

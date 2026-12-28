@@ -39,8 +39,8 @@ struct PlanningView: View {
     @State private var actual = [String: Double]()
     @State private var workspace: String?
     @State private var editing: WorkPlan?
-    @State private var completed = false
-    @State private var calendarOpen = false
+    @State private var section = 0
+    private var completed: Bool { section == 1 }
     @State private var billable = false
     private var plans: [WorkPlan] {
         book.plans.filter { plan in
@@ -52,19 +52,14 @@ struct PlanningView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                workspacePicker(model, selection: $workspace).labelsHidden().frame(maxWidth: 190)
-                Picker(
-                    l("Show", "Exibir"),
-                    selection: Binding<Int>(
-                        get: { calendarOpen ? 2 : completed ? 1 : 0 },
-                        set: { value in
-                            completed = value == 1
-                            calendarOpen = value == 2
-                        })
-                ) {
+                if section != 3 {
+                    workspacePicker(model, selection: $workspace).labelsHidden().frame(maxWidth: 165)
+                }
+                Picker(l("Show", "Exibir"), selection: $section) {
                     Text(l("Open", "Abertas")).tag(0)
                     Text(l("Done", "Concluídas")).tag(1)
                     Text(l("Calendar", "Calendário")).tag(2)
+                    Text(l("Capacity", "Capacidade")).tag(3)
                 }.pickerStyle(.segmented).labelsHidden().fixedSize()
                 Spacer()
                 Button {
@@ -76,30 +71,32 @@ struct PlanningView: View {
                     Label(l("New task", "Nova tarefa"), systemImage: "plus")
                 }.buttonStyle(.borderedProminent)
             }
-            if calendarOpen {
+            if section == 3 { StaffingView(model: model, book: book) }
+            if section == 2 {
                 WorkCalendarView(model: model, book: book, workspace: workspace, editing: $editing)
             }
-            if !calendarOpen && !completed {
+            if section == 0 {
                 Toggle(l("Start timers as billable", "Iniciar cronômetros como faturáveis"), isOn: $billable)
                 if let active = model.workTimer {
                     Button(l("Open timer · ", "Abrir cronômetro · ") + active.title, action: showTimer)
                 }
             }
-            if plans.isEmpty && !calendarOpen {
+            if section < 2 && plans.isEmpty {
                 ContentUnavailableView(
                     l("No tasks in this list", "Nenhuma tarefa nesta lista"), systemImage: "list.bullet.clipboard",
                     description: Text(
                         l("Set up workspaces in Projects.", "Defina os espaços de trabalho em Projetos."))
                 ).surface()
             }
-            ForEach(calendarOpen ? [] : plans) { plan in
+            ForEach(section >= 2 ? [] : plans) { plan in
                 card(plan)
             }
         }
         .onAppear {
             #if DEBUG
                 if model.preview {
-                    calendarOpen = ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "calendar"
+                    let value = ProcessInfo.processInfo.environment["CHRONA_PLANNER"]
+                    section = value == "capacity" ? 3 : value == "calendar" ? 2 : 0
                 }
             #endif
         }
@@ -146,13 +143,15 @@ struct PlanningView: View {
                             plan.title, project: plan.project, billable: billable, planID: plan.id,
                             tags: plan.tags, team: plan.team)
                         if model.workTimer != nil { showTimer() }
-                    }.disabled(model.workTimer != nil || !model.canRegister).accessibilityHint(plan.title)
+                    }.disabled(plan.member != nil || model.workTimer != nil || !model.canRegister)
+                        .accessibilityHint(plan.title)
                 }
             }
             if let notes = plan.notes, !notes.isEmpty {
                 Text(verbatim: notes).lineLimit(3).textSelection(.enabled)
             }
-            let labels = [plan.team, plan.tags].compactMap { $0 }.filter { !$0.isEmpty }
+            let labels = [book.roster.first { $0.id == plan.member }?.name, plan.team, plan.tags].compactMap { $0 }
+                .filter { !$0.isEmpty }
             if !labels.isEmpty { hint(labels.joined(separator: " · ")) }
             ProgressView(value: min(spent, estimate), total: estimate)
                 .tint(spent > estimate ? Color.rose : Color.sea)
@@ -239,9 +238,16 @@ struct PlanEditor: View {
                     ForEach(WorkPlan.Repeat.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
             }.disabled(draft.done)
+            if book.roster.count > 1 {
+                Picker(l("Assigned to", "Responsável"), selection: $draft.member) {
+                    ForEach(book.roster) { member in
+                        Text(member.displayName).tag(member.isLocal ? UUID?.none : Optional(member.id))
+                    }
+                }.disabled(model.workTimer?.planID == draft.id)
+            }
             let label = l("Subtasks, one per line", "Subtarefas, uma por linha")
             Text(label)
-            TextEditor(text: $steps).disabled(draft.done).frame(height: 96).accessibilityLabel(label)
+            TextEditor(text: $steps).disabled(draft.done).frame(height: 70).accessibilityLabel(label)
             if !message.isEmpty { Text(message).foregroundStyle(Color.rose) }
             HStack {
                 if book.plans.contains(where: { $0.id == draft.id }) {
@@ -256,7 +262,7 @@ struct PlanEditor: View {
                 }
                 Spacer()
                 Button(l("Cancel", "Cancelar")) { dismiss() }.keyboardShortcut(.cancelAction)
-                if !draft.done {
+                if !draft.done || book.roster.count > 1 {
                     Button(l("Save", "Salvar")) { save(remove: false) }.keyboardShortcut(.defaultAction)
                 }
             }

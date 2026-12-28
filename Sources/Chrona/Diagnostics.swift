@@ -171,6 +171,9 @@ struct StorageDiagnostics: View {
                 LabeledContent(l("App intervals", "Intervalos de apps"), value: result(effect.sessions))
                 if let tasks = effect.tasks {
                     LabeledContent(l("Task entries", "Lançamentos"), value: result(tasks))
+                    if let count = effect.other["reported"] {
+                        LabeledContent(l("Reported team days", "Dias informados pela equipe"), value: String(count))
+                    }
                 } else {
                     LabeledContent(
                         l("Habit entries and rest days", "Registros e folgas"),
@@ -277,7 +280,7 @@ extension RetentionPolicy.Kind {
         case .domains: l("Web domains", "Domínios web")
         case .context: l("Activity context", "Contexto de atividade")
         case .purpose: l("Purpose labels", "Rótulos de finalidade")
-        case .tasks: l("Task entries", "Lançamentos de tarefas")
+        case .tasks: l("Tasks and team totals", "Tarefas e totais da equipe")
         case .journal: l("Journal & capsules", "Diário e cápsulas")
         case .habits: l("Habit entries", "Registros de hábitos")
         case .ratings: l("Ratings & feedback", "Avaliações e feedback")

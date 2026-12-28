@@ -369,7 +369,10 @@ public final class Store: Sendable {
                 routine.clearCheckIns()
                 try Self.put(db, "routine", JSONEncoder().encode(routine))
             }
-            if self.mode == .professional { try db.execute(sql: "DELETE FROM workEntries") }
+            if self.mode == .professional {
+                try db.execute(sql: "DELETE FROM workEntries")
+                try Self.clearReported(db)
+            }
         }
     }
     public func edit(_ row: Session) throws {

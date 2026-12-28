@@ -112,6 +112,7 @@ extension Store {
     public func pruneWork(before cutoff: Date) throws {
         guard mode == .professional else { throw ModeError.wrongHistory }
         try db.write { db in
+            try Self.clearReported(db, before: StaffMember.dayKey(cutoff))
             try db.execute(sql: "DELETE FROM workEntries WHERE end <= ?", arguments: [cutoff])
             try db.execute(sql: "UPDATE workEntries SET start = ? WHERE start < ?", arguments: [cutoff, cutoff])
         }

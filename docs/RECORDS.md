@@ -26,13 +26,13 @@ Choose **JSON** for an unencrypted UTF-8 document. Records come from a single da
 | archive.projects, goals, workdays, focusMinutes | Project definitions, goal rules, local weekdays and focus threshold |
 | archive.routine, journal, experiments | Personal habits and check-ins, planning, reflections, journal entries, notes, sealed capsules and trials |
 | archive.licenses, equipment | Software prices and dated changes, usefulness ratings, equipment, upgrades |
-| archive.workEntries, business | Professional work ledger, clients, plans, rates, expenses, invoices and payments |
+| archive.workEntries, business | Professional work ledger, clients, plans, schedules, rates, expenses, invoices, payments, staff names, availability and imported team totals |
 | reviewed | IDs of reviewed app intervals |
 | timeOff | Scheduled days off |
 | categoryTrend, storageTrend | Category coverage and database size readings |
 | inventory, recap | Optional version baseline and events, local weekly recap |
 | access | Most recent retained API access entries, including client label and permissions used |
 
-Dates use Swift Codable seconds since 2001-01-01 00:00:00 UTC. Add 978307200 for Unix seconds. Day keys use YYYYMMDD. Weekly schedules use Sunday as 1. Durations are seconds unless marked as minutes. The session and work ledgers overlap by design. Never sum them for total foreground time. Optional fields can be absent. See the public Codable types in [ChronaCore](../Sources/ChronaCore) for nested structures.
+Dates use Swift Codable seconds since 2001-01-01 00:00:00 UTC. Add 978307200 for Unix seconds. Personal day keys use YYYYMMDD. Staff days off and imported review dates use YYYY-MM-DD. Weekly schedules use Sunday as 1. Durations are seconds unless marked as minutes. The session and work ledgers overlap by design. Never sum them for total foreground time. Optional fields can be absent. See the public Codable types in [ChronaCore](../Sources/ChronaCore) for nested structures.
 
 This is the content of the selected history database. Credentials, active grants, raw client keys, machine preferences, privacy filters held in macOS defaults, storage paths, inactive stores, external vaults, separate backups and other modes are excluded. Prior device access permissions never travel with a record export.

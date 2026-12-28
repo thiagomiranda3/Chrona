@@ -86,6 +86,11 @@ enum Demo {
                 plan.checked = [0]
                 book.plans = [plan, WorkPlan("Prototype", project: "Mobile", due: now, minutes: 45)]
                 if ProcessInfo.processInfo.environment["CHRONA_PAGE"] == "planning" {
+                    if ProcessInfo.processInfo.environment["CHRONA_PLANNER"] == "capacity" {
+                        let member = StaffMember(name:"Alex",role:"Design",minutes:30)
+                        try book.configure(member)
+                        book.plans[1].member = member.id
+                    }
                     let today = Calendar.current.startOfDay(for: now)
                     let start = Calendar.current.date(byAdding: .day, value: -14, to: today)!.addingTimeInterval(9 * 3600)
                     try book.schedule(plan.id, at: start, minutes: 75, repeatEvery: .weekly, times: 4)

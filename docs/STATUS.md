@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Weekly staffing and utilization
+
+172 regular tests and the optional encrypted image test passed locally along with smoke and mode checks. Verified parallel schedules for different assignees, leave, a week spanning two years, utilization, overbooking, invalid dates, approved file import, clear and retention preview, rollback and archive restore. Reviewed the narrow Portuguese and English capacity panels. GitHub passed the changes through 9ec963e. Newer jobs are queued. Legacy review files remain unauthenticated.
+
 ## Unreleased · Professional activity drafts
 
 171 regular tests and the opt-in encrypted image test passed locally. Verified project precedence, private and ignored exclusions, clipping around logged work, 28-day project evidence, unknown projects, cutoff checks and rollback of stale or partly invalid batches. Reviewed narrow Portuguese and English layouts. The calendar build passed universal compilation and isolated arm64 startup (20.5–21.2 MB menu, 55.8–58.0 MB dashboard). GitHub confirmed that the standalone b682045 job could not get a runner. Two later builds already passed its compilation step.

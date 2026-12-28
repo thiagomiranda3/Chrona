@@ -224,6 +224,12 @@ struct WorkCalendarView: View {
                 Color.sea)
         }.font(.callout.weight(.medium)).monospacedDigit()
     }
+    private func blockTitle(_ plan: WorkPlan) -> String {
+        if let owner = book.roster.first(where: { $0.id == plan.member }) {
+            return plan.title + " · " + owner.displayName
+        }
+        return plan.title
+    }
     private var drawer: some View {
         HStack(spacing: 12) {
             TextField(l("Find a task", "Buscar tarefa"), text: $query).textFieldStyle(.roundedBorder).frame(
@@ -237,9 +243,11 @@ struct WorkCalendarView: View {
                             Button {
                                 draft = BlockDraft(plan: plan, day: date)
                             } label: {
-                                Label(plan.title, systemImage: "plus.circle").lineLimit(1).padding(.vertical, 6)
-                                    .padding(.horizontal, 9)
-                                    .background(Color.control, in: Capsule())
+                                Label(blockTitle(plan), systemImage: "plus.circle").lineLimit(1).padding(
+                                    .vertical, 6
+                                )
+                                .padding(.horizontal, 9)
+                                .background(Color.control, in: Capsule())
                             }.buttonStyle(.plain).draggable(nonce + "/" + plan.id)
                                 .help(l("Schedule on selected day", "Agendar no dia selecionado"))
                         }
@@ -283,12 +291,12 @@ struct WorkCalendarView: View {
         ForEach(day.blocks.sorted { $0.block.start < $1.block.start }) { item in
             HStack {
                 Image(systemName: "calendar").foregroundStyle(Color.lilac)
-                Button(item.plan.title) { editing = item.plan }.buttonStyle(.plain).lineLimit(1)
+                Button(blockTitle(item.plan)) { editing = item.plan }.buttonStyle(.plain).lineLimit(1)
                 Spacer()
                 Text(clock(item.interval.start)).font(.caption)
                 Text(item.interval.duration.elapsed).monospacedDigit()
                 Button(l("Log time", "Registrar")) { entry = item.draft() }
-                    .disabled(item.interval.start >= Date.now)
+                    .disabled(item.plan.member != nil || item.interval.start >= Date.now)
                     .help(l("Review this day's hours before saving", "Revise o trecho deste dia antes de salvar"))
                 Button(l("Edit", "Editar")) {
                     draft = BlockDraft(plan: item.plan, day: item.block.start, existing: item.block)

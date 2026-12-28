@@ -47,6 +47,7 @@
 		B5B1F68FCFFF2A5DDA377171 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19116D452B55A389FFCC204 /* Studio.swift */; };
 		B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */; };
 		F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */; };
+		03598880D18E2DEDCD764D3B /* StaffingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B35B4D6C940993DFA67D8A98 /* StaffingView.swift */; };
 		B4ACBAD1B4F147ABAA447890 /* WorkSuggestionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4164A1A7929B79602964FC75 /* WorkSuggestionsView.swift */; };
 		73847C1FF6E80839FD6C986D /* WorkCalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 014DDE6DA20AB523DB169BF4 /* WorkCalendarView.swift */; };
 		60769F9655D7B29C2F7A5891 /* PermissionCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC2FCE95C52D421F0D93CF0C /* PermissionCenter.swift */; };
@@ -89,6 +90,7 @@
 		00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */; };
 		0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5ED777FD5F8B686879FEA /* WorkLedger.swift */; };
 		E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8802553068A9648D8279DE3 /* DailyReview.swift */; };
+		02AB5A18399E052E8840F081 /* Staffing.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAD63766C303D66015B0D554 /* Staffing.swift */; };
 		70150BBD2AAD84FAB28528BE /* WorkSuggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4345436E5C890BBFEB014F6 /* WorkSuggestions.swift */; };
 		146BB2EB1C523A7AD4498681 /* WorkCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = F010BE654EF05DB513882DC7 /* WorkCalendar.swift */; };
 		BE4FDBB7782130A86033E4C3 /* TransferDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C81251854CFCE00A4DA52BB /* TransferDocument.swift */; };
@@ -199,6 +201,7 @@
 		8BCC679EC7A23711A66754FE /* Lab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lab.swift; sourceTree = "<group>"; };
 		7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewView.swift; sourceTree = "<group>"; };
+		B35B4D6C940993DFA67D8A98 /* StaffingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StaffingView.swift; sourceTree = "<group>"; };
 		4164A1A7929B79602964FC75 /* WorkSuggestionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkSuggestionsView.swift; sourceTree = "<group>"; };
 		014DDE6DA20AB523DB169BF4 /* WorkCalendarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkCalendarView.swift; sourceTree = "<group>"; };
 		BC2FCE95C52D421F0D93CF0C /* PermissionCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionCenter.swift; sourceTree = "<group>"; };
@@ -238,6 +241,7 @@
 		6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSnapshot.swift; sourceTree = "<group>"; };
 		30E5ED777FD5F8B686879FEA /* WorkLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkLedger.swift; sourceTree = "<group>"; };
 		D8802553068A9648D8279DE3 /* DailyReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReview.swift; sourceTree = "<group>"; };
+		FAD63766C303D66015B0D554 /* Staffing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Staffing.swift; sourceTree = "<group>"; };
 		E4345436E5C890BBFEB014F6 /* WorkSuggestions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkSuggestions.swift; sourceTree = "<group>"; };
 		F010BE654EF05DB513882DC7 /* WorkCalendar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkCalendar.swift; sourceTree = "<group>"; };
 		8C81251854CFCE00A4DA52BB /* TransferDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferDocument.swift; sourceTree = "<group>"; };
@@ -329,6 +333,7 @@
 				2E619E8E009DAC0AC2D1B08E /* Discover.swift */,
 				7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */,
 				8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */,
+				B35B4D6C940993DFA67D8A98 /* StaffingView.swift */,
 				4164A1A7929B79602964FC75 /* WorkSuggestionsView.swift */,
 				014DDE6DA20AB523DB169BF4 /* WorkCalendarView.swift */,
 				BC2FCE95C52D421F0D93CF0C /* PermissionCenter.swift */,
@@ -394,6 +399,7 @@
 				6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */,
 				30E5ED777FD5F8B686879FEA /* WorkLedger.swift */,
 				D8802553068A9648D8279DE3 /* DailyReview.swift */,
+				FAD63766C303D66015B0D554 /* Staffing.swift */,
 				E4345436E5C890BBFEB014F6 /* WorkSuggestions.swift */,
 				F010BE654EF05DB513882DC7 /* WorkCalendar.swift */,
 				8C81251854CFCE00A4DA52BB /* TransferDocument.swift */,
@@ -677,6 +683,7 @@
 				00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */,
 				0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */,
 				E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */,
+				02AB5A18399E052E8840F081 /* Staffing.swift in Sources */,
 				70150BBD2AAD84FAB28528BE /* WorkSuggestions.swift in Sources */,
 				146BB2EB1C523A7AD4498681 /* WorkCalendar.swift in Sources */,
 				BE4FDBB7782130A86033E4C3 /* TransferDocument.swift in Sources */,
@@ -754,6 +761,7 @@
 				56D7F92B1DAC8C66D8EA21AF /* Discover.swift in Sources */,
 				B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */,
 				F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */,
+				03598880D18E2DEDCD764D3B /* StaffingView.swift in Sources */,
 				B4ACBAD1B4F147ABAA447890 /* WorkSuggestionsView.swift in Sources */,
 				73847C1FF6E80839FD6C986D /* WorkCalendarView.swift in Sources */,
 				60769F9655D7B29C2F7A5891 /* PermissionCenter.swift in Sources */,

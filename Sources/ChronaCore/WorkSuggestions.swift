@@ -52,7 +52,7 @@ public struct WorkSuggestions: Sendable {
                 ($0.id, $0)
             })
         var schedule = [(plan: WorkPlan, block: PlannedBlock)]()
-        for plan in plans {
+        for plan in plans where plan.member == nil {
             for block in plan.blocks ?? [] where block.start < range.end && block.end > range.start {
                 schedule.append((plan, block))
             }

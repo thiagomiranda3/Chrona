@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Plan staffing across workspaces, account for time off and compare recorded hours with future assignments and billable capacity.
 - Review project suggestions and save non-billable timesheet drafts from uncovered Professional activity.
 - Schedule recurring tasks in the Professional calendar, compare plans with logged hours and review a day's work before recording it.
 - Review integrations, revoke grants and inspect a bounded access log without saving query text or results.

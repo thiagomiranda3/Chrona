@@ -20,11 +20,15 @@ public struct PlannedBlock: Identifiable, Codable, Equatable, Sendable {
 
 extension BusinessBook {
     var scheduleValid: Bool {
-        let all = plans.flatMap { $0.blocks ?? [] }.sorted { $0.start < $1.start }
+        let all = plans.flatMap { $0.blocks ?? [] }
         guard all.count <= 20_000, Set(all.map(\.id)).count == all.count, all.allSatisfy(\.valid) else {
             return false
         }
-        return zip(all, all.dropFirst()).allSatisfy { $0.end <= $1.start }
+        let members = Dictionary(grouping: plans) { $0.member ?? StaffMember.local }
+        return members.values.allSatisfy { plans in
+            let own = plans.flatMap { $0.blocks ?? [] }.sorted { $0.start < $1.start }
+            return zip(own, own.dropFirst()).allSatisfy { $0.end <= $1.start }
+        }
     }
 
     /// Materialize a bounded series from its first date. Edits can then move one block independently.

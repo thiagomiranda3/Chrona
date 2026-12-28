@@ -17,6 +17,7 @@ public struct WorkPlan: Identifiable, Codable, Sendable, Equatable {
     public var notes: String?
     public var tags: String?
     public var team: String?
+    public var member: UUID?
     public init(_ title: String, project: String, due: Date, minutes: Int) {
         id = UUID().uuidString
         self.title = title
@@ -55,6 +56,7 @@ public struct Expense: Codable, Identifiable, Sendable, Equatable {
 public enum BillingError: Error { case locked, invalid, stale }
 
 public struct BusinessBook: Codable, Sendable, Equatable {
+    public internal(set) var staffing: [StaffMember]?
     public var plans = [WorkPlan]()
     public var expenses = [Expense]()
     public private(set) var invoices = [Invoice]()
@@ -62,7 +64,8 @@ public struct BusinessBook: Codable, Sendable, Equatable {
     public var billed: Set<String> { Set(invoices.flatMap { $0.lines.flatMap(\.entries) }) }
     var valid: Bool {
         let ids = invoices.flatMap { $0.lines.flatMap(\.entries) }
-        return scheduleValid && Set(plans.map(\.id)).count == plans.count && plans.allSatisfy(\.valid)
+        return staffingValid && scheduleValid && Set(plans.map(\.id)).count == plans.count
+            && plans.allSatisfy(\.valid)
             && Set(expenses.map(\.id)).count == expenses.count
             && expenses.allSatisfy {
                 $0.title.isWorkLabel && !$0.project.isEmpty && $0.amount > 0 && $0.amount <= 1_000_000_000_000
@@ -89,6 +92,7 @@ public struct BusinessBook: Codable, Sendable, Equatable {
         next.notes = plan.notes
         next.tags = plan.tags
         next.team = plan.team
+        next.member = plan.member
         next.steps = plan.steps
         next.priority = plan.priority
         next.recurrence = plan.recurrence

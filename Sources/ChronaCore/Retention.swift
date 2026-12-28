@@ -168,6 +168,11 @@ extension Store {
             extra["access"] = all.count - kept.count
             if apply && kept.count < all.count { try Self.put(db, "access.v1", JSONEncoder().encode(kept)) }
         }
+        if mode == .professional, let limit = date(.tasks) {
+            let count = try Self.clearReported(
+                db, before: StaffMember.dayKey(limit, calendar: calendar), apply: apply)
+            if count > 0 { extra["reported"] = count }
+        }
         let tasks = mode == .professional ? try impact("workEntries", date(.tasks)) : nil
         return RetentionPreview(
             sessions: visits, tasks: tasks, habitDays: habits, restDays: rest,
