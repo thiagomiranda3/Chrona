@@ -2,6 +2,12 @@
 
 The current scope is macOS. Keep the [Personal roadmap](PLAN.md#personal-after-240) and [implementation ledger](STATUS.md) in sync. Skip work requiring iPhone, iPad, Watch, TV or Vision Pro. Desktop widgets, Siri, Spotlight, Shortcuts and optional Mac integrations are in scope. Work through remaining items, then revisit measured reliability, accessibility, resource use and new workflow improvements.
 
+## Weekly planning
+
+In My routine → Week, add or edit the blocks that repeat on chosen weekdays. Last week opens an automatic review against the current plan. Coverage divides matched time by elapsed scheduled time. Missing time and other app activity remain distinct. Future slots never lower the score. Optional weekly notifications include matched and scheduled time when unlocked. Historical comparisons use the current schedule.
+
+Time off includes both selected dates. These days suspend recurring blocks, scheduled Personal notifications and time-based goal progress while preserving actual time, activity reports and manual check-ins. They have no effect on Professional. Remove a break to recalculate using the retained activity.
+
 ## Personal journal
 
 Open Journal → Day to create a draft. The outline uses only retained visible app names and times. A gap of five minutes splits blocks. All missing time, including shorter gaps, is excluded from active time. A draft becomes a record only when saved. Notes attach to intervals from the day or timeline, including gaps. Memories shows custom milestones alongside automatic ones. A category can be suggested as a returning interest after two earlier days of at least 15 minutes and a gap of at least 30 days below that threshold. Dismiss a suggestion without altering the underlying data.

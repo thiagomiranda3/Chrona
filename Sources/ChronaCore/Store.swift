@@ -321,7 +321,10 @@ public final class Store: Sendable {
             for row in sorted { try row.insert(db) }
             try Self.put(db, "projects", JSONEncoder().encode(archive.projects))
             try Self.put(db, "goals", JSONEncoder().encode(archive.goals))
-            if let routine = archive.routine { try Self.put(db, "routine", JSONEncoder().encode(routine)) }
+            if let routine = archive.routine {
+                try Self.put(db, "routine", JSONEncoder().encode(routine))
+                try Self.put(db, "timeOff", JSONEncoder().encode(routine.breaks ?? []))
+            }
             if let licenses = archive.licenses { try Self.put(db, "licenses", JSONEncoder().encode(licenses)) }
             if let experiments = archive.experiments {
                 try Self.put(db, "experiments", JSONEncoder().encode(experiments))

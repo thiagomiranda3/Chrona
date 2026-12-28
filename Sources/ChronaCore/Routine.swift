@@ -27,7 +27,7 @@ public struct Habit: Codable, Sendable, Identifiable, Equatable {
         return (c.year ?? 0) * 10000 + (c.month ?? 0) * 100 + (c.day ?? 0)
     }
 
-    fileprivate static func validDate(_ key: Int) -> Bool {
+    static func validDate(_ key: Int) -> Bool {
         guard (19_000_101...99_991_231).contains(key) else { return false }
         return DateComponents(
             calendar: Calendar(identifier: .gregorian), year: key / 10000, month: key / 100 % 100, day: key % 100
@@ -133,6 +133,19 @@ public struct IdealBlock: Codable, Sendable, Identifiable, Equatable {
 
 public struct Routine: Codable, Equatable, Sendable {
     public var habits: [Habit] = []
+    public var breaks: [TimeOff]?
+    private var validBreaks: Bool {
+        guard let breaks else { return true }
+        guard Set(breaks.map(\.id)).count == breaks.count else { return false }
+        var last = 0
+        for item in breaks.sorted(by: { $0.start < $1.start }) {
+            guard item.start > last, item.start <= item.end,
+                Habit.validDate(item.start), Habit.validDate(item.end)
+            else { return false }
+            last = item.end
+        }
+        return true
+    }
     public private(set) var dismissedReturns: [String: Date]?
     public mutating func dismissReturn(_ event: MemoryBook.ReturningInterest) {
         if dismissedReturns == nil { dismissedReturns = [:] }
@@ -226,6 +239,7 @@ public struct Routine: Codable, Equatable, Sendable {
 
     public var valid: Bool {
         guard
+            validBreaks,
             dismissedReturns?.allSatisfy({ !$0.key.isEmpty && $0.value.timeIntervalSince1970 >= 0 }) != false,
             reflections?.allSatisfy({
                 Habit.validDate($0.key / 10) && (0...3).contains($0.key % 10) && $0.value.valid
@@ -279,6 +293,11 @@ public struct Routine: Codable, Equatable, Sendable {
 }
 
 extension Store {
+    public func timeOff() throws -> [TimeOff] {
+        guard mode == .personal else { return [] }
+        return try get("timeOff", [])
+    }
+
     public func routine() throws -> Routine {
         guard mode == .personal else { throw ModeError.wrongHistory }
         return try get("routine", Routine())
@@ -299,6 +318,7 @@ extension Store {
         try db.write { db in
             guard try Self.value(db, "routine", Routine()) == old else { throw HistoryError.invalid }
             try Self.put(db, "routine", JSONEncoder().encode(next))
+            if next.breaks != old.breaks { try Self.put(db, "timeOff", JSONEncoder().encode(next.breaks ?? [])) }
         }
     }
 }

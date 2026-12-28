@@ -9,14 +9,19 @@ extension Monitor {
         let minutes = focus
         return try await Task.detached(priority: .utility) {
             var values = [UUID: Double]()
+            var plan = Routine()
+            plan.breaks = try db.timeOff()
             for period in Set(tasks.map(\.period)) {
                 let interval = Calendar.current.dateInterval(
                     of: Period(rawValue: period)?.unit ?? .day, for: Date())!
                 let needsFocus = tasks.contains { $0.period == period && $0.target == "Focus" }
-                let report =
-                    try needsFocus
-                    ? Report(db.history(interval), in: interval, focusMinutes: minutes)
-                    : db.comparison(in: interval)
+                let report: Report
+                if needsFocus || plan.breaks?.isEmpty == false {
+                    let archive = try db.dashboard(interval)
+                    report = Report(plan.eligible(archive, in: interval), in: interval, focusMinutes: minutes)
+                } else {
+                    report = try db.comparison(in: interval)
+                }
                 for goal in tasks where goal.period == period {
                     switch goal.target {
                     case "Total": values[goal.id] = report.total
@@ -31,6 +36,11 @@ extension Monitor {
     func checkGoals() {
         Task {
             do {
+                let source = store
+                let resting = try await Task.detached(priority: .utility) {
+                    try source.timeOff().contains { $0.contains(.now) }
+                }.value
+                guard enabled && !resting else { return }
                 try await checkReminders()
                 try await renewals()
                 guard !goals.isEmpty else { return }
@@ -70,8 +80,16 @@ struct GoalsView: View {
     @State private var flexible = false
     @State private var restMinutes = 30
     @State var values = [UUID: Double]()
+    @State private var resting = false
     var body: some View {
         panel(l("Current goals", "Metas atuais")) {
+            if resting {
+                Label(
+                    l("Time off. Goals and reminders are paused.", "Descanso. Metas e lembretes estão suspensos."),
+                    systemImage: "leaf"
+                )
+                .foregroundStyle(Color.sea)
+            }
             HStack {
                 Picker("", selection: $target) {
                     Text("Total").tag("Total")
@@ -133,7 +151,10 @@ struct GoalsView: View {
                     goal.isLimit ? .orange : .teal)
             }
         }.task(id: model.revision) {
-            do { values = try await model.goalValues() } catch { model.errorMessage = error.localizedDescription }
+            do {
+                resting = try model.store.timeOff().contains { $0.contains(.now) }
+                values = try await model.goalValues()
+            } catch { model.errorMessage = error.localizedDescription }
         }
     }
     func save() {
@@ -155,8 +176,15 @@ extension Monitor {
         {
             let db = store
             let minutes = focus
-            let report = try await Task.detached(priority: .utility) {
-                Report(try db.history(previous), in: previous, focusMinutes: minutes)
+            let (report, weekPlan) = try await Task.detached(priority: .utility) {
+                let input = try db.dashboard(previous)
+                let visible = input.apps.filter { !$0.ignored && $0.id != Confidential.id }
+                let report = Report(
+                    Archive(apps: visible, sessions: input.sessions), in: previous, focusMinutes: minutes)
+                let summary =
+                    db.mode == .personal
+                    ? try WeeklyPlan(plan: db.routine(), report: report, date: previous.start) : nil
+                return (report, summary)
             }.value
             if enabled && report.total > 0 {
                 let content = UNMutableNotificationContent()
@@ -167,6 +195,11 @@ extension Monitor {
                     ? l("Open Chrona for details.", "Abra o Chrona para ver os detalhes.")
                     : report.total.elapsed + " · " + Page.focus.title + " " + report.focusSeconds.elapsed
                         + " · \(report.apps.count) apps"
+                if !needsAuth, let weekPlan, weekPlan.due > 0 {
+                    content.body +=
+                        " · " + l("On plan ", "No plano ") + weekPlan.matched.elapsed + " / "
+                        + weekPlan.due.elapsed
+                }
                 try await center.add(
                     UNNotificationRequest(identifier: "weekly" + mode.namespace, content: content, trigger: nil))
             }

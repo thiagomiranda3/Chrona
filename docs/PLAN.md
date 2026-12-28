@@ -131,14 +131,14 @@ These proposed milestones extend the earlier Personal backlog. Keep basic time t
 
 #### 3.2 · Life planning
 
-- [ ] Extend the ideal day into a weekly schedule of time blocks.
+- [x] Extend the ideal day into a weekly schedule of time blocks.
 - [ ] Break quarterly and annual goals into smaller milestones.
 - [ ] Maintain a list of things to learn and schedule practice sessions.
 - [ ] Track hobbies across manual check-ins and related app activity.
 - [ ] Connect selected Apple Reminders lists with explicit permission.
-- [ ] Plan vacations and rest periods that pause scheduled goals and reminders.
+- [x] Plan vacations and rest periods that pause scheduled goals and reminders.
 - [ ] Estimate completion dates for personal goals using remaining effort and recent pace.
-- [ ] Automatically prepare an end-of-week review comparing plans with recorded progress.
+- [x] Automatically prepare an end-of-week review comparing plans with recorded progress.
 
 #### 3.3 · On-device intelligence
 

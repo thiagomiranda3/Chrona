@@ -29,7 +29,8 @@ struct RoutineView: View {
     private let cal = Calendar.current
     private var span: DateInterval { cal.dateInterval(of: .day, for: day)! }
     private var blocks: [IdealBlock] {
-        plan.blocks.filter { $0.weekdays.contains(cal.component(.weekday, from: day)) }.sorted {
+        if plan.isResting(on: day) { return [] }
+        return plan.blocks.filter { $0.weekdays.contains(cal.component(.weekday, from: day)) }.sorted {
             $0.start < $1.start
         }
     }
@@ -46,10 +47,11 @@ struct RoutineView: View {
             HStack {
                 Picker(l("View", "Seção"), selection: $section) {
                     Text(l("Ideal day", "Dia ideal")).tag(0)
+                    Text(l("Week", "Semana")).tag(4)
                     Text(l("Habits", "Hábitos")).tag(1)
                     Text(l("Budgets", "Orçamentos")).tag(2)
                     Text(l("Patterns", "Padrões")).tag(3)
-                }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 405)
+                }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 480)
                 Spacer()
                 if section != 3 {
                     DatePicker(l("Day", "Dia"), selection: $day, displayedComponents: .date).labelsHidden()
@@ -61,6 +63,14 @@ struct RoutineView: View {
                 switch section {
                 case 1: habits
                 case 2: budgets(report)
+                case 4:
+                    WeekView(
+                        model: model, day: $day, plan: plan,
+                        add: { date in
+                            let weekday = cal.component(.weekday, from: date)
+                            let block = IdealBlock("", start: 540, end: 600, weekdays: [weekday])
+                            editor = RoutineEdit(block: block)
+                        }, edit: { editor = RoutineEdit(block: $0) }, update: persist)
                 case 3: RoutinePatterns(model: model, plan: plan, change: change)
                 default: schedule(report)
                 }
@@ -103,8 +113,9 @@ struct RoutineView: View {
         do {
             let data = try await Task.detached(priority: .userInitiated) {
                 let plan = try store.routine()
-                let archive = try store.history(range)
-                return (plan, Report(archive, in: range))
+                let archive = try store.dashboard(range)
+                let apps = archive.apps.filter { !$0.ignored && $0.id != Confidential.id }
+                return (plan, Report(Archive(apps: apps, sessions: archive.sessions), in: range))
             }.value
             guard !Task.isCancelled, model.unlocked else { return }
             (plan, report) = data
@@ -131,6 +142,9 @@ struct RoutineView: View {
             stat(l("Planned", "Planejado"), planned.elapsed, "calendar")
             stat(l("Within plan", "Dentro do plano"), matched.elapsed, "checkmark.circle")
             stat(l("Recorded", "Registrado"), report.total.elapsed, "desktopcomputer")
+        }
+        if plan.isResting(on: day) {
+            hint(l("Rest day. Manage time off under Week.", "Dia de descanso. Gerencie os períodos em Semana."))
         }
         activityPanel(report)
         ForEach(blocks) { block in

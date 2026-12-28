@@ -870,3 +870,66 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
     plan.prune(before: day(35), calendar: cal)
     #expect(plan.dismissedReturns == nil)
 }
+
+@Test func weeklyCoverageSeparatesUpcomingAndUnrecordedTime() throws {
+    var cal = Calendar(identifier: .gregorian)
+    cal.firstWeekday = 2
+    cal.timeZone = TimeZone(secondsFromGMT: 0)!
+    let archive = Archive(
+        apps: [AppInfo("a", "Writer", category: "Art"), AppInfo("b", "Browser", category: "Web")],
+        sessions: [
+            Session("a", stamp(-30), stamp(1200)), Session("b", stamp(1800), stamp(3600)),
+            Session("a", stamp(3600), stamp(5300)),
+        ])
+    var plan = Routine()
+    plan.blocks = [
+        IdealBlock("Plan", category: "Art", start: 0, end: 60, weekdays: [4]),
+        IdealBlock("Next", start: 60, end: 120, weekdays: [4]),
+    ]
+    let week = try WeeklyPlan(
+        plan: plan, report: Report(archive, calendar: cal), date: origin, now: stamp(2700), calendar: cal)
+    #expect(week.days.count == 7)
+    #expect(week.planned == 7200 && week.due == 2700)
+    #expect(week.matched == 1200 && week.other == 900 && week.missing == 600)
+    let full = try WeeklyPlan(
+        plan: plan, report: Report(archive, calendar: cal), date: origin, now: stamp(8100), calendar: cal)
+    #expect(full.matched == 2900 && full.other == 1800 && full.missing == 2500)
+    plan.breaks = [.init(from: origin, through: origin, calendar: cal)]
+    let off = try WeeklyPlan(plan: plan, report: Report(archive), date: origin, calendar: cal)
+    #expect(off.planned == 0 && off.coverage == nil)
+}
+
+@Test func restScheduleClipsCrossingVisitsWithoutChangingEitherLedger() throws {
+    try stores { db, work in
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/New_York")!
+        cal.firstWeekday = 2
+        for (month, day, hours) in [(3, 9, 23), (11, 2, 25)] {
+            let start = cal.date(from: DateComponents(year: 2025, month: month, day: day))!
+            let end = cal.date(byAdding: .day, value: 1, to: start)!
+            let a = start.addingTimeInterval(-30)
+            let b = end.addingTimeInterval(60)
+            let input = Archive(apps: [AppInfo("p", "Piano")], sessions: [Session("p", a, b)])
+            var plan = Routine()
+            plan.blocks = [IdealBlock("Weekend", start: 0, end: 1440, weekdays: [1])]
+            let full = try WeeklyPlan(
+                plan: plan, report: Report(input, calendar: cal), date: start, now: b, calendar: cal)
+            #expect(full.planned == Double(hours * 3600))
+            #expect(full.matched == full.planned)
+            plan.breaks = [TimeOff(from: start, through: start, calendar: cal)]
+            let result = plan.eligible(input, in: DateInterval(start: a, end: b), calendar: cal)
+            #expect(result.sessions.map(\.seconds) == [30, 60])
+            #expect(input.sessions.first?.seconds == Double(hours * 3600 + 90))
+            try db.saveRoutine(plan, replacing: db.routine())
+            #expect(try db.timeOff().first?.contains(start, calendar: cal) == true)
+            #expect(try work.timeOff().isEmpty)
+            let backup = try db.history()
+            try db.saveRoutine(Routine(), replacing: plan)
+            #expect(try db.timeOff().isEmpty)
+            try db.restore(backup)
+            #expect(try db.timeOff() == plan.breaks)
+            plan.breaks?.append(.init(from: start, through: end, calendar: cal))
+            #expect(!plan.valid)
+        }
+    }
+}

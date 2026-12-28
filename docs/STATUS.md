@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Weeks and time off
+
+Weekly plan and previous-week review, optional recap and scheduled Personal rest periods. Verified 143 regular tests and reviewed narrow PT-BR and English previews. Cases include clipping at the current time, sessions spanning multiple days, short and long weeks, invalid overlaps, backup restore and mode isolation. The journal build passed local universal compilation and arm64 MCP and runtime scenarios. GitHub completed the responsive layout build. Live notification delivery remains a manual check.
+
 ## Unreleased · Personal journal
 
 Desktop 3.1 scope implemented. Personal-only journal migration with optimistic edits, full backup verification, restore rollback and retention preview. 141 regular tests passed with two benchmarks skipped, including gaps, redaction, sealed capsules, earliest matches, duplicate drafts, comparisons on clock changes and dismissible returns. Reviewed compact PT-BR and English day, library, search, phase, timeline and empty previews. Capsule dates use the system clock. Opening is a presentation feature, not a security boundary.

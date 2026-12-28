@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Plan recurring blocks by week, review past weeks and pause Personal goals and reminders for time off.
 - Draft a personal journal, annotate the timeline, search early records, revisit capsules and compare phases. Add milestones and correct returning interests in Memories.
 - Collapse the sidebar, use smaller windows and see peak hours on wide dashboards.
 - Load filtered dashboards more efficiently and adapt periodic checks to battery power.
