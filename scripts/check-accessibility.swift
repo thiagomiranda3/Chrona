@@ -19,7 +19,7 @@ let common = [
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
 let personal = ["routine", "journal", "discover", "lab", "inventory", "memories", "journey", "weekend", "rules"]
-let complete = common + personal + ["work.booksPost", "work.booksReview", "work.watchTasks", "work.watchActive", "work.issue", "work.issueTeam", "work.issueReview", "recentHours", "work.planChanges", "work.dayEntries", "work.projectEntries", "work.sendTime", "work.confirmTime", "work.routes", "work.projectRanks", "work.projectDetail", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "values", "smart", "commits", "experiments", "work.event", "work.notion", "work.todoist", "work.github", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
+let complete = common + personal + ["work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.watchTasks", "work.watchActive", "work.issue", "work.issueTeam", "work.issueReview", "recentHours", "work.planChanges", "work.dayEntries", "work.projectEntries", "work.sendTime", "work.confirmTime", "work.routes", "work.projectRanks", "work.projectDetail", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "values", "smart", "commits", "experiments", "work.event", "work.notion", "work.todoist", "work.github", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.feed", "work.intake", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
     "work.tasks", "work.planning", "work.timesheet", "work.settings",
@@ -142,6 +142,11 @@ func check(_ page: String, _ language: String) throws -> Bool {
     if page == "work.draft" {
         env["CHRONA_PAGE"] = "projects"
         env["CHRONA_PROJECT_DRAFT"] = "1"
+    }
+    if ["work.directory", "work.directoryNames"].contains(page) {
+        env["CHRONA_PAGE"] = "planning"
+        env["CHRONA_PLANNER"] = "capacity"
+        env["CHRONA_DIRECTORY"] = page == "work.directory" ? "check" : "review"
     }
     if page == "work.staff" {
         env["CHRONA_PAGE"] = "planning"

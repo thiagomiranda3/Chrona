@@ -6,6 +6,7 @@ public struct StaffMember: Codable, Sendable, Identifiable, Equatable {
     public static let local = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
     public let id: UUID
     public var name: String
+    public internal(set) var directoryKey: String?
     public var role: String
     public var hourlyCost: Decimal?
     public var billingRate: Decimal?
@@ -49,7 +50,8 @@ public struct StaffMember: Codable, Sendable, Identifiable, Equatable {
         return dayKey(date, calendar: cal) == key
     }
     var valid: Bool {
-        guard !isLocal || billingRate == nil,
+        guard !isLocal || (billingRate == nil && directoryKey == nil),
+            directoryKey.map({ $0.utf8.count == 44 && Data(base64Encoded: $0)?.count == 32 }) ?? true,
             [hourlyCost, billingRate].compactMap({ $0 }).allSatisfy({
                 $0 == 0 || (Invoice.accepts($0) && $0 <= 1_000_000_000)
             }),
@@ -89,7 +91,8 @@ extension BusinessBook {
     var staffingValid: Bool {
         let team = roster
         let ids = Set(team.map(\.id))
-        return team.first?.isLocal == true && team.count <= 100 && ids.count == team.count
+        let keys = team.compactMap(\.directoryKey)
+        return Set(keys).count == keys.count && team.first?.isLocal == true && team.count <= 100 && ids.count == team.count
             && team.allSatisfy(\.valid)
             && plans.allSatisfy { plan in
                 guard let member = plan.member else { return true }

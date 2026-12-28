@@ -241,6 +241,7 @@ struct StaffingView: View {
     @State private var date = Date.now
     @State private var forecast: StaffForecast?
     @State private var editing: StaffMember?
+    @State private var directory = false
     private struct Request: Equatable {
         let date: Date
         let revision: Int
@@ -258,7 +259,9 @@ struct StaffingView: View {
             if !Task.isCancelled {
                 forecast = next
                 #if DEBUG
-                    if model.preview, ProcessInfo.processInfo.environment["CHRONA_STAFF"] != nil {
+                    if model.preview, ProcessInfo.processInfo.environment["CHRONA_DIRECTORY"] != nil {
+                        directory = true
+                    } else if model.preview, ProcessInfo.processInfo.environment["CHRONA_STAFF"] != nil {
                         editing = key.book.roster.first { !$0.isLocal }
                     }
                 #endif
@@ -288,8 +291,9 @@ struct StaffingView: View {
                     }.accessibilityLabel(l("Next week", "Próxima semana"))
                     Button(l("This week", "Esta semana")) { date = .now }
                     Spacer()
-                    Button {
-                        editing = StaffMember(name: "")
+                    Menu {
+                        Button(l("Enter manually…", "Preencher manualmente…")) { editing = StaffMember(name: "") }
+                        Button(l("From Linear…", "Do Linear…")) { directory = true }
                     } label: {
                         Label(l("Add person", "Adicionar pessoa"), systemImage: "person.badge.plus")
                     }
@@ -308,6 +312,7 @@ struct StaffingView: View {
         .task(id: Request(date: date, revision: model.revision, book: book, running: model.workTimer?.id)) {
             await load(Request(date: date, revision: model.revision, book: book, running: model.workTimer?.id))
         }
+        .sheet(isPresented: $directory) { LinearDirectoryView(model: model, book: book) }
         .sheet(item: $editing) { member in MemberForm(model: model, original: book, member: member) }
     }
 }

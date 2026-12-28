@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Import selected Linear workspace members
+
+Added a read-only directory sheet to Professional capacity planning. No access is granted by adding a name. Reviewed PT-BR and English forms and conflicts in narrow previews and checked keyboard loops. Local 289-test suite passed with public fixture and benchmarks skipped. Covered pagination, duplicate identities, name conflicts, renamed people, cancellation, stale edits, capacity and history separation. Mode checks, smoke, APFS, TLS, universal build and arm64 launch passed. Provider data was simulated. Live account and VoiceOver verification remain open.
+
 ## Unreleased · Review one QuickBooks invoice
 
 Professional can check and submit a US service invoice with separate environment, read and write decisions. Sandbox is the default. The local suite of 286 tests passed with the public fixture and benchmarks skipped. Covered changed account settings, duplicate numbers, stale ledgers, provider faults, timeouts and mismatched receipts using injected responses. No Intuit accounts were accessed. Verified mode separation, APFS, HTTPS, smoke, both languages in narrow windows, keyboard focus, universal build and arm64 launch. Live accessibility and provider verification remain open. GitHub completed Intel 52297681057 at 5822540 and arm64 52298501173 at b72d010.

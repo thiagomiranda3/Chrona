@@ -57,7 +57,7 @@ public struct LinearIssue: Sendable {
         }
     }
 
-    private static func request(token: String, query: String, variables: [String: Any]) throws -> URLRequest {
+    static func request(token: String, query: String, variables: [String: Any]) throws -> URLRequest {
         var request = try PlanConnection.request(.linear, token: token, database: "", cursor: nil)
         request.httpBody = try JSONSerialization.data(withJSONObject: ["query": query, "variables": variables])
         return request
