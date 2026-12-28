@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Mac inventory
+
+154 regular tests plus mode and extension smoke checks passed locally. Tested synthetic temporary bundles including copies, symlinks, nested apps and macOS category declarations. Checked billing, observation and retention cutoffs, switches between tools, Professional isolation and erasure. Reviewed narrow PT-BR and English previews. Real-device inventory and startup events were not sampled. GitHub completed the Practice build.
+
 ## Unreleased · Week drafts
 
 151 regular tests passed locally, two benchmarks skipped. Mode isolation checks passed. Reviewed narrow Portuguese draft editing and English priority selection. Verified day-off exclusions, existing blocks, historical peaks, first openings and nonexistent local hours. The weekly brief passed local universal compilation and arm64 runtime scenarios.

@@ -349,7 +349,7 @@ public final class Store: Sendable {
         try db.write { db in
             try db.execute(
                 sql:
-                    "DELETE FROM sessions; DELETE FROM settings WHERE key IN ('categoryCheckpoints','storageTrend')"
+                    "DELETE FROM sessions; DELETE FROM settings WHERE key IN ('categoryCheckpoints','storageTrend','inventory')"
             )
             if self.mode == .personal {
                 var routine = try Self.value(db, "routine", Routine())
@@ -584,6 +584,10 @@ extension Store {
                     sql: "UPDATE workEntries SET start = ? WHERE start < ?", arguments: [cutoff, cutoff])
             } else {
                 try db.execute(sql: "DELETE FROM journal WHERE start < ?", arguments: [cutoff])
+                if var log = try Self.value(db, "inventory", nil as InventoryLog?) {
+                    log.prune(cutoff)
+                    try Self.put(db, "inventory", JSONEncoder().encode(log))
+                }
                 let old = try Self.value(db, "routine", Routine())
                 var next = old
                 next.prune(before: cutoff, calendar: cal)

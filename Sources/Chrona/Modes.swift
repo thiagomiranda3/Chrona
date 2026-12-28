@@ -222,7 +222,9 @@ extension ModeChoice {
     }
     private func register(_ app: NSRunningApplication) {
         guard !gate.isBlocked else { return }
-        for monitor in all where monitor.canRegister { _ = monitor.info(app) }
+        for monitor in all where monitor.canRegister {
+            if let info = monitor.info(app) { monitor.observeLaunch(info, at:app.bundleURL) }
+        }
     }
     func observe() {
         let ws = NSWorkspace.shared.notificationCenter

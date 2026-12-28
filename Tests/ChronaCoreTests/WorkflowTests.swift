@@ -1188,3 +1188,81 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         }
     }
 }
+
+@Test func inventoryScansBundlesOnlyAndRespectsExclusionsAndCopies() throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    func write(_ path: String, _ id: String) throws {
+        let url = folder.appending(path: path)
+        try FileManager.default.createDirectory(
+            at: url.appending(path: "Contents"), withIntermediateDirectories: true)
+        let info = [
+            "CFBundleIdentifier": id, "CFBundlePackageType": "APPL", "CFBundleShortVersionString": "2.1",
+            "CFBundleVersion": "77", "LSApplicationCategoryType": "public.app-category.education",
+        ]
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: url.appending(path: "Contents/Info.plist"))
+        try Data(repeating: 7, count: 8192).write(to: url.appending(path: "Contents/Test"))
+    }
+    try write("Folder/Sample.app", "test.sample")
+    try write("Copy.app", "test.sample")
+    try write("Folder/Sample.app/Contents/Embedded.app", "test.helper")
+    try write("Ignored.app", "test.hidden")
+    try write("Excluded.app", "test.excluded")
+    try FileManager.default.createSymbolicLink(
+        at: folder.appending(path: "Alias.app"), withDestinationURL: folder.appending(path: "Copy.app"))
+    var ignored = AppInfo("test.hidden", "Hidden")
+    ignored.ignored = true
+    let items = try InstalledApp.scan(
+        roots: [folder, folder], known: [ignored.id: ignored], excluding: ["test.excluded"], measure: true)
+    #expect(items.count == 1)
+    let app = try #require(items.first)
+    #expect(app.id == "test.sample" && app.copies == 2)
+    #expect(app.info.category == "Education" && app.version == "2.1 (77)")
+    #expect((app.bytes ?? 0) > 0)
+}
+
+@Test func inventoryLogsOnlyChangesAfterConsentAndPurgesOnDisable() throws {
+    try stores { home, work in
+        #expect(throws: ModeError.self) { try work.setInventory([:]) }
+        #expect(try home.observeVersions(["a": "1"], excluding: []) == nil)
+        try home.setInventory(["a": "1", Confidential.id: "1"], now: origin)
+        let initial = try #require(try home.inventoryLog())
+        #expect(initial.versions == ["a": "1"] && initial.events.isEmpty)
+        let changes = try #require(try home.observeVersions(["a": "2", "b": "1"], excluding: [], now: stamp(30)))
+        #expect(changes.events.count == 2 && changes.events.first?.previous == "1")
+        #expect(changes.events.last?.previous == nil)
+        let filtered = try #require(
+            try home.observeVersions(["a": "2", "b": "1"], excluding: ["b"], now: stamp(90)))
+        #expect(filtered.events.count == 1 && filtered.versions["b"] == nil)
+        try home.retainHistory(from: stamp(60))
+        #expect(try home.inventoryLog()?.events.isEmpty == true)
+        try home.setInventory(nil)
+        #expect(try home.observeVersions(["a": "3"], excluding: []) == nil)
+        try home.setInventory(["a": "1"])
+        try home.clearHistory()
+        #expect(try home.inventoryLog() == nil)
+    }
+}
+
+@Test func inventoryContrastsComparableToolsAndRetainedUseWithCosts() throws {
+    try stores { home, work in
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+        let day = 86400.0
+        let items = ["a", "b", "c", "d"].map { InstalledApp(AppInfo($0, $0, category: "Design"), version: "1") }
+        for app in items { try home.save(app.info) }
+        try home.save(Session("a", stamp(-61 * day), stamp(-61 * day + 60)))
+        try home.save(Session("a", stamp(-40 * day), stamp(-40 * day + 3600)))
+        try home.save(Session("b", stamp(-5 * day), stamp(-5 * day + 5400)))
+        let price = LicenseCost(app: "a", amount: 12, cycle: .monthly, start: stamp(-61 * day))
+        try home.set("licenses", [price])
+        let data = try InventoryReport(store: home, installed: items, excluding: ["d"], now: origin, calendar: cal)
+        #expect(data.items.count == 3 && data.earliest == stamp(-61 * day))
+        #expect(data.shifts.first?.falling.id == "a" && data.shifts.first?.rising.id == "b")
+        #expect(data.items.filter(\.review).map(\.id) == ["a", "c"])
+        #expect(data.items.first?.seconds == 3660 && data.items.first?.cost == 36)
+        #expect(data.items.last?.last == nil && data.items.last?.visits == 0)
+        #expect(throws: ModeError.self) { try InventoryReport(store: work, installed: items, excluding: []) }
+    }
+}

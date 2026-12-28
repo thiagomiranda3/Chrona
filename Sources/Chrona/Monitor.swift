@@ -234,6 +234,23 @@ final class Monitor: NSObject, ObservableObject {
         storage.suspend()
         hideHistory()
     }
+    @Published var inventoryEnabled = false
+    var inventoryExclusions: Set<String> {
+        Set(defaults.stringArray(forKey: "privateApps") ?? []).union([ownID, Confidential.id])
+            .union(apps.values.filter(\.ignored).map(\.id))
+    }
+    func observeLaunch(_ info: AppInfo, at url: URL?) {
+        guard inventoryEnabled, !professional, !preview, let url, !inventoryExclusions.contains(info.id) else {
+            return
+        }
+        Task {
+            let version = await Task.detached(priority: .utility) { InstalledApp.version(at: url) }.value
+            guard inventoryEnabled, canRegister, !changingHistory, !hub.locked,
+                !inventoryExclusions.contains(info.id)
+            else { return }
+            attempt { _ = try store.observeVersions([info.id: version], excluding: inventoryExclusions) }
+        }
+    }
     func reload() {
         attempt {
             apps = Dictionary(uniqueKeysWithValues: try store.apps().map { ($0.id, $0) })
@@ -242,6 +259,7 @@ final class Monitor: NSObject, ObservableObject {
             workdays = try store.get("workdays", [2, 3, 4, 5, 6])
             focus = try store.get("focus", 25)
             mcp = try store.get("mcp", false)
+            if !professional { inventoryEnabled = try store.inventoryLog() != nil }
         }
     }
     func attempt(_ body: () throws -> Void) {
@@ -317,6 +335,9 @@ final class Monitor: NSObject, ObservableObject {
         attempt {
             try store.save(app)
             apps[app.id] = app
+            if inventoryEnabled && inventoryExclusions.contains(app.id) {
+                _ = try store.observeVersions([:], excluding: inventoryExclusions)
+            }
             if resample {
                 sample()
                 revision += 1

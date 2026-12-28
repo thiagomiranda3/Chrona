@@ -154,14 +154,14 @@ Offer optional processing on compatible Macs. Keep existing local queries availa
 
 #### 3.4 · Mac organization and app inventory
 
-- [ ] Offer a local inventory of installed applications.
-- [ ] Identify installed apps with no usage in the retained history and show the observation period.
-- [ ] Group apps with similar functions for comparison.
-- [ ] Record installations and updates observed after inventory tracking is enabled.
-- [ ] Compare disk space occupied with frequency of use.
-- [ ] Suggest rarely used apps for manual review. Leave uninstall decisions to the user.
-- [ ] Show shifts in usage from one tool to another over time.
-- [ ] Connect inventory entries to cumulative software costs in Personal lab.
+- [x] Offer a local inventory of installed applications.
+- [x] Identify installed apps with no usage in the retained history and show the observation period.
+- [x] Group apps with similar functions for comparison.
+- [x] Record installations and updates observed after inventory tracking is enabled.
+- [x] Compare disk space occupied with frequency of use.
+- [x] Suggest rarely used apps for manual review. Leave uninstall decisions to the user.
+- [x] Show shifts in usage from one tool to another over time.
+- [x] Connect inventory entries to cumulative software costs in Personal lab.
 
 #### 3.5 · Automation and rules
 

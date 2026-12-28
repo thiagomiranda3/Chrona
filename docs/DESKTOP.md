@@ -18,6 +18,14 @@ The Personal session editor can suggest a purpose when a recorded focus label or
 
 Personal → My routine → Week → Draft recurring blocks rotates selected priorities in order across available days. It ranks free quarter-hour starts by category minutes per hour on matching weekdays in the two preceding complete weeks. Ties favor the first opening. The selected week supplies days off and local clock changes. Edit names and times or remove days before saving. Saved blocks recur weekly until changed. No Calendar access or model is required.
 
+## App inventory
+
+Open App inventory in Personal and choose Scan apps. Chrona checks the system, local and user Applications folders and up to four nested levels outside packages. It skips hidden and linked items, private apps, ignored apps and bundles without an ID. Copies share one usage history. Choose Measure disk usage for estimated allocated bytes across copies, excluding separate app data. APFS sharing can distort the figure.
+
+Compare by function, visits, allocated size or estimated cumulative cost from Personal lab. The Review list requires at least 30 days of history and excludes recently added apps when the directory date is known. It flags no recent use or at most two visits under 30 minutes combined. Shifts need 60 days of history and opposite changes of at least 30 minutes within the same category. Missing data can affect all of these comparisons. Nothing is uninstalled.
+
+Track versions is off by default. It stores a local baseline of bundle IDs and versions and the last 250 first sightings and version changes. Launch notifications and subsequent inventory scans supply observations. No background folder polling. Detection dates are not proof of installation. Clear the log by disabling tracking or clearing history. The machine-specific log is omitted from portable backups and sync.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

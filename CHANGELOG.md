@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Scan local apps on demand, compare space, cost and usage, and opt into version history.
 - Draft editable recurring blocks from priorities, availability and recent activity.
 - Review weekly narratives, recurring app sequences and proposed goals. Accept optional context labels when editing a visit.
 - Follow up on questions in either language and inspect the records behind answers.

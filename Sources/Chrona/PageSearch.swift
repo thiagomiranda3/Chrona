@@ -18,7 +18,7 @@ extension Page {
                     pages: [.tasks, .planning, .timesheet, .projects, .calendar, .focus, .insights])
                 : Group(
                     title: l("Analysis", "Análise"),
-                    pages: [.discover, .lab, .memories, .calendar, .focus, .journey, .weekend, .insights]),
+                    pages: [.discover, .lab, .inventory, .memories, .calendar, .focus, .journey, .weekend, .insights]),
             Group(title: l("Studio", "Estúdio"), pages: [.ask, .atlas, .intelligence, .context, .records]),
             Group(
                 title: l("Planning", "Organização"),
