@@ -801,6 +801,12 @@ Open an app under Applications. Select any nonempty bar or Explore peak hour. Us
 
 In Personal, open Daily review and select Rating history. Choose all day, morning, afternoon or evening and a window of 7, 30 or 90 days. Current includes the date selected in Daily review. Previous covers the same number of local calendar days immediately before it. Each chart runs from oldest to newest. Each mean uses just its own recorded ratings on the five-point scale. An empty date stays empty even if another period or measure has a rating. The table lists rated dates starting with the most recent. Select a date to return to Daily review with that period selected.
 
+## Compare activity across ratings
+
+In Personal, open Daily review, Rating history, then Compare activity. Pick a rating and a date range. Each column shows a daily average for one score group. The day count shows how many rated days had visible activity. Only completed local calendar days qualify. Morning runs from midnight to noon, afternoon from noon to 18:00 and evening from 18:00 to midnight. The day’s rating is independent of these three periods.
+
+Ignored apps and private activity are excluded. A recorded day with no time in a category contributes zero for that category. A day with no visible activity or no rating for the chosen measure contributes nothing to the average. A dash means no qualifying days. The comparison describes your records and cannot explain what caused a change in mood, energy or perceived time quality.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

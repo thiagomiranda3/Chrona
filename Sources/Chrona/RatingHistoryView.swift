@@ -31,6 +31,8 @@ extension RatingHistory.Metric {
 }
 
 struct RatingHistoryView: View {
+    @ObservedObject var model: Monitor
+    @State private var activity = false
     let plan: Routine
     let day: Date
     @State var period: Int
@@ -113,6 +115,13 @@ struct RatingHistoryView: View {
                 Label(l("Rating history", "Histórico de avaliações"), systemImage: "chart.bar")
                     .font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Spacer()
+                Button {
+                    activity.toggle()
+                } label: {
+                    Text(
+                        activity
+                            ? l("Show ratings", "Ver avaliações") : l("Compare activity", "Comparar atividade"))
+                }
                 Button(l("Done", "Concluir")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
             HStack(spacing: 16) {
@@ -134,44 +143,218 @@ struct RatingHistoryView: View {
                     Text(l("Current", "Atual")).tag(false)
                 }.labelsHidden().pickerStyle(.segmented).frame(width: 218)
             }
-            HStack(spacing: 10) {
-                ForEach(RatingHistory.Metric.allCases, id: \.self) { metric in card(metric, data: data) }
-            }
-            hint(
-                l(
-                    "Averages use only the days rated for each measure, from 1 to 5. Gaps mean no rating.",
-                    "As médias usam apenas os dias com nota de 1 a 5 em cada item. Lacunas indicam dias sem nota.")
-            )
-            if rated.isEmpty {
-                ContentUnavailableView(
-                    l("No ratings in this period", "Sem avaliações neste período"),
-                    systemImage: "chart.bar",
-                    description: Text(
-                        l(
-                            "Try another time of day or range.",
-                            "Escolha outro horário ou intervalo."))
-                ).frame(maxWidth: .infinity, maxHeight: .infinity)
+            if activity {
+                RatingActivityView(model: model, day: day, period: period, window: window, previous: previous)
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 2, pinnedViews: [.sectionHeaders]) {
-                        Section {
-                            ForEach(rated) { value in
-                                row(value)
-                                Divider()
-                            }
-                        } header: {
-                            HStack {
-                                Text(l("Date", "Data")).frame(maxWidth: .infinity, alignment: .leading)
-                                Text(l("Time well spent", "Tempo bem gasto")).frame(width: 111)
-                                Text(l("Mood", "Humor")).frame(width: 111)
-                                Text(l("Energy", "Energia")).frame(width: 111)
-                                Image(systemName: "chevron.right").font(.caption).hidden()
-                            }.padding(.horizontal, 6).font(.callout.weight(.medium)).foregroundStyle(Color.quiet)
+                HStack(spacing: 10) {
+                    ForEach(RatingHistory.Metric.allCases, id: \.self) { metric in card(metric, data: data) }
+                }
+                hint(
+                    l(
+                        "Averages use only the days rated for each measure, from 1 to 5. Gaps mean no rating.",
+                        "As médias usam apenas os dias com nota de 1 a 5 em cada item. Lacunas indicam dias sem nota."
+                    )
+                )
+                if rated.isEmpty {
+                    ContentUnavailableView(
+                        l("No ratings in this period", "Sem avaliações neste período"),
+                        systemImage: "chart.bar",
+                        description: Text(
+                            l(
+                                "Try another time of day or range.",
+                                "Escolha outro horário ou intervalo."))
+                    ).frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 2, pinnedViews: [.sectionHeaders]) {
+                            Section {
+                                ForEach(rated) { value in
+                                    row(value)
+                                    Divider()
+                                }
+                            } header: {
+                                HStack {
+                                    Text(l("Date", "Data")).frame(maxWidth: .infinity, alignment: .leading)
+                                    Text(l("Time well spent", "Tempo bem gasto")).frame(width: 111)
+                                    Text(l("Mood", "Humor")).frame(width: 111)
+                                    Text(l("Energy", "Energia")).frame(width: 111)
+                                    Image(systemName: "chevron.right").font(.caption).hidden()
+                                }.padding(.horizontal, 6).font(.callout.weight(.medium)).foregroundStyle(
+                                    Color.quiet
+                                )
                                 .padding(.vertical, 5).background(Color.surface)
+                            }
                         }
-                    }
-                }.id("\(window.rawValue)-\(period)-\(previous)")
+                    }.id("\(window.rawValue)-\(period)-\(previous)")
+                }
             }
         }.padding(20).frame(width: 644, height: 534).background(Color.surface)
+            #if DEBUG
+                .onAppear {
+                    if model.preview,
+                        ProcessInfo.processInfo.environment["CHRONA_RATINGS"]?.hasPrefix("activity") == true
+                    {
+                        activity = true
+                    }
+                }
+            #endif
+    }
+}
+
+private struct RatingActivityView: View {
+    @ObservedObject var model: Monitor
+    let day: Date
+    let period: Int
+    let window: OutcomeHistory.Window
+    let previous: Bool
+    @State private var metric = RatingHistory.Metric.quality
+    @State private var result: RatingActivity?
+    @State private var loaded: Request?
+    @State private var failure = false
+
+    private struct Request: Hashable {
+        let date: Date
+        let part: Int
+        let size: Int
+        let previous: Bool
+        let revision: Int
+    }
+
+    private func duration(_ time: Double?) -> String {
+        guard let time else { return "–" }
+        if time == 0 { return "0s" }
+        return time < 1 ? "<1s" : time.elapsed
+    }
+
+    private func group(_ level: RatingActivity.Band, data: RatingActivity.Comparison) -> some View {
+        let sample = data[level]
+        let name = l("Rating ", "Nota ") + level.rawValue
+        let mean = duration(sample.mean())
+        let count =
+            sample.rated == 0
+            ? l("No ratings", "Sem avaliações")
+            : "\(sample.recorded)/\(sample.rated)" + l(" days with activity", " dias com uso")
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(name).font(.callout.weight(.medium)).foregroundStyle(Color.quiet)
+            Text(mean).font(.title3.bold().monospacedDigit())
+            Text(count).font(.caption).foregroundStyle(Color.quiet)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10).background(Color.page, in: RoundedRectangle(cornerRadius: 9))
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel([name, mean, count].joined(separator: ", "))
+    }
+
+    private func category(_ id: String, data: RatingActivity.Comparison, scale: Double) -> some View {
+        let bands = RatingActivity.Band.allCases
+        let labels = bands.map { band in
+            let value = data[band].mean(id)
+            return l("Rating ", "Nota ") + band.rawValue + ", "
+                + (value == nil ? l("No records", "Sem registros") : duration(value))
+        }
+        return HStack(spacing: 12) {
+            Text(categoryName(id)).lineLimit(1).help(categoryName(id)).frame(width: 164, alignment: .leading)
+            ForEach(bands, id: \.self) { band in
+                let time = data[band].mean(id)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(duration(time)).font(.callout.monospacedDigit())
+                    GeometryReader { area in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.control)
+                            if let time, time > 0 {
+                                Capsule().fill(metric.color).frame(
+                                    width: max(2, area.size.width * min(1, time / scale)))
+                            }
+                        }
+                    }.frame(height: 5)
+                }
+            }
+        }.frame(height: 38).padding(.trailing, 5)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(([categoryName(id)] + labels).joined(separator: ", "))
+    }
+
+    @ViewBuilder private func comparison(_ data: RatingActivity.Comparison) -> some View {
+        let bands = RatingActivity.Band.allCases
+        let scale = max(1, bands.compactMap { data[$0].mean() }.max() ?? 1)
+        HStack(spacing: 10) {
+            ForEach(bands, id: \.self) { band in group(band, data: data) }
+        }
+        hint(
+            l(
+                "Daily averages for completed days with a rating and recorded use. Private and excluded apps are omitted.",
+                "Médias dos dias encerrados com nota e uso registrado. Apps privados e excluídos ficam de fora."))
+        if data.categories.isEmpty {
+            ContentUnavailableView(l("No matching activity", "Sem atividade correspondente"), systemImage: "clock")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 3, pinnedViews: [.sectionHeaders]) {
+                    Section {
+                        ForEach(data.categories, id: \.self) { id in
+                            category(id, data: data, scale: scale)
+                            Divider()
+                        }
+                    } header: {
+                        HStack(spacing: 12) {
+                            Text(l("Category", "Categoria")).frame(width: 164, alignment: .leading)
+                            ForEach(bands, id: \.self) { band in
+                                Text(l("Rating ", "Nota ") + band.rawValue).frame(
+                                    maxWidth: .infinity, alignment: .leading)
+                            }
+                        }.padding(.trailing, 5).padding(.vertical, 5)
+                            .font(.callout.weight(.medium)).foregroundStyle(Color.quiet).background(Color.surface)
+                    }
+                }
+            }.id(metric)
+        }
+        hint(
+            l(
+                "A dash means no recorded days. Zero means no time in that category. Patterns do not establish cause.",
+                "Traço indica falta de registros. Zero indica categoria sem uso. A comparação não determina causas."
+            ))
+    }
+
+    var body: some View {
+        let request = Request(
+            date: day, part: period, size: window.rawValue, previous: previous, revision: model.revision)
+        VStack(alignment: .leading, spacing: 10) {
+            Picker(l("Rating", "Avaliação"), selection: $metric) {
+                ForEach(RatingHistory.Metric.allCases, id: \.self) { metric in
+                    Text(metric.title).tag(metric)
+                }
+            }.pickerStyle(.segmented).labelsHidden()
+            if request == loaded, let result {
+                comparison(result[metric])
+            } else if failure {
+                Text(l("Could not read activity.", "Não foi possível ler a atividade.")).foregroundStyle(
+                    Color.rose)
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }.task(id: request) {
+            guard model.unlocked, !model.professional, !model.changingHistory else { return }
+            failure = false
+            let store = model.store
+            let size = window
+            let work = Task.detached(priority: .userInitiated) {
+                try store.ratingActivity(
+                    through: request.date, period: request.part, window: size, previous: request.previous)
+            }
+            do {
+                let value = try await withTaskCancellationHandler {
+                    try await work.value
+                } onCancel: {
+                    work.cancel()
+                }
+                try Task.checkCancellation()
+                guard model.store === store, model.unlocked, !model.professional, !model.changingHistory else {
+                    return
+                }
+                result = value
+                loaded = request
+            } catch is CancellationError {} catch {
+                if !Task.isCancelled { failure = true }
+            }
+        }
     }
 }

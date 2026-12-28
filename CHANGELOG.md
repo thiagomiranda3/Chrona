@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Compare average visible time by category across rating levels on completed Personal days, with sample counts and separate labels for missing and zero activity.
 - Compare Personal time quality, mood and energy across two equal windows with accessible daily ratings and direct links back to Daily review.
 - Open an app’s hourly bars to see contributing dates, rank them by usage and inspect a single occurrence in Timeline.
 - Search for a CSV source time zone by city or region with localized time zone names.

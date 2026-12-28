@@ -18,7 +18,7 @@ let common = [
     "overview", "daily", "timeline", "applications", "categories", "calendar", "focus", "insights",
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
-let personal = ["ratings", "emptyRatings", "routine", "journal", "discover", "lab", "inventory", "memories", "journey", "journeyReturns", "journeyValues", "weekPairs", "weekCategory", "weeklyReview", "weeklyValues", "wrappedValues", "wrappedReview", "timeMachine", "hourValues", "hourApps", "coach", "outcomes", "openOutcomes", "writtenOutcome", "emptyOutcomes", "weekend", "weekendApps", "weekendCategories", "rules"]
+let personal = ["ratingActivity", "activityEmpty", "ratings", "emptyRatings", "routine", "journal", "discover", "lab", "inventory", "memories", "journey", "journeyReturns", "journeyValues", "weekPairs", "weekCategory", "weeklyReview", "weeklyValues", "wrappedValues", "wrappedReview", "timeMachine", "hourValues", "hourApps", "coach", "outcomes", "openOutcomes", "writtenOutcome", "emptyOutcomes", "weekend", "weekendApps", "weekendCategories", "rules"]
 let complete = common + personal + ["profileHours", "profileDates", "work.profileHours", "work.profileDates", "categoryList", "categoryMissing", "categoryConfirm", "work.categoryConfirm", "resources", "work.resources", "work.automation", "work.automationCompare", "work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.extended", "work.protectedSetup", "work.protectedSaved", "work.protectedUnlock", "work.publicTrack", "work.publicSaved", "work.gitlabTrack", "work.gitlabSaved", "work.watchTasks", "work.watchActive", "work.notionTask", "work.notionReview", "work.todoistTask", "work.todoistReview", "work.asanaTask", "work.clickupTask", "work.asanaReview", "work.clickupReview", "work.glIssue", "work.glReview", "work.ghIssue", "work.ghReview", "work.issue", "work.issueTeam", "work.issueReview", "detours", "work.detours", "scenario", "work.scenario", "phases", "phaseApps", "goalHistory", "work.limitHistory", "goalSelection", "goalRows", "newGoal", "goalSubjects", "work.editGoal", "scenarioDays", "work.scenarioDays", "scenarioLimit", "work.scenarioLimit", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.estimates", "work.accuracy", "work.monthlyCapacity", "work.weeklyCapacity", "work.dayEntries", "work.projectEntries", "work.zap", "work.zapReview", "work.planZap", "work.planZapReview", "work.calendarFile", "work.sendTime", "work.confirmTime", "work.glTime", "work.glTimeReview", "work.agenda", "work.agendaWeek", "work.agendaEdit", "work.agendaGaps", "work.agendaCovered", "work.planSearch", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "atlasRace", "atlasCompare", "atlasCategories", "atlasCompareValues", "values", "smart", "commits", "experiments", "work.event", "work.eventDay", "work.eventList", "work.notion", "work.todoist", "work.github", "work.gitlab", "work.gitlabReview", "work.jira", "work.jiraReview", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.csvUndo", "work.csvIntro", "work.csvSetup", "work.csvZone", "work.csvReview", "work.csvSkipped", "work.profit", "work.rates", "work.split", "work.fee", "work.feed", "work.intake", "work.quitTimer", "work.browserLaunch", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
@@ -78,6 +78,11 @@ func reviewOrder(_ page: String, _ language: String) -> [String] {
                 title("Chrona power estimate", "Potência estimada do Chrona"),
                 title("Interrupt wakeups", "Despertares por interrupção"),
                 title("Memory", "Memória"), title("Power", "Alimentação")]
+    case "ratingActivity", "activityEmpty":
+        return [title("Rating history", "Histórico de avaliações"), title("Show ratings", "Ver avaliações"),
+                title("Done", "Concluir"), title("Current", "Atual"), title("Mood", "Humor"),
+                title("Energy", "Energia"), page == "ratingActivity" ? title("Category", "Categoria") :
+                title("No matching activity", "Sem atividade correspondente")]
     case "ratings", "emptyRatings":
         return [title("Rating history", "Histórico de avaliações"), title("Done", "Concluir"),
                 title("All day", "Dia todo"), title("Evening", "Noite"), title("90 days", "90 dias"),
@@ -310,6 +315,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
         env["CHRONA_DISCOVER"] = page == "timeMachine" ? "2" : page.hasPrefix("weekly") ? "1" : "3"
         if page.hasSuffix("Values") { env["CHRONA_DISCOVER_VALUES"] = "1" }
         if page == "weeklyValues" { env["CHRONA_VALUE_CATEGORY"] = "Development" }
+    }
+    if page == "ratingActivity" || page == "activityEmpty" {
+        env["CHRONA_PAGE"] = "daily"
+        env["CHRONA_RATINGS"] = page == "ratingActivity" ? "activity" : "activityEmpty"
     }
     if page == "ratings" || page == "emptyRatings" {
         env["CHRONA_PAGE"] = "daily"
@@ -711,6 +720,7 @@ func check(_ page: String, _ language: String) throws -> Bool {
     var dayTypes = 0
     let order = reviewOrder(page, language)
     var reuseEnabled: Bool?
+    var activityRows = 0
     var ratingRows = 0
     var profileRows = 0
     var csvEntries = 0
@@ -734,6 +744,11 @@ func check(_ page: String, _ language: String) throws -> Bool {
         }
         let value = text("AXValue")
         if role == "AXSheet" { matched = 0 }
+        if page == "ratingActivity", role == "AXStaticText",
+            value.contains(language == "en" ? "Rating 1–2," : "Nota 1–2,"),
+            value.contains(language == "en" ? "Rating 4–5," : "Nota 4–5,") {
+            activityRows += 1
+        }
         if ["ratings", "emptyRatings"].contains(page), role == "AXButton",
             label.contains(language == "en" ? "Open Daily review" : "Abrir Revisão diária"),
             label.contains(where: { $0.contains(language == "en" ? "Mood " : "Humor ") && $0.contains(language == "en" ? "Energy " : "Energia ") }) {
@@ -820,6 +835,10 @@ func check(_ page: String, _ language: String) throws -> Bool {
     }
     if (page == "ratings" && ratingRows < 2) || (page == "emptyRatings" && ratingRows > 0) {
         print("Unexpected number of ratings", ratingRows)
+        return false
+    }
+    if page == "ratingActivity" && activityRows < 2 {
+        print("Unexpected number of activity comparisons", activityRows)
         return false
     }
     if matched < order.count {

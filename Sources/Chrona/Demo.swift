@@ -229,7 +229,7 @@ enum Demo {
                     }
                     routine.habits.append(habit)
                 }
-                if let ratings = ProcessInfo.processInfo.environment["CHRONA_RATINGS"], ratings != "empty" {
+                if let ratings = ProcessInfo.processInfo.environment["CHRONA_RATINGS"], ratings != "empty", ratings != "activityEmpty" {
                     for offset in 0..<110 where offset % 6 != 2 {
                         let date = cal.date(byAdding: .day, value: -offset, to: Date())!
                         for period in 0..<3 {

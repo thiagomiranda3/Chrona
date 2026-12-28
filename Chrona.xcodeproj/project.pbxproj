@@ -137,6 +137,7 @@
 		00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */; };
 		0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5ED777FD5F8B686879FEA /* WorkLedger.swift */; };
 		E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8802553068A9648D8279DE3 /* DailyReview.swift */; };
+		78545B2A94E9038FEA48AFAE /* RatingActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F8BAA0CAA43F25842B2F880 /* RatingActivity.swift */; };
 		0EAE813947C1C2C6396205FE /* AppHourHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6F231EEB464C2EC56A82FAE /* AppHourHistory.swift */; };
 		9904CE1F899AA63FE7493828 /* WorkCSV.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3A56BC0671833093C4D7723 /* WorkCSV.swift */; };
 		FF583CA027E572459DF89524 /* JiraIssues.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB42A9309C2371AD4EF20CA0 /* JiraIssues.swift */; };
@@ -380,6 +381,7 @@
 		6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSnapshot.swift; sourceTree = "<group>"; };
 		30E5ED777FD5F8B686879FEA /* WorkLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkLedger.swift; sourceTree = "<group>"; };
 		D8802553068A9648D8279DE3 /* DailyReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReview.swift; sourceTree = "<group>"; };
+		8F8BAA0CAA43F25842B2F880 /* RatingActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RatingActivity.swift; sourceTree = "<group>"; };
 		F6F231EEB464C2EC56A82FAE /* AppHourHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppHourHistory.swift; sourceTree = "<group>"; };
 		B3A56BC0671833093C4D7723 /* WorkCSV.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkCSV.swift; sourceTree = "<group>"; };
 		CB42A9309C2371AD4EF20CA0 /* JiraIssues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JiraIssues.swift; sourceTree = "<group>"; };
@@ -629,6 +631,7 @@
 				6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */,
 				30E5ED777FD5F8B686879FEA /* WorkLedger.swift */,
 				D8802553068A9648D8279DE3 /* DailyReview.swift */,
+				8F8BAA0CAA43F25842B2F880 /* RatingActivity.swift */,
 				F6F231EEB464C2EC56A82FAE /* AppHourHistory.swift */,
 				B3A56BC0671833093C4D7723 /* WorkCSV.swift */,
 				CB42A9309C2371AD4EF20CA0 /* JiraIssues.swift */,
@@ -960,6 +963,7 @@
 				00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */,
 				0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */,
 				E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */,
+				78545B2A94E9038FEA48AFAE /* RatingActivity.swift in Sources */,
 				0EAE813947C1C2C6396205FE /* AppHourHistory.swift in Sources */,
 				9904CE1F899AA63FE7493828 /* WorkCSV.swift in Sources */,
 				FF583CA027E572459DF89524 /* JiraIssues.swift in Sources */,

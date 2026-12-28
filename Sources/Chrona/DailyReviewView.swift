@@ -303,7 +303,7 @@ private struct ReflectionPanel: View {
             if !failure.isEmpty { Text(failure).foregroundStyle(Color.rose) }
         }
         .sheet(isPresented: $showRatings) {
-            RatingHistoryView(plan: plan, day: day, period: period) { date, part in
+            RatingHistoryView(model: model, plan: plan, day: day, period: period) { date, part in
                 guard model.unlocked, !model.professional, !model.changingHistory else { return }
                 period = part
                 reviewDay(date)
