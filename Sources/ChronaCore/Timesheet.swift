@@ -15,14 +15,51 @@ public struct Invoice: Codable, Sendable, Equatable, Identifiable {
     public let currency: String
     public let workspace: String
     public let lines: [Line]
+    public struct Payment: Codable, Sendable, Equatable, Identifiable {
+        public let id: UUID
+        public let date: Date
+        public let amount: Decimal
+    }
     public internal(set) var paid = false
+    // A paid 2.4 invoice has no dated payment records. Preserve that distinction.
+    public internal(set) var payments: [Payment]?
+    public var received: Decimal { payments?.reduce(Decimal.zero) { $0 + $1.amount } ?? (paid ? total : 0) }
+    public var outstanding: Decimal { total - received }
+    public static func paymentAmount(_ amount: String, locale: Locale) -> Decimal? {
+        let raw = amount.trimmingCharacters(in: .whitespacesAndNewlines)
+        let separator = locale.decimalSeparator ?? "."
+        let parts = raw.components(separatedBy: separator)
+        guard parts.count <= 2, parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } }),
+            parts.count == 1 || parts[1].count <= 2, parts[0].count <= 20
+        else { return nil }
+        return Decimal(string: parts.joined(separator: "."), locale: Locale(identifier: "en_US_POSIX"))
+    }
+    static func accepts(_ value: Decimal) -> Bool {
+        guard !value.isNaN, value > 0 else { return false }
+        var amount = value
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &amount, 2, .plain)
+        return amount == rounded
+    }
+    private var ledgerValid: Bool {
+        guard let payments else { return true }
+        guard !payments.isEmpty, Set(payments.map(\.id)).count == payments.count else { return false }
+        var remaining = total
+        for row in payments {
+            guard Self.accepts(row.amount), row.amount <= remaining, row.date.timeIntervalSince1970.isFinite else {
+                return false
+            }
+            remaining -= row.amount
+        }
+        return paid == (remaining == 0)
+    }
     public var total: Decimal { lines.reduce(0) { $0 + $1.amount } }
     var valid: Bool {
         !lines.isEmpty && Set(lines.map(\.project)).count == lines.count && !client.isEmpty && currency.count == 3
             && lines.allSatisfy {
                 !$0.project.isEmpty && !$0.entries.isEmpty && $0.rate > 0 && $0.rate <= 1_000_000_000
                     && (1...253_402_300_799_999).contains($0.milliseconds)
-            } && total > 0
+            } && total > 0 && ledgerValid
     }
     public init(entries: [WorkEntry], projects: [Project], currency: String) throws {
         let groups = Dictionary(grouping: entries, by: \.project)
@@ -221,4 +258,33 @@ public struct SheetReview: Codable, Equatable, Sendable {
         else { throw BillingError.invalid }
     }
     public func matches(_ other: SheetReview) -> Bool { days == other.days && title == other.title }
+}
+
+/// Statements use invoice snapshots. Later changes to project rates and clients
+/// do not rewrite existing payments or move them between workspaces.
+public struct ClientStatement: Sendable, Identifiable {
+    public struct Key: Hashable, Sendable {
+        public let client, workspace, currency: String
+    }
+    public let id: Key
+    public let invoices: [Invoice]
+    public var billed: Decimal { invoices.reduce(0) { $0 + $1.total } }
+    public var received: Decimal { invoices.reduce(0) { $0 + $1.received } }
+    public var outstanding: Decimal { billed - received }
+    public static func groups(_ invoices: [Invoice]) -> [Self] {
+        let grouped = Dictionary(grouping: invoices) {
+            Key(client: $0.client, workspace: $0.workspace, currency: $0.currency)
+        }
+        return grouped.map { pair in
+            Self(
+                id: pair.key,
+                invoices: pair.value.sorted {
+                    $0.date == $1.date ? $0.id.uuidString < $1.id.uuidString : $0.date < $1.date
+                })
+        }.sorted {
+            if $0.id.client != $1.id.client { return $0.id.client < $1.id.client }
+            if $0.id.workspace != $1.id.workspace { return $0.id.workspace < $1.id.workspace }
+            return $0.id.currency < $1.id.currency
+        }
+    }
 }

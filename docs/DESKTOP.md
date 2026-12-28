@@ -34,6 +34,12 @@ Settings → Schedule can show the hour before bedtime in Daily review. A time b
 
 Use the play button in the Professional menu or start without a title in Tasks. A new task is non-billable by default. The play button on a saved entry starts a new timer with its title, project, billing flag and linked plan. Use Add time directly from Timesheet to record past work. Completed timers include idle time by default. Tasks offers a review of detected idle intervals for the last 20 affected timers in the current app session. Removing these intervals requires confirmation and may split the task. Invoiced entries are locked. Closing the app keeps the original time and drops pending review prompts.
 
+## Professional billing
+
+In Timesheet → Invoices, review complete unbilled entries by project in the selected period. The list shows projects needing a valid client or rate. A review opens a draft. Creating an invoice locks the included entries. Payments are manual records with up to two decimal places. Enter the amount without thousands separators using the interface language. The full-balance button fills the remainder. Removing a mistaken payment reopens that amount. A legacy paid invoice has no invented payment date. Voiding a saved invoice removes its local payment history after confirmation.
+
+[Client statements](billing.png) list invoices and payments across all dates, grouped by original workspace, currency and client. Clear the project filter to see complete statements. Export saves a PDF locally. Chrona never submits payments or contacts clients. This covers part of the [Harvest invoicing reports](https://support.getharvest.com/hc/en-us/articles/360054457791-What-reports-and-exports-are-available-in-Harvest).
+
 ## Competition
 
 Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-time-tracking-apps/) as a starting point. Recheck product documentation as each workflow is implemented. Build original Mac interactions and tests. The rows below describe work to finish or verify beyond Chrona 2.4.0. Revisit each row after implementation.
@@ -42,7 +48,7 @@ Use [Zapier’s desktop time tracking comparison](https://zapier.com/blog/best-t
 | --- | --- | --- |
 | [Toggl Track](https://toggl.com/track/) | App history, one-click and repeat timers, focus rounds, post-timer idle review, reports | Browser and calendar controls, project-linked focus, team and tag filters, automation connectors |
 | [TrackingTime](https://trackingtime.co/) | Planner, subtasks, recurrence, priorities and recorded work | Drag to arrange planned work on a calendar, month and day comparison, recurring calendar blocks, task details and browser actions |
-| [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets and invoices | Unbilled work queue, client statement, payment ledger and partial payments, opt-in client portal and accounting integrations |
+| [Harvest](https://www.getharvest.com/) | Fast timesheet entry, expenses, billable work, budgets, invoices, unbilled projects, client statements and partial payment ledger | Opt-in client portal and accounting integrations |
 | [DoneThat](https://donethat.ai/) | Local activity, exclusions, review, pause, local questions, mood and energy check-ins | Day-end drafts with task and tag suggestions, coaching, precise pause intervals, review before sharing |
 | [Rize](https://rize.io/) | App and optional domain summaries, dashboards and file-based timesheet review | Reviewable project attribution, draft timesheets, capacity, utilization and staffing forecasts, role-based approvals and client-level reporting |
 

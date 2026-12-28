@@ -443,3 +443,71 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(try db.business().invoices.isEmpty)
     }
 }
+
+@Test func invoicePaymentsAreExactReversibleAndKeptOutOfPersonalData() throws {
+    try stores { home, work in
+        let projects = [Project("One", client: "Client", rate: 100, workspace: "Studio")]
+        try work.set("projects", projects)
+        let entry = try work.saveWork(
+            WorkEntry(title: "Draft", project: "One", start: stamp(0), end: stamp(3600), billable: true))
+        let item = try Invoice(entries: [entry], projects: projects, currency: "BRL")
+        var book = BusinessBook()
+        try book.issue(item)
+        try work.saveBusiness(book, replacing: BusinessBook())
+        let original = book
+        for invalid: Decimal in [0, -1, 0.001, 100.01, .nan] {
+            #expect(throws: BillingError.invalid) { try book.recordPayment(item.id, amount: invalid) }
+        }
+        #expect(throws: BillingError.invalid) { try book.recordPayment(item.id, amount: 1, date: .distantFuture) }
+        #expect(book == original)
+        let amount = try #require(Invoice.paymentAmount("33,33", locale: Locale(identifier: "pt_BR")))
+        #expect(Invoice.paymentAmount("33.33", locale: Locale(identifier: "en_US")) == amount)
+        #expect(Invoice.paymentAmount("33.333", locale: Locale(identifier: "en_US")) == nil)
+        #expect(Invoice.paymentAmount("33.33", locale: Locale(identifier: "pt_BR")) == nil)
+        try book.recordPayment(item.id, amount: amount)
+        #expect(book.invoices[0].outstanding == Decimal(6667) / 100 && !book.invoices[0].paid)
+        #expect(throws: BillingError.invalid) { try book.recordPayment(item.id, amount: 66.68) }
+        try work.saveBusiness(book, replacing: original)
+        try work.set("mcp", true)
+        #expect(try work.history(mcp: true).business == nil)
+        #expect(throws: ModeError.wrongHistory) { try home.saveBusiness(book, replacing: BusinessBook()) }
+        let backup = try Backup.encode(work.history(), password: "temporary test only")
+        try work.restore(Backup.decode(backup, password: "temporary test only"))
+        #expect(try work.business() == book)
+        let partial = book
+        book.markPaid(item.id)
+        #expect(book.invoices[0].paid && book.invoices[0].received == 100)
+        #expect(book.invoices[0].payments?.count == 2)
+        #expect(throws: BillingError.invalid) { try book.recordPayment(item.id, amount: 1) }
+        try work.saveBusiness(book, replacing: partial)
+        #expect(throws: BillingError.stale) { try work.saveBusiness(original, replacing: partial) }
+        let receipt = try #require(book.invoices[0].payments?.last)
+        try book.removePayment(receipt.id, from: item.id)
+        #expect(book == partial)
+        #expect(throws: BillingError.stale) { try book.removePayment(receipt.id, from: item.id) }
+        #expect(throws: BillingError.locked) { try work.deleteWork(entry) }
+    }
+}
+
+@Test func statementsDoNotMixCurrenciesWorkspacesOrLegacyReceipts() throws {
+    let entry = WorkEntry(title: "A", project: "One", start: stamp(0), end: stamp(3600), billable: true)
+    func invoice(_ name: String, _ currency: String) throws -> Invoice {
+        try Invoice(
+            entries: [entry], projects: [Project("One", client: "Client", rate: 120, workspace: name)],
+            currency: currency)
+    }
+    var paid = try invoice("West", "BRL")
+    paid.paid = true
+    let old = try JSONDecoder().decode(Invoice.self, from: JSONEncoder().encode(paid))
+    #expect(old.valid && old.payments == nil && old.received == 120 && old.outstanding == 0)
+    let groups = try ClientStatement.groups([
+        old, invoice("West", "BRL"), invoice("East", "BRL"), invoice("West", "USD"),
+    ])
+    #expect(groups.count == 3)
+    let west = try #require(groups.first { $0.id.workspace == "West" && $0.id.currency == "BRL" })
+    #expect(west.billed == 240 && west.received == 120 && west.outstanding == 120)
+    var bad = old
+    let payment = Invoice.Payment(id: UUID(), date: .now, amount: 60)
+    bad.payments = [payment, payment]
+    #expect(!bad.valid)
+}

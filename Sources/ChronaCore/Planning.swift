@@ -87,7 +87,28 @@ public struct BusinessBook: Codable, Sendable, Equatable {
     }
 
     public mutating func markPaid(_ id: UUID) {
-        if let i = invoices.firstIndex(where: { $0.id == id }) { invoices[i].paid = true }
+        guard let invoice = invoices.first(where: { $0.id == id }), !invoice.paid else { return }
+        try? recordPayment(id, amount: invoice.outstanding)
+    }
+
+    public mutating func recordPayment(_ id: UUID, amount: Decimal, date: Date = .now) throws {
+        guard let i = invoices.firstIndex(where: { $0.id == id }) else { throw BillingError.stale }
+        guard !invoices[i].paid, Invoice.accepts(amount), amount <= invoices[i].outstanding,
+            date <= Date(), date.timeIntervalSince1970.isFinite
+        else { throw BillingError.invalid }
+        let completes = amount == invoices[i].outstanding
+        let payment = Invoice.Payment(id: UUID(), date: date, amount: amount)
+        invoices[i].payments = (invoices[i].payments ?? []) + [payment]
+        invoices[i].paid = completes
+    }
+
+    public mutating func removePayment(_ payment: UUID, from invoice: UUID) throws {
+        guard let i = invoices.firstIndex(where: { $0.id == invoice }),
+            var rows = invoices[i].payments, let index = rows.firstIndex(where: { $0.id == payment })
+        else { throw BillingError.stale }
+        rows.remove(at: index)
+        invoices[i].payments = rows.isEmpty ? nil : rows
+        invoices[i].paid = false
     }
     public mutating func voidInvoice(_ id: UUID) { invoices.removeAll { $0.id == id } }
     public mutating func issue(_ invoice: Invoice) throws {

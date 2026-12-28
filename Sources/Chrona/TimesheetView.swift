@@ -20,6 +20,7 @@ struct TimesheetView: View {
     @State private var adding = false
     @State private var quickEntry: WorkEntry?
     @State private var invoice: Invoice?
+    @State private var payment: Invoice?
     @State private var limit = 31
     private struct Selection: Equatable {
         let range: DateInterval?
@@ -107,6 +108,9 @@ struct TimesheetView: View {
             ExpenseForm(
                 model: model, book: book, projects: projects.filter { project == nil || $0.id == project },
                 date: min(Date(), range?.end.addingTimeInterval(-1) ?? Date()))
+        }
+        .sheet(item: $payment) { item in
+            CollectPayment(model: model, invoice: item, book: book)
         }
         .sheet(item: $invoice) { draft in
             VStack(alignment: .leading, spacing: 16) {
@@ -267,30 +271,47 @@ struct TimesheetView: View {
             Button(l("Review invoice", "Revisar fatura") + " · " + money(draft?.total ?? 0)) { invoice = draft }
                 .disabled(draft == nil || sheet.partial || client == nil || workspace == nil)
         }
-        panel(l("Saved invoices · all dates", "Faturas salvas · todas as datas")) {
-            let invoices = book.invoices.reversed().filter { item in
-                (client == nil || item.client == client) && (workspace == nil || item.workspace == workspace)
-                    && (project == nil || item.lines.contains { $0.project == project })
+        if !sheet.pending.isEmpty { unbilled(sheet) }
+        let items = book.invoices.reversed().filter { item in
+            (client == nil || item.client == client) && (workspace == nil || item.workspace == workspace)
+                && (project == nil || item.lines.contains { $0.project == project })
+        }
+        if !items.isEmpty && project == nil {
+            panel(l("Client statements · all dates", "Extratos por cliente · todas as datas")) {
+                ForEach(ClientStatement.groups(items)) { row in StatementView(statement: row) }
             }
-            if invoices.isEmpty { hint(l("No invoices for this selection.", "Nenhuma fatura para esta seleção.")) }
-            ForEach(invoices) { item in
+        }
+        panel(l("Saved invoices · all dates", "Faturas salvas · todas as datas")) {
+            if items.isEmpty { hint(l("No invoices for this selection.", "Nenhuma fatura para esta seleção.")) }
+            ForEach(items) { item in
+                InvoiceDetails(
+                    item: item, pay: { payment = item }, pdf: { export(item) },
+                    remove: { id in
+                        save { try $0.removePayment(id, from: item.id) }
+                    }, void: { save { $0.voidInvoice(item.id) } })
+            }
+        }
+    }
+    private func unbilled(_ sheet: Timesheet) -> some View {
+        let groups = Dictionary(grouping: sheet.pending, by: \.project)
+        return panel(l("Unbilled work", "Trabalho a faturar")) {
+            hint(
+                l(
+                    "Complete entries in this period. Preview a project to review its client and amount.",
+                    "Lançamentos inteiros do período. Confira o cliente e o valor na prévia de cada projeto."))
+            ForEach(groups.keys.sorted(), id: \.self) { key in
+                let rows = groups[key] ?? []
+                let draft = try? Invoice(entries: rows, projects: model.projects, currency: currencyCode)
                 HStack {
                     VStack(alignment: .leading) {
-                        Text(item.client + " · " + money(item.total, item.currency)).font(.headline)
-                        Text(String(item.id.uuidString.prefix(8)) + " · " + displayDate(item.date))
+                        Text(key.isEmpty ? l("No project", "Sem projeto") : key).font(.headline)
+                        Text(draft?.client ?? l("Check client and rate", "Confira o cliente e a tarifa"))
                             .foregroundStyle(Color.quiet)
                     }
                     Spacer()
-                    if item.paid {
-                        Text(l("Paid", "Paga"))
-                    } else {
-                        Button(l("Mark paid", "Marcar paga")) { save { $0.markPaid(item.id) } }
-                    }
-                    Button("PDF") { export(item) }.accessibilityLabel(
-                        l("Export invoice ", "Exportar fatura ") + String(item.id.uuidString.prefix(8)))
-                    RemoveRecord(
-                        title: l("Void invoice ", "Cancelar fatura ") + String(item.id.uuidString.prefix(8))
-                    ) { save { $0.voidInvoice(item.id) } }
+                    Text(rows.reduce(0.0) { $0 + $1.seconds }.preciseElapsed)
+                    Button(l("Review", "Revisar") + " · " + money(draft?.total ?? 0)) { invoice = draft }.disabled(
+                        draft == nil)
                 }
             }
         }
@@ -308,6 +329,10 @@ struct TimesheetView: View {
                 }
                 lines.append(
                     "Total  " + money(item.total, item.currency) + (item.paid ? l(" · Paid", " · Paga") : ""))
+                if item.received > 0 {
+                    lines.append(l("Received", "Recebido") + "  " + money(item.received, item.currency))
+                    lines.append(l("Outstanding", "Em aberto") + "  " + money(item.outstanding, item.currency))
+                }
                 return try workPDF(
                     l("Invoice ", "Fatura ") + id, subtitle: displayDate(item.date) + "  ·  " + item.client,
                     lines: lines)
@@ -368,5 +393,167 @@ private struct ExpenseForm: View {
             }
         }.textFieldStyle(.roundedBorder).padding(22).frame(width: 400)
             .onAppear { project = projects.first?.id ?? "" }
+    }
+}
+
+private struct CollectPayment: View {
+    @ObservedObject var model: Monitor
+    let invoice: Invoice
+    let book: BusinessBook
+    @State private var amount = ""
+    @State private var date = Date()
+    @State private var failure = ""
+    @Environment(\.dismiss) private var dismiss
+    private var value: Decimal? { Invoice.paymentAmount(amount, locale: uiLocale) }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(l("Record payment", "Registrar pagamento")).sectionTitle()
+            Text(invoice.client + " · " + String(invoice.id.uuidString.prefix(8))).font(.headline)
+            LabeledContent(l("Outstanding", "Em aberto"), value: money(invoice.outstanding, invoice.currency))
+            DatePicker(
+                l("Received on", "Recebido em"), selection: $date, in: ...Date(), displayedComponents: .date)
+            HStack {
+                TextField(invoice.currency, text: $amount)
+                Button(l("Full balance", "Saldo total")) {
+                    amount = invoice.outstanding.formatted(.number.grouping(.never).locale(uiLocale))
+                }
+            }
+            if let value, value > 0 && value <= invoice.outstanding {
+                LabeledContent(
+                    l("New balance", "Novo saldo"), value: money(invoice.outstanding - value, invoice.currency))
+            } else {
+                hint(
+                    l(
+                        "Use an amount up to the balance without grouping separators.",
+                        "Digite um valor até o saldo, sem separadores de milhar."))
+            }
+            hint(
+                l(
+                    "Local record only. This does not charge the client.",
+                    "Registro local. Nenhuma cobrança será enviada."))
+            if !failure.isEmpty { Text(failure).foregroundStyle(Color.rose) }
+            HStack {
+                Button(l("Cancel", "Cancelar")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Spacer()
+                Button(l("Save", "Salvar")) {
+                    guard let value else { return }
+                    do {
+                        try model.updateBusiness(book) {
+                            try $0.recordPayment(invoice.id, amount: value, date: date)
+                        }
+                        dismiss()
+                    } catch { failure = workMessage(error) }
+                }.disabled((value ?? 0) <= 0 || (value ?? 0) > invoice.outstanding).keyboardShortcut(
+                    .defaultAction)
+            }
+        }.padding(24).frame(width: 450)
+    }
+}
+
+private struct InvoiceDetails: View {
+    let item: Invoice
+    let pay: () -> Void
+    let pdf: () -> Void
+    let remove: (UUID) -> Void
+    let void: () -> Void
+    private var code: String { String(item.id.uuidString.prefix(8)) }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                VStack(alignment: .leading) {
+                    Text(item.client + " · " + money(item.total, item.currency)).font(.headline)
+                    Text(code + " · " + displayDate(item.date)).foregroundStyle(Color.quiet)
+                }
+                Spacer()
+                if item.paid {
+                    Label(l("Paid", "Paga"), systemImage: "checkmark.circle").foregroundStyle(Color.sea)
+                } else {
+                    Button(l("Payment", "Pagamento"), action: pay)
+                }
+                Button("PDF", action: pdf).accessibilityLabel(l("Export invoice ", "Exportar fatura ") + code)
+                RemoveRecord(
+                    title: l("Void invoice and remove its payments ", "Cancelar fatura e apagar seus pagamentos ")
+                        + code, remove: void)
+            }
+            HStack {
+                Text(l("Received", "Recebido") + " · " + money(item.received, item.currency))
+                Spacer()
+                Text(l("Outstanding", "Em aberto") + " · " + money(item.outstanding, item.currency)).bold()
+            }.monospacedDigit()
+            if let payments = item.payments {
+                DisclosureGroup(l("Payments", "Pagamentos") + " · \(payments.count)") {
+                    ForEach(payments) { row in
+                        HStack {
+                            Text(studioDate(row.date))
+                            Spacer()
+                            Text(money(row.amount, item.currency))
+                            RemoveRecord(
+                                title: l("Remove payment ", "Excluir pagamento ")
+                                    + money(row.amount, item.currency)
+                            ) { remove(row.id) }
+                        }.padding(.vertical, 3)
+                    }
+                }
+            }
+            Divider()
+        }
+    }
+}
+
+private struct StatementView: View {
+    let statement: ClientStatement
+    @State private var failure = ""
+    private var currency: String { statement.id.currency }
+    private var title: String { l("Client statement", "Extrato do cliente") }
+    private var name: String {
+        [statement.id.client, statement.id.workspace, currency].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+    private func amount(_ value: Decimal) -> String { money(value, currency) }
+    private var totals: [String] {
+        [
+            l("Billed", "Faturado") + "  " + amount(statement.billed),
+            l("Received", "Recebido") + "  " + amount(statement.received),
+            l("Outstanding", "Em aberto") + "  " + amount(statement.outstanding),
+        ]
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(name).fontWeight(.medium)
+                Spacer()
+                Button(l("Statement PDF", "Extrato PDF")) { export() }
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    ForEach(totals, id: \.self) { text in
+                        Text(text)
+                        Spacer()
+                    }
+                }
+                VStack(alignment: .leading) { ForEach(totals, id: \.self) { Text($0) } }
+            }.font(.callout).monospacedDigit()
+            if !failure.isEmpty { Text(failure).foregroundStyle(Color.rose) }
+        }
+    }
+    private func export() {
+        do {
+            try saveDocument("Chrona-Statement.pdf", type: .pdf) {
+                var lines = [String]()
+                for item in statement.invoices {
+                    let id = String(item.id.uuidString.prefix(8))
+                    lines.append(id + " · " + studioDate(item.date) + " · " + amount(item.total))
+                    for payment in item.payments ?? [] {
+                        lines.append(
+                            "   " + l("Received", "Recebido") + " · " + studioDate(payment.date) + " · "
+                                + amount(payment.amount))
+                    }
+                    if item.paid && item.payments == nil {
+                        lines.append("   " + l("Paid", "Paga") + " · " + amount(item.total))
+                    }
+                    lines.append("   " + l("Outstanding", "Em aberto") + " · " + amount(item.outstanding))
+                }
+                return try workPDF(title, subtitle: name, lines: lines + totals)
+            }
+        } catch { failure = error.localizedDescription }
     }
 }

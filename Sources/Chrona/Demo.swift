@@ -95,6 +95,14 @@ enum Demo {
                             end: begin.addingTimeInterval(1800), timed: i != 1, billable: i != 1,
                             planID: i == 0 ? plan.id : nil))
                 }
+                if ProcessInfo.processInfo.environment["CHRONA_SHEET"] == "2" {
+                    let billed = try db.workEntries(in: nil).filter { $0.project == "Atlas" }
+                    let item = try Invoice(entries: billed, projects: projects, currency: "BRL")
+                    var next = book
+                    try next.issue(item)
+                    try next.recordPayment(item.id, amount: 30)
+                    try db.saveBusiness(next, replacing: book)
+                }
             }
         #endif
         if db.mode == .personal {

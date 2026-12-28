@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Review unbilled work by project, record partial payments and export separate client statements in Professional.
 - Compare Wrapped periods with last year and preview a summary PNG. Review category and habit changes across years.
 - Explore hours on a dial, compare categories and review transitions and focus days.
 - Review short visits, record time quality, mood and energy, and opt into wind-down reminders.
