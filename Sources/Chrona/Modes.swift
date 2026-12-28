@@ -373,6 +373,56 @@ extension ModeChoice {
 #if DEBUG
     extension ModeHub {
         /// Deliver nested sleep, screen lock and user-switch transitions to the real monitors.
+        private func checkForegroundTimers(_ work: Monitor, app: AppInfo, base: Date) throws {
+            let rule = ForegroundTimerRule(app: app.id, title: "Design", project: "Atlas")
+            work.foregroundRules = [rule]
+            work.defaults.set(try JSONEncoder().encode([rule]), forKey: "foregroundTimers")
+            work.defaults.set(3, forKey: "idleMinutes")
+            func visit(_ offset: Double, _ idle: Double = 0, other: Bool = false) {
+                work.process(
+                    now: base.addingTimeInterval(offset), idle: idle, allowed: true, front: nil,
+                    saving: false, audio: nil, simulated: other ? AppInfo("test.other", "Other") : app)
+            }
+            visit(100)
+            guard work.timedApp == app.id, work.workTimer?.billable == false,
+                work.workTimer?.project == "Atlas" else { throw HistoryError.invalid }
+            visit(170, 5)
+            guard work.workTimer?.seconds == 65 else { throw HistoryError.invalid }
+            visit(240, 75)
+            visit(350, 185)
+            guard work.workTimer == nil, work.idleReviews.isEmpty,
+                try work.store.workEntries().last?.seconds == 65 else { throw HistoryError.invalid }
+            visit(370, 5)
+            visit(380, other: true)
+            guard work.workTimer == nil, try work.store.workEntries().last?.seconds == 15 else {
+                throw HistoryError.invalid
+            }
+            visit(390)
+            work.saveTimer(at: base.addingTimeInterval(400), manual: true)
+            visit(410)
+            guard work.workTimer == nil else { throw HistoryError.invalid }
+            visit(420, other: true)
+            visit(430)
+            visit(450)
+            visit(640, 5)
+            guard work.workTimer?.start == base.addingTimeInterval(635),
+                try work.store.workEntries().last?.seconds == 20 else { throw HistoryError.invalid }
+            work.stop("locked", at: base.addingTimeInterval(650), elapsed: 0)
+            work.defaults.set([app.id], forKey: "privateApps")
+            visit(660)
+            guard work.workTimer == nil else { throw HistoryError.invalid }
+            work.defaults.set([], forKey: "privateApps")
+            work.beginWork("Manual", project: "", at: base.addingTimeInterval(670), manual: true)
+            visit(680)
+            visit(690, other: true)
+            guard work.workTimer?.title == "Manual", work.timedApp == nil else { throw HistoryError.invalid }
+            work.saveTimer(at: base.addingTimeInterval(700), manual: true)
+            visit(710)
+            work.stop("disabled", at: base.addingTimeInterval(720), elapsed: 0)
+            let rows = try work.store.workEntries().filter { $0.title == rule.title }
+            guard rows.map(\.seconds) == [65, 15, 10, 20, 15, 10] else { throw HistoryError.invalid }
+        }
+
         private func checkWake(_ home: Monitor, _ work: Monitor, app: AppInfo) throws {
             guard preview, all.count == 2 else { throw HistoryError.invalid }
             let origin = Date(timeIntervalSince1970: 1_700_000_000)
@@ -608,7 +658,7 @@ extension ModeChoice {
             restored.projects = [Project("Atlas", client: "", rate: 0)]
             restored.selectedProject = "Office"
             try restored.store.clearHistory()
-            let base = Date().addingTimeInterval(-100)
+            let base = Date().addingTimeInterval(-1200)
             func visit(_ seconds: Double) {
                 restored.process(
                     now: base.addingTimeInterval(seconds), idle: 0, allowed: true, front: nil,
@@ -702,11 +752,13 @@ extension ModeChoice {
             try restored.revokePermission(.domainBridge)
             guard home.granted(.domainBridge), !restored.granted(.domainBridge),
                   restored.defaults.string(forKey: "domainPairing") == nil else { throw HistoryError.invalid }
+            try checkForegroundTimers(restored, app: app, base: base)
             restored.defaults.set(true, forKey: "spokenTotals")
             restored.retentionPolicy = RetentionPolicy(base: 30)
             try restored.store.set("transferArrival", true)
             try restored.handleArrival()
-            guard restored.pausedUntil == .distantFuture, !restored.retentionPolicy.active,
+            guard restored.foregroundRules.isEmpty, restored.defaults.data(forKey: "foregroundTimers") == nil,
+                  restored.pausedUntil == .distantFuture, !restored.retentionPolicy.active,
                   !restored.defaults.bool(forKey: "spokenTotals"),
                   try !restored.store.get("transferArrival", true) else { throw HistoryError.invalid }
         }

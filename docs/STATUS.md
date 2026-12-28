@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Professional foreground timers
+
+Implemented explicit local app rules using the existing activity state machine and its confirmed input checkpoints. Manual and browser timers keep ownership. The isolated mode test checks backdated idle stops, recovery between samples, lock, manual suppression, app changes, anonymous activity, disable and transfer. The first keyboard run found a reverse focus mismatch in embedded Settings controls. A dedicated PT/EN sheet passed both four-stop keyboard cycles and all labels. Local results include 209 tests with two opt-in benchmarks skipped, encrypted-image checks, mode isolation, universal build and ARM menu, dashboard and MCP launches. Intel check 52273812117 expired before acquiring a hosted runner. Native runtime validation remains open.
+
 ## Unreleased · Temporary client statements on this Mac
 
 Added an opt-in loopback snapshot with expiry and immediate revocation on lock or dismissal. It excludes checkout links. Remote hosting remains open. Local run reported 207 tests with two opt-in benchmarks skipped, including an encrypted APFS pass. Mode checks covered lock, the universal build passed ARM runtime checks, and PT/EN keyboard checks cycled through the two statement sheets. The accessibility pass exposed a missing payment field label and a date locale issue. Both sheets passed the repeated label checks after correction.

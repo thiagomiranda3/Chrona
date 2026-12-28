@@ -88,7 +88,7 @@ struct PermissionCenter: View {
     @State private var query = ""
     @State private var error = ""
     private var grantCount: Int {
-        let extra = model.timerAutomations.count + model.deliveries.count
+        let extra = model.foregroundRules.count + model.timerAutomations.count + model.deliveries.count
         return active.count + grants.count + reviewers.count + extra
     }
     private var matches: [AccessEvent] {
@@ -172,6 +172,15 @@ struct PermissionCenter: View {
         ) { item in
             Button(l("Revoke", "Revogar") + " · " + item.title, role: .destructive) {
                 change { try model.revokePermission(item) }
+            }
+        }
+        ForEach(model.foregroundRules) { rule in
+            HStack {
+                Text((model.apps[rule.id]?.name ?? rule.id) + " → " + rule.title)
+                Spacer()
+                Button(l("Revoke", "Revogar"), role: .destructive) {
+                    change { try model.changeForegroundRule(rule, remove: true) }
+                }.disabled(model.preview || model.changingHistory)
             }
         }
         ForEach(model.timerAutomations) { action in

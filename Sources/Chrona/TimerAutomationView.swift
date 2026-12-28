@@ -19,6 +19,9 @@ extension TimerAutomation.Input {
 
 extension Monitor {
     func clearTimerAutomations() {
+        defaults.removeObject(forKey: "foregroundTimers")
+        foregroundRules = []
+        suppressedApp = nil
         defaults.removeObject(forKey: "timerAutomations")
         timerAutomations = []
         timerAutomationStatus = ""

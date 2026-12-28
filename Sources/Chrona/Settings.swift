@@ -221,7 +221,10 @@ struct SettingsView: View {
                 }
                 if tab == 5 { Review(model: model) }
                 if tab == 3 {
-                    if model.professional { TimerAutomationView(model: model) }
+                    if model.professional {
+                        ForegroundTimerView(model: model)
+                        TimerAutomationView(model: model)
+                    }
                     ClientSettings(model: model)
                     BrowserSetup(model: model)
                     if editor && (model.professional || !model.projects.isEmpty) { Workspaces(model: model) }

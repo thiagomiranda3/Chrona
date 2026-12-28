@@ -47,6 +47,7 @@
 		B5B1F68FCFFF2A5DDA377171 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19116D452B55A389FFCC204 /* Studio.swift */; };
 		B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */; };
 		F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */; };
+		A8BD2D798AA1D8F5369BF1DC /* ForegroundTimerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4DD16883BD97DD1CDF0A75D /* ForegroundTimerView.swift */; };
 		12F1AFCAC6636E335109905E /* PlotCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 260E4457D43BC92412114C98 /* PlotCanvas.swift */; };
 		20B3E8B6968F7CDB96BF860D /* PaymentMatchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC2371461140FEF6E78FD1EF /* PaymentMatchView.swift */; };
 		9B5A6336AD7762C7C21728BE /* FixedFeeForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABE28388B36AACC02ED6B8F8 /* FixedFeeForm.swift */; };
@@ -106,6 +107,7 @@
 		00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */; };
 		0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5ED777FD5F8B686879FEA /* WorkLedger.swift */; };
 		E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8802553068A9648D8279DE3 /* DailyReview.swift */; };
+		34CFEF71C4578AD64BB2497C /* ForegroundTimer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D03A0DDDA25E604B87451137 /* ForegroundTimer.swift */; };
 		E8B04A09E51ECB652DB0DFA4 /* TemporaryPortal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76151600B52F34CC44D31656 /* TemporaryPortal.swift */; };
 		EE7F0DE11A58494CED0ECA33 /* ActivityYear.swift in Sources */ = {isa = PBXBuildFile; fileRef = 134A9D6EF9E37DB995ACD0E7 /* ActivityYear.swift */; };
 		787BA5278294BA78A5E1299B /* PaymentMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDE0D245B81C01A1CC27650 /* PaymentMatch.swift */; };
@@ -231,6 +233,7 @@
 		8BCC679EC7A23711A66754FE /* Lab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lab.swift; sourceTree = "<group>"; };
 		7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewView.swift; sourceTree = "<group>"; };
+		B4DD16883BD97DD1CDF0A75D /* ForegroundTimerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForegroundTimerView.swift; sourceTree = "<group>"; };
 		260E4457D43BC92412114C98 /* PlotCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlotCanvas.swift; sourceTree = "<group>"; };
 		AC2371461140FEF6E78FD1EF /* PaymentMatchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentMatchView.swift; sourceTree = "<group>"; };
 		ABE28388B36AACC02ED6B8F8 /* FixedFeeForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixedFeeForm.swift; sourceTree = "<group>"; };
@@ -287,6 +290,7 @@
 		6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSnapshot.swift; sourceTree = "<group>"; };
 		30E5ED777FD5F8B686879FEA /* WorkLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkLedger.swift; sourceTree = "<group>"; };
 		D8802553068A9648D8279DE3 /* DailyReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReview.swift; sourceTree = "<group>"; };
+		D03A0DDDA25E604B87451137 /* ForegroundTimer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForegroundTimer.swift; sourceTree = "<group>"; };
 		76151600B52F34CC44D31656 /* TemporaryPortal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemporaryPortal.swift; sourceTree = "<group>"; };
 		134A9D6EF9E37DB995ACD0E7 /* ActivityYear.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityYear.swift; sourceTree = "<group>"; };
 		9BDE0D245B81C01A1CC27650 /* PaymentMatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentMatch.swift; sourceTree = "<group>"; };
@@ -393,6 +397,7 @@
 				2E619E8E009DAC0AC2D1B08E /* Discover.swift */,
 				7BC5BF5DEBAD5B621A36C24F /* TasksView.swift */,
 				8C603D9E8E3F7829D5DF94C4 /* DailyReviewView.swift */,
+				B4DD16883BD97DD1CDF0A75D /* ForegroundTimerView.swift */,
 				260E4457D43BC92412114C98 /* PlotCanvas.swift */,
 				AC2371461140FEF6E78FD1EF /* PaymentMatchView.swift */,
 				ABE28388B36AACC02ED6B8F8 /* FixedFeeForm.swift */,
@@ -475,6 +480,7 @@
 				6F592037502B025BBEB7F5E0 /* MenuSnapshot.swift */,
 				30E5ED777FD5F8B686879FEA /* WorkLedger.swift */,
 				D8802553068A9648D8279DE3 /* DailyReview.swift */,
+				D03A0DDDA25E604B87451137 /* ForegroundTimer.swift */,
 				76151600B52F34CC44D31656 /* TemporaryPortal.swift */,
 				134A9D6EF9E37DB995ACD0E7 /* ActivityYear.swift */,
 				9BDE0D245B81C01A1CC27650 /* PaymentMatch.swift */,
@@ -773,6 +779,7 @@
 				00A2D771614DCB3038EA33AA /* MenuSnapshot.swift in Sources */,
 				0F3BB46C23AED65DC4024E05 /* WorkLedger.swift in Sources */,
 				E4A5CF43E642897A3546FBF2 /* DailyReview.swift in Sources */,
+				34CFEF71C4578AD64BB2497C /* ForegroundTimer.swift in Sources */,
 				E8B04A09E51ECB652DB0DFA4 /* TemporaryPortal.swift in Sources */,
 				EE7F0DE11A58494CED0ECA33 /* ActivityYear.swift in Sources */,
 				787BA5278294BA78A5E1299B /* PaymentMatch.swift in Sources */,
@@ -865,6 +872,7 @@
 				56D7F92B1DAC8C66D8EA21AF /* Discover.swift in Sources */,
 				B10BF6B1660A8D7627601553 /* TasksView.swift in Sources */,
 				F6DAC1AFA7DF0CADFF9B66DA /* DailyReviewView.swift in Sources */,
+				A8BD2D798AA1D8F5369BF1DC /* ForegroundTimerView.swift in Sources */,
 				12F1AFCAC6636E335109905E /* PlotCanvas.swift in Sources */,
 				20B3E8B6968F7CDB96BF860D /* PaymentMatchView.swift in Sources */,
 				9B5A6336AD7762C7C21728BE /* FixedFeeForm.swift in Sources */,
