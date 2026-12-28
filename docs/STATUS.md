@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Integration audit and permission center
+
+169 regular tests plus the optional encrypted image test passed locally. Smoke tests verified four MCP tool log entries without arguments, URLs or results, API scope checks and browser handling. The isolated mode check revoked a browser grant in Professional without changing Personal. Tested the 100-event cap, revocation and independent log retention. Reviewed narrow Portuguese and English settings. The previous records build passed universal compilation and arm64 preview checks (20.7–21.4 MB menu and 55.5–57.4 MB dashboard). Remote verification is still pending for the latest commits.
+
 ## Unreleased · Open records and Mac transfer
 
 168 regular tests and the opt-in encrypted disk image test passed locally. The smoke suite and mode checks passed. Verified synthetic exports, secret exclusion, protected records, Personal and Professional transfers, delivery into a second store, rejected truncation, changed staging files, mode mismatch, rollback and a pause on arrival. Reviewed Storage in both languages. Two physical Macs remain untested. GitHub checks for the compiler fix and these additions are pending.

@@ -1618,3 +1618,27 @@ private func stores(_ body: (Store, Store) throws -> Void) throws {
         #expect(try home.history().sessions == sessions)
     }
 }
+
+@Test func integrationAuditRespectsRevocationLimitsAndIndependentRetention() throws {
+    try stores { home, work in
+        #expect(throws: HistoryError.disabled) { try home.auditMCP("usage_summary") }
+        try home.set("mcp",true)
+        try home.auditMCP("focus_summary", at: origin)
+        try home.set("mcp",false)
+        #expect(throws: HistoryError.disabled) { try home.auditMCP("focus_summary") }
+        #expect(throws: HistoryError.invalid) { try home.auditMCP("unrecognized") }
+        #expect(try home.accesses().first?.permissions == ["focus","switches"])
+        for n in 0...100 { try home.audit(.reminders, at: stamp(Double(n))) }
+        let log = try home.accesses()
+        #expect(log.count == 100 && log.last?.date == stamp(1))
+        #expect(log.first?.permissions == ["reminders.selected"])
+        #expect(try work.accesses().isEmpty)
+        var policy = RetentionPolicy()
+        policy.periods["access"] = 1
+        let before = try home.retention(policy, at: stamp(172800))
+        #expect(before.other["access"] == 100)
+        #expect(try home.accesses().count == 100)
+        _ = try home.retention(policy, at: stamp(172800), apply:true)
+        #expect(try home.accesses().isEmpty)
+    }
+}

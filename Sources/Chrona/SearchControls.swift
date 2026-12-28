@@ -27,6 +27,7 @@ enum SpokenRange {
         let interval = interval(at: .now)
         let seconds = try await Task.detached { try db.comparison(in: interval).total }.value
         guard hub.current === m, hub.generation == generation, m.spokenAllowed else { throw HistoryError.disabled }
+        m.logUse(.siri)
         let formatter = DateComponentsFormatter()
         formatter.calendar = Calendar.current
         formatter.unitsStyle = .full
@@ -71,6 +72,7 @@ struct SpokenFocus: AppIntent {
         }
         m.clock.start(m, seconds: 1500)
         guard m.clock.running else { throw HistoryError.disabled }
+        m.logUse(.focus)
         let message = l("Started 25 minutes of focus.", "Iniciei 25 minutos de foco.")
         return .result(dialog: "\(message)")
     }
@@ -108,6 +110,7 @@ extension Monitor {
         guard force || !choices.isEmpty || defaults.bool(forKey: "searchPending") else { return }
         let active = clear || needsAuth || !enabled ? [:] : choices.filter { searchTitle($0.key) != nil }
         defaults.set(active, forKey: "searchLinks")
+        searchGeneration &+= 1
         guard !preview else { return }
         defaults.set(true, forKey: "searchPending")
         let domain = searchDomain
@@ -148,6 +151,7 @@ extension Monitor {
                             uniqueIdentifier: id, domainIdentifier: domain, attributeSet: attributes)
                     }
                     try await index.indexSearchableItems(items)
+                    model.logUse(.spotlight)
                 }
                 if !Task.isCancelled { model.defaults.removeObject(forKey: "searchPending") }
             } catch {
@@ -214,6 +218,7 @@ struct SearchControls: View {
             }
         }.disabled(model.preview || model.needsAuth)
             .onAppear { selection = model.searchChoices }
+            .onChange(of: model.searchGeneration) { selection = model.searchChoices }
             .onChange(of: model.needsAuth) { selection = model.searchChoices }
     }
     func option(_ key: String, _ name: String) -> some View {

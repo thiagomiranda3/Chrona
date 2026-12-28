@@ -230,6 +230,7 @@ extension Monitor {
         let summary = DesktopSnapshot(timestamp: now, recorded: today.total, focus: today.focusSeconds)
         do {
             try DesktopSnapshot.publish(summary, to: file)
+            logUse(.widget)
             lastWidget = now
             WidgetCenter.shared.reloadTimelines(ofKind: DesktopSnapshot.kind)
         } catch {

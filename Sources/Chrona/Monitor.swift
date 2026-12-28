@@ -176,7 +176,16 @@ final class Monitor: NSObject, ObservableObject {
     @Published var pausedUntil: Date?
     @Published var status = ""
     @Published var errorMessage = ""
+    @Published var searchGeneration = 0
     var samples = 0
+    private var logged = [IntegrationUse: Date]()
+    func logUse(_ activity: IntegrationUse, frequent: Bool = false) {
+        guard !preview, enabled, !changingHistory else { return }
+        let now = Date()
+        if frequent, let last = logged[activity], now.timeIntervalSince(last) < 900 { return }
+        if frequent { logged[activity] = now }
+        attempt { try store.audit(activity, at: now) }
+    }
     @Published var requestedPage: Page?
     var requestedProfile: String?
     var requestedTime: DateInterval?

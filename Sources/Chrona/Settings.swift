@@ -213,6 +213,7 @@ struct SettingsView: View {
                     }
                 }
                 if tab == 2 {
+                    PermissionCenter(model: model)
                     SearchControls(model: model)
                     privacy
                     PrecisionSettings(model: model)

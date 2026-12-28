@@ -222,8 +222,8 @@ Let people enable, test and disable individual rules. Respect pauses, exclusions
 - [x] Offer full database encryption with a tested migration and recovery process.
 - [x] Configure automatic deletion by app or category and preview affected records.
 - [x] Set retention periods independently for each type of information.
-- [ ] Let users review when integrations accessed data and which permissions they used.
-- [ ] Extend the privacy audit into a central panel for reviewing and revoking permissions.
+- [x] Let users review when integrations accessed data and which permissions they used.
+- [x] Extend the privacy audit into a central panel for reviewing and revoking permissions.
 - [x] Export all personal records in documented open formats and verify completeness.
 - [x] Explore a portable mode with a user-selected storage location.
 - [x] Guide migration between Macs and verify the transferred data before switching stores.

@@ -96,6 +96,12 @@ If the volume is missing, mount it and retry from the mode picker. A prepared mo
 
 The [records guide](RECORDS.md) documents the JSON fields, verification and transfer procedure. Open Settings → Storage and choose Export records or transfer to another Mac. The JSON export is plain text. Only encrypted transfer documents are accepted for staging on a second Mac. A new store stays beside the active one until reopening. No network transport is built in.
 
+## Permission center
+
+Settings → Privacy → Permission center lists continuing integrations for this mode and individual API grants, with controls to revoke them. Review macOS Calendar, Reminders and Accessibility read permissions on the system tab. Changes to these system authorizations apply to both modes. Version tracking is managed in App inventory.
+
+Filter the last 100 access entries by tool, integration or scope. The log includes the local API, MCP, voice and search, successful Calendar and Reminder reads, widget updates, inventory scans, scheduled backups, sync and authorized automation. Browser and editor activity is sampled at most once per integration per 15 minutes. Local file exports and general operating system activity are outside this log. Set an access retention limit in Data or clear the log directly.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

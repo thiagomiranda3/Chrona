@@ -24,6 +24,10 @@ import UserNotifications
         if until != nil && !resting { monitor.sample() }
     }
     private var transfer: NSUserActivity?
+    func stopSharing() {
+        transfer?.invalidate()
+        transfer = nil
+    }
     private var alarm: Task<Void, Never>?
     weak var monitor: Monitor?
     var running: Bool { until != nil || held != nil }
@@ -359,6 +363,7 @@ struct UsageIntent: AppIntent {
         let total = try await Task.detached { try db.comparison(in: interval).total }.value
         guard m.enabled, hub.generation == generation, !hub.locked, m.defaults.bool(forKey: "shortcutTotals")
         else { throw HistoryError.disabled }
+        m.logUse(.shortcuts)
         return .result(value: m.mode.title + " · " + total.elapsed)
     }
 }

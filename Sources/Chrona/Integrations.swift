@@ -109,8 +109,11 @@ extension Monitor {
             else { return }
             if web {
                 guard (defaults.string(forKey: "excludedHosts") ?? "") == exclusions else { return }
+                if !result.isEmpty { logUse(.browser, frequent: true) }
                 currentDomain = result
             } else {
+                if details.value != nil { logUse(.developer, frequent: true) }
+                if !result.isEmpty { logUse(.editor, frequent: true) }
                 developer = details
                 detectedProject = projects.contains(where: { $0.id == result }) ? result : ""
             }
@@ -121,6 +124,7 @@ extension Monitor {
 }
 
 struct CalendarEvents: View {
+    @ObservedObject var model: Monitor
     let day: Date
     @State private var events: [String] = []
     @State private var note = ""
@@ -128,12 +132,15 @@ struct CalendarEvents: View {
     var body: some View {
         DisclosureGroup(l("Calendar · local comparison", "Calendário · comparação local")) {
             Button(l("Show events on this date", "Exibir eventos desta data")) {
+                guard !model.preview, model.enabled, model.unlocked, !model.hub.locked else { return }
                 Task { @MainActor in
                     do {
                         guard try await store.requestFullAccessToEvents() else {
                             note = l("Calendar access denied", "Acesso negado")
                             return
                         }
+                        guard model.enabled, model.unlocked, !model.hub.locked else { return }
+                        model.logUse(.calendar)
                         let range = Calendar.current.dateInterval(of: .day, for: day)!
                         events = store.events(
                             matching: store.predicateForEvents(
@@ -376,6 +383,7 @@ struct CalendarMatching: View {
             guard requestID == request, model.enabled, model.unlocked, expanded,
                 let range = Calendar.current.dateInterval(of: .day, for: day)
             else { return }
+            model.logUse(.calendar)
             let results = store.events(
                 matching: store.predicateForEvents(withStart: range.start, end: range.end, calendars: nil))
             for event in results

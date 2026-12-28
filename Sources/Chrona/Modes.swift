@@ -566,6 +566,12 @@ extension ModeChoice {
                 try restored.updateRunningTask(draft)
                 throw HistoryError.invalid
             } catch WorkError.stale {}
+            home.defaults.set(true, forKey: "domainBridge")
+            restored.defaults.set(true, forKey: "domainBridge")
+            restored.defaults.set("synthetic", forKey: "domainPairing")
+            try restored.revokePermission(.domainBridge)
+            guard home.granted(.domainBridge), !restored.granted(.domainBridge),
+                  restored.defaults.string(forKey: "domainPairing") == nil else { throw HistoryError.invalid }
             restored.defaults.set(true, forKey: "spokenTotals")
             restored.retentionPolicy = RetentionPolicy(base: 30)
             try restored.store.set("transferArrival", true)

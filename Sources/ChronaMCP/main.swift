@@ -42,7 +42,7 @@ func call(_ name: String, _ args: Object) throws -> Object {
     #else
         let file = Store.location
     #endif
-    let store = try Store(url: StorageRoute(mode: mode, root: file).active(), readOnly: true, mode: mode)
+    let store = try Store.forClient(url: StorageRoute(mode: mode, root: file).active(), mode: mode)
     let cal = Calendar.current
     let now = Date()
     let days = args["days"] as? Int ?? 30
@@ -55,6 +55,7 @@ func call(_ name: String, _ args: Object) throws -> Object {
     let report = Report(
         data, in: range, workdays: try store.get("workdays", Set([2, 3, 4, 5, 6])),
         focusMinutes: try store.get("focus", 25))
+    try store.auditMCP(name)
     switch name {
     case "application_journey": return ["journeys": try object(report.journeys)]
     case "weekend_analysis":

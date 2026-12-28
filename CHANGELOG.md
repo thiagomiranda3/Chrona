@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Review integrations, revoke grants and inspect a bounded access log without saving query text or results.
 - Export verified open records and stage an encrypted Mac transfer with separate histories, integrity checks and a paused start.
 - Move each mode to a verified local folder or an encrypted APFS disk image and recover a previous copy if the volume is unavailable.
 - Preview and schedule retention by app, category, history type and optional activity fields, separately for each mode.

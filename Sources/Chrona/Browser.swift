@@ -8,6 +8,7 @@ extension Monitor {
             let key = defaults.string(forKey: "domainPairing"),
             let item = try? DomainSignal.read(packet, key: key, now: Date(), after: lastPacket, front: front)
         else { return }
+        logUse(.domainBridge, frequent: true)
         lastPacket = item.timestamp
         browserSignal = item
         sample()

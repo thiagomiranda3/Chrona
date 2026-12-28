@@ -169,6 +169,7 @@ enum StorageJob: String, CaseIterable {
                 }
                 guard !Task.isCancelled, self.folder(job) == url else { return }
                 if let result { summary = result }
+                try db.audit(job == .sync ? .sync : .backup)
                 preferences.set(Date(), forKey: job.last)
                 due[job] = Date().addingTimeInterval(job.interval)
             } catch {

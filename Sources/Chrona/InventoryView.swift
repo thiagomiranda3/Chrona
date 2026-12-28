@@ -275,6 +275,7 @@ struct InventoryView: View {
             guard !Task.isCancelled, id == request, model.unlocked, !model.changingHistory,
                 excluded == model.inventoryExclusions
             else { return }
+            model.logUse(.inventory)
             report = data
             category = ""
             limit = 25

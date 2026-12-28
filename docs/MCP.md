@@ -35,3 +35,7 @@ No raw session export, SQL interface, domain list or modification tools are expo
 ## Mode selection in 2.2 and later
 
 The default command reads Personal only. To use Professional, enable MCP in its own dashboard and add `"args": ["--professional"]` to a separate client server entry. For TOML use `args = ["--professional"]`. Tool calls cannot switch databases. Disabling a mode revokes that mode's authorization. If you give an external client both servers, that client can combine their answers.
+
+## Local access review
+
+After a successful read, the helper rechecks consent and records the tool name, time and scope names in the mode’s access log. Queries cannot edit the tracked data. The audit is the helper’s only database write and requires a writable store. Client identities are unavailable over this MCP transport. See Settings → Privacy → Permission center to review or revoke access. The log omits filter values and response contents.

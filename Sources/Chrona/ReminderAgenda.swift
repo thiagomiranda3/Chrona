@@ -60,6 +60,7 @@ struct ReminderAgenda: View {
                     "Acesso negado. Revise Privacidade e Segurança nos Ajustes do Sistema.")
                 return
             }
+            model.logUse(.reminderLists)
             lists = source.calendars(for: .reminder).map { ListName(id: $0.calendarIdentifier, title: $0.title) }
                 .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
             store = source
@@ -98,6 +99,7 @@ struct ReminderAgenda: View {
                 }
                 busy = false
                 token = nil
+                if items != nil { model.logUse(.reminders) }
                 reminders = items ?? []
                 if items == nil {
                     message = l("Unable to load reminders.", "Falha ao ler os lembretes.")

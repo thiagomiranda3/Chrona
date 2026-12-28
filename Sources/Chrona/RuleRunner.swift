@@ -164,6 +164,7 @@ extension Monitor {
                 if previous != state { try defaults.set(JSONEncoder().encode(state), forKey: "ruleThreshold") }
                 guard !initialize, next?.trigger == true else { return }
                 _ = try await Task.detached(priority: .utility) { try MacShortcut.invoke(setting.shortcut) }.value
+                logUse(.macro)
                 ruleStatus = l("Shortcut completed", "Atalho concluído")
             } catch { ruleStatus = error.localizedDescription }
         }

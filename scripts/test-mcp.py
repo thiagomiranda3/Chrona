@@ -32,6 +32,10 @@ with tempfile.TemporaryDirectory() as temp:
         raw=result["content"][0]["text"]
         assert "private-client" not in raw and "secret.example" not in raw
         results[name]=json.loads(raw)
+    audits = json.loads(conn.execute("SELECT value FROM settings WHERE key='access.v1'").fetchone()[0])
+    assert len(audits) == 4 and {row["operation"] for row in audits} == set(results)
+    assert all(row["client"] == "MCP" and row["permissions"] for row in audits)
+    assert not any(text in json.dumps(audits) for text in ("sample.id", "secret.example", "private-client"))
     assert results["usage_summary"]["seconds"]==1800
     assert results["application_journey"]["journeys"]["sample.id"]["visits"]==1
     assert results["focus_summary"]["focusSeconds"]==1800

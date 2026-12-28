@@ -685,7 +685,7 @@ struct Dashboard: View {
         case .journey: journey
         case .weekend: weekend
         case .timeline:
-            if period == .day { CalendarEvents(day: anchor).id(anchor) }
+            if period == .day { CalendarEvents(model: model, day: anchor).id(anchor) }
             Timeline(
                 model: model, data: data, revision: loadedRevision, range: range, editing: $editingSession,
                 selection: $timelineTarget)

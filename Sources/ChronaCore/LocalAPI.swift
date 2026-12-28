@@ -18,6 +18,14 @@ public struct LocalGrant: Codable, Identifiable, Sendable {
 public struct AccessEvent: Codable, Identifiable, Sendable {
     public let id: UUID
     public let client: String
+    public let grantID: UUID?
+    #if DEBUG
+        public static func sample() -> Self {
+            Self(
+                id: UUID(), client: "MCP", grantID: nil, date: .now, operation: "usage_summary",
+                permissions: ["totals", "applications", "daily"])
+        }
+    #endif
     public let date: Date
     public let operation: String
     public let permissions: [String]
@@ -126,13 +134,16 @@ extension Store {
             try Self.put(db, "clients.v1", JSONEncoder().encode(clients))
         }
     }
-    static func recordAccess(_ db: Database, client: String, operation: String, permissions: [String], now: Date)
+    static func recordAccess(
+        _ db: Database, client: String, grantID: UUID? = nil, operation: String, permissions: [String], now: Date
+    )
         throws
     {
         var log = try value(db, "access.v1", [AccessEvent]())
         log.insert(
             AccessEvent(
-                id: UUID(), client: client, date: now, operation: operation, permissions: permissions.sorted()),
+                id: UUID(), client: client, grantID: grantID, date: now, operation: operation,
+                permissions: permissions.sorted()),
             at: 0)
         try put(db, "access.v1", JSONEncoder().encode(Array(log.prefix(100))))
     }
@@ -195,7 +206,7 @@ extension Store {
                 }
             }
             try Self.recordAccess(
-                db, client: grant.name, operation: query.group.rawValue,
+                db, client: grant.name, grantID: grant.id, operation: query.group.rawValue,
                 permissions: query.required.map(\.rawValue), now: now)
             let records: [LocalDataset.Record] = seconds.keys.sorted().compactMap { key in
                 guard let value = seconds[key], value >= Double(query.minimum) else { return nil }
@@ -204,6 +215,51 @@ extension Store {
             return LocalDataset(
                 mode: self.mode, group: query.group.rawValue, start: start, end: end,
                 timeZone: calendar.timeZone.identifier, rows: records)
+        }
+    }
+}
+
+public enum IntegrationUse: String, Sendable {
+    case calendar, reminderLists, reminders, domainBridge, browser, editor, developer, widget
+    case backup, sync, shortcuts, siri, focus, macro, spotlight, inventory
+    public var scopes: [String] {
+        switch self {
+        case .calendar: ["calendar.events"]
+        case .reminderLists: ["reminders.lists"]
+        case .reminders: ["reminders.selected"]
+        case .domainBridge, .browser: ["browser.domain"]
+        case .editor: ["editor.project"]
+        case .developer: ["editor.context"]
+        case .widget: ["focus", "totals"]
+        case .backup: ["history.full"]
+        case .sync: ["applications", "intervals"]
+        case .shortcuts, .siri: ["totals"]
+        case .focus: ["timer.start"]
+        case .macro: ["goal.trigger"]
+        case .spotlight: ["search.links"]
+        case .inventory: ["applications.installed"]
+        }
+    }
+}
+extension Store {
+    public func audit(_ activity: IntegrationUse, at now: Date = .now) throws {
+        try db.write { db in
+            try Self.recordAccess(
+                db, client: activity.rawValue, operation: "integration", permissions: activity.scopes, now: now)
+        }
+    }
+    public func auditMCP(_ tool: String, at now: Date = .now) throws {
+        let scopes: [String]
+        switch tool {
+        case "usage_summary": scopes = ["applications", "categories", "daily", "totals"]
+        case "application_journey": scopes = ["applications", "journey"]
+        case "weekend_analysis": scopes = ["applications", "workdays", "totals"]
+        case "focus_summary": scopes = ["focus", "switches"]
+        default: throw HistoryError.invalid
+        }
+        try db.write { db in
+            guard try Self.value(db, "mcp", false) else { throw HistoryError.disabled }
+            try Self.recordAccess(db, client: "MCP", operation: tool, permissions: scopes, now: now)
         }
     }
 }
