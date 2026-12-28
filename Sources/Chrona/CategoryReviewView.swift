@@ -34,17 +34,37 @@ extension CategorySuggestion.Source {
     }
 }
 
+extension CategoryChoices.Scope {
+    fileprivate var title: String {
+        switch self {
+        case .all: l("All apps", "Todos os apps")
+        case .high: l("High confidence", "Alta confiança")
+        case .review: l("Check suggestion", "Conferir sugestão")
+        case .missing: l("No match", "Sem sugestão")
+        case .manual: l("Manual choices", "Escolhas manuais")
+        case .selected: l("Selected", "Selecionados")
+        }
+    }
+}
+
 struct CategoryReviewView: View {
     @ObservedObject var model: Monitor
     let review: CategoryReview
     @Environment(\.dismiss) private var dismiss
     @State private var loading = true
-    @State private var suggestions: [String: CategorySuggestion] = [:]
-    @State private var manual: [String: CategorySuggestion] = [:]
-    @State private var selected = Set<String>()
+    @State private var choices: CategoryChoices
+    @State private var query = ""
+    @State private var scope = CategoryChoices.Scope.all
+    @State private var confirming = false
     @State private var failure = ""
+    private var selected: Set<String> { choices.selected }
 
-    private var available: Set<String> { Set(suggestions.keys).union(manual.keys) }
+    init(model: Monitor, review: CategoryReview) {
+        self.model = model
+        self.review = review
+        _choices = State(initialValue: CategoryChoices(review: review, suggestions: [:]))
+    }
+
     private var categories: [String] {
         let existing = model.apps.values.filter { !$0.needsCategory && $0.id != Confidential.id }.map(\.category)
         return CategorySuggestion.standardCategories.union(existing).sorted {
@@ -53,69 +73,151 @@ struct CategoryReviewView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(l("Review categories", "Revisar categorias") + " · " + review.mode.title).font(.title2.bold())
+        VStack(alignment: .leading, spacing: 12) {
+            let title =
+                confirming
+                ? l("Confirm categories", "Confirmar categorias")
+                : l("Review categories", "Revisar categorias")
+            Text(title + " · " + review.mode.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
             Text(
                 l(
-                    "Review apps without a specific category. Changes apply to their entire history in this mode.",
-                    "Revise os apps sem categoria específica. As mudanças valem para todo o histórico deles neste modo."
+                    "Changes apply to the full history of these apps in this mode.",
+                    "As alterações valem para todo o histórico desses apps neste modo."
                 )
             ).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 20) {
                 metric(l("Current list", "Lista atual"), review.summary())
-                Image(systemName: "arrow.right").foregroundStyle(Color.quiet)
+                Image(systemName: "arrow.right").foregroundStyle(Color.quiet).accessibilityHidden(true)
                 metric(l("With selection", "Com a seleção"), review.summary(adding: selected))
-            }.padding(14).surface()
+            }.padding(12).surface()
             if loading {
                 ProgressView(l("Checking local categories…", "Verificando categorias locais…"))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if confirming {
+                confirmation
             } else {
-                let options = categories
-                HStack {
-                    Text(l("Selected", "Selecionados") + " · \(selected.count)/\(review.candidates.count)").font(
-                        .headline)
-                    Spacer()
-                    let all = !available.isEmpty && selected == available
-                    Button(all ? l("Clear selection", "Limpar seleção") : l("Select all", "Selecionar tudo")) {
-                        selected = all ? [] : available
-                    }.disabled(available.isEmpty)
-                }
-                List(review.candidates) { app in
-                    row(app, options: options).padding(.vertical, 3)
-                }.listStyle(.inset).clipShape(RoundedRectangle(cornerRadius: 10))
-                Text(
-                    l(
-                        "Pick a category to keep it fixed. Edit rules lets you create a new one.",
-                        "Escolha uma categoria para fixá-la. Para criar outra, use Editar regras.")
-                )
-                .font(.callout).foregroundStyle(Color.quiet)
+                editor
             }
             if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
             HStack {
                 Button(l("Cancel", "Cancelar")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
-                Button(l("Apply", "Aplicar") + " (\(selected.count))", action: apply)
-                    .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(
-                        selected.isEmpty || model.changingHistory)
+                if confirming {
+                    Button(l("Back", "Voltar")) { confirming = false }
+                    Button(l("Apply", "Aplicar") + " (\(selected.count))", action: apply)
+                        .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                        .disabled(selected.isEmpty || model.changingHistory)
+                } else {
+                    Button(l("Review selection", "Conferir seleção") + " (\(selected.count))") {
+                        confirming = true
+                    }
+                    .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                    .disabled(selected.isEmpty || model.changingHistory)
+                }
             }
-        }.padding(22).frame(width: 600, height: 540).background(Color.page).task { await lookup() }
+        }.padding(20).frame(width: 652, height: 552).background(Color.page).task { await lookup() }
+    }
+
+    @ViewBuilder private var editor: some View {
+        let options = categories
+        let rows = choices.matching(review, scope: scope, query: query, label: categoryName)
+        let ids = Set(rows.map(\.id))
+        let available = ids.filter { choices[$0] != nil }
+        let all = !available.isEmpty && available.isSubset(of: selected)
+        HStack {
+            let label = l("App, ID, tag or category", "App, ID, tag ou categoria")
+            TextField(label, text: $query).textFieldStyle(.roundedBorder).accessibilityLabel(label)
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                }
+                .buttonStyle(.plain).accessibilityLabel(l("Clear search", "Limpar busca"))
+            }
+            Picker(l("Suggestions", "Sugestões"), selection: $scope) {
+                ForEach(CategoryChoices.Scope.allCases, id: \.self) { option in
+                    Text(option.title).tag(option)
+                }
+            }.labelsHidden().frame(width: 192)
+        }
+        HStack {
+            Text("\(rows.count)/\(review.candidates.count) apps").monospacedDigit().foregroundStyle(Color.quiet)
+            Spacer()
+            Button(all ? l("Deselect visible", "Desmarcar visíveis") : l("Select visible", "Marcar visíveis")) {
+                choices.setSelected(!all, ids: available)
+            }.disabled(available.isEmpty)
+            Menu {
+                ForEach(options, id: \.self) { option in
+                    Button(categoryName(option)) { choices.assign(option, ids: ids) }
+                }
+            } label: {
+                Text(l("Categorize visible", "Categorizar visíveis") + " (\(ids.count))")
+            }.frame(width: 192).disabled(ids.isEmpty)
+                .help(l("Assign to every visible app.", "Atribuir a todos os apps visíveis."))
+        }
+        List(rows) { app in row(app, options: options).padding(.vertical, 3) }
+            .listStyle(.inset).clipShape(RoundedRectangle(cornerRadius: 10))
+            .accessibilityLabel(l("Category suggestions", "Sugestões de categoria"))
+            .overlay {
+                if rows.isEmpty { Text(l("No matches", "Nenhum resultado")).foregroundStyle(Color.quiet) }
+            }
+        let hidden = selected.subtracting(ids).count
+        HStack {
+            if hidden > 0 {
+                Text(l("Outside this filter · \(hidden) selected", "Fora deste filtro · \(hidden) na seleção"))
+                    .font(.callout).foregroundStyle(Color.quiet)
+            } else {
+                hint(l("Manual choices stay fixed.", "Escolhas manuais ficam fixas."))
+            }
+            Spacer()
+            Button(l("Clear all selections", "Limpar toda a seleção")) {
+                choices.setSelected(false, ids: selected)
+            }.disabled(selected.isEmpty)
+        }
+    }
+
+    @ViewBuilder private var confirmation: some View {
+        let rows = choices.matching(review, scope: .selected, query: "")
+        Text(l("All selected apps", "Todos os apps selecionados")).font(.headline)
+        List(rows) { app in
+            if let match = choices[app.id] {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(verbatim: app.name).lineLimit(1)
+                        Text(verbatim: app.id).font(.caption).foregroundStyle(Color.quiet)
+                            .lineLimit(1).truncationMode(.middle)
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Text(categoryName(match.category)).fontWeight(.medium)
+                        Text(match.source.title).font(.caption).foregroundStyle(Color.quiet)
+                    }
+                }.padding(.vertical, 3).accessibilityElement(children: .combine)
+            }
+        }.listStyle(.inset).accessibilityLabel(l("Category changes", "Alterações de categoria"))
+        hint(
+            l(
+                "Manual choices stay fixed. Automatic suggestions can change when metadata changes.",
+                "Escolhas manuais ficam fixas. Sugestões automáticas podem mudar com os metadados."
+            ))
     }
 
     private func metric(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title).font(.callout).foregroundStyle(Color.quiet)
             Text(value).font(.headline).monospacedDigit()
-        }.frame(maxWidth: .infinity, alignment: .leading)
+        }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
 
     private func row(_ app: AppInfo, options: [String]) -> some View {
-        let suggestion = manual[app.id] ?? suggestions[app.id]
+        let suggestion = choices[app.id]
         return HStack(spacing: 10) {
             Toggle(
                 isOn: Binding(
                     get: { selected.contains(app.id) },
                     set: { checked in
-                        if checked { selected.insert(app.id) } else { selected.remove(app.id) }
+                        choices.setSelected(checked, ids: [app.id])
                     }
                 )
             ) {
@@ -125,19 +227,17 @@ struct CategoryReviewView: View {
             Text((review.seconds[app.id] ?? 0).elapsed).monospacedDigit().foregroundStyle(Color.quiet)
             VStack(alignment: .leading, spacing: 2) {
                 Menu {
-                    if manual[app.id] != nil {
+                    if choices.manual[app.id] != nil {
                         Button(l("Return to automatic", "Voltar à automática")) {
-                            manual[app.id] = nil
-                            if suggestions[app.id] == nil { selected.remove(app.id) }
+                            choices.restoreAutomatic(app.id)
                         }
                         Divider()
                     }
                     ForEach(options, id: \.self) { option in
                         Button {
-                            manual[app.id] = CategorySuggestion.manual(option)
-                            selected.insert(app.id)
+                            choices.assign(option, ids: [app.id])
                         } label: {
-                            if manual[app.id]?.category == option {
+                            if choices.manual[app.id]?.category == option {
                                 Label(categoryName(option), systemImage: "checkmark")
                             } else {
                                 Text(categoryName(option))
@@ -182,14 +282,23 @@ struct CategoryReviewView: View {
             work.cancel()
         }
         guard !Task.isCancelled else { return }
-        suggestions = result
-        selected = Set(result.keys)
+        choices = CategoryChoices(review: review, suggestions: result)
+        #if DEBUG
+            if model.preview {
+                let step = ProcessInfo.processInfo.environment["CHRONA_CATEGORY_STEP"]
+                if step == "filtered" { scope = .missing }
+                if step == "confirm" {
+                    choices.assign("Design", ids: ["fiction.tools"])
+                    confirming = true
+                }
+            }
+        #endif
         loading = false
     }
 
     private func apply() {
-        guard model.enabled, model.unlocked, !model.changingHistory else { return }
-        let choices = suggestions.merging(manual) { _, override in override }.filter { selected.contains($0.key) }
+        guard confirming, model.enabled, model.unlocked, !model.changingHistory else { return }
+        let choices = self.choices.changes
         do {
             try model.store.applyCategories(choices, review: review)
             var apps = model.apps

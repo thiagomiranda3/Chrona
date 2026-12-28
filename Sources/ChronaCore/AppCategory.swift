@@ -80,9 +80,20 @@ public struct CategorySuggestion: Sendable, Equatable {
                 if let label = editorCategory("." + ext.lowercased()) { groups.insert(label) }
             }
         }
+        func mimeTypes(_ values: Any?) {
+            for type in strings(values) where type.utf8.count <= 128 {
+                if let category = editorMIME(type.lowercased()) { groups.insert(category) }
+            }
+        }
         for editor in editors {
-            pending.formUnion(strings(editor["LSItemContentTypes"]).map { $0.lowercased() })
-            extensions(editor["CFBundleTypeExtensions"])
+            guard !Task.isCancelled, remaining >= 0 else { return nil }
+            // Launch Services gives the type list precedence over legacy format keys.
+            if let types = editor["LSItemContentTypes"] {
+                pending.formUnion(strings(types).map { $0.lowercased() })
+            } else {
+                extensions(editor["CFBundleTypeExtensions"])
+                mimeTypes(editor["CFBundleTypeMIMETypes"])
+            }
         }
         while let type = pending.popFirst() {
             guard remaining >= 0, visited.count < 2048, !Task.isCancelled, groups.count <= 1 else { return nil }
@@ -93,6 +104,7 @@ public struct CategorySuggestion: Sendable, Equatable {
             for definition in definitions[type] ?? [] {
                 let tags = definition["UTTypeTagSpecification"] as? [String: Any]
                 extensions(tags?["public.filename-extension"])
+                mimeTypes(tags?["public.mime-type"])
                 for parent in strings(definition["UTTypeConformsTo"]) where !visited.contains(parent.lowercased()) {
                     pending.insert(parent.lowercased())
                 }
@@ -100,6 +112,28 @@ public struct CategorySuggestion: Sendable, Equatable {
         }
         guard remaining >= 0, groups.count == 1, let match = groups.first else { return nil }
         return Self(category: match, source: .capabilities)
+    }
+
+    // Conservative exact matches. Never inspect files or infer from generic media families.
+    private static func editorMIME(_ type: String) -> String? {
+        switch type {
+        case "text/x-python", "text/x-swift", "text/x-java-source", "text/x-c", "text/x-c++src",
+            "text/javascript", "application/javascript", "text/x-rust", "text/x-ruby", "application/x-php":
+            "Development"
+        case "image/svg+xml", "image/vnd.adobe.photoshop", "image/x-xcf", "image/x-illustrator":
+            "Design"
+        case "audio/midi", "audio/x-midi", "audio/flac", "audio/wav", "audio/x-wav", "audio/aiff",
+            "audio/x-aiff": "Music"
+        case "video/mp4", "video/quicktime", "video/webm", "video/x-matroska": "Video"
+        case "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "application/vnd.oasis.opendocument.text", "application/vnd.oasis.opendocument.presentation",
+            "application/vnd.oasis.opendocument.spreadsheet", "application/pdf", "application/msword",
+            "application/vnd.ms-excel", "application/vnd.ms-powerpoint": "Productivity"
+        case "application/vnd.sqlite3", "application/x-sqlite3", "application/sql": "Databases"
+        default: nil
+        }
     }
 
     // Allow only specific editor formats. Viewers and generic text/data handlers are ambiguous.
@@ -676,6 +710,77 @@ public struct CategoryReview: Sendable, Identifiable {
             }
         }
         return Coverage(count: count, timeShare: total > 0 ? covered / total : nil)
+    }
+}
+
+/// Pending changes exist only for the duration of the review. A search never
+/// mutates the selection, and bulk actions are limited to the visible candidates.
+public struct CategoryChoices: Sendable {
+    public enum Scope: String, CaseIterable, Sendable {
+        case all, high, review, missing, manual, selected
+    }
+    private let eligible: Set<String>
+    private let automatic: [String: CategorySuggestion]
+    public private(set) var manual: [String: CategorySuggestion] = [:]
+    public private(set) var selected: Set<String>
+
+    public init(review: CategoryReview, suggestions: [String: CategorySuggestion]) {
+        let ids = Set(review.candidates.map(\.id))
+        eligible = ids
+        automatic = suggestions.filter { ids.contains($0.key) && $0.value.source != .fallback && $0.value.source != .manual }
+        selected = Set(automatic.keys)
+    }
+
+    public subscript(id: String) -> CategorySuggestion? { manual[id] ?? automatic[id] }
+    public var changes: [String: CategorySuggestion] {
+        var result = [String: CategorySuggestion]()
+        for id in selected { result[id] = self[id] }
+        return result
+    }
+
+    public mutating func setSelected(_ value: Bool, ids: Set<String>) {
+        if value {
+            selected.formUnion(ids.filter { self[$0] != nil })
+        } else {
+            selected.subtract(ids)
+        }
+    }
+
+    public mutating func assign(_ category: String, ids: Set<String>) {
+        guard let choice = CategorySuggestion.manual(category) else { return }
+        for id in ids where eligible.contains(id) {
+            manual[id] = choice
+            selected.insert(id)
+        }
+    }
+
+    public mutating func restoreAutomatic(_ id: String) {
+        manual[id] = nil
+        if automatic[id] == nil { selected.remove(id) }
+    }
+
+    public func matching(
+        _ review: CategoryReview, scope: Scope, query: String, label: (String) -> String = { $0 }
+    ) -> [AppInfo] {
+        let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        return review.candidates.filter { app in
+            guard eligible.contains(app.id) else { return false }
+            let suggestion = self[app.id]
+            switch scope {
+            case .all: break
+            case .selected: guard selected.contains(app.id) else { return false }
+            case .manual: guard manual[app.id] != nil else { return false }
+            case .missing: guard suggestion == nil else { return false }
+            case .high:
+                guard let suggestion, [.declaration, .spotlight, .catalog].contains(suggestion.source) else { return false }
+            case .review:
+                guard let suggestion, [.capabilities, .name, .learned].contains(suggestion.source) else { return false }
+            }
+            guard !terms.isEmpty else { return true }
+            let category = suggestion?.category ?? ""
+            let text = [app.id, app.name, app.tags, category, label(category)].joined(separator: " ")
+            return terms.allSatisfy { text.localizedStandardContains($0) }
+        }
     }
 }
 

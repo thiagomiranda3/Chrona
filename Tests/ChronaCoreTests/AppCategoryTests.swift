@@ -176,16 +176,20 @@ import Testing
 @Test func categoryChecksOriginalNamesEditorFormatsAndWebApps() throws {
     let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
-    func lookup(_ name: String, _ formats: [String], viewer: Bool = false, web: Bool = false) throws
-        -> CategorySuggestion?
+    func lookup(
+        _ name: String, _ formats: [String], viewer: Bool = false, web: Bool = false,
+        mime: [String] = [], identifiers: [String]? = nil
+    ) throws -> CategorySuggestion?
     {
         let id = (web ? "com.google.Chrome.app." : "test.chrona.") + UUID().uuidString
         let url = root.appending(path: id + ".app")
         try FileManager.default.createDirectory(
             at: url.appending(path: "Contents"), withIntermediateDirectories: true)
-        let doc: [String: Any] = [
+        var doc: [String: Any] = [
             "CFBundleTypeRole": viewer ? "Viewer" : "Editor", "CFBundleTypeExtensions": formats,
+            "CFBundleTypeMIMETypes": mime,
         ]
+        doc["LSItemContentTypes"] = identifiers
         let info: [String: Any] = [
             "CFBundleIdentifier": id, "CFBundlePackageType": "APPL", "CFBundleName": name,
             "CFBundleDocumentTypes": [doc],
@@ -200,6 +204,20 @@ import Testing
     #expect(try lookup("Fiction", ["txt", "*"]) == nil)
     #expect(try lookup("HandBrake", [])?.category == "Video")
     #expect(try lookup("Google Chrome", [], web: true) == nil)
+    for (type, category) in [
+        ("IMAGE/SVG+XML", "Design"), ("text/x-python", "Development"), ("audio/x-aiff", "Music"),
+        ("video/webm", "Video"), ("application/vnd.sqlite3", "Databases"),
+        ("application/vnd.oasis.opendocument.text", "Productivity"),
+    ] {
+        #expect(try lookup("Fiction", [], mime: [type])?.category == category)
+    }
+    #expect(try lookup("Fiction", [], viewer: true, mime: ["audio/flac"]) == nil)
+    #expect(try lookup("Fiction", [], web: true, mime: ["audio/flac"]) == nil)
+    #expect(try lookup("Fiction", [], mime: ["text/plain", "video/*", "image/png"]) == nil)
+    #expect(try lookup("Fiction", ["py"], mime: ["video/mp4"]) == nil)
+    #expect(try lookup("Fiction", ["svg"], mime: ["audio/flac"], identifiers: ["public.data"]) == nil)
+    let primary = try lookup("Fiction", ["swift"], mime: ["audio/wav"], identifiers: ["public.video"])
+    #expect(primary?.category == "Video" && primary?.source == .capabilities)
 }
 
 @Test func categoryFollowsOnlyEditedTypeDeclarations() throws {
@@ -207,7 +225,7 @@ import Testing
     defer { try? FileManager.default.removeItem(at: root) }
     func lookup(
         _ types: [String], parent: Any = "public.source-code", ext: Any = ["fixture"],
-        role: String = "Editor", declared: String? = nil
+        role: String = "Editor", declared: String? = nil, mime: Any = [] as [String]
     ) throws -> CategorySuggestion? {
         let id = "test.chrona." + UUID().uuidString
         let url = root.appending(path: id + ".app")
@@ -215,7 +233,7 @@ import Testing
         let doc: [String: Any] = ["CFBundleTypeRole": role, "LSItemContentTypes": types]
         let format: [String: Any] = [
             "UTTypeIdentifier": "org.example.format", "UTTypeConformsTo": parent,
-            "UTTypeTagSpecification": ["public.filename-extension": ext],
+            "UTTypeTagSpecification": ["public.filename-extension": ext, "public.mime-type": mime],
         ]
         var info: [String: Any] = [
             "CFBundleIdentifier": id, "CFBundlePackageType": "APPL", "CFBundleName": "Fiction",
@@ -242,6 +260,10 @@ import Testing
     #expect(try lookup(child, parent: "public.data", ext: "DuckDB")?.category == "Databases")
     #expect(try lookup(child, parent: "public.data", ext: ["fixture", "logicx"])?.category == "Music")
     #expect(try lookup(child, ext: "fcpxml") == nil)
+    #expect(try lookup(child, parent: "public.data", mime: "audio/midi")?.category == "Music")
+    #expect(try lookup(child, parent: "public.data", mime: ["video/webm", "VIDEO/MP4"])?.category == "Video")
+    #expect(try lookup(child, mime: "application/pdf") == nil)
+    #expect(try lookup(child, mime: Array(repeating: "text/x-python", count: 8193)) == nil)
     #expect(try lookup(child, ext: Array(repeating: "py", count: 8193)) == nil)
     #expect(try lookup(child, role: "Viewer") == nil)
     #expect(try lookup(["public.data", "public.text"]) == nil)
@@ -300,4 +322,51 @@ import Testing
     #expect(AppInfo.classify("com.codeweavers.CrossOver.fiction", "Unknown") == AppInfo.otherApps)
     #expect(AppInfo.classify("wine", "notsteam.exe") == AppInfo.otherApps)
     #expect(AppInfo.classify("excel.exe", "steam.exe") == AppInfo.otherApps)
+}
+
+@Test func bulkCategoryReviewProtectsManualPrivateAndHiddenRows() throws {
+    var code = AppInfo("c", "Studio Code", category: AppInfo.uncategorized)
+    code.tags = "Escritório, Dev"
+    let notes = AppInfo("n", "Notes", category: AppInfo.uncategorized)
+    let noMatch = AppInfo("z", "Zero", category: AppInfo.uncategorized)
+    var fixed = AppInfo("f", "Fixed", category: AppInfo.uncategorized)
+    fixed.automaticCategory = false
+    let privacy = AppInfo(Confidential.id, "Private", category: AppInfo.uncategorized)
+    let other = AppInfo("a", "A", category: "Music")
+    let review = CategoryReview(
+        mode: .personal, apps: [code, notes, noMatch, fixed, privacy, other],
+        seconds: ["c": 20, "n": 10, "z": 30, "f": 5, "a": 35])
+    let inferred = CategorySuggestion(category: "Development", source: .capabilities)
+    let declared = CategorySuggestion(category: "Productivity", source: .declaration)
+    var selection = CategoryChoices(
+        review: review, suggestions: ["c": inferred, "n": declared, "f": inferred, "absent": declared])
+    func ids(_ scope: CategoryChoices.Scope, _ text: String = "") -> [String] {
+        selection.matching(review, scope: scope, query: text) {
+            $0 == "Development" ? "Desenvolvimento" : $0
+        }.map(\.id)
+    }
+    #expect(ids(.all) == ["c", "n", "z"])
+    #expect(ids(.review, "escritorio desenvol") == ["c"])
+    #expect(ids(.high) == ["n"])
+    #expect(ids(.missing) == ["z"])
+    #expect(selection.selected == ["c", "n"])
+    selection.setSelected(false, ids: Set(ids(.review)))
+    #expect(selection.changes == ["n": declared])
+    selection.setSelected(true, ids: ["z"])
+    #expect(!selection.selected.contains("z"))
+    selection.assign("Design", ids: Set(ids(.missing)).union(["a", "f", Confidential.id]))
+    #expect(ids(.selected) == ["n", "z"])
+    #expect(ids(.manual) == ["z"])
+    #expect(ids(.missing).isEmpty)
+    #expect(selection.changes["n"] == declared && selection.changes["z"]?.source == .manual)
+    #expect(review.coverage(adding: selection.selected).timeShare == 0.75)
+    selection.assign("Music", ids: ["c", "z"])
+    selection.assign(" ", ids: ["n"])
+    #expect(selection.changes["n"] == declared)
+    #expect(ids(.manual) == ["c", "z"])
+    selection.restoreAutomatic("z")
+    selection.restoreAutomatic("c")
+    #expect(selection.changes == ["c": inferred, "n": declared])
+    selection.setSelected(false, ids: selection.selected)
+    #expect(selection.changes.isEmpty)
 }

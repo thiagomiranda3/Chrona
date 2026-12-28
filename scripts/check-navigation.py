@@ -14,6 +14,10 @@ work = common + ["tasks", "planning", "timesheet", "projects"]
 all_pages = common + personal + ["work." + page for page in work]
 standard = ["overview", "applications", "settings", "work.planning", "work.timesheet", "work.tasks"]
 sheets = {
+    "categoryList": ("applications", {"CHRONA_CATEGORIES": "review"}),
+    "categoryMissing": ("applications", {"CHRONA_CATEGORIES": "review", "CHRONA_CATEGORY_STEP": "filtered"}),
+    "categoryConfirm": ("applications", {"CHRONA_CATEGORIES": "review", "CHRONA_CATEGORY_STEP": "confirm"}),
+    "work.categoryConfirm": ("applications", {"CHRONA_CATEGORIES": "review", "CHRONA_CATEGORY_STEP": "confirm"}),
     "resources": ("settings", {"CHRONA_RESOURCE": "single"}),
     "work.resources": ("settings", {"CHRONA_RESOURCE": "compare"}),
     "work.automation": ("timesheet", {"CHRONA_SHEET": "0", "CHRONA_AUTOMATE": "1"}),

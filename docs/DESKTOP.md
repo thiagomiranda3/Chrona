@@ -729,6 +729,12 @@ In Professional → Planning → Create issue → GitLab, use the numeric ID and
 
 Create on GitLab rechecks the project and task, then sends just the title to the [issue endpoint](https://docs.gitlab.com/api/issues/#create-an-issue). A successful link prevents reimporting the issue as a second task. A lost response can leave the issue created but unlinked. Check GitLab before trying again. Public import and hourly review continue without a token.
 
+## Review uncategorized apps in groups
+
+In Applications choose Review categories. Search by name, ID, tag or suggested category. Filter by confidence, missing suggestions, manual choices or current selection. Categorize visible assigns a fixed category to every matching row, including apps with no suggestion. The checkboxes decide which changes to keep. Other selections survive filtering. Choose Review selection to see the full list, then Apply to update this mode’s history. Cancel discards the pending changes.
+
+Chrona recognizes additional document formats that an app declares it can edit. It checks modern type identifiers first, including inherited declarations and MIME tags. Legacy MIME and extension lists are used only when the modern key is absent. Conflicting categories stay unresolved. No documents are opened.
+
 ## Optional day controls
 
 From the menu choose Pause → Until date and time for a custom deadline. It applies only in the current mode. Scheduled hours and privacy rules still apply. An active task stops and is saved.

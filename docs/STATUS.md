@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Filter and bulk-edit unresolved categories
+
+Review tracks selections across filters, limits bulk changes to the matching candidates and lists every pending change before write. Temporary bundles exercise exact MIME tags and legacy MIME declarations for six categories. Followed [Apple’s document type precedence](https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html) when LSItemContentTypes is present. Verified ambiguous, inherited, unsupported, oversized, private, hidden and fixed entries, returning to automatic labels and time coverage. Passed 363 tests with three benchmarks gated, mode isolation, smoke, narrow PT/EN previews and eight focus cycles. Fixed a repeated spoken picker label and combined coverage labels and values. All eight accessibility checks then passed. Universal build and arm64 startup covered the new review UI before those final accessibility labels.
+
 ## Unreleased · One reviewed GitLab issue
 
 Added GitLab.com to the issue creator in Professional Planning. Reused the GitHub review screen and added persistent field labels. Simulated requests checked the numeric project ID, title-only JSON, token handling, destination and visibility changes, issue permissions, duplicate submissions, malformed responses, wrong mode and linking by global issue ID. Passed 362 tests with three benchmarks gated, smoke, modes, narrow PT-BR and English previews, ten keyboard and ten accessibility checks plus four of each after the label change. Universal build and arm64 startup passed. Only unauthenticated public GitLab reads were tested live. Authenticated metadata and writes require a separate account check.
