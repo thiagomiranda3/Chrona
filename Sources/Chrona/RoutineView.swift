@@ -125,13 +125,20 @@ struct RoutineView: View {
     }
 
     @ViewBuilder private func schedule(_ report: Report) -> some View {
-        let planned = blocks.compactMap { $0.window(on: day)?.duration }.reduce(0, +)
-        let matched = blocks.compactMap { $0.usage(in: report, on: day)?.matched }.reduce(0, +)
+        let planned: Double = blocks.compactMap { $0.window(on: day)?.duration }.reduce(0.0, +)
+        let matched: Double = blocks.compactMap { $0.usage(in: report, on: day)?.matched }.reduce(0.0, +)
         HStack {
             stat(l("Planned", "Planejado"), planned.elapsed, "calendar")
             stat(l("Within plan", "Dentro do plano"), matched.elapsed, "checkmark.circle")
             stat(l("Recorded", "Registrado"), report.total.elapsed, "desktopcomputer")
         }
+        activityPanel(report)
+        ForEach(blocks) { block in
+            planRow(block, report)
+        }
+    }
+
+    private func activityPanel(_ report: Report) -> some View {
         panel(l("Plan and activity", "Plano e atividade")) {
             DayTracks(day: span, blocks: blocks, report: report)
             HStack {
@@ -149,34 +156,33 @@ struct RoutineView: View {
                 }.buttonStyle(.borderedProminent)
             }
         }
-        ForEach(blocks) { block in
-            HStack(spacing: 14) {
-                RoundedRectangle(cornerRadius: 3).fill(shade(block.category ?? "Development")).frame(width: 5)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(block.title).font(.headline)
+    }
+
+    private func planRow(_ block: IdealBlock, _ report: Report) -> some View {
+        let category: String = block.category.map { categoryName($0) } ?? l("Any app", "Qualquer app")
+        let times = clockLabel(block.start) + " – " + clockLabel(block.end)
+        return HStack(spacing: 14) {
+            RoundedRectangle(cornerRadius: 3).fill(shade(block.category ?? "Development")).frame(width: 5)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(block.title).font(.headline)
+                Text(times + " · " + category).font(.callout).foregroundStyle(Color.quiet)
+            }
+            Spacer()
+            if let usage = block.usage(in: report, on: day) {
+                VStack(alignment: .trailing, spacing: 6) {
+                    Text(usage.matched.elapsed + " · " + l("on plan", "no plano")).fontWeight(.semibold)
+                        .foregroundStyle(Color.sea)
                     Text(
-                        clockLabel(block.start) + " – " + clockLabel(block.end) + " · "
-                            + (block.category.map(categoryName) ?? l("Any app", "Qualquer app"))
+                        usage.other.elapsed + l(" other · ", " outros · ") + usage.gap.elapsed
+                            + l(" unrecorded", " sem registro")
                     )
-                    .font(.callout).foregroundStyle(Color.quiet)
+                    .font(.caption).foregroundStyle(Color.quiet)
                 }
-                Spacer()
-                if let usage = block.usage(in: report, on: day) {
-                    VStack(alignment: .trailing, spacing: 6) {
-                        Text(usage.matched.elapsed + " · " + l("on plan", "no plano")).fontWeight(.semibold)
-                            .foregroundStyle(Color.sea)
-                        Text(
-                            usage.other.elapsed + l(" other · ", " outros · ") + usage.gap.elapsed
-                                + l(" unrecorded", " sem registro")
-                        )
-                        .font(.caption).foregroundStyle(Color.quiet)
-                    }
-                } else {
-                    Text(l("Clock change", "Mudança de horário"))
-                }
-                Button(l("Edit", "Editar")) { editor = RoutineEdit(block: block) }
-            }.padding(15).surface()
-        }
+            } else {
+                Text(l("Clock change", "Mudança de horário"))
+            }
+            Button(l("Edit", "Editar")) { editor = RoutineEdit(block: block) }
+        }.padding(15).surface()
     }
 
     @ViewBuilder private var habits: some View {
@@ -583,37 +589,8 @@ private struct RoutinePatterns: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if let insight {
-                panel(l("Today’s outlook", "Previsão para hoje")) {
-                    HStack {
-                        stat(l("Recorded", "Registrado"), insight.observed.elapsed, "desktopcomputer")
-                        if let estimate = insight.prediction {
-                            stat(
-                                l("By end of day", "Até o fim do dia"),
-                                estimate.lowerBound.elapsed + " – " + estimate.upperBound.elapsed, "sunset")
-                        }
-                    }
-                    hint(
-                        l(
-                            "Adds the lowest and highest remaining use on previous matching weekdays. Requires three active days. Samples",
-                            "Soma o menor e o maior uso restante no mesmo dia da semana. Requer três dias ativos. Amostras"
-                        ) + " · \(insight.forecastSamples)")
-                }
-                panel(l("Best focus hours", "Melhores horários de foco")) {
-                    if insight.hours.isEmpty {
-                        hint(l("No recurring focus window yet.", "Ainda não há um horário recorrente de foco."))
-                    }
-                    ForEach(insight.hours.prefix(4)) { hour in
-                        studioValue(
-                            clockLabel(hour.id * 60) + " – " + clockLabel((hour.id + 1) * 60),
-                            hour.mean.elapsed + " · \(hour.observed)/\(insight.samples) " + l("days", "dias"),
-                            "scope")
-                    }
-                    hint(
-                        l(
-                            "Mean focus per active matching weekday over eight weeks. Hours must have focus on at least two days.",
-                            "Foco médio por dia ativo no mesmo dia da semana, em oito semanas. Cada horário exige foco em pelo menos dois dias."
-                        ))
-                }
+                outlook(insight)
+                focusHours(insight)
                 if let hour = plan.suggestion(insight.hours) {
                     focusOffer(hour)
                 }
@@ -622,43 +599,8 @@ private struct RoutinePatterns: View {
                         change { $0.resetFeedback() }
                     }.buttonStyle(.link)
                 }
-                panel(l("Routine changes", "Mudanças na rotina")) {
-                    if insight.shifts.isEmpty {
-                        hint(
-                            l("No change meets the threshold yet.", "Nenhuma mudança atingiu o limite até agora."))
-                    }
-                    ForEach(insight.shifts.prefix(6)) { row in
-                        studioValue(
-                            shiftName(row),
-                            (row.delta > 0 ? "+" : "−") + abs(row.delta).elapsed + " · \(row.samples) "
-                                + l("pairs", "pares"),
-                            row.delta > 0 ? "arrow.up.right" : "arrow.down.right", .sky)
-                    }
-                    hint(
-                        l(
-                            "Last 14 complete days versus the previous 14. Shows mean changes of 15 minutes or more across at least four matching weekday pairs.",
-                            "Últimos 14 dias completos ante os 14 anteriores. Exibe variações médias de pelo menos 15 minutos em quatro ou mais pares de dias equivalentes."
-                        ))
-                }
-                panel(l("Habits and interruptions", "Hábitos e interrupções")) {
-                    if insight.habits.isEmpty {
-                        hint(l("More check-ins needed.", "Faltam registros para a comparação."))
-                    }
-                    ForEach(insight.habits) { row in
-                        Text(row.name).font(.headline)
-                        studioValue(
-                            l("Target met", "Meta atingida") + " · \(row.counts[0]) " + l("days", "dias"),
-                            clockLabel(row.firstUseMinutes[0]) + " · " + rate(row.complete), "checkmark.circle")
-                        studioValue(
-                            l("Below target", "Abaixo da meta") + " · \(row.counts[1]) " + l("days", "dias"),
-                            clockLabel(row.firstUseMinutes[1]) + " · " + rate(row.missed), "circle", .apricot)
-                    }
-                    hint(
-                        l(
-                            "Median first use and interruptions per recorded hour over 28 days. Each group requires three days with at least 15 minutes recorded. Rest days are skipped. Associations cannot establish cause.",
-                            "Mediana do primeiro uso e interrupções por hora registrada nos últimos 28 dias. Cada grupo requer três dias com pelo menos 15 minutos de uso. Folgas são excluídas. A relação não indica causa."
-                        ))
-                }
+                changes(insight)
+                associations(insight)
             } else if failure.isEmpty {
                 ProgressView()
             } else {
@@ -677,6 +619,83 @@ private struct RoutinePatterns: View {
                 guard !Task.isCancelled, model.unlocked else { return }
                 insight = value
             } catch { if !Task.isCancelled { failure = error.localizedDescription } }
+        }
+    }
+
+    private func outlook(_ insight: RoutineInsights) -> some View {
+        panel(l("Today’s outlook", "Previsão para hoje")) {
+            HStack {
+                stat(l("Recorded", "Registrado"), insight.observed.elapsed, "desktopcomputer")
+                if let estimate = insight.prediction {
+                    stat(
+                        l("By end of day", "Até o fim do dia"),
+                        estimate.lowerBound.elapsed + " – " + estimate.upperBound.elapsed, "sunset")
+                }
+            }
+            hint(
+                l(
+                    "Adds the lowest and highest remaining use on previous matching weekdays. Requires three active days. Samples",
+                    "Soma o menor e o maior uso restante no mesmo dia da semana. Requer três dias ativos. Amostras"
+                ) + " · \(insight.forecastSamples)")
+        }
+    }
+    private func focusHours(_ insight: RoutineInsights) -> some View {
+        panel(l("Best focus hours", "Melhores horários de foco")) {
+            if insight.hours.isEmpty {
+                hint(l("No recurring focus window yet.", "Ainda não há um horário recorrente de foco."))
+            }
+            ForEach(insight.hours.prefix(4)) { hour in
+                studioValue(
+                    clockLabel(hour.id * 60) + " – " + clockLabel((hour.id + 1) * 60),
+                    hour.mean.elapsed + " · \(hour.observed)/\(insight.samples) " + l("days", "dias"),
+                    "scope")
+            }
+            hint(
+                l(
+                    "Mean focus per active matching weekday over eight weeks. Hours must have focus on at least two days.",
+                    "Foco médio por dia ativo no mesmo dia da semana, em oito semanas. Cada horário exige foco em pelo menos dois dias."
+                ))
+        }
+    }
+    private func changes(_ insight: RoutineInsights) -> some View {
+        panel(l("Routine changes", "Mudanças na rotina")) {
+            if insight.shifts.isEmpty {
+                hint(
+                    l("No change meets the threshold yet.", "Nenhuma mudança atingiu o limite até agora."))
+            }
+            ForEach(insight.shifts.prefix(6)) { row in
+                studioValue(
+                    shiftName(row),
+                    (row.delta > 0 ? "+" : "−") + abs(row.delta).elapsed + " · \(row.samples) "
+                        + l("pairs", "pares"),
+                    row.delta > 0 ? "arrow.up.right" : "arrow.down.right", .sky)
+            }
+            hint(
+                l(
+                    "Last 14 complete days versus the previous 14. Shows mean changes of 15 minutes or more across at least four matching weekday pairs.",
+                    "Últimos 14 dias completos ante os 14 anteriores. Exibe variações médias de pelo menos 15 minutos em quatro ou mais pares de dias equivalentes."
+                ))
+        }
+    }
+    private func associations(_ insight: RoutineInsights) -> some View {
+        panel(l("Habits and interruptions", "Hábitos e interrupções")) {
+            if insight.habits.isEmpty {
+                hint(l("More check-ins needed.", "Faltam registros para a comparação."))
+            }
+            ForEach(insight.habits) { row in
+                Text(row.name).font(.headline)
+                studioValue(
+                    l("Target met", "Meta atingida") + " · \(row.counts[0]) " + l("days", "dias"),
+                    clockLabel(row.firstUseMinutes[0]) + " · " + rate(row.complete), "checkmark.circle")
+                studioValue(
+                    l("Below target", "Abaixo da meta") + " · \(row.counts[1]) " + l("days", "dias"),
+                    clockLabel(row.firstUseMinutes[1]) + " · " + rate(row.missed), "circle", .apricot)
+            }
+            hint(
+                l(
+                    "Median first use and interruptions per recorded hour over 28 days. Each group requires three days with at least 15 minutes recorded. Rest days are skipped. Associations cannot establish cause.",
+                    "Mediana do primeiro uso e interrupções por hora registrada nos últimos 28 dias. Cada grupo requer três dias com pelo menos 15 minutos de uso. Folgas são excluídas. A relação não indica causa."
+                ))
         }
     }
 
