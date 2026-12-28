@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## Unreleased · Reviewed Zapier time exports
+
+The saved Professional entry menu offers ClickUp and a one-shot Zapier Catch Hook. Verified strict destinations, optional fields, exact reviewed body, redacted audit scopes, single-use review, uncertain replies, changed/deleted rows and Personal rejection with synthetic requests only. No live Zap or external account. 334 Swift tests with three benchmarks skipped, disposable encrypted disk, public issue GET, loopback proxy, modes, smoke, narrow PT/EN review, ten keyboard cycles, ten accessibility scans, universal build and native startup passed. Intel 52322547576 succeeded on 27cb193, including DMG verification and packaged Intel runtime.
+
 ## Unreleased · Search the Planner review
 
 New items match title and source project. Edits match both titles and the local project. Search ignores case and accents, stays local and excludes notes. Bulk changes affect only matches. Hidden selections block submission until revealed or included in the current results. Verified 331 tests with three benchmarks skipped, isolated mode and smoke checks, narrow layouts including no matches, eight keyboard loops and eight accessibility scans, universal app and native runtime. Intel 52322547576 still building.
