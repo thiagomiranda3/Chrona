@@ -18,6 +18,17 @@ func l(_ en: String, _ pt: String) -> String {
 }
 let ownID = "io.github.thiagomiranda3.Chrona"
 
+/// Keep an icon-only menu item independent of app changes, checkpoints and dashboard updates.
+@MainActor
+final class MenuIndicator: ObservableObject {
+    enum State { case active, paused, outside }
+    @Published private(set) var state = State.active
+    func update(paused:Bool, outside:Bool) {
+        let next: State = paused ? .paused : outside ? .outside : .active
+        if next != state { state = next }
+    }
+}
+
 @MainActor
 final class Monitor: NSObject, ObservableObject {
     unowned let hub: ModeHub
@@ -42,7 +53,10 @@ final class Monitor: NSObject, ObservableObject {
         boundary = (hours, .current, now, next)
         return next
     }
-    @Published var outsideSchedule = false
+    let indicator = MenuIndicator()
+    @Published var outsideSchedule = false {
+        didSet { indicator.update(paused:pausedUntil != nil, outside:outsideSchedule) }
+    }
     var collectionSchedule: WorkSchedule? {
         guard defaults.bool(forKey: "scheduledTracking") else { return nil }
         return WorkSchedule(
@@ -174,7 +188,9 @@ final class Monitor: NSObject, ObservableObject {
             }
         } catch { errorMessage = workMessage(error) }
     }
-    @Published var pausedUntil: Date?
+    @Published var pausedUntil: Date? {
+        didSet { indicator.update(paused:pausedUntil != nil, outside:outsideSchedule) }
+    }
     @Published var status = ""
     @Published var errorMessage = ""
     @Published var searchGeneration = 0
@@ -228,6 +244,7 @@ final class Monitor: NSObject, ObservableObject {
         defaults.register(defaults: ["idleMinutes": 3, "startHour": 9, "endHour": 18])
         reload()
         pausedUntil = defaults.object(forKey: "pause") as? Date
+        indicator.update(paused:pausedUntil != nil, outside:outsideSchedule)
     }
     func start() {
         enabled = true

@@ -114,30 +114,49 @@ struct Chrona: App {
     }
 }
 struct MenuStatus: View {
-    @ObservedObject var model: Monitor
+    let model: Monitor
+    @ObservedObject private var indicator: MenuIndicator
     @AppStorage("boardMenuSymbol") private var menuSymbol = ""
-    @AppStorage("label") var label = 0
-    @AppStorage("protect") var protect = false
-    var body: some View {
-        Image(
-            systemName: model.pausedUntil != nil
-                ? "pause.circle"
-                : model.outsideSchedule
-                    ? "clock.badge" : !menuSymbol.isEmpty && ChronaSymbols.choices.contains(menuSymbol) ? menuSymbol : model.professional ? "briefcase" : "clock.badge.checkmark")
-        if !protect {
-            if label == 4 {
-                let peak = model.today.hourly.values.max() ?? 0
-                let hour = Calendar.current.component(.hour, from: Date())
-                Text(
-                    (max(0, hour - 5)...hour).map { n in
-                        let i = Int(model.today.hourly[n, default: 0] * 7 / max(1, peak))
-                        return ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"][min(7, max(0, i))]
-                    }.joined())
-            }
-            if label == 1 { Text(model.today.total.elapsed) }
-            if label == 2, let active = model.active { Text(model.status + " · " + active.seconds.elapsed) }
-            if label == 3 { Text("\(Int(100 * model.today.focusSeconds / max(1,model.today.total)))%") }
+    @AppStorage("label") private var label = 0
+    @AppStorage("protect") private var protect = false
+
+    init(model: Monitor) {
+        self.model = model
+        _indicator = ObservedObject(wrappedValue: model.indicator)
+    }
+    private var symbol: String {
+        switch indicator.state {
+        case .paused: return "pause.circle"
+        case .outside: return "clock.badge"
+        case .active:
+            if !menuSymbol.isEmpty && ChronaSymbols.choices.contains(menuSymbol) { return menuSymbol }
+            return model.professional ? "briefcase" : "clock.badge.checkmark"
         }
+    }
+    var body: some View {
+        Image(systemName: symbol)
+        if !protect && label != 0 {
+            MenuReadout(model: model, label: label)
+        }
+    }
+}
+
+private struct MenuReadout: View {
+    @ObservedObject var model: Monitor
+    let label: Int
+    var body: some View {
+        if label == 4 {
+            let peak = model.today.hourly.values.max() ?? 0
+            let hour = Calendar.current.component(.hour, from: Date())
+            Text(
+                (max(0, hour - 5)...hour).map { n in
+                    let i = Int(model.today.hourly[n, default: 0] * 7 / max(1, peak))
+                    return ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"][min(7, max(0, i))]
+                }.joined())
+        }
+        if label == 1 { Text(model.today.total.elapsed) }
+        if label == 2, let active = model.active { Text(model.status + " · " + active.seconds.elapsed) }
+        if label == 3 { Text("\(Int(100 * model.today.focusSeconds / max(1,model.today.total)))%") }
     }
 }
 

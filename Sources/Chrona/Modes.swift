@@ -607,6 +607,14 @@ extension ModeChoice {
                 let box = try AES.GCM.seal(bytes,using:SymmetricKey(data:Data(base64Encoded:key)!))
                 restored.browserCommand("timer." + box.combined!.base64EncodedString(),front:app,now:time)
             }
+            guard restored.indicator.state == .active else { throw HistoryError.invalid }
+            restored.outsideSchedule = true
+            guard restored.indicator.state == .outside else { throw HistoryError.invalid }
+            restored.pausedUntil = .distantFuture
+            guard restored.indicator.state == .paused else { throw HistoryError.invalid }
+            restored.pausedUntil = nil
+            restored.outsideSchedule = false
+            guard restored.indicator.state == .active else { throw HistoryError.invalid }
             restored.defaults.set(key, forKey:"timerPairing")
             restored.defaults.set(true, forKey:"timerBridge")
             try command("start",92)
