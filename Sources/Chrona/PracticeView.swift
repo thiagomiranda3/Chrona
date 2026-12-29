@@ -345,6 +345,9 @@ private struct PracticeEditor: View {
                         !draft.valid || habit.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                             || habit.name.count > 120)
             }
-        }.padding(22).frame(width: 490).background(Color.page).foregroundStyle(.primary).onAppear { draft = habit.practice ?? Practice() }
+        }.padding(22).frame(width: 490).background(Color.page).foregroundStyle(.primary).onAppear {
+            draft = habit.practice ?? Practice()
+            draft.apps = Set(draft.apps.map(model.windowsApps.representative))
+        }
     }
 }

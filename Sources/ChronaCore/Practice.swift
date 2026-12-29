@@ -73,18 +73,20 @@ extension Store {
         let until = cal.dateInterval(of: .day, for: date)?.end ?? date
         let stop = min(until, now)
         let first = habits.compactMap { $0.practice?.range(on: date, calendar: cal)?.start }.min() ?? stop
-        let usage = try db.read { db in
+        let (usage, aliases) = try db.read { db in
             var values = [String: [Int: TimeInterval]]()
-            guard first < stop, !ids.isEmpty else { return values }
-            let visible = try AppInfo.fetchAll(db).filter {
-                !$0.ignored && $0.id != Confidential.id && ids.contains($0.id)
-            }
-            for app in visible {
+            guard first < stop, !ids.isEmpty else { return (values, [String: String]()) }
+            let records = try AppInfo.fetchAll(db)
+            let windows = WindowsApps(records)
+            let targets = windows.expanded(ids)
+            let visible = windows.selection(records, filter: nil, visibleOnly: true)
+            for (id, app) in visible where targets.contains(id) {
+                try Task.checkCancellation()
                 let cursor = try Row.fetchCursor(
                     db,
                     sql: """
                         SELECT start,end FROM sessions WHERE app = ? AND start < ? AND end > ? ORDER BY start
-                        """, arguments: [app.id, stop, first])
+                        """, arguments: [id, stop, first])
                 while let row = try cursor.next() {
                     try Task.checkCancellation()
                     var position = max(first, row["start"] as Date)
@@ -100,12 +102,13 @@ extension Store {
                     }
                 }
             }
-            return values
+            return (values, windows.aliases)
         }
         var results = [PracticeProgress]()
         for habit in habits {
             try Task.checkCancellation()
             guard let goal = habit.practice, let range = goal.range(on: date, calendar: cal) else { continue }
+            let targets = Set(goal.apps.map { aliases[$0] ?? $0 })
             let today = cal.startOfDay(for: min(now, date))
             let recent = cal.date(byAdding: .day, value: -28, to: today) ?? today
             var cursor = range.start
@@ -120,7 +123,7 @@ extension Store {
                 if key >= habit.started && !plan.isResting(on: cursor, calendar: cal) && !habit.rest.contains(key)
                 {
                     let logged = Double(habit.minutes[key, default: 0]) * 60
-                    let apps = goal.apps.reduce(0.0) { $0 + (usage[$1]?[key] ?? 0) }
+                    let apps = targets.reduce(0.0) { $0 + (usage[$1]?[key] ?? 0) }
                     let earned = goal.addOffline ? logged + apps : max(logged, apps)
                     manual += logged
                     tracked += apps

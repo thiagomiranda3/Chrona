@@ -2,6 +2,10 @@
 
 ## Unreleased · macOS
 
+### Shared foreground totals
+
+Personal practice goals, journal app search, phase comparisons and rated-day activity now resolve the same app as Applications. Selecting several old IDs for one practice counts each visit once. The local API uses the same project-independent app and category totals within existing read scopes. Tested alias filters and ignored groups using temporary stores. Swift reported 419 tests including seven gated skips. Mode and smoke checks passed.
+
 ### Personal controller activity
 
 Added a local, default-off switch in Personal → Settings → Privacy. Only an eligible foreground app in Games can enable background controller events. The existing idle checks ask GameController for the most recent button or directional change. No raw values, device identities or extra timers are stored. The monitor stops observing on a switch away, pause, sleep, lock, mode shutdown or revocation. A keyboard timestamp cannot roll a confirmed checkpoint backward. The permission is visible in the collection audit, can be revoked and is turned off during settings transfer.

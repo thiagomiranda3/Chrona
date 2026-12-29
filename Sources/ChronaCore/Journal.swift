@@ -233,14 +233,13 @@ extension Store {
                     if hits.count == 50 { break }
                 }
             }
-            let apps = try AppInfo.fetchAll(db).filter { !$0.ignored && $0.id != Confidential.id }
-            let visible = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0.name) })
-            let matched = Set(
-                apps.filter {
-                    [$0.name, $0.tags, $0.category, categories[$0.category] ?? ""].contains {
-                        $0.localizedStandardContains(topic)
-                    }
-                }.map(\.id))
+            let records = try AppInfo.fetchAll(db)
+            let visible = WindowsApps(records).selection(records, filter: nil, visibleOnly: true)
+            let matched = Set(visible.compactMap { id, app in
+                [app.name, app.tags, app.category, categories[app.category] ?? ""].contains {
+                    $0.localizedStandardContains(topic)
+                } ? id : nil
+            })
             // Read only the earliest matches for each app via the existing byApp
             // index. The project pass uses a sparse date index, even for a miss.
             func add(_ row: Row, name: String) {
@@ -251,7 +250,7 @@ extension Store {
             }
             for app in matched {
                 try Task.checkCancellation()
-                guard let name = visible[app] else { continue }
+                guard let name = visible[app]?.name else { continue }
                 let cursor = try Row.fetchCursor(
                     db,
                     sql: """
@@ -270,7 +269,7 @@ extension Store {
             while let row = try cursor.next() {
                 try Task.checkCancellation()
                 let app: String = row["app"]
-                guard !matched.contains(app), let name = visible[app] else { continue }
+                guard !matched.contains(app), let name = visible[app]?.name else { continue }
                 let project: String = row["project"]
                 guard project.localizedStandardContains(topic) else { continue }
                 add(row, name: name)
@@ -298,8 +297,8 @@ public struct PhaseSummary: Sendable {
         try Task.checkCancellation()
         let summary = try store.db.read { db -> Accumulator in
             try Task.checkCancellation()
-            let apps = try AppInfo.fetchAll(db).filter { !$0.ignored && $0.id != Confidential.id }
-            let visible = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0) })
+            let records = try AppInfo.fetchAll(db)
+            let visible = WindowsApps(records).selection(records, filter: nil, visibleOnly: true)
             let rows = try Row.fetchCursor(
                 db, sql: "SELECT app, start, end FROM (\(Store.overlapping)) ORDER BY start",
                 arguments: Store.bounds(interval))

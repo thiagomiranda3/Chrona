@@ -216,3 +216,57 @@ private let helpers = ["wine", "wineloader", "gldriverquery64.exe", "vulkandrive
     reminder.target = .category
     #expect(index.resolved(reminder) == reminder)
 }
+
+@Test func windowsPracticeJournalRatingsAndLocalQueriesShareTheSameTotals() throws {
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let db = try Store(url: root.appending(path: "test.sqlite"), mode: .personal)
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = .gmt
+    let base = Date(timeIntervalSince1970: 1_735_689_600)
+    func at(_ seconds: Double) -> Date { base.addingTimeInterval(seconds) }
+    var direct = windowsApp(game)
+    direct.tags = "Circuit"
+    direct.category = "Favorites"
+    direct.automaticCategory = false
+    let apps = [direct, windowsApp("wine"), windowsApp("wineloader")]
+    let rows = apps.enumerated().map { i, app in
+        Session(app.id, at(Double(i * 60)), at(Double((i + 1) * 60)))
+    }
+    try db.restore(Archive(apps: apps, sessions: rows, mode: .personal))
+    var plan = Routine()
+    for selection: Set<String> in [[game], ["wine"], [game, "wine", "wineloader"]] {
+        var habit = Habit("Practice \(plan.habits.count)", start: base, calendar: cal)
+        var goal = Practice(.hobby, hours: 2)
+        goal.apps = selection
+        habit.practice = goal
+        plan.habits.append(habit)
+    }
+    var rating = Reflection()
+    rating.quality = 5
+    plan.reflect(rating, on: base, period: 0, calendar: cal)
+    try db.saveRoutine(plan, replacing: Routine())
+    let practice = try db.practiceProgress(plan, on: at(600), now: at(600), calendar: cal)
+    #expect(practice.map(\.tracked) == [180, 180, 180])
+    #expect(try db.searchJournal("Circuit", now: at(600)).count == 3)
+    let phase = JournalEntry(.phase, start: base, end: at(86400), text: "Season")
+    let summary = try PhaseSummary(store: db, phase: phase, focus: 2, now: at(600), calendar: cal)
+    #expect(summary.switches == 0)
+    #expect(summary.applications == [game: 180])
+    #expect(summary.focus == 180)
+    let ratings = try db.ratingActivity(
+        through: base, period: 0, window: .week, previous: false,
+        now: at(86400), calendar: cal)
+    #expect(ratings[.quality].categories == ["Favorites"])
+    let key = try db.grant(
+        "Synthetic", scopes: [.totals, .applications, .categories], days: 1, lifetime: 1, now: at(200))
+    let query = try LocalQuery(.app, app: "wine", category: "Favorites")
+    let usage = try db.dataset(query, key: key, now: at(600), calendar: cal)
+    #expect(usage.rows.map(\.key) == [game])
+    #expect(usage.rows.map(\.seconds) == [180])
+    direct.ignored = true
+    try db.save(direct)
+    #expect(try db.searchJournal("SkyRacers", now: at(600)).isEmpty)
+    #expect(try db.dataset(LocalQuery(.app), key: key, now: at(600), calendar: cal).rows.isEmpty)
+    #expect(try db.practiceProgress(plan, on: at(600), now: at(600), calendar: cal).map(\.tracked) == [0, 0, 0])
+}

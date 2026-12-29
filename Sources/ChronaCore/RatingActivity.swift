@@ -107,19 +107,18 @@ extension Store {
             }
             guard let first = samples.first, let last = samples.last else { return try RatingActivity([]) }
             let range = DateInterval(start: first.span.start, end: last.span.end)
-            // Do not decode titles, domains, project names or active context for these summaries.
+            // Resolve categories once per app. Never read session context or domains.
+            let records = try AppInfo.fetchAll(db)
+            let categories = WindowsApps(records).selection(records, filter: nil, visibleOnly: true).mapValues(\.category)
             let cursor = try Row.fetchCursor(
-                db,
-                sql: """
-                    SELECT s.start, s."end", a.category FROM (\(Self.overlapping)) AS s
-                    JOIN apps AS a ON s.app = a.id
-                    WHERE a.ignored = 0 AND a.id != ? ORDER BY s.start
-                    """, arguments: Self.bounds(range) + [Confidential.id])
+                db, sql: "SELECT start, end, app FROM (\(Self.overlapping)) ORDER BY start",
+                arguments: Self.bounds(range))
             var current = 0
             var visited = 0
             while current < samples.count, let row = try cursor.next() {
                 visited += 1
                 if visited.isMultiple(of: 256) { try Task.checkCancellation() }
+                guard let category = categories[row[2] as String] else { continue }
                 let start: Date = row[0]
                 let stop: Date = row[1]
                 while current < samples.count, samples[current].span.end <= start { current += 1 }
@@ -128,7 +127,6 @@ extension Store {
                     let span = samples[index].span
                     let duration = min(span.end, stop).timeIntervalSince(max(start, span.start))
                     if duration > 0 {
-                        let category: String = row[2]
                         samples[index].values[category, default: 0] += duration
                     }
                     index += 1

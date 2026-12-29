@@ -165,17 +165,15 @@ extension Store {
             var labels = [String: String]()
             var seconds = [String: Double]()
             if query.group == .total { seconds["total"] = 0 }
-            let apps = try AppInfo.fetchAll(db).filter {
-                !$0.ignored && $0.id != Confidential.id && (query.app == nil || $0.id == query.app)
-                    && (query.category == nil || $0.category == query.category)
-            }
-            let visible = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0) })
+            let metadata = try AppInfo.fetchAll(db)
+            let visible = WindowsApps(metadata).selection(
+                metadata, filter: query.app.map(UsageFilter.app), visibleOnly: true)
             let sql = "SELECT app, start, end FROM (\(Self.overlapping))"
             let cursor = try Row.fetchCursor(db, sql: sql, arguments: Self.bounds(range))
             while let row = try cursor.next() {
                 try Task.checkCancellation()
                 let id: String = row["app"]
-                guard let app = visible[id] else { continue }
+                guard let app = visible[id], query.category == nil || app.category == query.category else { continue }
                 var position = max(start, row["start"] as Date)
                 let finish = min(end, row["end"] as Date)
                 while position < finish {
@@ -193,7 +191,7 @@ extension Store {
                     let key: String
                     switch query.group {
                     case .app:
-                        key = id
+                        key = app.id
                         labels[key] = app.name
                     case .category: key = app.category
                     case .total: key = "total"
