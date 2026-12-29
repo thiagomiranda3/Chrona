@@ -2,11 +2,17 @@
 
 ## Unreleased · macOS
 
+### Professional suggested hours
+
+Suggested hours now stream only the needed session columns, reuse calendar day boundaries, read only work entry intervals and compute project evidence once per app across Wine aliases. Changing period, timer or revision cancels obsolete reads. A filtered list is built once per request away from the UI. Refresh retains only unchanged selections on the visible page. Acceptance still rechecks evidence and conflicts in one transaction.
+
+Swift reported 415 tests including seven gated skips. The optional suggestions benchmark also passed separately. On a temporary 14,000-visit history the median of five warm reads went from 86.6 ms to 43.2 ms in local debug builds. This is a diagnostic comparison, not a release performance guarantee. Covered cancellation, filter intersections, project evidence across aliases, midnight splits, stale selections, malformed dates and unused session metadata. Reviewed compact PT and EN previews.
+
 ### CrossOver and Wine executable identity
 
 The monitor now resolves foreground executable names before consulting the app cache. Known loaders, driver probes and wrappers can share the same executable across launches. Historical grouping is computed at read time in both modes. Dashboard filters, menu totals, comparisons, local question evidence, simulations and goal history use the same projection. Personal masks follow all grouped IDs. The Applications profile explains which IDs contributed time. The native Steam app, Windows launcher and web helper retain separate foreground time. Raw archive IDs and sessions remain unchanged.
 
-Passed 411 Swift tests, isolated mode checks and smoke tests. Used synthetic loader switches, idle transitions, private aliases, duplicate checkpoints, goals, filters and backup round trips. Reviewed compact Portuguese Applications and English profile previews. Live gaming with a controller remains unverified. Old host rows cannot distinguish multiple games that previously shared one stored name. Distinct executables with the same file name can still match across bottles. Conflicting manual settings stay separate. No release or installed app change.
+Swift reported 411 tests including six gated skips. Isolated mode checks and smoke tests passed. Used synthetic loader switches, idle transitions, private aliases, duplicate checkpoints, goals, filters and backup round trips. Reviewed compact Portuguese Applications and English profile previews. Live gaming with a controller remains unverified. Old host rows cannot distinguish multiple games that previously shared one stored name. Distinct executables with the same file name can still match across bottles. Conflicting manual settings stay separate. No release or installed app change.
 
 ## 2.5.0 · Personal insights and Professional workflows
 

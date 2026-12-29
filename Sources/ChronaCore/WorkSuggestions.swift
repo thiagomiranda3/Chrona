@@ -38,21 +38,46 @@ public struct WorkSuggestions: Sendable {
     public let plans: [WorkPlan]
     fileprivate let calendar: Calendar
 
+    /// Build one newest-first view per request. Keep the original order for acceptance.
+    public func visibleRows(workspace: String?, client: String?, project: String?) throws -> [WorkSuggestion] {
+        try Task.checkCancellation()
+        let unfiltered = workspace == nil && client == nil && project == nil
+        let valid = Set(
+            projects.lazy.filter { item in
+                (workspace == nil || (item.workspace ?? "") == workspace)
+                    && (client == nil || item.client == client)
+                    && (project == nil || item.id == project)
+            }.map(\.id))
+        var visible = [WorkSuggestion]()
+        if unfiltered { visible.reserveCapacity(rows.count) }
+        for (index, row) in rows.reversed().enumerated() {
+            if index.isMultiple(of: 256) { try Task.checkCancellation() }
+            if unfiltered || (!row.project.isEmpty && valid.contains(row.project)) { visible.append(row) }
+        }
+        return visible
+    }
+
     fileprivate init(
-        source: Archive, counts: [String: [String: Int]], plans: [WorkPlan], entries: [WorkEntry],
-        range: DateInterval, calendar: Calendar
-    ) {
+        db: Database, projects: [Project], apps: [String: AppInfo], likelyProjects: [String: String],
+        plans: [WorkPlan], range: DateInterval, calendar: Calendar
+    ) throws {
         self.calendar = calendar
         self.interval = range
         self.plans = plans
-        projects = source.projects
-        let projects = Set(source.projects.map(\.id).filter { !$0.isEmpty })
-        let apps = Dictionary(
-            uniqueKeysWithValues: source.apps.filter { !$0.ignored && $0.id != Confidential.id }.map {
-                ($0.id, $0)
-            })
+        self.projects = projects
+        let projects = Set(projects.map(\.id).filter { !$0.isEmpty })
+        // Only interval boundaries affect overlap detection. Do not decode work titles or tags.
+        let booked = try Row.fetchCursor(
+            db, sql: "SELECT start, end FROM workEntries WHERE start < ? AND end > ? ORDER BY start",
+            arguments: [range.end, range.start])
+        var entries = [(start: Date, end: Date)]()
+        while let row = try booked.next() {
+            if entries.count.isMultiple(of: 256) { try Task.checkCancellation() }
+            entries.append((try row.decode(forColumn: "start"), try row.decode(forColumn: "end")))
+        }
         var schedule = [(plan: WorkPlan, block: PlannedBlock)]()
         for plan in plans where plan.member == nil {
+            try Task.checkCancellation()
             for block in plan.blocks ?? [] where block.start < range.end && block.end > range.start {
                 schedule.append((plan, block))
             }
@@ -62,14 +87,19 @@ public struct WorkSuggestions: Sendable {
         var busy = 0
         var scheduled = 0
         var cursor = range.start
-        for row in source.sessions {
-            guard let app = apps[row.app] else { continue }
-            cursor = max(cursor, row.start)
-            let end = min(row.end, range.end)
+        let visits = try Row.fetchCursor(
+            db, sql: "SELECT app, start, end, project FROM (\(Store.overlapping)) ORDER BY start",
+            arguments: Store.bounds(range))
+        var index = 0
+        var day: DateInterval?
+        while let row = try visits.next() {
+            if index.isMultiple(of: 256) { try Task.checkCancellation() }
+            index += 1
+            guard let app = apps[try row.decode(String.self, forColumn: "app")] else { continue }
+            cursor = max(cursor, try row.decode(Date.self, forColumn: "start"))
+            let end = min(try row.decode(Date.self, forColumn: "end"), range.end)
             guard cursor < end else { continue }
-            let votes = counts[row.app] ?? [:]
-            let total = votes.values.reduce(0, +)
-            let likely = votes.first { $0.value >= 3 && $0.value * 5 >= total * 4 }?.key
+            let recorded: String = try row.decode(forColumn: "project")
             while cursor < end {
                 while busy < entries.count && entries[busy].end <= cursor { busy += 1 }
                 var stop = end
@@ -91,13 +121,15 @@ public struct WorkSuggestions: Sendable {
                         stop = min(stop, item.block.start)
                     }
                 }
-                let day = calendar.dateInterval(of: .day, for: cursor)
+                if cursor >= (day?.end ?? .distantPast) {
+                    day = calendar.dateInterval(of: .day, for: cursor)
+                }
                 stop = min(stop, day?.end ?? stop)
                 guard stop > cursor else { break }
                 let project: String
                 let evidence: WorkSuggestion.Evidence
-                if !row.project.isEmpty {
-                    project = projects.contains(row.project) ? row.project : ""
+                if !recorded.isEmpty {
+                    project = projects.contains(recorded) ? recorded : ""
                     evidence = project.isEmpty ? .unknown : .recorded
                 } else if let plan, projects.contains(plan.project) {
                     project = plan.project
@@ -105,7 +137,7 @@ public struct WorkSuggestions: Sendable {
                 } else if projects.contains(app.project) {
                     project = app.project
                     evidence = .assigned
-                } else if let likely {
+                } else if let likely = likelyProjects[app.id] {
                     project = likely
                     evidence = .history
                 } else {
@@ -114,7 +146,7 @@ public struct WorkSuggestions: Sendable {
                 }
                 if project.isEmpty || plan?.project != project { plan = nil }
                 let candidate = WorkSuggestion(
-                    start: cursor, end: stop, app: row.app, source: app.name,
+                    start: cursor, end: stop, app: app.id, source: app.name,
                     project: project, evidence: evidence, task: plan?.title, planID: plan?.id,
                     tags: plan?.tags, team: plan?.team)
                 if let prior = result.last, day?.start != cursor, candidate.continues(prior) {
@@ -125,6 +157,7 @@ public struct WorkSuggestions: Sendable {
                 cursor = stop
             }
         }
+        try Task.checkCancellation()
         rows = result
     }
 }
@@ -134,8 +167,12 @@ extension Store {
         guard range.duration > 0, range.duration <= 8 * 86400,
             let start = calendar.date(byAdding: .day, value: -28, to: range.start)
         else { throw WorkError.invalid }
-        let source = try records(db, interval: range)
-        let projects = Set(source.projects.map(\.id))
+        try Task.checkCancellation()
+        let records = try AppInfo.fetchAll(db)
+        let windows = WindowsApps(records)
+        let apps = windows.selection(records, filter: nil, visibleOnly: true)
+        let projects = try Self.value(db, "projects", [Project]())
+        let valid = Set(projects.map(\.id).filter { !$0.isEmpty })
         var counts = [String: [String: Int]]()
         let votes = try Row.fetchCursor(
             db,
@@ -145,19 +182,27 @@ extension Store {
                 GROUP BY app, project
                 """, arguments: [start, range.start])
         while let row = try votes.next() {
-            let project: String = row["project"]
-            let app: String = row["app"]
-            if projects.contains(project) { counts[app, default: [:]][project] = row["visits"] }
+            try Task.checkCancellation()
+            let project: String = try row.decode(forColumn: "project")
+            guard valid.contains(project), let app = apps[try row.decode(String.self, forColumn: "app")] else {
+                continue
+            }
+            counts[app.id, default: [:]][project, default: 0] += try row.decode(Int.self, forColumn: "visits")
         }
-        let book = try Self.value(db, "business", BusinessBook())
-        let entries = try WorkEntry.filter(Column("start") < range.end && Column("end") > range.start)
-            .order(Column("start")).fetchAll(db)
-        return WorkSuggestions(
-            source: source, counts: counts, plans: book.plans, entries: entries, range: range, calendar: calendar)
+        let likely = counts.compactMapValues { projects -> String? in
+            let total = projects.values.reduce(0, +)
+            return projects.first { $0.value >= 3 && $0.value * 5 >= total * 4 }?.key
+        }
+        try Task.checkCancellation()
+        let plans = try Self.value(db, "business", BusinessBook()).plans
+        return try WorkSuggestions(
+            db: db, projects: projects, apps: apps, likelyProjects: likely, plans: plans, range: range,
+            calendar: calendar)
     }
 
     public func suggestions(in range: DateInterval, calendar: Calendar = .current) throws -> WorkSuggestions {
         guard mode == .professional else { throw ModeError.wrongHistory }
+        try Task.checkCancellation()
         return try db.read { try suggestions($0, range: range, calendar: calendar) }
     }
 

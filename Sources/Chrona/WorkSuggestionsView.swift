@@ -19,8 +19,13 @@ struct WorkSuggestionsView: View {
     let workspace: String?
     let client: String?
     let project: String?
-    @State private var preview: WorkSuggestions?
-    @State private var selected = Set<Date>()
+    private struct Preview: Sendable {
+        let key: Request
+        let sheet: WorkSuggestions
+        let rows: [WorkSuggestion]
+    }
+    @State private var preview: Preview?
+    @State private var selected = [Date: WorkSuggestion]()
     @State private var editing: WorkEntry?
     @State private var confirming = false
     @State private var edge: Date?
@@ -28,17 +33,22 @@ struct WorkSuggestionsView: View {
     @State private var saving = false
     @State private var limit = 30
 
-    private struct Request: Equatable {
+    private struct Request: Equatable, Sendable {
+        let workspace, client, project: String?
         let edge: Date?
         let range: DateInterval?
         let timer: Date?
         let revision: Int
     }
     private var request: Request {
-        Request(edge: edge, range: range, timer: model.workTimer?.start, revision: model.revision)
+        Request(
+            workspace: workspace, client: client, project: project,
+            edge: edge, range: range, timer: model.workTimer?.start, revision: model.revision)
     }
     private var upper: Date { min(.now, range?.end ?? .distantFuture, model.workTimer?.start ?? .distantFuture) }
     private func load(_ key: Request) async {
+        guard !Task.isCancelled, key == request else { return }
+        confirming = false
         let store = model.store
         let cal = Calendar.current
         let stop = min(key.edge ?? upper, upper)
@@ -48,46 +58,47 @@ struct WorkSuggestionsView: View {
             cal.date(byAdding: .day, value: -6, to: last) ?? last)
         guard stop > start else {
             preview = nil
+            selected.removeAll()
             error = l("No completed activity in this period.", "Nenhuma atividade concluída neste período.")
             return
         }
-        let end = stop
         error = ""
+        let job = Task.detached(priority: .userInitiated) {
+            let sheet = try store.suggestions(in: DateInterval(start: start, end: stop), calendar: cal)
+            let rows = try sheet.visibleRows(workspace: key.workspace, client: key.client, project: key.project)
+            return Preview(key: key, sheet: sheet, rows: rows)
+        }
         do {
-            let next = try await Task.detached(priority: .userInitiated) {
-                try store.suggestions(in: DateInterval(start: start, end: end), calendar: cal)
-            }.value
-            guard !Task.isCancelled else { return }
-            let fresh = Dictionary(uniqueKeysWithValues: next.rows.map { ($0.id, $0) })
-            let kept = preview?.rows.filter { selected.contains($0.id) && fresh[$0.id] == $0 } ?? []
-            selected = Set(kept.map(\.id))
+            let next = try await withTaskCancellationHandler {
+                try await job.value
+            } onCancel: {
+                job.cancel()
+            }
+            guard !Task.isCancelled, key == request else { return }
+            if !selected.isEmpty {
+                // A revision can move or split rows. Never retain a changed or hidden entry.
+                var kept = [Date: WorkSuggestion]()
+                for row in next.rows.prefix(limit) where selected[row.id] == row { kept[row.id] = row }
+                selected = kept
+            }
             preview = next
         } catch {
-            if !Task.isCancelled {
-                preview = nil
-                self.error = workMessage(error)
-            }
+            guard !Task.isCancelled, key == request else { return }
+            preview = nil
+            selected.removeAll()
+            self.error = workMessage(error)
         }
     }
 
-    private func filtered(_ sheet: WorkSuggestions) -> [WorkSuggestion] {
-        let valid = Set(
-            sheet.projects.filter { item in
-                (workspace == nil || (item.workspace ?? "") == workspace)
-                    && (client == nil || item.client == client)
-                    && (project == nil || item.id == project)
-            }.map(\.id))
-        return sheet.rows.reversed().filter { row in
-            valid.contains(row.project)
-                || (row.project.isEmpty && workspace == nil && client == nil && project == nil)
-        }
-    }
-    private func save(_ sheet: WorkSuggestions) {
-        guard model.professional, model.unlocked, model.enabled, !model.changingHistory, !saving else { return }
+    private func save(_ snapshot: Preview) {
+        guard snapshot.key == request, !selected.isEmpty, model.professional, model.unlocked, model.enabled,
+            !model.changingHistory, !saving
+        else { return }
+        let sheet = snapshot.sheet
         saving = true
         let store = model.store
         let cutoff = model.workTimer?.start ?? .now
-        let batch = selected
+        let batch = Set(selected.keys)
         Task {
             defer { saving = false }
             do {
@@ -133,14 +144,14 @@ struct WorkSuggestionsView: View {
     }
     private func line(_ row: WorkSuggestion) -> some View {
         let checked = Binding<Bool>(
-            get: { selected.contains(row.id) },
+            get: { selected[row.id] != nil },
             set: { state in
-                if state { selected.insert(row.id) } else { selected.remove(row.id) }
+                selected[row.id] = state ? row : nil
             })
         return HStack(spacing: 12) {
             Toggle(row.source, isOn: checked).labelsHidden().toggleStyle(.checkbox)
                 .accessibilityLabel(row.source + " · " + clock(row.start))
-                .disabled(row.project.isEmpty || (selected.count >= 200 && !selected.contains(row.id)))
+                .disabled(row.project.isEmpty || (selected.count >= 200 && selected[row.id] == nil))
             VStack(alignment: .leading, spacing: 3) {
                 Text(row.task.map { $0 + " · " + row.project } ?? (row.project.isEmpty ? row.source : row.project))
                     .fontWeight(.medium).lineLimit(1)
@@ -154,36 +165,36 @@ struct WorkSuggestionsView: View {
             Button(l("Review", "Revisar")) { editing = row.draft() }
         }.monospacedDigit()
     }
-    private func actions(_ rows: [WorkSuggestion], _ sheet: WorkSuggestions) -> some View {
-        let picked = rows.filter { selected.contains($0.id) }
-        let duration = picked.reduce(0.0) { $0 + $1.seconds }
-        let summary = String(picked.count) + " · " + duration.elapsed
+    private func actions(_ snapshot: Preview) -> some View {
+        let duration = selected.values.reduce(0.0) { $0 + $1.seconds }
+        let summary = String(selected.count) + " · " + duration.elapsed
         return HStack {
             Button(l("Select visible projects", "Selecionar com projeto")) {
-                selected = Set(rows.prefix(limit).filter { !$0.project.isEmpty }.prefix(200).map(\.id))
+                let eligible = snapshot.rows.prefix(limit).lazy.filter { !$0.project.isEmpty }.prefix(200)
+                selected = Dictionary(uniqueKeysWithValues: eligible.map { ($0.id, $0) })
             }
-            Button(l("Clear", "Limpar")) { selected.removeAll() }.disabled(picked.isEmpty)
+            Button(l("Clear", "Limpar")) { selected.removeAll() }.disabled(selected.isEmpty)
             Spacer()
             Text(summary).monospacedDigit()
             Button(l("Log selected", "Registrar seleção")) { confirming = true }
-                .buttonStyle(.borderedProminent).disabled(picked.isEmpty || picked.count != selected.count)
+                .buttonStyle(.borderedProminent).disabled(selected.isEmpty)
                 .confirmationDialog(
                     l("Add non-billable entries? ", "Adicionar lançamentos não faturáveis? ") + summary,
                     isPresented: $confirming, titleVisibility: .visible
                 ) {
-                    Button(l("Log selected", "Registrar seleção")) { save(sheet) }
+                    Button(l("Log selected", "Registrar seleção")) { save(snapshot) }
                 }
         }
     }
 
-    @ViewBuilder private func list(_ sheet: WorkSuggestions) -> some View {
-        let rows = filtered(sheet)
-        dates(sheet)
+    @ViewBuilder private func list(_ snapshot: Preview) -> some View {
+        let rows = snapshot.rows
+        dates(snapshot.sheet)
         if rows.isEmpty {
             ContentUnavailableView(
                 l("No unlogged activity", "Nenhuma atividade sem registro"), systemImage: "checkmark.circle")
         } else {
-            actions(rows, sheet)
+            actions(snapshot)
             let records = Dictionary(grouping: rows.prefix(limit)) { Calendar.current.startOfDay(for: $0.start) }
             ForEach(records.keys.sorted(by: >), id: \.self) { day in
                 Divider()
@@ -202,11 +213,15 @@ struct WorkSuggestionsView: View {
                     "Revise o uso de apps sem lançamento, até o início do cronômetro atual. As horas selecionadas serão registradas como não faturáveis."
                 ))
             if !error.isEmpty { Text(error).foregroundStyle(Color.rose) }
-            if let preview { list(preview) } else if error.isEmpty { ProgressView().controlSize(.small) }
+            if let preview, preview.key == request {
+                list(preview)
+            } else if error.isEmpty {
+                ProgressView().controlSize(.small)
+            }
         }.disabled(saving)
             .task(id: request) { await load(request) }
             .sheet(item: $editing) { row in
-                WorkForm(model: model, original: nil, plans: preview?.plans ?? [], row: row)
+                WorkForm(model: model, original: nil, plans: preview?.sheet.plans ?? [], row: row)
             }
     }
 }

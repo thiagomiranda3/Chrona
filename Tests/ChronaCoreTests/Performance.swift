@@ -162,3 +162,33 @@ func menuBenchmark() throws {
         "5000 sessions, median full=\(reference.sorted()[4]) compact=\(compact.sorted()[4]) chart=\(plotted.sorted()[4]) plain=\(plain.sorted()[4])"
     )
 }
+
+@Test(.enabled(if: ProcessInfo.processInfo.environment["CHRONA_BENCHMARK"] == "1"))
+func suggestionsBenchmark() throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = try Store(url: folder.appending(path: "work.sqlite"), mode: .professional)
+    let apps = (0..<10).map { AppInfo("test.\($0)", "Sample \($0)", category: "Design") }
+    let projects = (0..<50).map { Project("Work \($0)", client: "Studio", rate: 1) }
+    let start = Date(timeIntervalSince1970: 1_735_689_600)
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+    let range = DateInterval(start: start, duration: 7 * 86400)
+    let count = 14_000
+    let sessions = (0..<count).map { i in
+        let from = start.addingTimeInterval(Double(i * 40))
+        return Session(apps[i % apps.count].id, from, from.addingTimeInterval(40),
+                       project: projects[i % projects.count].id, domain: "sample.invalid")
+    }
+    try store.restore(Archive(apps: apps, sessions: sessions, projects: projects, mode: .professional))
+    let clock = ContinuousClock()
+    var elapsed = [Duration]()
+    for _ in 0..<6 {
+        let begin = clock.now
+        let sheet = try store.suggestions(in: range, calendar: calendar)
+        elapsed.append(begin.duration(to: clock.now))
+        #expect(sheet.rows.count == count)
+        #expect(sheet.rows.reduce(0.0) { $0 + $1.seconds } == Double(count * 40))
+    }
+    print("Suggestions, \(count) visits, median of five warm reads: \(elapsed.dropFirst().sorted()[2])")
+}
