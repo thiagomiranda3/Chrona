@@ -133,9 +133,13 @@ extension RuleThreshold {
         case "month": unit = .month
         default: return nil
         }
+        let records = try store.apps()
+        let windows = WindowsApps(records)
+        let goal = windows.resolved(goal)
+        let excluding = windows.expanded(excluding)
         guard let span = cal.dateInterval(of: unit, for: now), !excluding.contains(goal.target) else { return nil }
         let range = DateInterval(start: span.start, end: now)
-        let apps = try store.apps().filter {
+        let apps = windows.visible(records).filter {
             !$0.ignored && $0.id != Confidential.id && !excluding.contains($0.id)
         }
         let allowed = Set(apps.map(\.id))

@@ -4,6 +4,21 @@ import Foundation
 enum Demo {
     static func seed(_ db: Store) throws {
         #if DEBUG
+            if ProcessInfo.processInfo.environment["CHRONA_WINDOWS"] != nil {
+                let ids = ["SkyRacers.exe", "wine", "wineloader", "com.valvesoftware.steam",
+                           "com.codeweavers.CrossOverHelper.demo", "steamwebhelper.exe"]
+                let games = ids.enumerated().map { index, id in
+                    var app = AppInfo(id, index < 3 ? ids[0] : (index == 5 ? id : "Steam"), category: "Games")
+                    app.automaticCategory = true
+                    return app
+                }
+                let rows = ids.enumerated().map { index, id in
+                    let start = Date.now.addingTimeInterval(Double(index - ids.count) * 1200)
+                    return Session(id, start, start.addingTimeInterval(900))
+                }
+                try db.restore(Archive(apps: games, sessions: rows, mode: db.mode))
+                return
+            }
             if ProcessInfo.processInfo.environment["CHRONA_EMPTY"] == "1" { return }
         #endif
         var apps = [

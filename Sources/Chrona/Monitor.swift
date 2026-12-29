@@ -119,7 +119,16 @@ final class Monitor: NSObject, ObservableObject {
     var lastWidget = Date.distantPast
     private var lastMenuRefresh = Date.distantPast
     private var reminderClock = ReminderClock()
-    @Published var apps: [String: AppInfo] = [:]
+    private(set) var windowsApps = WindowsApps([AppInfo]())
+    var windowsProcesses = [pid_t: String]()
+    @Published var apps: [String: AppInfo] = [:] {
+        didSet { windowsApps = WindowsApps(apps.values) }
+    }
+    var reportApps: [AppInfo] { windowsApps.visible(apps.values) }
+    var privateAppIDs: Set<String> {
+        let ids = Set(defaults.stringArray(forKey: "privateApps") ?? [])
+        return windowsApps.expanded(ids)
+    }
     @Published var projects: [Project] = []
     @Published var goals: [Goal] = []
     @Published var mcp = false
@@ -374,7 +383,7 @@ final class Monitor: NSObject, ObservableObject {
     var periodicBusy = false
     @Published var inventoryEnabled = false
     var inventoryExclusions: Set<String> {
-        Set(defaults.stringArray(forKey: "privateApps") ?? []).union([ownID, Confidential.id])
+        privateAppIDs.union([ownID, Confidential.id])
             .union(apps.values.filter(\.ignored).map(\.id))
     }
     func observeLaunch(_ info: AppInfo, at url: URL?) {
@@ -419,7 +428,18 @@ final class Monitor: NSObject, ObservableObject {
     }
     func info(_ running: NSRunningApplication) -> AppInfo? {
         guard !changingHistory, let name = running.localizedName, !running.isTerminated else { return nil }
-        let id = running.bundleIdentifier ?? running.bundleURL?.lastPathComponent ?? name
+        let rawID = running.bundleIdentifier ?? running.bundleURL?.lastPathComponent ?? name
+        let id = windowsApps.trackingID(raw: rawID, name: name)
+        let pid = running.processIdentifier
+        if rawID != id {
+            windowsProcesses[pid] = id
+            if !windowsApps.reusedHost(rawID, name: name) {
+                let hidden = privateAppIDs
+                if apps[rawID]?.ignored == true || (hidden.contains(rawID) && !hidden.contains(id)) { return nil }
+            }
+        } else if windowsProcesses[pid] != nil {
+            windowsProcesses.removeValue(forKey: pid)
+        }
         guard id != ownID, running.processIdentifier != ProcessInfo.processInfo.processIdentifier,
             ![
                 "com.apple.loginwindow", "com.apple.ScreenSaver.Engine", "com.apple.dock",
@@ -431,7 +451,7 @@ final class Monitor: NSObject, ObservableObject {
             icons[id] = icon
         }
         if let app = apps[id] { return app }
-        let suggestion = CategorySuggestion.lookup(id, name, url: running.bundleURL)
+        let suggestion = CategorySuggestion.lookup(rawID, name, url: running.bundleURL)
         var app = AppInfo(id, name, category: suggestion?.category ?? AppInfo.otherApps)
         app.automaticCategory = true
         update(app, resample: false)
@@ -775,6 +795,7 @@ final class Monitor: NSObject, ObservableObject {
         lastMenuRefresh = Date()
         let db = store
         let info = apps
+        let windows = windowsApps
         let idle = idleMinutes
         let includeHourly = !needsAuth && defaults.integer(forKey: "label") == 4
         let categoryRule = !professional && rules.suggestBreak && dueReminders(at: lastMenuRefresh).needsMenu
@@ -794,7 +815,7 @@ final class Monitor: NSObject, ObservableObject {
                 let refreshed = try await Task.detached(priority: .utility) {
                     try db.menu(
                         at: now, current: current, apps: info, focus: minutes, idle: idle, chart: chart,
-                        includeHourly: includeHourly, categoryRule: categoryRule)
+                        includeHourly: includeHourly, categoryRule: categoryRule, windows: windows)
                 }.value
                 guard enabled, !changingHistory, !wantsRefresh else { return }
                 today = refreshed

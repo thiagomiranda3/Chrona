@@ -204,6 +204,7 @@
 		3C96D8A3E46F9C7801542804 /* Planning.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30FDA16F09E04C5FFED6799 /* Planning.swift */; };
 		E7FADC3834AD8F0868DC50A5 /* Timesheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBD9396A5B0D18055B27F8CB /* Timesheet.swift */; };
 		E363870BE0ECE81257A55CCC /* HistoryQuestion.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF62A10775748D20317EB1B8 /* HistoryQuestion.swift */; };
+		6F8EF1FD6A8A4F966CB0068E /* WindowsApps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 536366992575B2AD603C97FE /* WindowsApps.swift */; };
 		96EAAD1A7C382D61AB48B599 /* AppCategory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4851884204CD33EE64023EDA /* AppCategory.swift */; };
 		F042DA93A9A3091A3A24899D /* Core.swift in Sources */ = {isa = PBXBuildFile; fileRef = C06CEAE16828C533A33DB553 /* Core.swift */; };
 		F5ECF0CBD7E64C0C401C69D3 /* AnalyticsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECFE816E42115888CD4DA21D /* AnalyticsViews.swift */; };
@@ -448,6 +449,7 @@
 		F30FDA16F09E04C5FFED6799 /* Planning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Planning.swift; sourceTree = "<group>"; };
 		EBD9396A5B0D18055B27F8CB /* Timesheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Timesheet.swift; sourceTree = "<group>"; };
 		AF62A10775748D20317EB1B8 /* HistoryQuestion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryQuestion.swift; sourceTree = "<group>"; };
+		536366992575B2AD603C97FE /* WindowsApps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowsApps.swift; sourceTree = "<group>"; };
 		4851884204CD33EE64023EDA /* AppCategory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCategory.swift; sourceTree = "<group>"; };
 		C06CEAE16828C533A33DB553 /* Core.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Core.swift; sourceTree = "<group>"; };
 		C2D324984B14799B738E0B24 /* ChronaDomains.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ChronaDomains.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -698,6 +700,7 @@
 				F30FDA16F09E04C5FFED6799 /* Planning.swift */,
 				EBD9396A5B0D18055B27F8CB /* Timesheet.swift */,
 				AF62A10775748D20317EB1B8 /* HistoryQuestion.swift */,
+				536366992575B2AD603C97FE /* WindowsApps.swift */,
 				4851884204CD33EE64023EDA /* AppCategory.swift */,
 				C06CEAE16828C533A33DB553 /* Core.swift */,
 				7105CE42048ECE21BD3D4643 /* DomainSignal.swift */,
@@ -1030,6 +1033,7 @@
 				3C96D8A3E46F9C7801542804 /* Planning.swift in Sources */,
 				E7FADC3834AD8F0868DC50A5 /* Timesheet.swift in Sources */,
 				E363870BE0ECE81257A55CCC /* HistoryQuestion.swift in Sources */,
+				6F8EF1FD6A8A4F966CB0068E /* WindowsApps.swift in Sources */,
 				96EAAD1A7C382D61AB48B599 /* AppCategory.swift in Sources */,
 				F042DA93A9A3091A3A24899D /* Core.swift in Sources */,
 				6D3A019CB598080DA876E224 /* DomainSignal.swift in Sources */,

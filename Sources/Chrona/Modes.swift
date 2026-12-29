@@ -363,23 +363,19 @@ extension ModeChoice {
                 }
                 MainActor.assumeIsolated {
                     guard let self else { return }
-                    let id = app.bundleIdentifier ?? app.bundleURL?.lastPathComponent ?? app.localizedName
-                    if let id {
-                        if let work = self.monitors[.professional] {
-                            if work.sessionPID == app.processIdentifier && work.timedApp == id {
-                                self.sample()
-                            }
-                            work.browserQuit(id, pid: app.processIdentifier, now: Date())
+                    let rawID = app.bundleIdentifier ?? app.bundleURL?.lastPathComponent ?? app.localizedName
+                    var resample = rawID == nil
+                    for monitor in self.all {
+                        let pid = app.processIdentifier
+                        guard let id = monitor.windowsProcesses.removeValue(forKey: pid) ?? rawID else { continue }
+                        if monitor.professional {
+                            if monitor.sessionPID == pid && monitor.timedApp == id { resample = true }
+                            monitor.browserQuit(id, pid: pid, now: Date())
                         }
-                        for monitor in self.all where monitor.icons[id] != nil {
-                            monitor.icons.removeValue(forKey: id)
-                        }
+                        if monitor.icons[id] != nil { monitor.icons.removeValue(forKey: id) }
+                        if monitor.active?.app == id || monitor.active?.app == Confidential.id { resample = true }
                     }
-                    if id == nil
-                        || self.all.contains(where: { $0.active?.app == id || $0.active?.app == Confidential.id })
-                    {
-                        self.sample()
-                    }
+                    if resample { self.sample() }
                 }
             })
         let distributed = DistributedNotificationCenter.default()
@@ -677,6 +673,29 @@ extension ModeChoice {
             for monitor in all { try monitor.store.clearHistory() }
         }
 
+        private func checkWindowsPrivacy(_ home: Monitor, _ work: Monitor) throws {
+            let name = "SkyRacers.exe"
+            let original = home.apps
+            defer {
+                home.defaults.removeObject(forKey: "privateApps")
+                home.apps = original
+            }
+            for id in [name, "wine"] {
+                var game = AppInfo(id, name, category: "Games")
+                game.automaticCategory = true
+                home.apps[id] = game
+            }
+            home.defaults.set(["wine"], forKey: "privateApps")
+            let index = home.windowsApps
+            guard index.trackingID(raw: "wine", name: name) == name,
+                home.privateAppIDs == [name, "wine"], home.inventoryExclusions.contains(name),
+                work.privateAppIDs.isEmpty, work.windowsApps.aliases.isEmpty,
+                index.reusedHost("wine", name: "Planets.exe"),
+                !home.privateAppIDs.contains(index.trackingID(raw: "wine", name: "Planets.exe")),
+                !index.reusedHost("wine", name: "Wine")
+            else { throw HistoryError.invalid }
+        }
+
         /// Exercise the actual mode lifecycle with synthetic events, isolated preferences and temporary files.
         func checkIsolation() throws {
             guard preview, choice == .personal, let home = current else { throw HistoryError.invalid }
@@ -687,6 +706,7 @@ extension ModeChoice {
                 throw HistoryError.invalid
             }
             for monitor in all { try monitor.store.clearHistory() }
+            try checkWindowsPrivacy(home, work)
             let app = AppInfo("fiction.app", "Sample")
             try home.store.save(app)
             try work.store.save(app)

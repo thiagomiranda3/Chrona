@@ -2,6 +2,12 @@
 
 The current scope is macOS. Keep the [Personal roadmap](PLAN.md#personal-after-240) and [implementation ledger](STATUS.md) in sync. Skip work requiring iPhone, iPad, Watch, TV or Vision Pro. Desktop widgets, Siri, Spotlight, Shortcuts and optional Mac integrations are in scope. Work through remaining items, then revisit measured reliability, accessibility, resource use and new workflow improvements.
 
+## Windows programs on macOS
+
+Applications combines sessions when a Windows executable name matches across known Wine or CrossOver identifiers. Open the app profile to see the contributing IDs. The Steam client, its web helper and the game have separate foreground time. A CrossOver label helps distinguish its wrapper from native Steam.
+
+Grouping leaves original sessions and backups intact. Different manual rules can keep entries separate. Chrona cannot infer a missing game name from a generic Wine record. Files with identical names in different installations may appear together. Common generic installers and launchers stay separate when their wrappers differ.
+
 ## Local questions
 
 In Ask Chrona, ask “Top apps last week”, then “And yesterday?”, “And Safari?” or “All time”. Try an exact category name, a year, YYYY-MM-DD, or last 7, 30 or 90 days including today. Explicit subjects or dates replace just that part of the previous question. A comparison supplies its current period. This local grammar does not require a model. Up to five replies remain until you leave, clear, lock or change the app list. Recorded time excludes ignored and anonymous apps. Expand source records for clipped times, 25 visits per page.

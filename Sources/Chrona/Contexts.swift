@@ -61,7 +61,7 @@ extension Monitor {
     }
     func privateApp(_ app: AppInfo?) -> AppInfo? {
         guard let app else { return nil }
-        let result = Confidential.anonymized(app, hidden: Set(defaults.stringArray(forKey: "privateApps") ?? []))
+        let result = Confidential.anonymized(app, hidden: privateAppIDs)
         if result.id == Confidential.id {
             if apps[result.id] == nil { update(result, resample: false) }
             guard apps[result.id]?.ignored == false else { return nil }

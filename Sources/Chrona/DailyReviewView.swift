@@ -186,7 +186,7 @@ struct DailyReviewView: View {
         if !daily.isEmpty {
             panel(l("Daily goals and limits", "Metas e limites do dia")) {
                 ForEach(daily) { goal in
-                    let time = goal.seconds(in: report, apps: model.apps)
+                    let time = model.windowsApps.resolved(goal).seconds(in: report, apps: model.apps)
                     let label = goal.displayName(model.apps)
                     let target = Double(goal.targetMinutes(on: day, workdays: model.workdays)) * 60
                     let status =

@@ -565,7 +565,7 @@ struct AppAudit: View {
         let db = model.store
         let known = model.apps
         let preview = model.preview
-        let excluded = Set(model.defaults.stringArray(forKey: "privateApps") ?? []).union([
+        let excluded = model.privateAppIDs.union([
             Bundle.main.bundleIdentifier ?? ""
         ])
         let work = Task.detached(priority: .utility) {

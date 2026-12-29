@@ -80,7 +80,10 @@ extension Store {
         try Task.checkCancellation()
         return try db.read { db in
             try Task.checkCancellation()
-            let apps = try AppInfo.fetchAll(db).reduce(into: [String: AppInfo]()) { $0[$1.id] = $1 }
+            let records = try AppInfo.fetchAll(db)
+            let index = WindowsApps(records)
+            let apps = index.selection(records, filter: nil)
+            let goal = index.resolved(goal)
             let breaks = mode == .personal ? try Self.value(db, "timeOff", [TimeOff]()) : []
             // Keep each eligible span intact across midnight within weeks and months.
             let pauses = TimeOff.spans(breaks, in: span, calendar: calendar)

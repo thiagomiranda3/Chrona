@@ -46,7 +46,7 @@ extension Dashboard {
     }
     var matchingApps: [AppInfo] {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        return model.apps.values.filter { app in
+        return model.reportApps.filter { app in
             if !query.isEmpty {
                 return [app.name, app.id, categoryName(app.category), app.tags].contains {
                     $0.localizedCaseInsensitiveContains(query)
@@ -121,6 +121,15 @@ extension Dashboard {
                 HStack(spacing: 9) {
                     AppGlyph(id: app.id, model: model, size: 31)
                     Text(app.name).fontWeight(.medium).lineLimit(1)
+                    if app.id.lowercased().hasPrefix("com.codeweavers.crossoverhelper.") {
+                        Text("CrossOver").font(.caption).foregroundStyle(Color.quiet)
+                    }
+                    let count = model.windowsApps.sourceCount(app.id)
+                    if count > 1 {
+                        let summary = String(count) + l(" identifiers grouped", " identificadores agrupados")
+                        Image(systemName: "square.stack").foregroundStyle(Color.quiet)
+                            .accessibilityLabel(summary).help(summary)
+                    }
                     if app.ignored { Image(systemName: "eye.slash").foregroundStyle(Color.faint) }
                     Spacer(minLength: 0)
                 }.frame(maxWidth: .infinity).contentShape(Rectangle())

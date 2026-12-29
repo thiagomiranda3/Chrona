@@ -4,7 +4,7 @@ import SwiftUI
 extension Monitor {
     func acceptsForegroundRule(_ rule: ForegroundTimerRule) -> Bool {
         rule.accepts(apps[rule.id], projects: projects)
-            && !(defaults.stringArray(forKey: "privateApps") ?? []).contains(rule.id)
+            && !privateAppIDs.contains(rule.id)
     }
 
     func changeForegroundRule(_ rule: ForegroundTimerRule, remove: Bool) throws {
@@ -102,9 +102,9 @@ struct ForegroundTimerView: View {
     @State private var message = ""
 
     private var choices: [AppInfo] {
-        let hidden = Set(model.defaults.stringArray(forKey: "privateApps") ?? [])
+        let hidden = model.privateAppIDs
         let used = Set(model.foregroundRules.map(\.id))
-        return model.apps.values.filter {
+        return model.reportApps.filter {
             !$0.ignored && $0.id != Confidential.id && !hidden.contains($0.id) && !used.contains($0.id)
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }

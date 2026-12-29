@@ -85,7 +85,7 @@ struct AppEditor: View {
                 Spacer()
                 Button(l("Save", "Salvar")) {
                     var ids = Set(model.defaults.stringArray(forKey: "privateApps") ?? [])
-                    if mask { ids.insert(app.id) } else { ids.remove(app.id) }
+                    if mask { ids.insert(app.id) } else { ids.subtract(model.windowsApps.members(of: app.id)) }
                     model.defaults.set(Array(ids), forKey: "privateApps")
                     app.category = app.category.trimmingCharacters(in: .whitespacesAndNewlines)
                     if app.automaticCategory != false, let current = model.apps[app.id], app.needsCategory,
@@ -99,7 +99,7 @@ struct AppEditor: View {
                     app.category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }.padding()
         }.frame(width: 510, height: 610).onAppear {
-            mask = model.defaults.stringArray(forKey: "privateApps")?.contains(app.id) == true
+            mask = model.privateAppIDs.contains(app.id)
         }
     }
 }
@@ -140,7 +140,7 @@ struct SessionEditor: View {
     @Environment(\.dismiss) var dismiss
     private var suggestion: SessionPurpose? {
         guard !model.professional, let app = model.apps[session.app],
-            !Set(model.defaults.stringArray(forKey: "privateApps") ?? []).contains(app.id)
+            !model.privateAppIDs.contains(app.id)
         else { return nil }
         return session.suggestedPurpose(
             for: app, focusLabels: model.defaults.bool(forKey: "focusLabels"),

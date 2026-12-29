@@ -166,7 +166,7 @@ public final class Store: Sendable {
 
     public func menu(
         at now: Date, current: Session?, apps: [String: AppInfo], focus: Int, idle: Int,
-        chart: Bool, calendar: Calendar = .current, includeHourly: Bool = true, categoryRule: Bool = false
+        chart: Bool, calendar: Calendar = .current, includeHourly: Bool = true, categoryRule: Bool = false, windows: WindowsApps? = nil
     ) throws -> MenuSnapshot {
         let interval = DateInterval(start: calendar.startOfDay(for: now), end: now)
         return try db.read { db in
@@ -174,7 +174,7 @@ public final class Store: Sendable {
                 db: db, sql: "SELECT id, app, start, end FROM (\(Self.overlapping)) ORDER BY start",
                 arguments: Self.bounds(interval), interval: interval, current: current, apps: apps,
                 focus: focus, idle: idle, chart: chart, calendar: calendar,
-                includeHourly: includeHourly, categoryRule: categoryRule)
+                includeHourly: includeHourly, categoryRule: categoryRule, windows: windows ?? WindowsApps(apps.values))
         }
     }
 
@@ -188,12 +188,16 @@ public final class Store: Sendable {
     public func dashboard(_ interval: DateInterval?, filter: UsageFilter? = nil) throws -> Archive {
         try db.read { db in
             try Task.checkCancellation()
-            let apps = try AppInfo.fetchAll(db)
+            let records = try AppInfo.fetchAll(db)
+            let windows = WindowsApps(records)
+            let apps = windows.aliases.isEmpty ? records : windows.visible(records)
             var sql = interval == nil ? "SELECT * FROM sessions" : "SELECT * FROM (\(Self.overlapping))"
             var arguments: StatementArguments = interval.map(Self.bounds) ?? []
             var fallback: Set<String>?
             if let filter {
-                let ids = apps.filter(filter.matches).map(\.id)
+                let ids = windows.aliases.isEmpty
+                    ? apps.filter(filter.matches).map(\.id)
+                    : Array(windows.selection(records, filter: filter).keys)
                 if ids.isEmpty { return Archive(apps: apps, sessions: [], mode: self.mode) }
                 if ids.count <= 900 {
                     sql += " WHERE app IN (" + Array(repeating: "?", count: ids.count).joined(separator: ",") + ")"
@@ -205,9 +209,12 @@ public final class Store: Sendable {
             let cursor = try Session.fetchCursor(db, sql: sql + " ORDER BY start", arguments: arguments)
             var rows = [Session]()
             var index = 0
-            while let row = try cursor.next() {
+            while var row = try cursor.next() {
                 if index.isMultiple(of: 256) { try Task.checkCancellation() }
-                if fallback?.contains(row.app) != false { rows.append(row) }
+                if fallback?.contains(row.app) != false {
+                    if !windows.aliases.isEmpty { row.app = windows.representative(row.app) }
+                    rows.append(row)
+                }
                 index += 1
             }
             try Task.checkCancellation()
@@ -257,16 +264,16 @@ public final class Store: Sendable {
     ) throws -> Report {
         try db.read { db in
             var result = Report(Archive(apps: [], sessions: []))
-            let apps = try AppInfo.fetchAll(db).filter {
-                (!visibleOnly || (!$0.ignored && $0.id != Confidential.id)) && (filter?.matches($0) ?? true)
-            }
-            let categories = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0.category) })
+            let records = try AppInfo.fetchAll(db)
+            let windows = WindowsApps(records)
+            let apps = windows.selection(records, filter: filter, visibleOnly: visibleOnly)
+            let categories = apps.mapValues(\.category)
             guard !categories.isEmpty else { return result }
             try Self.addUsage(
                 db, in: interval, categories: categories, includeProjects: includeProjects, project: project,
-                to: &result)
+                aliases: windows.aliases, to: &result)
             if includeTags {
-                for app in apps {
+                for (id, app) in apps where id == app.id {
                     guard let seconds = result.apps[app.id] else { continue }
                     for tag in app.tagSet { result.tags[tag, default: 0] += seconds }
                 }
@@ -276,7 +283,7 @@ public final class Store: Sendable {
     }
     static func addUsage(
         _ db: Database, in interval: DateInterval, categories: [String: String], includeProjects: Bool,
-        project: String?, projectApps: Set<String>? = nil, to result: inout Report
+        project: String?, projectApps: Set<String>? = nil, aliases: [String: String] = [:], to result: inout Report
     ) throws {
         try Task.checkCancellation()
         var arguments = StatementArguments([interval.end, interval.start]) + Self.bounds(interval)
@@ -299,7 +306,7 @@ public final class Store: Sendable {
             guard ms > 0, let category = categories[id] else { continue }
             let duration = Double(ms) / 1000
             result.total += duration
-            result.apps[id, default: 0] += duration
+            result.apps[aliases[id] ?? id, default: 0] += duration
             result.categories[category, default: 0] += duration
             // Keep the visible total so comparisons can distinguish no history from a zero match.
             if includeProjects, projectApps?.contains(id) ?? true {

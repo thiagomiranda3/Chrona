@@ -4,7 +4,7 @@ import UserNotifications
 
 extension Monitor {
     func goalValues() async throws -> [UUID: Double] {
-        let tasks = goals
+        let tasks = goals.map(windowsApps.resolved)
         let metadata = apps
         let db = store
         let minutes = focus

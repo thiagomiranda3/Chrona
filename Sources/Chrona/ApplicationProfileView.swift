@@ -49,6 +49,14 @@ struct ApplicationProfileView: View {
                     }.buttonStyle(.borderedProminent)
                 }
             }.controlSize(.large)
+            let sources = model.windowsApps.members(of: app.id)
+            if sources.count > 1 {
+                Label(
+                    l("Wine and CrossOver grouped by executable", "Wine e CrossOver agrupados por executável")
+                        + " · " + sources.sorted().joined(separator: ", "),
+                    systemImage: "square.stack"
+                ).font(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
+            }
             if let profile {
                 metrics(profile)
                 ProfileHours(hours: profile.hourly, peak: profile.peakHour, hue: hue) { hour = Hour(id: $0) }

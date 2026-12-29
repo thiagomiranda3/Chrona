@@ -209,7 +209,7 @@ private struct PracticeEditor: View {
     @State private var removing = false
     @Environment(\.dismiss) private var dismiss
     private var apps: [AppInfo] {
-        model.apps.values.filter {
+        model.reportApps.filter {
             !$0.ignored && $0.id != Confidential.id
                 && (search.isEmpty || $0.name.localizedStandardContains(search))
         }

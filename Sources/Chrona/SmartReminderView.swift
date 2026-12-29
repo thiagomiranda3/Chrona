@@ -20,7 +20,7 @@ extension Monitor {
     private func reminderContext() -> (AppInfo, Date)? {
         guard rulesAllowed, canNotify, !clock.running, !needsAuth || unlocked,
             let active, let app = apps[active.app], !app.ignored, app.id != Confidential.id,
-            !(defaults.stringArray(forKey: "privateApps") ?? []).contains(app.id)
+            !privateAppIDs.contains(app.id)
         else { return nil }
         return (app, active.start)
     }
@@ -33,7 +33,7 @@ extension Monitor {
         smartApp = active.app
         lastSmartCheck = now
         guard smartReminders.contains(where: \.enabled), let (app, start) = reminderContext(),
-            let rule = smartReminders.first(where: { $0.due(at: now, app: app, since: start) })
+            let rule = smartReminders.first(where: { windowsApps.resolved($0).due(at: now, app: app, since: start) })
         else { return }
         sendingSmartReminder = true
         Task {
@@ -42,7 +42,7 @@ extension Monitor {
             let permission = await center.notificationSettings().authorizationStatus
             guard permission == .authorized || permission == .provisional,
                 let (front, since) = reminderContext(), smartReminders.contains(rule),
-                rule.due(at: .now, app: front, since: since)
+                windowsApps.resolved(rule).due(at: .now, app: front, since: since)
             else { return }
             let note = UNMutableNotificationContent()
             note.title = l("Personal reminder", "Lembrete pessoal")
@@ -79,7 +79,7 @@ struct SmartReminderView: View {
     @State private var message = ""
     private var visible: [AppInfo] {
         let excluded = model.inventoryExclusions
-        return model.apps.values.filter { !excluded.contains($0.id) }.sorted { $0.name < $1.name }
+        return model.reportApps.filter { !excluded.contains($0.id) }.sorted { $0.name < $1.name }
     }
 
     var body: some View {
@@ -101,7 +101,7 @@ struct SmartReminderView: View {
             }.disabled(model.smartReminders.count >= 20)
         }
         .sheet(item: $editing) { draft in
-            SmartReminderEditor(model: model, draft: draft, apps: visible)
+            SmartReminderEditor(model: model, draft: model.windowsApps.resolved(draft), apps: visible)
         }
         #if DEBUG
             .onAppear {

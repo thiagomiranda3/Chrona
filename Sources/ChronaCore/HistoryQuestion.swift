@@ -456,10 +456,13 @@ public struct HistoryComparison: Sendable {
 
     public func totals(_ store: Store) throws -> (Double?, Double?) {
         try store.db.read { connection in
-            let apps = try AppInfo.fetchAll(connection).filter { !$0.ignored && $0.id != Confidential.id }
-            let categories = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0.category) })
-            guard !apps.isEmpty else { return (nil, nil) }
-            let selected = filter.map { rule in apps.filter(rule.matches).map(\.id) }
+            let apps = try AppInfo.fetchAll(connection)
+            let windows = WindowsApps(apps)
+            let categories = windows.selection(apps, filter: nil, visibleOnly: true).mapValues(\.category)
+            guard !categories.isEmpty else { return (nil, nil) }
+            let selected = filter.map { rule in
+                Array(windows.selection(apps, filter: rule, visibleOnly: true).keys)
+            }
             let projectApps = project == nil ? nil : selected.map { Set($0) }
             func measured(_ period: DateInterval) throws -> Double? {
                 var report = Report(Archive(apps: [], sessions: []))
@@ -492,11 +495,9 @@ extension Store {
         let ceiling = min(before ?? range.end, range.end)
         guard ceiling > range.start else { return [] }
         return try db.read { db in
-            let apps = try AppInfo.fetchAll(db).filter {
-                !$0.ignored && $0.id != Confidential.id && (filter?.matches($0) ?? true)
-            }
-            guard !apps.isEmpty else { return [] }
-            let names = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0.name) })
+            let apps = try AppInfo.fetchAll(db)
+            let names = WindowsApps(apps).selection(apps, filter: filter, visibleOnly: true).mapValues(\.name)
+            guard !names.isEmpty else { return [] }
             var arguments: StatementArguments = [ceiling, range.start]
             if let project { arguments += [project] }
             let cursor = try Row.fetchCursor(
@@ -551,11 +552,9 @@ public struct HistorySeries: Sendable {
         bins = try store.db.read { db in
             let filter = question.subject.filter
             let project = question.subject.projectID
-            let apps = try AppInfo.fetchAll(db).filter {
-                !$0.ignored && $0.id != Confidential.id && (filter?.matches($0) ?? true)
-            }
-            guard !apps.isEmpty else { return [] }
-            let categories = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0.category) })
+            let apps = try AppInfo.fetchAll(db)
+            let categories = WindowsApps(apps).selection(apps, filter: filter, visibleOnly: true).mapValues(\.category)
+            guard !categories.isEmpty else { return [] }
             var result = [TimeBin]()
             var date = start
             var iterations = 0

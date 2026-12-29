@@ -1,5 +1,13 @@
 # Implementation ledger
 
+## Unreleased · macOS
+
+### CrossOver and Wine executable identity
+
+The monitor now resolves foreground executable names before consulting the app cache. Known loaders, driver probes and wrappers can share the same executable across launches. Historical grouping is computed at read time in both modes. Dashboard filters, menu totals, comparisons, local question evidence, simulations and goal history use the same projection. Personal masks follow all grouped IDs. The Applications profile explains which IDs contributed time. The native Steam app, Windows launcher and web helper retain separate foreground time. Raw archive IDs and sessions remain unchanged.
+
+Passed 411 Swift tests, isolated mode checks and smoke tests. Used synthetic loader switches, idle transitions, private aliases, duplicate checkpoints, goals, filters and backup round trips. Reviewed compact Portuguese Applications and English profile previews. Live gaming with a controller remains unverified. Old host rows cannot distinguish multiple games that previously shared one stored name. Distinct executables with the same file name can still match across bottles. Conflicting manual settings stay separate. No release or installed app change.
+
 ## 2.5.0 · Personal insights and Professional workflows
 
 This Mac release combines the following development notes. See the [grouped changelog](../CHANGELOG.md#250) and [desktop guide](DESKTOP.md). The separate mobile targets remain unchanged. Local checks passed for 404 Swift tests with three optional benchmarks skipped, isolated modes, smoke tests and the universal DMG and ZIP. Verified both architectures, matching binaries, signatures and SHA-256 digests. Tested the packaged menu, dashboard and MCP helper on Apple Silicon with synthetic histories. Public packages are signed ad hoc. The shared widget still requires a signed App Group build.

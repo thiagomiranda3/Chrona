@@ -13,7 +13,7 @@ struct RulesView: View {
     @State private var preview = ""
     private var visible: [AppInfo] {
         let hidden = model.inventoryExclusions
-        return model.apps.values.filter { !hidden.contains($0.id) }.sorted { $0.name < $1.name }
+        return model.reportApps.filter { !hidden.contains($0.id) }.sorted { $0.name < $1.name }
     }
     private var categories: [String] {
         Set(visible.map(\.category)).sorted { categoryName($0) < categoryName($1) }

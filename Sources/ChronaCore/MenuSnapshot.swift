@@ -30,6 +30,7 @@ public struct MenuSnapshot: Sendable {
     public private(set) var runStart: Date?
     public private(set) var end: Date?
     private var liveID: String?
+    private var liveApp: String?
     public init() {}
 
     public func liveTotal(at now: Date, active: Session?, calendar: Calendar = .current) -> Double {
@@ -41,14 +42,14 @@ public struct MenuSnapshot: Sendable {
     public func liveApps(at now: Date, active: Session?) -> [String: Double] {
         var result = apps
         let extra = liveTotal(at: now, active: active) - total
-        if let active, extra > 0 { result[active.app, default: 0] += extra }
+        if let liveApp, extra > 0 { result[liveApp, default: 0] += extra }
         return result
     }
 
     init(
         db: Database, sql: String, arguments: StatementArguments, interval: DateInterval, current: Session?,
         apps info: [String: AppInfo], focus: Int, idle: Int, chart: Bool, calendar: Calendar,
-        includeHourly: Bool, categoryRule: Bool
+        includeHourly: Bool, categoryRule: Bool, windows: WindowsApps
     ) throws {
         var blockStart: Date?
         var group = ""
@@ -60,7 +61,8 @@ public struct MenuSnapshot: Sendable {
             let length = end.timeIntervalSince(blockStart)
             if length >= Double(focus) * 60 { focusSeconds += length }
         }
-        func append(_ id: String, _ appID: String, _ start: Date, _ finish: Date) {
+        func append(_ id: String, _ rawID: String, _ start: Date, _ finish: Date) {
+            let appID = windows.representative(rawID)
             let a = max(start, interval.start)
             let b = min(finish, interval.end)
             guard b > a, let app = info[appID] else { return }
@@ -100,14 +102,17 @@ public struct MenuSnapshot: Sendable {
             let id: String = row["id"]
             if id != current?.id { append(id, row["app"], row["start"], row["end"]) }
         }
-        if let current { append(current.id, current.app, current.start, interval.end) }
+        if let current {
+            liveApp = windows.representative(current.app)
+            append(current.id, current.app, current.start, interval.end)
+        }
         finishBlock()
         if chart { bins = TimeBin.series(points, interval: nil, isDay: true, calendar: calendar, checking: {}) { $0 } }
         if categoryRule { ruleTotals = apps }
         if apps.count > 5 {
             let leaders = apps.keys.sorted { apps[$0]! == apps[$1]! ? $0 < $1 : apps[$0]! > apps[$1]! }
             let keep = Set(leaders.prefix(5))
-            apps = apps.filter { keep.contains($0.key) || $0.key == current?.app }
+            apps = apps.filter { keep.contains($0.key) || $0.key == liveApp }
         }
     }
 }

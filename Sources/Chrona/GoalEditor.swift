@@ -197,7 +197,7 @@ private struct GoalSubjects: View {
             }
         }.padding(18).frame(width: 410, height: 420).background(Color.page)
             .onAppear {
-                let apps = model.apps.values.filter { !$0.ignored && $0.id != Confidential.id }
+                let apps = model.reportApps.filter { !$0.ignored && $0.id != Confidential.id }
                     .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
                 let categories = Set(apps.map(\.category)).subtracting(["Total", "Focus"]).subtracting(
                     model.apps.keys)

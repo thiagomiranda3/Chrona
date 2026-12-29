@@ -249,7 +249,7 @@ struct AskView: View {
 
     private func reply(_ input: String) async throws -> Answer? {
         let db = model.store
-        let apps = Array(model.apps.values)
+        let apps = model.reportApps
         let aliases = Dictionary(uniqueKeysWithValues: Set(apps.map(\.category)).map { ($0, categoryName($0)) })
         if selection == nil,
             let comparison = HistoryComparison(input, apps: apps, projects: model.projects, aliases: aliases)

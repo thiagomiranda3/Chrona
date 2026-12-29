@@ -122,12 +122,11 @@ extension Store {
         now: Date = .now, calendar: Calendar = .current
     ) async throws -> UsageStudy {
         try Task.checkCancellation()
-        let apps = try await db.read { db in
-            try AppInfo.fetchAll(db).filter {
-                !$0.ignored && $0.id != Confidential.id && (scope?.matches($0) ?? true)
-            }
-        }
-        let visible = Set(apps.map(\.id))
+        let records = try await db.read { db in try AppInfo.fetchAll(db) }
+        let windows = WindowsApps(records)
+        let selected = windows.selection(records, filter: scope, visibleOnly: true)
+        let apps = records.filter { selected[$0.id]?.id == $0.id }
+        let visible = Set(selected.keys)
         var observed = [Date: Double]()
         var daily = [String: [Date: Double]]()
         var day = DateInterval(start: .distantPast, duration: 0)
@@ -145,7 +144,7 @@ extension Store {
                 let next = min(day.end, end)
                 let elapsed = next.timeIntervalSince(cursor)
                 observed[day.start, default: 0] += elapsed
-                daily[visit.app, default: [:]][day.start, default: 0] += elapsed
+                daily[windows.representative(visit.app), default: [:]][day.start, default: 0] += elapsed
                 cursor = next
             }
         }
@@ -162,7 +161,7 @@ extension Store {
             func total(_ interval: DateInterval) throws -> [String: Double] {
                 var summary = Report(Archive(apps: [], sessions: []))
                 try Self.addUsage(
-                    db, in: interval, categories: categories, includeProjects: false, project: nil, to: &summary)
+                    db, in: interval, categories: categories, includeProjects: false, project: nil, aliases: windows.aliases, to: &summary)
                 return summary.apps
             }
             let all = try total(DateInterval(start: Date(timeIntervalSince1970: 0), end: now))

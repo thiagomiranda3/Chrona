@@ -99,7 +99,7 @@ struct LabView: View {
                 Picker(l("App", "App"), selection: $app) {
                     Text(l("Select…", "Selecionar…")).tag("")
                     ForEach(
-                        model.apps.values.filter { !$0.ignored && $0.id != Confidential.id }.sorted {
+                        model.reportApps.filter { !$0.ignored && $0.id != Confidential.id }.sorted {
                             $0.name < $1.name
                         }
                     ) { item in
@@ -282,7 +282,7 @@ struct LabView: View {
                             "arrow.left.arrow.right", .sky)
                     }
                     let category = model.apps[item.id]?.category
-                    let peers = model.apps.values.filter {
+                    let peers = model.reportApps.filter {
                         $0.id != item.id && $0.category == category && !$0.ignored && $0.id != Confidential.id
                     }
                     if !peers.isEmpty {
