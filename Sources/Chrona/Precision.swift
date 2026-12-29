@@ -1,5 +1,6 @@
 import ChronaCore
 import CoreAudio
+import GameController
 import SwiftUI
 
 // Read only the running flags of the foreground process. Never create a stream or tap.
@@ -29,9 +30,51 @@ enum ForegroundAudio {
     }
 }
 
+/// Only the Personal monitor can enable background controller events.
+/// Poll timestamps at the existing idle cadence. No discovery or event handlers.
+@MainActor
+struct GamepadMonitor {
+    private var activity = GamepadActivity()
+
+    mutating func stop() {
+        guard activity.foreground != nil else { return }
+        GCController.shouldMonitorBackgroundEvents = false
+        activity = GamepadActivity()
+    }
+
+    mutating func sample(_ game: String?, at now: Date, idle: Double) -> Double {
+        guard let game else {
+            stop()
+            return idle
+        }
+        if activity.foreground == nil { GCController.shouldMonitorBackgroundEvents = true }
+        return activity.sample(game, at: now, idle: idle, changeAge: Self.latestChange())
+    }
+
+    private static func latestChange() -> Double? {
+        var age: Double?
+        func check(_ input: any GCPressedStateInput) {
+            guard input.lastPressedStateTimestamp > 0 else { return }
+            let seconds = input.lastPressedStateLatency
+            if seconds.isFinite, seconds >= 0 { age = min(seconds, age ?? .infinity) }
+        }
+        for controller in GCController.controllers() {
+            for button in controller.input.buttons { check(button.pressedInput) }
+            for pad in controller.input.dpads {
+                check(pad.up)
+                check(pad.down)
+                check(pad.left)
+                check(pad.right)
+            }
+        }
+        return age
+    }
+}
+
 struct PrecisionSettings: View {
     @ObservedObject var model: Monitor
     @AppStorage("detectMedia") private var media = false
+    @AppStorage("gamepadActivity") private var gamepad = false
     @AppStorage("reading") private var reading = false
     var body: some View {
         Section(l("Passive activity", "Atividade passiva")) {
@@ -44,6 +87,18 @@ struct PrecisionSettings: View {
                     "macOS 14.2+. Saída de áudio sugere reprodução e entrada simultânea indica possível chamada. Só vale o processo em foco. Vídeos mudos e processos auxiliares podem passar despercebidos. Nenhum áudio é gravado."
                 )
             ).font(.caption)
+            if !model.professional {
+                Toggle(
+                    l("Count controller activity in games", "Contar atividade do controle em jogos"),
+                    isOn: $gamepad
+                ).onChange(of: gamepad) { model.sample() }
+                Text(
+                    l(
+                        "While an app in Games is in front, Chrona checks when a controller button or direction last changed. This resets the idle timer. No button values are saved. Requires a controller recognized by macOS.",
+                        "Com um app de Jogos em primeiro plano, o Chrona verifica quando um botão ou direção do controle mudou pela última vez. Isso reinicia o tempo de inatividade. O Chrona não grava quais botões você apertou. Requer um controle reconhecido pelo macOS."
+                    )
+                ).font(.caption)
+            }
             Toggle(l("Allow 12 minutes for reading", "Permitir 12 minutos para leitura"), isOn: $reading).onChange(
                 of: reading
             ) { model.sample() }

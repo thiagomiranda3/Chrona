@@ -8,6 +8,10 @@ Applications combines sessions when a Windows executable name matches across kno
 
 Grouping leaves original sessions and backups intact. Different manual rules can keep entries separate. Chrona cannot infer a missing game name from a generic Wine record. Files with identical names in different installations may appear together. Common generic installers and launchers stay separate when their wrappers differ.
 
+### Controller input
+
+In Personal → Settings → Privacy, enable **Count controller activity in games** if the idle timer cuts off play while using a gamepad. Check that the foreground game belongs to Games. The option starts off and applies only to Personal. Chrona checks the time since the last controller button or direction change during its normal idle checks. The controller must be visible to macOS. A held button or a controller handled exclusively by a compatibility layer may produce no new changes. The app-specific idle setting still applies. You can turn this off in the same panel or revoke it in the Permission center.
+
 ## Local questions
 
 In Ask Chrona, ask “Top apps last week”, then “And yesterday?”, “And Safari?” or “All time”. Try an exact category name, a year, YYYY-MM-DD, or last 7, 30 or 90 days including today. Explicit subjects or dates replace just that part of the previous question. A comparison supplies its current period. This local grammar does not require a model. Up to five replies remain until you leave, clear, lock or change the app list. Recorded time excludes ignored and anonymous apps. Expand source records for clipped times, 25 visits per page.

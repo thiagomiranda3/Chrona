@@ -674,6 +674,17 @@ extension ModeChoice {
         }
 
         private func checkWindowsPrivacy(_ home: Monitor, _ work: Monitor) throws {
+            let key = Permission.gamepadActivity.rawValue
+            guard !home.granted(.gamepadActivity), !work.granted(.gamepadActivity) else { throw HistoryError.invalid }
+            home.defaults.set(true, forKey: key)
+            work.defaults.set(true, forKey: key)
+            defer { for monitor in [home, work] { monitor.defaults.removeObject(forKey: key) } }
+            guard home.granted(.gamepadActivity), !work.granted(.gamepadActivity) else { throw HistoryError.invalid }
+            let unlocked = home.unlocked
+            home.unlocked = true
+            defer { home.unlocked = unlocked }
+            try home.revokePermission(.gamepadActivity)
+            guard !home.granted(.gamepadActivity) else { throw HistoryError.invalid }
             let name = "SkyRacers.exe"
             let original = home.apps
             defer {

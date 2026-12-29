@@ -185,3 +185,37 @@ public struct ResourceSample: Sendable {
         self.queryMS = queryMS
     }
 }
+
+/// A controller can be used outside the foreground game. Only accept a change
+/// after that game took focus. No button identities or values enter the tracker.
+public struct GamepadActivity: Sendable {
+    public private(set) var foreground: String?
+    private var began = Date.distantPast
+    private var observed = Date.distantPast
+    private var lastChange: Date?
+
+    public init() {}
+
+    public static func eligible(_ app: AppInfo?, mode: TrackingMode, enabled: @autoclosure () -> Bool) -> String? {
+        guard mode == .personal, let app, !app.ignored, app.id != Confidential.id,
+            app.category == "Games", enabled() else { return nil }
+        return app.id
+    }
+
+    public mutating func sample(
+        _ game: String?, at now: Date, idle: Double, changeAge: @autoclosure () -> Double?
+    ) -> Double {
+        defer { observed = now }
+        guard let game, foreground == game, now >= observed else {
+            foreground = game
+            lastChange = nil
+            began = now
+            return idle
+        }
+        if let age = changeAge(), age.isFinite, age >= 0, age < now.timeIntervalSince(began) {
+            lastChange = max(lastChange ?? began, now.addingTimeInterval(-age))
+        }
+        guard let lastChange else { return idle }
+        return min(idle, now.timeIntervalSince(lastChange))
+    }
+}

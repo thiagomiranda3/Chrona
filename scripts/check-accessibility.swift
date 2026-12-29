@@ -19,7 +19,7 @@ let common = [
     "ask", "atlas", "intelligence", "context", "records", "goals", "reports", "settings",
 ]
 let personal = ["ratingActivity", "activityEmpty", "ratings", "emptyRatings", "routine", "journal", "discover", "lab", "inventory", "memories", "journey", "journeyReturns", "journeyValues", "weekPairs", "weekCategory", "weeklyReview", "weeklyValues", "wrappedValues", "wrappedReview", "timeMachine", "hourValues", "hourApps", "coach", "outcomes", "openOutcomes", "writtenOutcome", "emptyOutcomes", "weekend", "weekendApps", "weekendCategories", "rules"]
-let complete = common + personal + ["profileHours", "profileDates", "work.profileHours", "work.profileDates", "categoryList", "categoryMissing", "categoryConfirm", "work.categoryConfirm", "resources", "work.resources", "work.automation", "work.automationCompare", "work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.extended", "work.protectedSetup", "work.protectedSaved", "work.protectedUnlock", "work.publicTrack", "work.publicSaved", "work.gitlabTrack", "work.gitlabSaved", "work.watchTasks", "work.watchActive", "work.notionTask", "work.notionReview", "work.todoistTask", "work.todoistReview", "work.asanaTask", "work.clickupTask", "work.asanaReview", "work.clickupReview", "work.glIssue", "work.glReview", "work.ghIssue", "work.ghReview", "work.issue", "work.issueTeam", "work.issueReview", "detours", "work.detours", "scenario", "work.scenario", "phases", "phaseApps", "goalHistory", "work.limitHistory", "goalSelection", "goalRows", "newGoal", "goalSubjects", "work.editGoal", "scenarioDays", "work.scenarioDays", "scenarioLimit", "work.scenarioLimit", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.estimates", "work.accuracy", "work.monthlyCapacity", "work.weeklyCapacity", "work.dayEntries", "work.projectEntries", "work.zap", "work.zapReview", "work.planZap", "work.planZapReview", "work.calendarFile", "work.sendTime", "work.confirmTime", "work.glTime", "work.glTimeReview", "work.agenda", "work.agendaWeek", "work.agendaEdit", "work.agendaGaps", "work.agendaCovered", "work.planSearch", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "atlasRace", "atlasCompare", "atlasCategories", "atlasCompareValues", "values", "smart", "commits", "experiments", "work.event", "work.eventDay", "work.eventList", "work.notion", "work.todoist", "work.github", "work.gitlab", "work.gitlabReview", "work.jira", "work.jiraReview", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.csvUndo", "work.csvIntro", "work.csvSetup", "work.csvZone", "work.csvReview", "work.csvSkipped", "work.profit", "work.rates", "work.split", "work.fee", "work.feed", "work.intake", "work.quitTimer", "work.browserLaunch", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
+let complete = common + personal + ["wineApps", "wineProfile", "controller", "work.suggestedHours"] + ["profileHours", "profileDates", "work.profileHours", "work.profileDates", "categoryList", "categoryMissing", "categoryConfirm", "work.categoryConfirm", "resources", "work.resources", "work.automation", "work.automationCompare", "work.directory", "work.directoryNames", "work.booksPost", "work.booksReview", "work.extended", "work.protectedSetup", "work.protectedSaved", "work.protectedUnlock", "work.publicTrack", "work.publicSaved", "work.gitlabTrack", "work.gitlabSaved", "work.watchTasks", "work.watchActive", "work.notionTask", "work.notionReview", "work.todoistTask", "work.todoistReview", "work.asanaTask", "work.clickupTask", "work.asanaReview", "work.clickupReview", "work.glIssue", "work.glReview", "work.ghIssue", "work.ghReview", "work.issue", "work.issueTeam", "work.issueReview", "detours", "work.detours", "scenario", "work.scenario", "phases", "phaseApps", "goalHistory", "work.limitHistory", "goalSelection", "goalRows", "newGoal", "goalSubjects", "work.editGoal", "scenarioDays", "work.scenarioDays", "scenarioLimit", "work.scenarioLimit", "balanceDays", "askDates", "recentHours", "work.planChanges", "work.estimates", "work.accuracy", "work.monthlyCapacity", "work.weeklyCapacity", "work.dayEntries", "work.projectEntries", "work.zap", "work.zapReview", "work.planZap", "work.planZapReview", "work.calendarFile", "work.sendTime", "work.confirmTime", "work.glTime", "work.glTimeReview", "work.agenda", "work.agendaWeek", "work.agendaEdit", "work.agendaGaps", "work.agendaCovered", "work.planSearch", "work.routes", "work.projectRanks", "work.projectDetail", "work.projectTag", "answerChart", "tagRanks", "planValues", "work.draft", "work.staff", "work.xero", "work.xeroDraft", "work.draftReview", "work.quickBooks", "work.results", "pixels", "atlasCalendar", "atlasRace", "atlasCompare", "atlasCategories", "atlasCompareValues", "values", "smart", "commits", "experiments", "work.event", "work.eventDay", "work.eventList", "work.notion", "work.todoist", "work.github", "work.gitlab", "work.gitlabReview", "work.jira", "work.jiraReview", "work.clickup", "work.linear", "work.linearProjects", "work.asana", "work.csvUndo", "work.csvIntro", "work.csvSetup", "work.csvZone", "work.csvReview", "work.csvSkipped", "work.profit", "work.rates", "work.split", "work.fee", "work.feed", "work.intake", "work.quitTimer", "work.browserLaunch", "work.appTimer", "work.proxy", "work.temporary", "work.checkout", "work.stripeCLI", "work.match"] + (common + ["tasks", "planning", "timesheet", "projects"]).map { "work." + $0 }
 let standard = [
     "overview", "daily", "applications", "timeline", "categories", "settings",
     "work.tasks", "work.planning", "work.timesheet", "work.settings",
@@ -44,6 +44,21 @@ func reviewOrder(_ page: String, _ language: String) -> [String] {
     let back = title("Back", "Voltar")
     let customer = title("Customer ID", "ID do cliente")
     switch page {
+    case "wineApps":
+        return [title("SkyRacers.exe, 3 identifiers grouped", "SkyRacers.exe, 3 identificadores agrupados"),
+                title("Explore usage", "Explorar uso") + " · SkyRacers.exe",
+                title("Edit rules", "Editar regras") + " · SkyRacers.exe"]
+    case "wineProfile":
+        return [title("Back to applications", "Voltar aos aplicativos"), "SkyRacers.exe",
+                title("View sessions", "Ver sessões"), title("Wine and CrossOver grouped by executable", "Wine e CrossOver agrupados por executável")
+                    + " · SkyRacers.exe, wine, wineloader"]
+    case "controller":
+        return [title("Recognize playback and calls", "Reconhecer reprodução e chamadas"),
+                title("Count controller activity in games", "Contar atividade do controle em jogos"),
+                title("Allow 12 minutes for reading", "Permitir 12 minutos para leitura")]
+    case "work.suggestedHours":
+        return [title("Previous week", "Semana anterior"), title("Next week", "Próxima semana"),
+                title("Select visible projects", "Selecionar com projeto"), title("Log selected", "Registrar seleção")]
     case "work.csvUndo":
         return [title("Imported entries · 2 · 02:15:00", "Lançamentos importados · 2 · 02:15:00"),
                 title("Undo import…", "Desfazer importação…"), title("Dismiss import summary", "Fechar resumo da importação")]
@@ -293,6 +308,19 @@ func check(_ page: String, _ language: String) throws -> Bool {
     env["CFFIXED_USER_HOME"] = folder.path
     env["TMPDIR"] = folder.path + "/"
     env["CHRONA_PAGE"] = String(page.split(separator: ".").last ?? "overview")
+    if ["wineApps", "wineProfile"].contains(page) {
+        env["CHRONA_PAGE"] = "applications"
+        env["CHRONA_WINDOWS"] = "1"
+        if page == "wineProfile" { env["CHRONA_PROFILE"] = "SkyRacers.exe" }
+    }
+    if page == "controller" {
+        env["CHRONA_PAGE"] = "settings"
+        env["CHRONA_SETTINGS"] = "2"
+    }
+    if page == "work.suggestedHours" {
+        env["CHRONA_PAGE"] = "timesheet"
+        env["CHRONA_SHEET"] = "4"
+    }
     if ["weekPairs", "weekCategory"].contains(page) {
         env["CHRONA_PAGE"] = "discover"
         env["CHRONA_DISCOVER"] = "1"

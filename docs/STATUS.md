@@ -2,6 +2,12 @@
 
 ## Unreleased · macOS
 
+### Personal controller activity
+
+Added a local, default-off switch in Personal → Settings → Privacy. Only an eligible foreground app in Games can enable background controller events. The existing idle checks ask GameController for the most recent button or directional change. No raw values, device identities or extra timers are stored. The monitor stops observing on a switch away, pause, sleep, lock, mode shutdown or revocation. A keyboard timestamp cannot roll a confirmed checkpoint backward. The permission is visible in the collection audit, can be revoked and is turned off during settings transfer.
+
+Swift reported 418 tests including seven gated skips. Synthetic controller tests cover disconnection, inactivity, focus switches, stale events, clock rollback and isolation. Mode and smoke checks passed. Verified eight keyboard focus cycles and eight accessibility inspections for the Windows list and profile, Personal privacy settings and Professional suggestions in English and Portuguese. Universal macOS build passed. Isolated arm64 menu startup was 0.24–0.25 s and dashboard readiness 0.52–0.63 s on synthetic data. No physical controller, live game or Intel runtime was exercised. A controller that macOS cannot see, or one held steady with no input changes, may still trigger idle.
+
 ### Professional suggested hours
 
 Suggested hours now stream only the needed session columns, reuse calendar day boundaries, read only work entry intervals and compute project evidence once per app across Wine aliases. Changing period, timer or revision cancels obsolete reads. A filtered list is built once per request away from the UI. Refresh retains only unchanged selections on the visible page. Acceptance still rechecks evidence and conflicts in one transaction.

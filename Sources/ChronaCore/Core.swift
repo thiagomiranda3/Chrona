@@ -159,7 +159,9 @@ public struct Tracker: Sendable {
         var closed: Session?
         if var old = current {
             // If the user returned between polls, recover the gap from the last sample.
-            if confirmed != nil { input = max(input, lastInput) }
+            // A controller may disconnect or its game may lose focus. A less
+            // recent keyboard timestamp must not erase already confirmed time.
+            input = max(input, lastInput)
             let silent = now.timeIntervalSince(input)
             let gap =
                 input > observed.addingTimeInterval(0.25) && input.timeIntervalSince(lastInput) >= limit

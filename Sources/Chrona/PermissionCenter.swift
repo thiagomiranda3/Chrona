@@ -4,7 +4,7 @@ import SwiftUI
 
 enum Permission: String, CaseIterable, Identifiable {
     case coachCalendar, mcp, sync, backup, shareWidget, searchLinks, shortcutTotals, spokenTotals, spokenFocus, shortcutEnabled, shortcutProjects
-    case handoffClock, domainBridge, timerBridge, web, editor, devInsights, macSignals, focusLabels, reading, detectMedia,
+    case handoffClock, domainBridge, timerBridge, web, editor, devInsights, macSignals, focusLabels, reading, detectMedia, gamepadActivity,
         notifications
     var id: String { rawValue }
     var title: String {
@@ -29,6 +29,7 @@ enum Permission: String, CaseIterable, Identifiable {
         case .macSignals: l("Power and displays", "Energia e telas")
         case .focusLabels: l("Focus labels", "Rótulos de foco")
         case .reading: l("Reading mode", "Modo de leitura")
+        case .gamepadActivity: l("Game controller activity", "Atividade do controle de jogos")
         case .detectMedia: l("Media and calls", "Mídia e chamadas")
         case .notifications: l("Notifications", "Notificações")
         }
@@ -44,6 +45,7 @@ extension Monitor {
         case .backup: storage.folder(.backup) != nil
         case .shareWidget: widgetEnabled
         case .searchLinks: !searchChoices.isEmpty
+        case .gamepadActivity: !professional && defaults.bool(forKey: permission.rawValue)
         case .shortcutProjects: professional && defaults.bool(forKey: permission.rawValue)
         case .shortcutEnabled: !professional && rules.shortcutEnabled
         default: defaults.bool(forKey: permission.rawValue)

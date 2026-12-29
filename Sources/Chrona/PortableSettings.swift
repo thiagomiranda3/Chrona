@@ -212,7 +212,7 @@ extension Monitor {
         retentionPolicy = RetentionPolicy()
         for key in [
             "shortcutTotals", "spokenTotals", "spokenFocus", "shortcutProjects", "notifications", "handoffClock", "web", "editor",
-            "domainBridge", "reading", "detectMedia", "devInsights", "macSignals", "focusLabels",
+            "domainBridge", "reading", "detectMedia", "gamepadActivity", "devInsights", "macSignals", "focusLabels",
         ] {
             defaults.set(false, forKey: key)
         }

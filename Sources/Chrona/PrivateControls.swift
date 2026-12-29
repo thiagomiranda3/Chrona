@@ -65,6 +65,11 @@ struct PrivacyControls: View {
             LabeledContent(
                 l("Private app rules", "Regras privadas"),
                 value: String(model.defaults.stringArray(forKey: "privateApps")?.count ?? 0))
+            if !model.professional {
+                LabeledContent(
+                    Permission.gamepadActivity.title,
+                    value: model.granted(.gamepadActivity) ? l("On", "Ativo") : l("Off", "Inativo"))
+            }
             ForEach(
                 [
                     "notifications", "shortcutTotals", "handoffClock", "renewalNotice", "lowNotice", "web",

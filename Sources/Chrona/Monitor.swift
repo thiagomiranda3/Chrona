@@ -92,6 +92,7 @@ final class Monitor: NSObject, ObservableObject {
 
     let store: Store
     private var tracker = Tracker()
+    private var gamepad = GamepadMonitor()
     private(set) var window: NSWindow?
     private var closeObserver: NSObjectProtocol?
     private var categoryScan: Task<Void, Never>?
@@ -523,6 +524,7 @@ final class Monitor: NSObject, ObservableObject {
             .combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!)
     }
     func stop(_ reason: String, at now: Date = .now, elapsed: Double? = nil) {
+        gamepad.stop()
         pendingBrowser = nil
         endPlanWatch()
         feedJob?.cancel()
@@ -661,6 +663,7 @@ final class Monitor: NSObject, ObservableObject {
             saveTimer(at: now, finish: now < running.end)
         }
         guard allowed else {
+            gamepad.stop()
             pendingBrowser = nil
             suspendedEvents = !eventQueue.isEmpty
             if automaticTimer { saveTimer(at: active?.end ?? now) }
@@ -673,6 +676,10 @@ final class Monitor: NSObject, ObservableObject {
         }
         let app = simulated ?? front.flatMap(info)
         let eligible = privateApp(app?.ignored == false ? app : nil)
+        let game = GamepadActivity.eligible(
+            eligible, mode: mode,
+            enabled: !preview && defaults.bool(forKey: "gamepadActivity"))
+        let elapsed = gamepad.sample(game, at: now, idle: elapsed)
         let threshold = TrackingPolicy.threshold(
             minutes: (eligible?.idleMinutes ?? 0) > 0 ? eligible!.idleMinutes : idleMinutes,
             reader: defaults.bool(forKey: "reading") && (eligible?.idleMinutes ?? 0) == 0, app: eligible?.id)
