@@ -99,8 +99,8 @@ scripts/smoke.sh
 scripts/check-modes.sh
 # Optional with iOS and watchOS SDKs
 scripts/check-companions.sh
-UNIVERSAL=1 scripts/package.sh 2.5.0
-scripts/verify-release.sh 2.5.0
+UNIVERSAL=1 scripts/package.sh 2.6.0
+scripts/verify-release.sh 2.6.0
 open dist/.build.noindex/Chrona.app --args --preview
 ```
 
@@ -114,9 +114,9 @@ The Xcode project is checked in. When targets or source paths change, regenerate
 
 ## Release process
 
-Push changes to main, then push a version tag such as `v2.5.0` pointing to that commit. Pull requests and pushes to main run tests and build a downloadable Actions artifact. A tag push also checks that the tagged commit is reachable from main, rebuilds the universal binaries and publishes the DMG, ZIP and checksums to GitHub Releases. Other branches cannot publish through the normal release path.
+Push changes to main, then push a version tag such as `v2.6.0` pointing to that commit. Pull requests and pushes to main run tests and build a downloadable Actions artifact. A tag push also checks that the tagged commit is reachable from main, rebuilds the universal binaries and publishes the DMG, ZIP and checksums to GitHub Releases. Other branches cannot publish through the normal release path.
 
-To check a downloaded release without launching the app, place both archives and SHA256SUMS in one directory and run `scripts/verify-release.sh 2.5.0 /path/to/downloads` on macOS. The script checks the manifest, mounts the disk image read-only, verifies both app bundles, and compares the universal app, widget, Safari extension and MCP helper byte for byte.
+To check a downloaded release without launching the app, place both archives and SHA256SUMS in one directory and run `scripts/verify-release.sh 2.6.0 /path/to/downloads` on macOS. The script checks the manifest, mounts the disk image read-only, verifies both app bundles, and compares the universal app, widget, Safari extension and MCP helper byte for byte.
 
 Local maintainers with Developer ID can set `SIGN_IDENTITY` and an existing Keychain `NOTARY_PROFILE` to notarize and staple the app before packaging both archives, then notarize and staple the disk image. Public CI uses ad hoc signing. Automatic installation is unavailable in ad hoc builds. On eligible Developer ID builds you can enable installation on quit. Chrona checks the GitHub release version, origin, size and digest, requires the matching app identifier and Developer ID team, verifies the code and notarization, and checks Gatekeeper approval. It rechecks signatures before an atomic swap in a writable installation directory and keeps the previous bundle for rollback. Never commit certificates, personal databases or credentials.
 

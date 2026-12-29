@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## 2.6.0
 
 - **Windows apps on Mac.** Applications groups matching Wine and CrossOver executable names across known loaders and graphics helpers. Open a profile to see the grouped identifiers. Native Steam, Windows Steam and the foreground game keep separate usage. Original sessions remain available for edits and backups.
-- **Playing with a controller.** In Personal → Settings → Privacy, optionally count button and direction changes while a game is in front. This keeps the idle timer accurate for controllers recognized by macOS. The setting starts off.
+- **Playing with a controller.** In Personal → Settings → Privacy, optionally count button and direction changes while a game is in front. Changes reported by macOS reset the idle timer. Holding a button steady may still lead to an idle timeout. The setting starts off.
 - **Personal history.** Memories uses a smaller temporary buffer. Goals, simulations, practice, journal search and rating summaries account for grouped apps. Chrona checks for duplicate limits across older identifiers.
 - **Professional suggested hours.** Switching dates or filters cancels obsolete reads. Suggestions load fewer fields and retain only selections that are unchanged and visible.
 

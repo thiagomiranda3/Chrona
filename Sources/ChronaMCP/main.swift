@@ -206,7 +206,7 @@ while let line = readLine() {
                 "protocolVersion": versions.contains(requested) ? requested : versions[0],
                 "serverInfo": [
                     "name": "chrona",
-                    "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.5.0",
+                    "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.6.0",
                 ],
                 "capabilities": ["tools": Object()],
             ])

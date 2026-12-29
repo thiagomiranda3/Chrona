@@ -1,6 +1,10 @@
 # Implementation ledger
 
-## Unreleased · macOS
+## 2.6.0 · Wine, CrossOver and controller activity on Mac
+
+See the [changelog](../CHANGELOG.md#260) and [desktop guide](DESKTOP.md#windows-programs-on-macos). This release covers macOS. The mobile targets remain unchanged. Recurring local development is paused.
+
+The 2.6.0 release checks passed locally. Swift reported 420 tests including seven gated skips. Smoke and mode isolation checks passed. The universal package passed disk image, ZIP, SHA-256, signature, version and binary equality checks. The menu, dashboard and MCP helper ran against synthetic data on arm64 and x86_64 via Rosetta. Packages use ad hoc signatures without Apple notarization. Live CrossOver gameplay with a physical controller remains unverified.
 
 ### Memories, simulation and goal consistency
 
@@ -8,7 +12,7 @@ Memories maps stored aliases to one slot per visible app, then releases the DB b
 
 Swift reported 420 tests with seven gated skips. All four opt-in optimized benchmarks passed separately, including the million-visit run. Memories loaded in 1.41 s, with 23 balance changes in 26 ms. The filtered dashboard median was 0.210 s and the reference full read plus filtering took 2.82 s. Mode isolation, smoke, 26 keyboard checks, universal build and synthetic arm64 and x86_64 (Rosetta) startup checks passed, including the menu, dashboard and MCP helper. Xcode reported an outdated CoreSimulator during the Mac build. No mobile targets were tested.
 
-Next desktop work should exercise legacy app targets in Personal experiments, launch rules and Professional foreground timers. Preserve the scope of explicit per-app grants. Test old and new IDs, simultaneous rules, ignored apps and private masks in isolated modes. Measure repeated app-index construction on a large synthetic app list before changing the cache. Real CrossOver gameplay and a physical gamepad remain unverified. Keep development local until release is requested.
+Next desktop work should exercise legacy app targets in Personal experiments, launch rules and Professional foreground timers. Preserve the scope of explicit per-app grants. Test old and new IDs, simultaneous rules, ignored apps and private masks in isolated modes. Measure repeated app-index construction on a large synthetic app list before changing the cache. Real CrossOver gameplay and a physical gamepad remain unverified.
 
 ### Shared foreground totals
 

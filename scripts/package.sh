@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version="${1:-2.5.0}"
+version="${1:-2.6.0}"
 if [[ -n "${NOTARY_PROFILE:-}" && "${SIGN_IDENTITY:--}" == "-" ]]; then
   echo "Notarization requires a Developer ID Application signing identity." >&2
   exit 2

@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version="${1:-2.5.0}"
+version="${1:-2.6.0}"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
 if [[ -n "${CHRONA_WIDGET_TEAM_ID:-}" ]]; then
   if [[ "${SIGN_IDENTITY:--}" == "-" || ! "$CHRONA_WIDGET_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
