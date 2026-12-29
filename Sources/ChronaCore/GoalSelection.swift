@@ -77,8 +77,13 @@ extension Store {
         let limit = draft
         return try db.write { db in
             var current = try Self.value(db, "goals", [Goal]())
-            guard !current.contains(where: selection.conflicts) else { throw LimitError.duplicate }
-            guard try AppInfo.fetchAll(db).contains(where: selection.includes) else {
+            let records = try AppInfo.fetchAll(db)
+            let windows = WindowsApps(records)
+            let canonical = windows.resolved(selection)
+            guard !current.contains(where: { canonical.conflicts(with: windows.resolved($0)) }) else {
+                throw LimitError.duplicate
+            }
+            guard windows.visible(records).contains(where: canonical.includes) else {
                 throw LimitError.unavailable
             }
             current.append(limit)
@@ -121,16 +126,21 @@ extension Store {
                     else { throw GoalChangeError.invalid }
                 } else {
                     guard next.selection == nil else { throw GoalChangeError.invalid }
-                    if !["Total", "Focus"].contains(next.target) {
-                        let visible = try AppInfo.fetchAll(db).filter { !$0.ignored && $0.id != Confidential.id }
-                        guard visible.contains(where: { $0.id == next.target || $0.category == next.target })
-                        else { throw GoalChangeError.invalid }
+                    let records = try AppInfo.fetchAll(db)
+                    let windows = WindowsApps(records)
+                    let canonical = windows.resolved(next)
+                    if !["Total", "Focus"].contains(canonical.target) {
+                        guard windows.visible(records).contains(where: {
+                            !$0.ignored && $0.id != Confidential.id
+                                && ($0.id == canonical.target || $0.category == canonical.target)
+                        }) else { throw GoalChangeError.invalid }
                     }
                     guard
                         !goals.contains(where: {
-                            $0.selection?.conflicts(with: next) == true
-                                || ($0.target == next.target && $0.period == next.period
-                                    && $0.isLimit == next.isLimit)
+                            let existing = windows.resolved($0)
+                            return existing.selection?.conflicts(with: canonical) == true
+                                || (existing.target == canonical.target && existing.period == canonical.period
+                                    && existing.isLimit == canonical.isLimit)
                         })
                     else { throw GoalChangeError.duplicate }
                 }

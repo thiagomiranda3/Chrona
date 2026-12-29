@@ -73,9 +73,11 @@ public struct UsageStudy: Sendable {
     let observed: [Date: Double]
     let daily: [String: [Date: Double]]
     let lifetime, past, year: [String: Double]
+    let windows: WindowsApps
 
     public func scenario(target: UsageFilter?) async throws -> UsageScenario {
         try Task.checkCancellation()
+        let target = windows.resolved(target)
         var amounts = [Date: Double]()
         var all = 0.0
         var previous = 0.0
@@ -101,6 +103,7 @@ public struct UsageStudy: Sendable {
     /// Resolve just the requested day from the dashboard scope without duplicating session history.
     public func breakdown(on day: Date, target: UsageFilter?) async throws -> [String: Double] {
         try Task.checkCancellation()
+        let target = windows.resolved(target)
         var result = [String: Double]()
         for (index, app) in choices.enumerated() {
             if index.isMultiple(of: 128) { try Task.checkCancellation() }
@@ -176,6 +179,6 @@ extension Store {
         let tags = Set(choices.flatMap(\.tagSet)).sorted()
         return UsageStudy(
             apps: apps, comparison: reference, observed: observed, daily: daily, lifetime: lifetime, past: past,
-            year: year, choices: choices, categories: categoriesList, tags: tags)
+            year: year, windows: windows, choices: choices, categories: categoriesList, tags: tags)
     }
 }

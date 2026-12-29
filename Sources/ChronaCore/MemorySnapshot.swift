@@ -1,6 +1,14 @@
 import Foundation
 import GRDB
 
+// Keep the DB read separate from calendar aggregation so history writes can
+// proceed. A slot replaces the repeated String in the temporary visit buffer.
+struct IndexedMemoryVisit: Sendable {
+    let slot: Int
+    let start: Date
+    let end: Date
+}
+
 struct MemoryVisit: Sendable {
     let app: String
     let start: Date
@@ -82,8 +90,11 @@ extension Store {
         try Task.checkCancellation()
         let personal = mode == .personal
         let (apps, visits, plan, markers) = try await db.read { db in
-            let apps = try AppInfo.fetchAll(db).filter { !$0.ignored && $0.id != Confidential.id }
-            let keys = Set(apps.map(\.id))
+            let records = try AppInfo.fetchAll(db)
+            let windows = WindowsApps(records)
+            let apps = records.filter { !$0.ignored && $0.id != Confidential.id && windows.aliases[$0.id] == nil }
+            var slots = Dictionary(uniqueKeysWithValues: apps.enumerated().map { ($0.element.id, $0.offset) })
+            for (alias, owner) in windows.aliases { slots[alias] = slots[owner] }
             let plan = personal ? try Self.value(db, "routine", Routine()) : nil
             let markers =
                 personal
@@ -91,15 +102,17 @@ extension Store {
                     .order(Column("start").desc, Column("id")).limit(100).fetchAll(db)
                 : []
             try Task.checkCancellation()
-            var visits = [MemoryVisit]()
-            if !keys.isEmpty {
+            var visits = [IndexedMemoryVisit]()
+            if !slots.isEmpty {
                 let cursor = try Row.fetchCursor(db, sql: "SELECT app, start, end FROM sessions ORDER BY start")
                 var count = 0
                 while let row = try cursor.next() {
                     if count.isMultiple(of: 256) { try Task.checkCancellation() }
                     count += 1
-                    guard let i = keys.firstIndex(of: row[0]) else { continue }
-                    visits.append(MemoryVisit(app: keys[i], start: row[1], end: row[2]))
+                    guard let slot = slots[try row.decode(String.self, atIndex: 0)] else { continue }
+                    visits.append(
+                        IndexedMemoryVisit(
+                            slot: slot, start: try row.decode(atIndex: 1), end: try row.decode(atIndex: 2)))
                 }
             }
             return (apps, visits, plan, markers)
@@ -112,7 +125,11 @@ extension Store {
         let distracting = Set(apps.filter { $0.rating == "Distracting" }.map(\.id))
         let book = try MemoryBook(
             now: now, calendar: calendar, plan: plan, categories: categories, groups: groups,
-            distracting: distracting, focusMinutes: focusMinutes, next: { iterator.next() },
+            distracting: distracting, focusMinutes: focusMinutes,
+            next: {
+                guard let visit = iterator.next() else { return nil }
+                return MemoryVisit(app: apps[visit.slot].id, start: visit.start, end: visit.end)
+            },
             check: { try Task.checkCancellation() })
         try Task.checkCancellation()
         return MemorySnapshot(book: book, milestones: markers)

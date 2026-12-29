@@ -114,6 +114,9 @@ private let helpers = ["wine", "wineloader", "gldriverquery64.exe", "vulkandrive
         }
         let study = try await db.usageStudy(report: report, scope: .app(game), now: start.addingTimeInterval(600))
         #expect(try await study.scenario(target: .app(game)).lifetime == 300)
+        #expect(try await study.scenario(target: .app("wine")).lifetime == 300)
+        let day = Calendar.current.startOfDay(for: start)
+        #expect(try await study.breakdown(on: day, target: .app("wine")) == [game: 300])
         let snapshot = try db.menu(
             at: start.addingTimeInterval(360), current: nil,
             apps: Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0) }), focus: 3, idle: 3, chart: true)
@@ -269,4 +272,43 @@ private let helpers = ["wine", "wineloader", "gldriverquery64.exe", "vulkandrive
     #expect(try db.searchJournal("SkyRacers", now: at(600)).isEmpty)
     #expect(try db.dataset(LocalQuery(.app), key: key, now: at(600), calendar: cal).rows.isEmpty)
     #expect(try db.practiceProgress(plan, on: at(600), now: at(600), calendar: cal).map(\.tracked) == [0, 0, 0])
+}
+
+@Test func windowsMemoriesShareSlotsAndConflictingGoalsAreRejected() async throws {
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let db = try Store(url: root.appending(path: "personal.sqlite"))
+    var gameApp = windowsApp(game)
+    gameApp.rating = "Distracting"
+    let apps = [gameApp, windowsApp("wine"), windowsApp("wineloader")]
+    let start = Date(timeIntervalSince1970: 1_735_689_600)
+    let end = start.addingTimeInterval(180)
+    let rows = apps.enumerated().map { i, app in
+        Session(app.id, start.addingTimeInterval(Double(i) * 60), start.addingTimeInterval(Double(i + 1) * 60))
+    }
+    let original = Goal("wine", minutes: 5, period: "day", isLimit: true)
+    try db.restore(Archive(apps: apps, sessions: rows, goals: [original]))
+    let memories = try await db.memorySnapshot(focusMinutes: 2, now: end)
+    #expect(memories.book.appSeconds == [game: 180])
+    #expect(memories.book.distracted.values.reduce(0, +) == 180)
+    #expect(memories.book.longestFocus?.duration == 180)
+    #expect(MemoryLayout<IndexedMemoryVisit>.stride < MemoryLayout<MemoryVisit>.stride)
+    let duplicate = Goal(game, minutes: 10, period: "day", isLimit: true)
+    #expect(throws: Store.GoalChangeError.duplicate) {
+        try db.changeGoal(original: nil, replacement: duplicate, mode: .personal)
+    }
+    let selection = GoalSelection(scope: nil, subject: .app("wineloader"))
+    #expect(throws: Store.LimitError.duplicate) {
+        try db.saveDailyLimit(selection: selection, minutes: 10, rest: nil, mode: .personal)
+    }
+    #expect(try db.history().goals == [original])
+    gameApp.ignored = true
+    try db.save(gameApp)
+    let hidden = try await db.memorySnapshot(focusMinutes: 2, now: end)
+    #expect(hidden.book.appSeconds.isEmpty)
+    #expect(throws: Store.GoalChangeError.invalid) {
+        try db.changeGoal(
+            original: nil, replacement: Goal("wineloader", minutes: 10, period: "week", isLimit: true),
+            mode: .personal)
+    }
 }

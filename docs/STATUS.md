@@ -2,6 +2,14 @@
 
 ## Unreleased · macOS
 
+### Memories, simulation and goal consistency
+
+Memories maps stored aliases to one slot per visible app, then releases the DB before calendar aggregation. On this Mac, each temporary visit now occupies 24 bytes instead of 32, saving about 8 MB for a million visits before array capacity and other overhead. Legacy simulation targets resolve on lookup. New goal and simulation limit checks reject duplicates across aliases, while existing stored goals remain unchanged.
+
+Swift reported 420 tests with seven gated skips. All four opt-in optimized benchmarks passed separately, including the million-visit run. Memories loaded in 1.41 s, with 23 balance changes in 26 ms. The filtered dashboard median was 0.210 s and the reference full read plus filtering took 2.82 s. Mode isolation, smoke, 26 keyboard checks, universal build and synthetic arm64 and x86_64 (Rosetta) startup checks passed, including the menu, dashboard and MCP helper. Xcode reported an outdated CoreSimulator during the Mac build. No mobile targets were tested.
+
+Next desktop work should exercise legacy app targets in Personal experiments, launch rules and Professional foreground timers. Preserve the scope of explicit per-app grants. Test old and new IDs, simultaneous rules, ignored apps and private masks in isolated modes. Measure repeated app-index construction on a large synthetic app list before changing the cache. Real CrossOver gameplay and a physical gamepad remain unverified. Keep development local until release is requested.
+
 ### Shared foreground totals
 
 Personal practice goals, journal app search, phase comparisons and rated-day activity now resolve the same app as Applications. Selecting several old IDs for one practice counts each visit once. The local API uses the same project-independent app and category totals within existing read scopes. Tested alias filters and ignored groups using temporary stores. Swift reported 419 tests including seven gated skips. Mode and smoke checks passed.

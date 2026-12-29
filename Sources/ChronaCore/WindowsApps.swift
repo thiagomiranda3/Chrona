@@ -126,12 +126,15 @@ public struct WindowsApps: Sendable {
         guard !aliases.isEmpty else { return goal }
         var result = goal
         if let selection = goal.selection {
-            result.selection = GoalSelection(
-                scope: resolved(selection.scope), subject: resolved(selection.subject))
+            result.selection = resolved(selection)
         } else {
             result.target = representative(goal.target)
         }
         return result
+    }
+
+    func resolved(_ selection: GoalSelection) -> GoalSelection {
+        GoalSelection(scope: resolved(selection.scope), subject: resolved(selection.subject))
     }
 
     public func resolved(_ reminder: SmartReminder) -> SmartReminder {
