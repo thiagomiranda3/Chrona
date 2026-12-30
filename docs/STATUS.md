@@ -1,5 +1,12 @@
 # Implementation ledger
 
+## After 2.6.0 · Security reporting
+
+Enabled private vulnerability reporting on GitHub and linked the
+[security policy](../SECURITY.md) from the README. The policy covers
+reporting with synthetic data and the signing status of the 2.6.0 downloads.
+The existing release tags and packages are unchanged.
+
 ## 2.6.0 · Wine, CrossOver and controller activity on Mac
 
 See the [changelog](../CHANGELOG.md#260) and [desktop guide](DESKTOP.md#windows-programs-on-macos). This release covers macOS. The mobile targets remain unchanged. Recurring local development is paused.

@@ -83,6 +83,9 @@ Under Settings → Storage, move completed sessions into a Privacy Vault, create
 
 ## Privacy and measurement
 
+If you find a security or privacy issue, [report it privately](SECURITY.md).
+Please keep personal activity data out of public issues.
+
 Chrona uses workspace events and time since the last input. It never captures keystrokes, screenshots, audio, window titles or full URLs. It registers running apps locally, tracks one foreground app and excludes its own process. Pausing or excluding an app prevents new tracked intervals. Existing records stay until deleted. A lock, display sleep, Mac sleep or user switch stops collection. After three minutes without input the session is trimmed to the last interaction. Extend that timeout for reading, video or calls. After wake, tracking waits for fresh input. A periodic checkpoint stores time confirmed by input or the optional playback signal. An unexpected exit can lose the interval since the last checkpoint. Passive attention cannot be identified reliably.
 
 The SQLite databases live under `~/Library/Application Support/Chrona/`. Personal uses `history.sqlite` and Professional uses `Professional/history.sqlite`. Both belong to the same macOS user and store active data unencrypted. The optional Touch ID/password prompt protects the dashboard interface. Keep exports private. The program works offline. Update checks are optional and contact GitHub. No telemetry is sent.
